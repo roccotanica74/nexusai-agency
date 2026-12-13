@@ -18,12 +18,14 @@ Da eseguire **prima** di qualsiasi comando, ogni volta:
 - [ ] se serve un asset 3D: prima l'immagine nella cartella, poi `converti_cartella.ps1`
 - [ ] so già **quale sarà la riga di output** che dimostra il successo
 
-## 0.bis Fine sessione (obbligatoria)
+## 0.bis Fine sessione
 
 - [ ] file scaricati sul PC
-- [ ] `pod_down.ps1` → "istanze residue: 0"
 - [ ] costo segnato in §5
-- [ ] commit + `git push` (vedi §7: oggi il push manca)
+- [ ] commit (+ `git push` quando autorizzato)
+- [ ] 🔴 **chiedo all'utente il permesso di spegnere il pod**; solo dopo:
+      `pod_down.ps1 -Confermo`. Senza `-Confermo` lo script mostra solo lo stato
+      e il costo, **non distrugge niente**.
 
 ---
 
@@ -57,8 +59,8 @@ powershell ... -File C:\llm\converti_cartella.ps1              # immagini -> 3D 
 
 # 3. scarico tutto sul PC (gli script lo fanno da soli)
 
-# 4. spengo: distrugge il pod e riporta il costo
-powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\pod_down.ps1
+# 4. spengo SOLO dopo il permesso dell utente: pod_down.ps1 -Confermo
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\pod_down.ps1 -Confermo
 
 # 5. backup
 cd "C:\Users\Gian Mario\Documents\Progetto predefinito"

@@ -15,8 +15,11 @@ output reale, il lavoro non è fatto.
 - **Godot 4.8 e Blender 4.5.9 girano su pod Vast**, non sul PC dell'utente.
   Non proporre installazioni locali: la scelta è deliberata.
 - **Gli asset 3D da immagine si generano su Replicate** (`hyper3d/rodin`), non su pod.
-- **Un solo pod acceso alla volta.** Si accende con `pod_up.ps1`, si distrugge con
-  `pod_down.ps1` a fine sessione.
+- **Un solo pod acceso alla volta.** Si accende con `pod_up.ps1`.
+- 🔴 **MAI distruggere il pod di iniziativa.** Prima si CHIEDE il permesso
+  all'utente, ogni volta, anche se la sessione sembra finita e anche se costa.
+  `pod_down.ps1` senza `-Confermo` non distrugge nulla: elenca e si ferma.
+  Vale anche per "riavvio", "ricreo più economico", "libero lo storage".
 - **Mai installare senza pre-flight di banda** sui server che si useranno davvero.
 
 ## 3. Comandi standard
