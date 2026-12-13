@@ -14,7 +14,7 @@ param(
     [int]$TriTarget = 25000
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $dir = "C:\llm"
 $pod = Get-Content "$dir\pod.json" -Raw | ConvertFrom-Json
 $key = "$dir\vast_ed25519"
@@ -23,10 +23,10 @@ $nome = [IO.Path]::GetFileNameWithoutExtension($Glb)
 $outDir = Join-Path $OutBase $nome
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
-function Ssh($cmd) { & ssh -i $key -p $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=40 ("root@" + $pod.host) $cmd 2>&1 }
+function RunSsh($cmd) { & ssh.exe -i $key -p $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=40 ("root@" + $pod.host) $cmd 2>$null }
 
 Write-Host "=== 1. carico modello e script ===" -ForegroundColor Cyan
-Ssh "mkdir -p /work/assets /work/render" | Out-Null
+RunSsh "mkdir -p /work/assets /work/render" | Out-Null
 & scp -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $Glb ("root@" + $pod.host + "/work/assets/" + [IO.Path]::GetFileName($Glb))
 foreach ($t in @("validate_glb.py", "preview_glb.py", "rig_umanoide.py")) {
     $p = Join-Path $tools $t
@@ -49,7 +49,7 @@ blender -b -P /root/rig_umanoide.py -- $file /work/render/$nome/${nome}_rig.glb 
 "@
 }
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($job -replace "`r", "")))
-$res = Ssh ("echo $b64 | base64 -d > /root/render.sh; bash /root/render.sh")
+$res = RunSsh ("echo $b64 | base64 -d > /root/render.sh; bash /root/render.sh")
 $res | ForEach-Object { Write-Host $_ }
 
 Write-Host "=== 3. scarico i render ===" -ForegroundColor Cyan

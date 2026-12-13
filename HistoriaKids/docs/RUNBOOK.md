@@ -154,6 +154,12 @@ Mai dire "dovrebbe funzionare", "installato", "pronto" senza la riga di output.
 | 19 | 3 pod sbagliati di fila senza leggere cosa c'è dentro le wheel | `strings *.so \| grep sm_` **prima** di noleggiare |
 | 20 | dichiarare "asset prodotto" senza guardare il render | aprire sempre il render: la prima mesh era a schegge |
 | 21 | provare solo la propria immagine | prima l'immagine di esempio ufficiale del repo: separa errore nostro da modello rotto |
+| 22 | `function Ssh { & ssh ... }` | PowerShell è case-insensitive: la funzione chiama sé stessa → `CallDepthOverflow`. Nome `RunSsh`, comando `& ssh.exe` |
+| 23 | `2>&1` su ssh con `ErrorActionPreference="Stop"` | l'avviso known-hosts diventa errore fatale: `2>$null` + `Continue` |
+| 24 | `-Options @{...}` a `powershell -File` | arriva come stringa: usare `-OptionsFile file.json` |
+| 25 | `-Flag $true` a `powershell -File` | diventa `"true"`: usare `-Flag 1` |
+| 26 | pre-flight su host che non si usano (PyPI/pytorch) | misurare solo GitHub/Blender/Google/HF, cioè ciò che si scarica davvero |
+| 27 | modello GLB messo in scena a occhio | calcolare scala/offset/rotazione dal bbox e verificare con uno screenshot |
 
 ---
 

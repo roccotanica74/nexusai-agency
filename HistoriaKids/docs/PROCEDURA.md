@@ -3,7 +3,27 @@
 Documento unico e definitivo. Se una cosa non è scritta qui o nel `RUNBOOK.md`,
 non è una procedura: è un esperimento. **Non si ricomincia da capo.**
 
-Ultimo aggiornamento: 13/12/2026.
+Ultimo aggiornamento: 13/12/2026 (sera).
+
+---
+
+## 0. Checklist di inizio sessione (obbligatoria)
+
+Da eseguire **prima** di qualsiasi comando, ogni volta:
+
+- [ ] ho letto `AGENTS.md` (regole vincolanti) e questo file
+- [ ] ho letto `RUNBOOK.md` §6 (errori già pagati)
+- [ ] `C:\llm\stato.ps1` → credito, pod accesi, costo proiettivo
+- [ ] se serve Godot/Blender: **un solo pod**, `pod_up.ps1` (si rifiuta di crearne un secondo)
+- [ ] se serve un asset 3D: prima l'immagine nella cartella, poi `converti_cartella.ps1`
+- [ ] so già **quale sarà la riga di output** che dimostra il successo
+
+## 0.bis Fine sessione (obbligatoria)
+
+- [ ] file scaricati sul PC
+- [ ] `pod_down.ps1` → "istanze residue: 0"
+- [ ] costo segnato in §5
+- [ ] commit + `git push` (vedi §7: oggi il push manca)
 
 ---
 
@@ -47,6 +67,28 @@ git add -A ; git commit -m "..." ; git push
 
 `pod_up.ps1` è **idempotente**: se il pod esiste già si rifiuta di crearne un
 secondo (mai due pod accesi insieme).
+
+### Dopo ogni modifica al gioco: un solo comando
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\pod_verifica.ps1
+```
+
+Esegue in fila, fermandosi al primo errore evidente:
+
+| # | Passo | Output che dimostra il successo |
+|---|---|---|
+| 1 | upload del progetto in `/work/godot` | `PROGETTO-OK` |
+| 2 | `godot --headless --import` | nessuna riga `ERROR` |
+| 3 | test Gut | `Passing` con il numero di asserzioni |
+| 4 | test nativo Fase 1 | i gruppi di test `PASS` |
+| 5 | screenshot 3D (`xvfb` + `capture_player.tscn`) | `SHOT_RESULT: 0`, `MODELLO_PRESENTE: true`, file `/work/shot_luca.png` |
+| 6 | export APK | `APK: ... MB` sul Desktop, `APK NON PRODOTTO` non compare |
+
+**Attenzione al caricamento**: `scp -r <cartella>` crea una **sottocartella** sul
+pod (`/work/godot/...`), non ne copia il contenuto. Per questo il percorso usato
+dagli script è `/work/godot` e non `/work/project`: se si cambia, si aggiorna
+la variabile `$remote` in tutti gli script.
 
 ### Pre-flight: quali server si misurano
 
@@ -147,13 +189,23 @@ Ogni spesa va segnata qui:
 
 ## 6. Errori già pagati — non ripeterli
 
-Elenco completo in `docs/RUNBOOK.md` §6. I cinque che costano di più:
+Elenco tecnico completo in `docs/RUNBOOK.md` §6. Qui solo quelli **di oggi**,
+quelli che ci hanno fatto perdere tempo due volte:
 
-1. **Niente pre-flight di banda** → 16 GB scaricati a 133 B/s. Ora `pod_up.ps1` misura PyPI e HF prima di installare.
-2. **Wheel TRELLIS solo sm_120** → 4090, A6000 e H100 non funzionano. `strings *.so | grep sm_` prima di noleggiare.
-3. **`price` nella creazione istanza** → pod interruptible che si spegne da solo.
-4. **Due pod accesi insieme** → `pod_up.ps1` si rifiuta.
-5. **Dichiarare "fatto" senza output** → serve una riga di log, un file, un conteggio.
+| Errore | Regola |
+|---|---|
+| funzione PowerShell chiamata `Ssh` che usa `& ssh` | si richiama da sola (case-insensitive) → `CallDepthOverflow`. Nome `RunSsh` e `& ssh.exe` |
+| `2>&1` su ssh con `$ErrorActionPreference="Stop"` | l'avviso known-hosts diventa fatale e lo script muore a metà. `2>$null` + `Continue` |
+| hashtable / JSON quotato a `powershell -File` | arriva come stringa: usare `-OptionsFile` con un `.json` |
+| `-AsJson $true` a `powershell -File` | diventa `"true"` e la conversione fallisce: `-AsJson 1` |
+| `key = $f $x` dentro un hashtable | errore di parsing: `key = ($f $x)` |
+| pre-flight su PyPI/pytorch quando serve GitHub/Blender/Google | si misura **solo** ciò che si scarica in quella sessione |
+| `POST /interrupt` su ComfyUI | crash del server: `pkill -9` del runner e riavvio |
+| modello GLB inserito senza numeri | scala, offset Y e rotazione 180° calcolati dal bbox, non a occhio |
+| dichiarare "fatto" senza render | aprire sempre l'immagine prima di consegnare un asset |
+
+I cinque errori storici (banda, sm_120, `price`, due pod, "fatto" senza output)
+restano in `RUNBOOK.md` §6 e valgono ancora.
 
 ---
 

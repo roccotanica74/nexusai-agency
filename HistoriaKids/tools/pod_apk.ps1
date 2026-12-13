@@ -10,17 +10,17 @@ param(
     [switch]$Release
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $dir = "C:\llm"
 $pod = Get-Content "$dir\pod.json" -Raw | ConvertFrom-Json
 $key = "$dir\vast_ed25519"
 $proj = "C:\Users\Gian Mario\Documents\Progetto predefinito\HistoriaKids\godot"
 if (-not $Out) { $Out = Join-Path $env:USERPROFILE ("Desktop\HistoriaKids-" + (Get-Date -Format "yyyyMMdd-HHmm") + ".apk") }
 
-function Ssh($cmd) { & ssh -i $key -p $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=40 ("root@" + $pod.host) $cmd 2>&1 }
+function RunSsh($cmd) { & ssh.exe -i $key -p $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=40 ("root@" + $pod.host) $cmd 2>$null }
 
 Write-Host "=== 1. carico il progetto sul pod ===" -ForegroundColor Cyan
-Ssh "rm -rf /work/project && mkdir -p /work/project /work/build" | Out-Null
+RunSsh "rm -rf /work/project && mkdir -p /work/project /work/build" | Out-Null
 & scp -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r $proj ("root@" + $pod.host + ":/work/project/")
 if ($LASTEXITCODE -ne 0) { throw "caricamento progetto fallito" }
 
@@ -41,7 +41,7 @@ echo '--- esito ---'
 ls -l /work/build/historia.apk 2>/dev/null || echo 'APK NON PRODOTTO'
 "@
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($job -replace "`r", "")))
-$res = Ssh ("echo $b64 | base64 -d > /root/apk.sh; bash /root/apk.sh")
+$res = RunSsh ("echo $b64 | base64 -d > /root/apk.sh; bash /root/apk.sh")
 $res | ForEach-Object { Write-Host $_ }
 
 Write-Host "=== 3. scarico l'APK ===" -ForegroundColor Cyan
