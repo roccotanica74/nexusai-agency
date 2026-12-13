@@ -48,6 +48,22 @@ git add -A ; git commit -m "..." ; git push
 `pod_up.ps1` è **idempotente**: se il pod esiste già si rifiuta di crearne un
 secondo (mai due pod accesi insieme).
 
+### Pre-flight: quali server si misurano
+
+Non si misura "internet", si misurano **i server da cui si scarica in questa
+procedura**. Soglie verificate il 13/12/2026 sull'host che poi ha funzionato:
+
+| Host | Cosa scarichiamo | Soglia | Misurato |
+|---|---|---|---|
+| `github.com` | Godot 4.8 + export templates | ≥ 5 MB/s | 31 MB/s |
+| `download.blender.org` | Blender 4.5.9 | ≥ 5 MB/s | 76 MB/s |
+| `dl.google.com` | Android cmdline-tools | ≥ 5 MB/s | 38 MB/s |
+| `huggingface.co` | eventuali pesi | ≥ 3 MB/s | 30 MB/s |
+
+`download.pytorch.org` e `files.pythonhosted.org` servono solo nella pipeline
+TRELLIS (non più in uso): **non usarli come test**, su alcuni host sono strozzati
+anche quando il resto della rete va a 50 MB/s.
+
 ---
 
 ## 3. Cosa contiene il pod (installato da `tools/pod_setup.sh`)

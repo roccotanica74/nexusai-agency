@@ -14,13 +14,13 @@ param(
     [string]$Label = "historiakids",
     [string]$Gpu = "RTX 4090",
     [int]$Disk = 60,
-    [double]$MinPypiMB = 5.0,
+    [double]$MinGithubMB = 5.0,
     [double]$MinHfMB = 3.0,
     [int]$MaxCandidates = 4,
     [switch]$SkipInstall
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $dir = "C:\llm"
 $apiKey = (Get-Content "$dir\vast.key" -Raw).Trim()
 $H = @{ Authorization = "Bearer $apiKey" }
@@ -51,18 +51,19 @@ $offers = (Api ("bundles/?q=" + [uri]::EscapeDataString($qJson))).offers |
     Sort-Object dph_total | Select-Object -First $MaxCandidates
 if (-not $offers) { throw "nessuna offerta disponibile per '$Gpu'" }
 
-# URL di test PyPI (wheel torch)
-$pypi = Invoke-RestMethod -Uri "https://pypi.org/pypi/torch/2.9.1/json" -TimeoutSec 30
-$torchUrl = ($pypi.urls | Where-Object { $_.filename -match "cp312.*manylinux.*x86_64" } | Select-Object -First 1).url
+# Pre-flight sui server da cui si scarica davvero in questa procedura:
+# GitHub (Godot + template), download.blender.org (Blender), dl.google.com (Android SDK), HuggingFace.
 $probe = @'
 set -u
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 python3 -V 2>&1 | head -1
 df -h / | tail -1
-timeout 15 curl -sL -o /dev/null -w 'PYPI %{speed_download}\n' -r 0-52428799 __TORCH__
+timeout 20 curl -sL -o /dev/null -w 'GITHUB %{speed_download}\n' -r 0-31457279 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+timeout 20 curl -sL -o /dev/null -w 'BLENDER %{speed_download}\n' -r 0-31457279 https://download.blender.org/release/Blender4.5/blender-4.5.9-linux-x64.tar.xz
+timeout 20 curl -sL -o /dev/null -w 'GOOGLE %{speed_download}\n' -r 0-31457279 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
 timeout 15 curl -sL -o /dev/null -w 'HF %{speed_download}\n' -r 0-52428799 https://huggingface.co/camenduru/dinov3-vitl16-pretrain-lvd1689m/resolve/main/model.safetensors
 '@
-$probe = $probe.Replace("__TORCH__", $torchUrl) -replace "`r", ""
+$probe = $probe -replace "`r", ""
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($probe))
 
 $scelto = $null
@@ -80,16 +81,16 @@ foreach ($o in $offers) {
     }
     if (-not $inst -or $inst.actual_status -ne "running") { Write-Host "   non parte, distruggo"; Destroy $cid; continue }
     Start-Sleep -Seconds 8
-    $out = & ssh -i "$dir\vast_ed25519" -p $inst.ssh_port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=30 ("root@" + $inst.ssh_host) "echo $b64 | base64 -d > /root/bw.sh; bash /root/bw.sh" 2>&1
+    $out = & ssh -i "$dir\vast_ed25519" -p $inst.ssh_port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ConnectTimeout=30 ("root@" + $inst.ssh_host) "echo $b64 | base64 -d > /root/bw.sh; bash /root/bw.sh" 2>$null
     $out | ForEach-Object { Write-Host ("   " + $_) }
-    $py = 0; $hf = 0
+    $gh = 0; $hf = 0
     foreach ($line in $out) {
-        if ("$line" -match 'PYPI\s+([\d.]+)') { [void][double]::TryParse($Matches[1], [ref]$py) }
+        if ("$line" -match 'GITHUB\s+([\d.]+)') { [void][double]::TryParse($Matches[1], [ref]$gh) }
         if ("$line" -match 'HF\s+([\d.]+)') { [void][double]::TryParse($Matches[1], [ref]$hf) }
     }
-    $pyMB = [math]::Round($py / 1048576, 1); $hfMB = [math]::Round($hf / 1048576, 1)
-    Write-Host ("   banda: PyPI $pyMB MB/s | HF $hfMB MB/s")
-    if ($pyMB -ge $MinPypiMB -and $hfMB -ge $MinHfMB) {
+    $ghMB = [math]::Round($gh / 1048576, 1); $hfMB = [math]::Round($hf / 1048576, 1)
+    Write-Host ("   banda: GitHub $ghMB MB/s | HF $hfMB MB/s")
+    if ($ghMB -ge $MinGithubMB -and $hfMB -ge $MinHfMB) {
         Write-Host "   PRESTAZIONI OK" -ForegroundColor Green
         $scelto = [ordered]@{ id = $cid; host = $inst.ssh_host; port = $inst.ssh_port; gpu = $inst.gpu_name; price = $o.dph_total; label = $Label; started = (Get-Date).ToString("s") }
         break
