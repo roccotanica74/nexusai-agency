@@ -49,6 +49,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\pod_down.ps1      # s
 
 ### Comandi remoti sul pod
 
+- **Mai `scp -r` di una cartella con molti file**: misurato **1 KB/s** effettivo
+  (159 file, 2 MB in 6 minuti) contro **1 MB/s** di un singolo archivio.
+  Si crea un tar e si trasferisce **un solo file**:
+  `tar.exe -czf proj.tgz --exclude=.godot --exclude=.import -C <cartella> .`
+  poi `scp proj.tgz` e sul pod `tar xzf`. 12,7 MB in 13 secondi.
+- `scp -r <cartella>:/work/` crea una **sottocartella** (`/work/<nome>`): il percorso
+  del progetto sul pod è `/work/godot`, e va tenuto uguale in tutti gli script.
 - Comandi complessi → **base64**: `echo <b64> | base64 -d > /root/job.sh; bash /root/job.sh`.
   Mai heredoc annidati dentro stringhe PowerShell.
 - Script `.sh` scritti su Windows → togliere i `\r` prima di eseguirli.

@@ -23,6 +23,7 @@ apt-get install -y -qq \
   curl unzip xz-utils git ffmpeg ca-certificates \
   python3 python3-venv python3-pip \
   openjdk-17-jdk-headless \
+  xvfb libgl1-mesa-dri \
   libgl1 libglib2.0-0 libsm6 libxrender1 libxext6 libxi6 libxfixes3 \
   libxxf86vm1 libxkbcommon0 libgomp1 >/dev/null 2>&1
 echo "jdk: $(java -version 2>&1 | head -1)"

@@ -20,23 +20,27 @@ if (-not $Out) { $Out = Join-Path $env:USERPROFILE ("Desktop\HistoriaKids-" + (G
 function RunSsh($cmd) { & ssh.exe -i $key -p $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes -o ServerAliveInterval=30 -o ConnectTimeout=40 ("root@" + $pod.host) $cmd 2>$null }
 
 Write-Host "=== 1. carico il progetto sul pod ===" -ForegroundColor Cyan
-RunSsh "rm -rf /work/project && mkdir -p /work/project /work/build" | Out-Null
-& scp -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r $proj ("root@" + $pod.host + ":/work/project/")
-if ($LASTEXITCODE -ne 0) { throw "caricamento progetto fallito" }
+RunSsh "rm -rf /work/godot /work/build; mkdir -p /work/godot /work/build" | Out-Null
+# un solo archivio: scp di molti file singoli andava a 1 KB/s (misurato); 12,7 MB in 13 s
+$tgz = "C:\llm\proj.tgz"
+if (Test-Path $tgz) { Remove-Item $tgz -Force }
+& tar.exe -czf $tgz --exclude=.godot --exclude=.import -C $proj .
+& scp.exe -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $tgz ("root@" + $pod.host + ":/tmp/proj.tgz") 2>$null
+RunSsh "tar xzf /tmp/proj.tgz -C /work/godot" | Out-Null
 
 Write-Host "=== 2. import + export ===" -ForegroundColor Cyan
 $mode = if ($Release) { "--export-release" } else { "--export-debug" }
 $job = @"
 set -u
-cd /work/project
+cd /work/godot
 echo '--- versioni ---'
 godot --version
 ls -d assets addons 2>/dev/null | head -5
 echo '--- import (primo avvio: 1-3 min) ---'
-godot --headless --path /work/project --import 2>&1 | tail -3
+godot --headless --path /work/godot --import 2>&1 | tail -3
 mkdir -p /work/build
 echo '--- export $Preset ---'
-godot --headless --path /work/project $mode "$Preset" /work/build/historia.apk 2>&1 | tail -12
+godot --headless --path /work/godot $mode "$Preset" /work/build/historia.apk 2>&1 | tail -12
 echo '--- esito ---'
 ls -l /work/build/historia.apk 2>/dev/null || echo 'APK NON PRODOTTO'
 "@

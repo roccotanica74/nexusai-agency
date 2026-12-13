@@ -26,8 +26,14 @@ function RunSsh($cmd) { & ssh.exe -i $key -p $pod.port -o StrictHostKeyChecking=
 Write-Host ("pod: {0}:{1} ({2}, {3:N3} USD/h)" -f $pod.host, $pod.port, $pod.gpu, $pod.price) -ForegroundColor Cyan
 
 Write-Host "=== 1. carico il progetto ===" -ForegroundColor Cyan
-RunSsh "rm -rf $remote /work/build; mkdir -p /work/build" | Out-Null
-& scp.exe -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -r $proj ("root@" + $pod.host + ":/work/") 2>$null
+# REGOLA: mai "scp -r" di una cartella con molti file (misurato: 1 KB/s effettivo).
+# Un solo archivio: 12,7 MB in 13 s (circa 1 MB/s).
+$tgz = "C:\llm\proj.tgz"
+if (Test-Path $tgz) { Remove-Item $tgz -Force }
+& tar.exe -czf $tgz --exclude=.godot --exclude=.import -C $proj .
+Write-Host ("   archivio: " + [math]::Round((Get-Item $tgz).Length / 1MB, 2) + " MB")
+& scp.exe -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $tgz ("root@" + $pod.host + ":/tmp/proj.tgz") 2>$null
+RunSsh "rm -rf $remote /work/build; mkdir -p $remote /work/build; tar xzf /tmp/proj.tgz -C $remote" | Out-Null
 $check = RunSsh "test -f $remote/project.godot && echo PROGETTO-OK || echo PROGETTO-MANCANTE"
 Write-Host ("   " + ($check -join " "))
 if (($check -join " ") -notmatch "PROGETTO-OK") { throw "caricamento progetto fallito" }
