@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CollectibleData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://components/collectible/collectible_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "village.bronzetto"
+display_name = "Bronzetto del guerriero"
+description = "Piccola statuetta di bronzo che raffigura un guerriero nuragico con elmo cornuto, scudo e spada. I bronzetti erano offerte votive lasciate nei luoghi di culto."
+category = "reperto"
+historical_period = "Età del Bronzo finale (XII-VIII secolo a.C.)"
+area_id = "village"
+source_references = "Museo Archeologico Nazionale di Cagliari; Soprintendenza Archeologia Belle Arti e Paesaggio"

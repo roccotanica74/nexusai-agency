@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EducationalContent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://education/content/educational_content.gd" id="1_ec"]
+
+[resource]
+script = ExtResource("1_ec")
+id = "content.vita"
+title = "La vita quotidiana"
+category = "società"
+description = "Nel villaggio nuragico si coltivavano grano e orzo, si allevavano pecore, capre e maiali, si filava la lana e si lavorava la ceramica. Le capanne erano rotonde, con un focolare al centro. La capanna delle riunioni aveva un sedile circolare lungo le pareti, per gli incontri della comunità."
+subtitles = "Pane, latte, lana e ceramica: la giornata di una famiglia nuragica."
+source_references = "Soprintendenza Archeologia Belle Arti e Paesaggio"
+historical_period = "Età del Bronzo"
+area_id = "village"

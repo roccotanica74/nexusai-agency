@@ -1,0 +1,140 @@
+# PROJECT_STATUS — HistoriaKids
+
+## Progetto
+**I Piccoli Esploratori del Tempo — Alla scoperta dei Nuragici**
+Videogioco educativo 3D per bambini 7-10 anni.
+Motore: **Godot 4.8 stable**, renderer **GL Compatibility**.
+Pipeline asset: Blender -> GLB.
+
+## Fase corrente
+**Fase 1 — Prototipo tecnico: COMPLETATA** (in attesa di approvazione)
+
+## Integrazione repository e plugin
+
+Analisi completa in `THIRD_PARTY_LICENSES.md`. Sintesi:
+
+| Componente | Stato |
+|---|---|
+| **Gut 9.6.1** (MIT) | **installato** in `godot/addons/gut/` per i test automatici |
+| Terrain3D v1.1.0 (MIT) | Fase 2, non compatibile con l'export web |
+| Scatter (MIT) | Fase 2 (vegetazione) |
+| PhantomCamera (MIT) | Fase 2 (telecamere cinematiche) |
+| Dialogue Manager, save-system, controller esterni | valutati e **non integrati**: le funzioni native sono sufficienti e già testate |
+| Template Summer Engine, GDQuest TPS, stylized-water | **rifiutati** (richiede Summer Engine / asset non commerciali / licenza assente) |
+
+## Struttura
+
+```text
+HistoriaKids/
+├── godot/
+│   ├── project.godot
+│   ├── core/            game_state, save_system, catalog
+│   ├── player/controller/   controller terza persona
+│   ├── components/      interactable, collectible, educational_npc
+│   ├── education/content/   EducationalContent
+│   ├── resources/       collectibles, content, npcs
+│   ├── ui/              ui.tscn (autoload), main_menu
+│   ├── worlds/village/  village_demo.tscn
+│   ├── tests/           test_phase1.tscn (nativo), capture.tscn, gut/test_core.gd
+│   └── addons/gut/      Gut 9.6.1 (MIT)
+├── build/historia-fase1.apk      APK di test (26 MB)
+├── docs/screenshot-village.png   screenshot reale della demo
+├── THIRD_PARTY_LICENSES.md
+└── PROJECT_STATUS.md
+```
+
+## Funzionalità implementate
+
+| Requisito | Stato |
+|---|---|
+| Menu principale con 6 voci | ✅ |
+| Selezione personaggio Luca / Sofia | ✅ |
+| Controller terza persona (camminata, corsa, salto) | ✅ |
+| Telecamera terza persona (SpringArm + mouse/touch) | ✅ |
+| `Collectible` + `CollectibleData` | ✅ |
+| `EducationalNPC` + `EducationalNPCData` | ✅ |
+| `EducationalContent` condivisa NPC/enciclopedia | ✅ |
+| Scheda educativa (testo, audio opzionale, riascolta, chiudi) | ✅ |
+| Blocco movimento durante la spiegazione | ✅ |
+| Collezione (trovati / da scoprire, contatori) | ✅ |
+| Enciclopedia "Conosciamo i Nuragici" (3 argomenti) | ✅ |
+| Menu di pausa (collezione, enciclopedia, salva, menu) | ✅ |
+| Salvataggio locale + "Continua l'avventura" | ✅ |
+| Controlli touch (D-pad, salta, parla) | ✅ |
+| Test automatici (Gut + test nativo) | ✅ |
+
+## Test eseguiti (risultati reali)
+
+Ambiente: Godot 4.8 headless su Linux, progetto importato da zero.
+
+```
+godot --headless --import                                   -> 0 errori
+godot --headless -s addons/gut/gut_cmdln.gd -gdir=...        -> Tests 5, Passing 5, Asserts 22
+godot --headless res://tests/test_phase1.tscn               -> TEST_RESULT: PASS (7 gruppi)
+godot --headless res://worlds/village/village_demo.tscn     -> 0 errori runtime
+xvfb-run godot --rendering-driver opengl3 res://tests/capture.tscn
+                                                            -> SHOT_RESULT: 0, 1280x720
+godot --headless --export-debug Android                     -> APK 27 MB, rc=0
+```
+
+Test Gut (`tests/gut/test_core.gd`):
+1. catalogo popolato
+2. raccolta e rifiuto dei doppioni
+3. salvataggio e ripristino completo
+4. contenuti con testo valido
+5. coerenza id/area dei collectible
+
+Test nativo (`tests/test_phase1.tscn`): NPC -> spiegazione, raccolta, doppia raccolta,
+save/load, enciclopedia, collezione (7 gruppi).
+
+## Criteri di completamento
+
+| Criterio | Esito | Verifica |
+|---|---|---|
+| Avvio senza errori | ✅ | import + run headless |
+| Personaggio si muove | ✅ | codice + screenshot |
+| Telecamera funziona | ✅ | screenshot in terza persona |
+| Interazione NPC | ✅ | test automatico |
+| Spiegazione visualizzata | ✅ | test automatico |
+| Oggetto raccoglibile | ✅ | test automatico |
+| Oggetto nella collezione | ✅ | test automatico |
+| Enciclopedia con contenuti | ✅ | test automatico |
+| Salvataggio e recupero | ✅ | test automatico + Gut |
+
+## Problemi riscontrati
+
+1. **Inferenza di tipo GDScript 4.8**: `var x := load(...)` e `var v := Ui.prop`
+   generano errori; risolto con annotazioni esplicite (`: Resource`, `: Vector2`).
+2. **Dipendenza circolare** player -> autoload Ui -> classe PlayerController:
+   risolta tipizzando la variabile.
+3. **`get_meta` con default null** generava errori a ogni frame; sostituito con un
+   campo booleano `focused`.
+4. **Collisioni Area3D**: layer/mask incoerenti tra NPC e area di interazione del
+   giocatore; corretti (layer 1 oggetti, maschera 1 sul giocatore).
+5. **Esposizione**: la prima build era sovraesposta (bianco); corretta con ACES,
+   esposizione 0,72, sole 0,95 e ambient 0,30.
+6. **Screenshot headless**: `--headless` non renderizza; risolto con Xvfb + llvmpipe
+   e `add_child.call_deferred` per la scena.
+7. **APK**: l'export falliva se la cartella di destinazione non esisteva.
+
+## Limiti noti
+
+- Personaggi e ambiente sono **segnaposto geometrici** (capsule, cilindri): la
+  modellazione definitiva è Fase 2.
+- **Nessun audio**: campo `narration_audio` pronto, UI segnala l'assenza.
+- Solo l'area villaggio; monumenti e costa non iniziati.
+
+## Come provare
+
+1. installa `build/historia-fase1.apk`
+2. menu -> **Inizia l'avventura** -> Luca o Sofia
+3. avvicinati a **Tani, il bronzista** -> **PARLA**
+4. avvicinati al bronzetto -> **PARLA**
+5. **MENU** -> collezione / enciclopedia / salva
+6. chiudi e riapri -> **Continua l'avventura**
+
+## Prossimo passo (non iniziato)
+
+Fase 2 — villaggio definitivo: nuraghe monotorre (scansione reale già disponibile)
+al posto del segnaposto, capanne e laboratori modellati in Blender, vegetazione con
+Scatter, audio delle spiegazioni.

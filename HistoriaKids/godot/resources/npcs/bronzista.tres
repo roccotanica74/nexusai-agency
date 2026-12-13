@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EducationalNPCData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://components/educational_npc/educational_npc_data.gd" id="1_npc"]
+[ext_resource type="Resource" path="res://resources/content/bronzetti.tres" id="2_content"]
+
+[resource]
+script = ExtResource("1_npc")
+id = "npc.bronzista"
+display_name = "Tani, il bronzista"
+role = "artigiano"
+narration_content = ExtResource("2_content")

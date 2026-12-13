@@ -1,0 +1,178 @@
+class_name PlayerController
+extends CharacterBody3D
+
+## Controller in terza persona con telecamera su SpringArm3D.
+
+const SPEED := 3.6
+const RUN_SPEED := 6.5
+const JUMP_FORCE := 5.2
+const GRAVITY := 16.0
+const MOUSE_SENS := 0.0024
+const TOUCH_SENS := 0.0045
+
+var frozen := false
+var yaw := 0.0
+var pitch := -0.22
+
+@onready var pivot: Node3D = $CameraPivot
+@onready var spring: SpringArm3D = $CameraPivot/SpringArm3D
+@onready var cam: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var interaction_area: Area3D = $InteractionArea
+@onready var visual: Node3D = $Visual
+
+var _targets: Array = []
+var _current: Interactable = null
+var _touch_mode := false
+var _look_index := -1
+var _look_last := Vector2.ZERO
+
+
+func _ready() -> void:
+	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	GameState.character_changed.connect(_apply_character)
+	_apply_character()
+	interaction_area.area_entered.connect(_on_area_entered)
+	interaction_area.area_exited.connect(_on_area_exited)
+	pivot.rotation.y = yaw
+	spring.rotation.x = pitch
+	spring.add_excluded_object(self)
+	if not _touch_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_character() -> void:
+	var body := get_node_or_null("Visual/Body") as MeshInstance3D
+	if body == null:
+		return
+	var m := StandardMaterial3D.new()
+	if GameState.selected_character == "sofia":
+		m.albedo_color = Color(0.82, 0.32, 0.55)
+	else:
+		m.albedo_color = Color(0.22, 0.45, 0.85)
+	m.roughness = 0.7
+	body.material_override = m
+
+	var head := get_node_or_null("Visual/Head") as MeshInstance3D
+	if head != null:
+		var hm := StandardMaterial3D.new()
+		hm.albedo_color = Color(0.87, 0.68, 0.52)
+		hm.roughness = 0.8
+		head.material_override = hm
+
+
+func _physics_process(delta: float) -> void:
+	if frozen:
+		velocity = Vector3.ZERO
+		move_and_slide()
+		return
+
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+
+	var input: Vector2 = Ui.move_vector
+	if input.length() < 0.12:
+		input = Vector2.ZERO
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			input.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			input.y += 1.0
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			input.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			input.x += 1.0
+		if input.length() > 0.0:
+			input = input.normalized()
+
+	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
+	var speed := RUN_SPEED if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else SPEED
+	velocity.x = dir.x * speed
+	velocity.z = dir.z * speed
+
+	if is_on_floor() and (Input.is_key_pressed(KEY_SPACE) or Ui.consume_jump()):
+		velocity.y = JUMP_FORCE
+
+	move_and_slide()
+
+	if dir.length() > 0.01:
+		var target := atan2(-dir.x, -dir.z)
+		visual.rotation.y = lerp_angle(visual.rotation.y, target, 8.0 * delta)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_E:
+			_try_interact()
+		elif event.keycode == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
+		yaw -= event.relative.x * MOUSE_SENS
+		pitch = clamp(pitch - event.relative.y * MOUSE_SENS, -1.15, 0.55)
+		pivot.rotation.y = yaw
+		spring.rotation.x = pitch
+	elif event is InputEventScreenTouch and not frozen:
+		if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.45 and _look_index == -1:
+			_look_index = event.index
+			_look_last = event.position
+		elif not event.pressed and event.index == _look_index:
+			_look_index = -1
+	elif event is InputEventScreenDrag and event.index == _look_index and not frozen:
+		var d: Vector2 = event.position - _look_last
+		_look_last = event.position
+		yaw -= d.x * TOUCH_SENS
+		pitch = clamp(pitch - d.y * TOUCH_SENS, -1.15, 0.55)
+		pivot.rotation.y = yaw
+		spring.rotation.x = pitch
+
+
+func _process(_delta: float) -> void:
+	if Ui.consume_interact():
+		_try_interact()
+
+
+func _try_interact() -> void:
+	if _current == null or frozen:
+		return
+	if not _current.can_interact():
+		return
+	_current.interact()
+
+
+func _on_area_entered(area: Area3D) -> void:
+	if area is Interactable:
+		if not _targets.has(area):
+			_targets.append(area)
+		_refresh_target()
+
+
+func _on_area_exited(area: Area3D) -> void:
+	if area in _targets:
+		_targets.erase(area)
+	if area is EducationalNPC:
+		(area as EducationalNPC).set_focused(false)
+	_refresh_target()
+
+
+func _refresh_target() -> void:
+	var best: Interactable = null
+	var best_d := 9999.0
+	for t in _targets:
+		if not is_instance_valid(t):
+			continue
+		var it := t as Interactable
+		if it == null or not it.can_interact():
+			continue
+		var d := global_position.distance_to(it.global_position)
+		if d < best_d:
+			best_d = d
+			best = it
+	if best == _current:
+		return
+	if _current is EducationalNPC:
+		(_current as EducationalNPC).set_focused(false)
+	_current = best
+	if _current != null:
+		if _current is EducationalNPC:
+			(_current as EducationalNPC).set_focused(true)
+		Ui.set_prompt(_current.get_prompt())
+	else:
+		Ui.clear_prompt()

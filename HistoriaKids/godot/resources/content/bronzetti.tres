@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EducationalContent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://education/content/educational_content.gd" id="1_ec"]
+
+[resource]
+script = ExtResource("1_ec")
+id = "content.bronzetti"
+title = "I bronzetti"
+category = "artigianato"
+description = "I bronzetti sono piccole statue di bronzo, alte pochi centimetri, che rappresentano guerrieri, donne, animali e scene di vita. Venivano offerte alle divinità nei luoghi di culto. Per realizzarle si usava la tecnica della cera persa: si modellava la figura in cera, si ricopriva di argilla e si colava il metallo fuso."
+subtitles = "Il bronzista lavora il metallo nel forno: dal rame e dallo stagno nasce il bronzo."
+source_references = "Museo Archeologico Nazionale di Cagliari; Museo Sanna, Sassari"
+historical_period = "Età del Bronzo finale (XII-VIII secolo a.C.)"
+area_id = "village"

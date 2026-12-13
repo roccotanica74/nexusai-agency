@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CollectibleData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://components/collectible/collectible_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "village.ceramica"
+display_name = "Vaso a colletto"
+description = "Contenitore in ceramica modellato a mano, usato per conservare acqua, latte e cereali. La superficie è decorata con solchi orizzontali."
+category = "reperto"
+historical_period = "Età del Bronzo"
+area_id = "village"
+source_references = "Museo Archeologico Nazionale di Cagliari"

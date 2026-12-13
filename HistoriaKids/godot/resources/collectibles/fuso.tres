@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CollectibleData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://components/collectible/collectible_data.gd" id="1_cd"]
+
+[resource]
+script = ExtResource("1_cd")
+id = "village.fuso"
+display_name = "Fuso per la lana"
+description = "Piccolo peso in pietra o terracotta usato per filare la lana. Insieme alle pecore, racconta l'allevamento e la tessitura nel villaggio nuragico."
+category = "strumento"
+historical_period = "Età del Bronzo"
+area_id = "village"
+source_references = "Museo Sanna, Sassari"
