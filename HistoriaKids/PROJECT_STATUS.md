@@ -138,3 +138,39 @@ save/load, enciclopedia, collezione (7 gruppi).
 Fase 2 — villaggio definitivo: nuraghe monotorre (scansione reale già disponibile)
 al posto del segnaposto, capanne e laboratori modellati in Blender, vegetazione con
 Scatter, audio delle spiegazioni.
+
+---
+
+## Processo Fase 2 â€” ingresso asset (aggiornato 13/12/2026)
+
+La produzione 3D Ã¨ gestita dallo **Studio di produzione HistoriaKids**. Questo
+repository **non genera** ricostruzioni archeologiche o personaggi definitivi:
+importa, verifica, integra e ottimizza i modelli consegnati.
+
+### Specifica di consegna
+`docs/ASSET_SPEC.md` (formato, scala, origine, budget triangoli, texture,
+animazioni, collisioni, scheda di consegna con licenza).
+
+### Validatore automatico
+```bash
+tools/valida_modello.sh /percorso/modello.glb /tmp/validazione
+```
+Produce un report JSON (triangoli, dimensioni, base a terra, centratura,
+materiali, texture, UV) e due render di controllo.
+
+### Primo test reale del validatore (nuraghe monotorre)
+```
+triangoli: 150.000  -> PROBLEMA (budget monumenti 60k)
+materiali: 11       -> da ridurre (max 3)
+dimensioni: 13.39 x 13.42 x 13.47 m
+base a terra: 0.018 m (ok)   centro XY: 0.01 / 0.002 (ok)
+texture: 8 x 256px  -> risoluzione bassa
+UV: presenti
+```
+Esito: modello ben posizionato ma **fuori budget** e con texture povere.
+Da riportare allo Studio prima dell'integrazione.
+
+### Stato
+In attesa dei primi modelli 3D. Nessuna costruzione del villaggio iniziata,
+base Fase 1 invariata.
+
