@@ -36,6 +36,32 @@ verificato che l'APK non contenga file dell'addon.
 | `ramokz/phantom-camera` | `83f3b1a` | MIT | GDScript, Godot 4 | **Fase 2** (telecamere cinematiche); la camera nativa basta per il prototipo |
 | `paulriordanfb/stylized-water` | — | **nessun file di licenza** | dichiara GL Compatibility (Godot 4.6+) | **Rifiutato**: licenza assente, non utilizzabile |
 
+## Pipeline di produzione 3D (immagine → modello)
+
+Non è una dipendenza del gioco: è uno **strumento di produzione** eseguito su un
+pod GPU a noleggio. Nessun file di questi componenti viene distribuito con il gioco.
+
+| Componente | Versione / commit | Licenza | Ruolo | Note |
+|---|---|---|---|---|
+| **microsoft/TRELLIS.2-4B** (pesi) | 22 file, 16 GB, `microsoft/TRELLIS.2-4B` | **MIT** (tag `license:mit` su HF) | generatore immagine → mesh texturizzata | uso commerciale consentito; gli output non hanno obblighi di attribuzione |
+| **ComfyUI** | `master` al 13/12/2026, `vastai/base-image:cuda-12.9.2-auto` | **GPL-3.0** (solo applicazione) | interfaccia/runner del modello | eseguito **solo sul pod**, non distribuito: la GPL non si estende agli asset prodotti né al gioco |
+| **ComfyUI-Trellis2** (wrapper) | `custom_nodes/ComfyUI-Trellis2` | **MIT** | nodi ComfyUI per TRELLIS.2 | **patch locale** obbligatoria a `image_feature_extractor.py` (vedi RUNBOOK §4.6) |
+| **DINOv3 ViT-L/16** (feature extractor) | mirror pubblico `camenduru/dinov3-vitl16-pretrain-lvd1689m`, 1,2 GB | **DINOv3 License** (Meta, 19/08/2025) | estrazione feature immagine | consente uso **commerciale**; richiede accettazione dei termini, vieta usi militari/sanzionati e reverse engineering; **nessun obbligo sugli output**. Il modello originale `facebook/...` è *gated*: usato il mirror identico |
+| **PyTorch** | 2.9.1+cu128 | BSD-3-Clause | runtime del modello | non distribuito |
+| **spconv-cu126** | ultima su PyPI | Apache-2.0 | convoluzioni sparse (backend GPU) | necessario perché le wheel `flex_gemm` fornite sono compilate **solo per sm_90** |
+| **trimesh, plyfile, zstandard, easydict** | ultime | MIT / MIT / BSD-3 / MIT | I/O mesh e config | non distribuiti |
+
+### Licenza degli asset generati
+
+- I modelli 3D prodotti con TRELLIS.2 (MIT) sono **liberamente utilizzabili**,
+  anche commercialmente, senza obbligo di attribuzione.
+- Restano soggetti alla licenza dell'**immagine di riferimento** in ingresso:
+  le reference approvate arrivano dallo Studio di produzione HistoriaKids.
+- **Verifica dovuta prima della pubblicazione**: i pesi sono addestrati su dataset
+  pubblici; come per ogni modello generativo non c'è garanzia di non-riconoscibilità
+  di opere protette. Per un gioco commerciale conviene un controllo visivo finale
+  sugli asset (nessuna somiglianza con personaggi/IP esistenti).
+
 ## Policy sull'uso di AI
 
 - Nei README esaminati (Gut, GDQuest, Summer Engine, stylized-water) **non è

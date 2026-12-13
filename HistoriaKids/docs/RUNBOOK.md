@@ -25,8 +25,9 @@ e dollari. Il test costa 15 secondi.
       ```
       **Soglia: ≥ 5 MB/s su entrambi.** Sotto → distruggere e cambiare host.
 - [ ] **1.2 GPU** — modello e VRAM reali (`nvidia-smi --query-gpu=name,memory.total`)
-- [ ] **1.3 Architettura** — se si usano wheel precompilate, la GPU deve essere
-      supportata (vedi §4: sm_86 non va, serve Ada sm_89 o Hopper sm_90)
+- [ ] **1.3 Architettura** — se si usano wheel precompilate, l'architettura deve
+      combaciare con quella dentro i `.so` (vedi §4.10: per TRELLIS.2 **sm_120**,
+      quindi RTX 5090; NON 4090, NON A6000, NON H100)
 - [ ] **1.4 Disco** — libero ≥ dimensione dei pesi + 15 GB (`df -h /`)
 - [ ] **1.5 Istanza on-demand** — `is_bid = false` (mai passare `price` nella creazione)
 - [ ] **1.6 Python** — versione compatibile con le wheel (3.12 per Trellis cp312)
@@ -73,7 +74,38 @@ Se uno dei punti fallisce → **distruggere il pod subito**, non "provare lo ste
 8. workflow UI → API: il convertitore deve consumare il widget anche quando l'input
    è collegato (altrimenti i valori slittano e la validazione fallisce)
 9. `Trellis2LoadModel`: `backend = sdpa` (flash_attn non installato)
-10. **architettura**: su sm_86 (A6000) le wheel danno `no kernel image` → usare 4090
+10. **architettura — verifica obbligatoria, 10 secondi**:
+    ```bash
+    for so in $(find venv -name "*.so" | grep -iE "o_voxel|flex_gemm|cumesh|nvdiffrast"); do
+      echo "$so -> $(strings $so | grep -oE 'sm_[0-9]+' | sort -u | tr '\n' ' ')"
+    done
+    ```
+    Esito reale delle wheel `wheels/Linux/Torch291` (13/12/2026):
+
+    | estensione | architetture dentro il binario | note |
+    |---|---|---|
+    | `o_voxel/_C` | **sm_120** | "Fast Tiled Decoding" |
+    | `flex_gemm/kernels/cuda` | **sm_120** | convoluzioni sparse |
+    | `nvdiffrast` | **sm_120**, sm_20/30/70 | rasterizzazione |
+    | `cumesh/_C` | **sm_86** | remesh: **rotto su Blackwell**, il repo ha `blackwell_fix.py` (usato da `nodes.py:6094`) |
+    | `cumesh/_cubvh`, `custom_rasterizer` | sm_35…sm_90 | ok |
+
+    **Conclusione: le wheel sono per Blackwell (sm_120).** Servono
+    **RTX 5090 / 5080 / 5070** (32 GB di VRAM sulla 5090). Su 4090 (sm_89),
+    A6000 (sm_86) e anche H100 (sm_90) si ottiene `no kernel image`
+    **non è un problema di configurazione: è il binario.**
+    Da qui: 24 GB non bastano e su Blackwell il remesh va in fallback CPU.
+11. **`conv_backend`**: con le wheel sm_120 usare `flex_gemm` (default).
+    `spconv` serve solo se si compila per altre architetture.
+12. **`low_vram = True`** obbligatorio su 24 GB: con la cascata HR il decoder va in
+    `torch.OutOfMemoryError` dopo ~25 minuti (memoria sprecata).
+13. **Non usare `POST /interrupt`** su un nodo pesante: manda in crash ComfyUI
+    (il server sparisce, poi ogni chiamata dà `Connection refused`). Per fermare un
+    job: `pkill -9 -f "trellis_run.py"` **e** riavvio pulito del server.
+14. Prima di ogni generazione: verifica `health=200` **e** `pkill -9` di eventuali
+    istanze zombie; avviare con `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`
+15. Un crash del server **non** si vede dal pod: `nvidia-smi` a 0 % e 200 MiB è il
+    sintomo. Controllare sempre `nvidia-smi` insieme a `health`.
 
 ---
 
@@ -109,6 +141,11 @@ Mai dire "dovrebbe funzionare", "installato", "pronto" senza la riga di output.
 | 12 | `price` nella creazione istanza | rende l'istanza interruptible |
 | 13 | due GPU accese insieme | distruggere quella vecchia prima |
 | 14 | affermare "fatto" senza output | §5 |
+| 15 | `POST /interrupt` durante un nodo pesante | uccide ComfyUI: `pkill -9` del runner + riavvio |
+| 16 | cercare di far girare TRELLIS su 4090/A6000/H100 | le wheel sono **solo sm_120**: serve **RTX 5090** |
+| 17 | lanciare il runner senza verificare `health=200` | health + `nvidia-smi` prima di ogni prompt |
+| 18 | attendere un job nuraghe mentre l'utente chiede Luca | il job sostituibile si ferma, si esegue la richiesta |
+| 19 | 3 pod sbagliati di fila senza leggere cosa c'è dentro le wheel | `strings *.so \| grep sm_` **prima** di noleggiare |
 
 ---
 
