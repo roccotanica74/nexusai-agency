@@ -16,14 +16,18 @@ e dollari. Il test costa 15 secondi.
 
 ## 1. CHECKLIST PRE-FLIGHT (obbligatoria, ogni nuovo pod)
 
-- [ ] **1.1 Banda** — test a `download.pytorch.org` **e** `huggingface.co`
+- [ ] **1.1 Banda** — testare **i server da cui si scarica davvero**:
+      `files.pythonhosted.org` (PyPI) e `huggingface.co`.
       ```bash
-      timeout 15 curl -s -o /dev/null -w '%{speed_download}\n' -r 0-52428799 \
-        https://download.pytorch.org/whl/cu128/torch-2.9.1%2Bcu128-cp312-cp312-linux_x86_64.whl
-      timeout 15 curl -s -o /dev/null -w '%{speed_download}\n' -r 0-52428799 \
-        https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m/resolve/main/model.safetensors
+      timeout 15 curl -sL -o /dev/null -w 'PYPI %{speed_download}\n' -r 0-52428799 <url wheel torch su files.pythonhosted.org>
+      timeout 15 curl -sL -o /dev/null -w 'HF %{speed_download}\n' -r 0-52428799 \
+        https://huggingface.co/camenduru/dinov3-vitl16-pretrain-lvd1689m/resolve/main/model.safetensors
       ```
-      **Soglia: ≥ 5 MB/s su entrambi.** Sotto → distruggere e cambiare host.
+      **Soglia: ≥ 5 MB/s su PyPI, ≥ 3 MB/s su HF.** Sotto → distruggere e cambiare host.
+      **Non** usare `download.pytorch.org` come unico test: su 3 host 5090 è risultato
+      a 500-1400 B/s mentre HF andava a 46-76 MB/s (CDN strozzata, non è la rete
+      dell'host). Per questo torch si installa **da PyPI**: `torch==2.9.1` porta già
+      CUDA 12.8 (`nvidia-*-cu12==12.8.x`), 858 MB.
 - [ ] **1.2 GPU** — modello e VRAM reali (`nvidia-smi --query-gpu=name,memory.total`)
 - [ ] **1.3 Architettura** — se si usano wheel precompilate, l'architettura deve
       combaciare con quella dentro i `.so` (vedi §4.10: per TRELLIS.2 **sm_120**,
@@ -60,14 +64,16 @@ Se uno dei punti fallisce → **distruggere il pod subito**, non "provare lo ste
 
 ## 4. TRELLIS.2 su pod (procedura verificata a metà, con trappole)
 
-1. `python3 -m venv`, `pip install torch==2.9.1 torchvision torchaudio --index-url .../cu128`
+1. `python3 -m venv`, pip install `torch==2.9.1 torchvision torchaudio` **da PyPI**
+   (non dall'indice pytorch: vedi §1.1)
 2. ComfyUI + `custom_nodes/ComfyUI-Trellis2`
 3. wheel Linux **una per una con `--no-deps`** (altrimenti `ResolutionImpossible`)
    - servono anche: `trimesh`, `plyfile`, `zstandard`, `easydict`
 4. pesi: `microsoft/TRELLIS.2-4B` (pubblico, 16 GB) in `models/microsoft/TRELLIS.2-4B`
-5. DINOv3: **gated** su facebook → usare il mirror pubblico
-   `camenduru/dinov3-vitl16-pretrain-lvd1689m` in
-   `models/facebook/dinov3-vitl16-pretrain-lvd1689m`
+5. DINOv3: repo **ufficiale** `facebook/dinov3-vitl16-pretrain-lvd1689m`
+   (gated: accesso approvato, token in `/root/.hf_token`, **mai** nel repository)
+   in `models/facebook/dinov3-vitl16-pretrain-lvd1689m`.
+   Senza token: mirror `camenduru/dinov3-vitl16-pretrain-lvd1689m`
 6. patch obbligatoria `trellis2/modules/image_feature_extractor.py`
    (`transformers` 5.x non ha `rope_embeddings` → usare il forward del modello)
 7. immagine di input: **RGBA** (RGB → `IndexError` in PreProcessImage)
