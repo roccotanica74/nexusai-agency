@@ -54,8 +54,16 @@ echo "--- pesi TRELLIS.2-4B (pubblici, 16 GB) ---"
 mkdir -p models/microsoft models/facebook
 ./venv/bin/hf download microsoft/TRELLIS.2-4B --local-dir models/microsoft/TRELLIS.2-4B 2>&1 | tail -2 || echo "HF_TRELLIS_FAIL"
 
-echo "--- DINOv3 (gated su facebook: uso il mirror pubblico identico) ---"
-./venv/bin/hf download camenduru/dinov3-vitl16-pretrain-lvd1689m --local-dir models/facebook/dinov3-vitl16-pretrain-lvd1689m 2>&1 | tail -2 || echo "DINOV3_FAIL"
+echo "--- DINOv3: repo ufficiale facebook (gated, token approvato) ---"
+if [ -f /root/.hf_token ]; then
+  export HF_TOKEN=$(cat /root/.hf_token)
+  ./venv/bin/hf download facebook/dinov3-vitl16-pretrain-lvd1689m --local-dir models/facebook/dinov3-vitl16-pretrain-lvd1689m 2>&1 | tail -2 || echo "DINOV3_UFFICIALE_FAIL"
+  echo "sha256 pesi ufficiali:"
+  sha256sum models/facebook/dinov3-vitl16-pretrain-lvd1689m/model.safetensors 2>/dev/null
+else
+  echo "token assente: uso il mirror pubblico camenduru"
+  ./venv/bin/hf download camenduru/dinov3-vitl16-pretrain-lvd1689m --local-dir models/facebook/dinov3-vitl16-pretrain-lvd1689m 2>&1 | tail -2 || echo "DINOV3_MIRROR_FAIL"
+fi
 
 echo "--- patch DINOv3 per transformers 5.x (rope_embeddings non esiste piu') ---"
 python3 - <<'PY'
