@@ -152,6 +152,8 @@ Mai dire "dovrebbe funzionare", "installato", "pronto" senza la riga di output.
 | 17 | lanciare il runner senza verificare `health=200` | health + `nvidia-smi` prima di ogni prompt |
 | 18 | attendere un job nuraghe mentre l'utente chiede Luca | il job sostituibile si ferma, si esegue la richiesta |
 | 19 | 3 pod sbagliati di fila senza leggere cosa c'è dentro le wheel | `strings *.so \| grep sm_` **prima** di noleggiare |
+| 20 | dichiarare "asset prodotto" senza guardare il render | aprire sempre il render: la prima mesh era a schegge |
+| 21 | provare solo la propria immagine | prima l'immagine di esempio ufficiale del repo: separa errore nostro da modello rotto |
 
 ---
 
