@@ -1,6 +1,7 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://player/controller/player.gd" id="1_player"]
+[ext_resource type="PackedScene" path="res://assets/models/Luca_v01.glb" id="2_luca"]
 
 [sub_resource type="CapsuleShape3D" id="shape_body"]
 radius = 0.35
@@ -27,12 +28,17 @@ shape = SubResource("shape_body")
 [node name="Visual" type="Node3D" parent="."]
 
 [node name="Body" type="MeshInstance3D" parent="Visual"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
 mesh = SubResource("mesh_body")
 
 [node name="Head" type="MeshInstance3D" parent="Visual"]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
 mesh = SubResource("mesh_head")
+
+[node name="LucaModel" parent="Visual" instance=ExtResource("2_luca")]
+transform = Transform3D(-0.759, 0, 0, 0, 0.759, 0, 0, 0, -0.759, 0, 0.651, 0)
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
