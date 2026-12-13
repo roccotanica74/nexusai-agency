@@ -51,6 +51,14 @@ pod GPU a noleggio. Nessun file di questi componenti viene distribuito con il gi
 | **spconv-cu126** | ultima su PyPI | Apache-2.0 | convoluzioni sparse (backend GPU) | necessario perché le wheel `flex_gemm` fornite sono compilate **solo per sm_90** |
 | **trimesh, plyfile, zstandard, easydict** | ultime | MIT / MIT / BSD-3 / MIT | I/O mesh e config | non distribuiti |
 
+### Servizi in uso dal 13/12/2026
+
+| Componente | Licenza / termini | Ruolo | Note |
+|---|---|---|---|
+| **Replicate** (replicate.com) | servizio commerciale a consumo | esecuzione remota dei modelli 3D | si pagano i secondi di GPU; nessuna installazione locale |
+| **Hyper3D Rodin Gen-2** (hyper3d/rodin) | termini del fornitore, **da verificare per uso commerciale** | immagine -> GLB con PBR, topologia a quad, opzione T-pose | output prodotti sulle nostre reference; prima della pubblicazione va letta la licenza Hyper3D |
+| **Tencent Hunyuan 3D 3.1 / 3.6** (tencent/hunyuan-3d-*) | termini Tencent, **da verificare** | alternativa con controllo del numero di poligoni e PBR | usato solo se Rodin non basta |
+
 ### Licenza degli asset generati
 
 - I modelli 3D prodotti con TRELLIS.2 (MIT) sono **liberamente utilizzabili**,
