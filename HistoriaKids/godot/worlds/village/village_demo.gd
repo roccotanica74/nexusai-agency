@@ -7,6 +7,10 @@ const NPC_SCENE := preload("res://components/educational_npc/educational_npc.tsc
 const COL_SCENE := preload("res://components/collectible/collectible.tscn")
 const NPC_DATA := preload("res://resources/npcs/bronzista.tres")
 const ITEM_DATA := preload("res://resources/collectibles/bronzetto.tres")
+const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
+const NURAGHE_POS := Vector3(0, 0, -18)
+const NURAGHE_ALTEZZA := 11.0
+const NURAGHE_RAGGIO_COLLISIONE := 3.4
 
 var _player: Node3D
 
@@ -112,39 +116,24 @@ func _wood() -> StandardMaterial3D:
 
 
 func _build_nuraghe() -> void:
+	# Nuraghe monotorre 3D (GLB rigenerato con Rodin, normalizzato in Blender:
+	# 11 m di altezza, base a terra, ingresso rivolto verso +Z = verso il giocatore).
 	var body := StaticBody3D.new()
 	body.name = "Nuraghe"
-	body.position = Vector3(0, 0, -18)
+	body.position = NURAGHE_POS
 
-	var tower := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 2.4
-	cyl.bottom_radius = 4.4
-	cyl.height = 7.5
-	cyl.radial_segments = 24
-	tower.mesh = cyl
-	tower.position = Vector3(0, 3.75, 0)
-	tower.material_override = _stone()
-	body.add_child(tower)
+	var model := NURAGHE_SCENE.instantiate() as Node3D
+	model.name = "Modello"
+	body.add_child(model)
 
+	# collisione semplificata: cilindro sulla torre (le rocce alla base restano decorative)
 	var col := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
-	shape.radius = 4.0
-	shape.height = 7.5
+	shape.radius = NURAGHE_RAGGIO_COLLISIONE
+	shape.height = NURAGHE_ALTEZZA
 	col.shape = shape
-	col.position = Vector3(0, 3.75, 0)
+	col.position = Vector3(0, NURAGHE_ALTEZZA * 0.5, 0)
 	body.add_child(col)
-
-	var door := MeshInstance3D.new()
-	var d := BoxMesh.new()
-	d.size = Vector3(1.4, 2.4, 0.4)
-	door.mesh = d
-	door.position = Vector3(0, 1.2, 3.6)
-	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.05, 0.05, 0.05)
-	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	door.material_override = dm
-	body.add_child(door)
 
 	add_child(body)
 

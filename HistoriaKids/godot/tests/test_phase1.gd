@@ -123,9 +123,26 @@ func _ready() -> void:
 		_fails.append("player: albero animazioni assente dopo il cambio a Sofia")
 	player.queue_free()
 
+	# 9. nuraghe 3D (GLB del monumento) caricabile e con mesh
+	var nur_scene: PackedScene = load("res://assets/models/Nuraghe_v01.glb") as PackedScene
+	if nur_scene == null or not nur_scene.can_instantiate():
+		_fails.append("nuraghe: GLB non caricabile")
+	else:
+		var nur: Node3D = nur_scene.instantiate() as Node3D
+		add_child(nur)
+		await get_tree().process_frame
+		var mesh_nodes: Array = nur.find_children("*", "MeshInstance3D", true, false)
+		if mesh_nodes.is_empty():
+			_fails.append("nuraghe: nessuna mesh nel GLB")
+		else:
+			var mi: MeshInstance3D = mesh_nodes[0] as MeshInstance3D
+			if mi.mesh == null or mi.mesh.get_surface_count() < 1:
+				_fails.append("nuraghe: mesh vuota")
+		nur.queue_free()
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 8 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 9 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:
