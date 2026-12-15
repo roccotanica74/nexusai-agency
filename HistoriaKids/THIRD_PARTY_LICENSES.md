@@ -52,7 +52,26 @@ pod GPU a noleggio. Nessun file di questi componenti viene distribuito con il gi
 | **spconv-cu126** | ultima su PyPI | Apache-2.0 | convoluzioni sparse (backend GPU) | necessario perché le wheel `flex_gemm` fornite sono compilate **solo per sm_90** |
 | **trimesh, plyfile, zstandard, easydict** | ultime | MIT / MIT / BSD-3 / MIT | I/O mesh e config | non distribuiti |
 
-### Servizi in uso dal 13/12/2026
+### Asset ambientali di terze parti (15/12/2026)
+
+Tutti da **Poly Haven** (https://polyhaven.com), licenza **CC0 1.0** (pubblico dominio,
+nessun obbligo di attribuzione; attribuzione comunque riportata qui):
+
+| Asset | Tipo | File nel progetto | Uso |
+|---|---|---|---|
+| `grass_ground` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/ground/grass_ground_*_1k.jpg` | prato del villaggio |
+| `namaqualand_boulder_04` | modello | `godot/assets/models/env/Boulder_v01.glb` | massi/rocce sparsi |
+| `fern_02` | modello | `godot/assets/models/env/Felce_v01.glb` | felci |
+| `flower_empodium` | modello | `godot/assets/models/env/Fiore_v01.glb` | fiori |
+| `quiver_tree_02` | modello | `godot/assets/models/env/Alberello_v01.glb` | piccoli alberi |
+
+Preparazione: `tools/pulizia_asset.py` (decimazione: boulder 59k→6k, alberello 82k→12k).
+L'erba a ciuffi è generata in codice (MultiMesh in `village_demo.gd`).
+Nota botanica: `quiver_tree_02` è un'albero del genere *Aloidendron* (Namibia), usato come
+albero generico stilizzato: non è una specie sarda. Da sostituire se serve accuratezza
+botanica.
+
+## Servizi in uso dal 13/12/2026
 
 | Componente | Licenza / termini | Ruolo | Note |
 |---|---|---|---|

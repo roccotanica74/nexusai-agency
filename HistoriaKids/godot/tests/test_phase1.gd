@@ -123,35 +123,42 @@ func _ready() -> void:
 		_fails.append("player: albero animazioni assente dopo il cambio a Sofia")
 	player.queue_free()
 
-	# 9. nuraghe 3D (GLB del monumento) caricabile e con mesh
-	var nur_scene: PackedScene = load("res://assets/models/Nuraghe_v01.glb") as PackedScene
-	if nur_scene == null or not nur_scene.can_instantiate():
-		_fails.append("nuraghe: GLB non caricabile")
-	else:
-		var nur: Node3D = nur_scene.instantiate() as Node3D
+	# 9. nuraghi 3D (GLB) caricabili e con mesh
+	for percorso in ["res://assets/models/Nuraghe_v01.glb", "res://assets/models/Nuraghe2_v01.glb"]:
+		var sc: PackedScene = load(percorso) as PackedScene
+		if sc == null or not sc.can_instantiate():
+			_fails.append("nuraghe non caricabile: " + percorso)
+			continue
+		var nur: Node3D = sc.instantiate() as Node3D
 		add_child(nur)
 		await get_tree().process_frame
 		var mesh_nodes: Array = nur.find_children("*", "MeshInstance3D", true, false)
 		if mesh_nodes.is_empty():
-			_fails.append("nuraghe: nessuna mesh nel GLB")
+			_fails.append("nuraghe senza mesh: " + percorso)
 		else:
 			var mi: MeshInstance3D = mesh_nodes[0] as MeshInstance3D
 			if mi.mesh == null or mi.mesh.get_surface_count() < 1:
-				_fails.append("nuraghe: mesh vuota")
+				_fails.append("nuraghe mesh vuota: " + percorso)
 		nur.queue_free()
 
-	# 10. capanna 3D (GLB) caricabile e con mesh
-	var cap_scene: PackedScene = load("res://assets/models/Capanna_v01.glb") as PackedScene
-	if cap_scene == null or not cap_scene.can_instantiate():
-		_fails.append("capanna: GLB non caricabile")
-	else:
-		var cap: Node3D = cap_scene.instantiate() as Node3D
+	# 10. capanne 3D (GLB) e asset ambientali caricabili
+	for percorso in ["res://assets/models/Capanna_v01.glb", "res://assets/models/Capanna2_v01.glb",
+			"res://assets/models/CapannaRiunioni_v01.glb"]:
+		var sc: PackedScene = load(percorso) as PackedScene
+		if sc == null or not sc.can_instantiate():
+			_fails.append("capanna non caricabile: " + percorso)
+			continue
+		var cap: Node3D = sc.instantiate() as Node3D
 		add_child(cap)
 		await get_tree().process_frame
-		var cap_meshes: Array = cap.find_children("*", "MeshInstance3D", true, false)
-		if cap_meshes.is_empty():
-			_fails.append("capanna: nessuna mesh nel GLB")
+		if cap.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fails.append("capanna senza mesh: " + percorso)
 		cap.queue_free()
+	for risorsa in ["res://assets/models/env/Boulder_v01.glb", "res://assets/models/env/Felce_v01.glb",
+			"res://assets/models/env/Fiore_v01.glb", "res://assets/models/env/Alberello_v01.glb",
+			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:
+		if not ResourceLoader.exists(risorsa):
+			_fails.append("risorsa ambiente mancante: " + risorsa)
 
 	# riepilogo
 	if _fails.is_empty():
