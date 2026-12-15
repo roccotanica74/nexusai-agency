@@ -87,6 +87,7 @@ func _ready() -> void:
 	var player: Node = player_scene.instantiate()
 	add_child(player)
 	await get_tree().process_frame
+	player.set_physics_process(false)
 	if not player.is_in_group("player"):
 		_fails.append("player: non nel gruppo player")
 	var anim: AnimationPlayer = player.get("_anim") as AnimationPlayer
@@ -96,8 +97,20 @@ func _ready() -> void:
 		for nome in ["idle", "walk", "run", "jump", "talk"]:
 			if not anim.has_animation(nome):
 				_fails.append("player: animazione mancante " + nome)
-		if not anim.is_playing():
-			_fails.append("player: nessuna animazione in riproduzione")
+	var tree: AnimationTree = player.get("_tree") as AnimationTree
+	var playback: AnimationNodeStateMachinePlayback = player.get("_playback") as AnimationNodeStateMachinePlayback
+	if tree == null or not tree.active:
+		_fails.append("player: AnimationTree assente o non attivo")
+	elif playback == null:
+		_fails.append("player: playback della state machine assente")
+	else:
+		tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for stato in ["walk", "run", "jump", "talk", "idle"]:
+			player.call("_go_state", StringName(stato))
+			for i in 10:
+				tree.advance(0.05)
+			if str(playback.get_current_node()) != stato:
+				_fails.append("player: la state machine non raggiunge %s (stato=%s)" % [stato, str(playback.get_current_node())])
 	GameState.set_character("sofia")
 	await get_tree().process_frame
 	var model: Node3D = player.get("_model") as Node3D
@@ -105,6 +118,9 @@ func _ready() -> void:
 		_fails.append("player: modello Sofia non istanziato")
 	elif not model.scene_file_path.contains("Sofia_v01"):
 		_fails.append("player: modello sbagliato dopo il cambio personaggio (%s)" % model.scene_file_path)
+	var tree2: AnimationTree = player.get("_tree") as AnimationTree
+	if tree2 == null or not tree2.active:
+		_fails.append("player: albero animazioni assente dopo il cambio a Sofia")
 	player.queue_free()
 
 	# riepilogo

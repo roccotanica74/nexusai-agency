@@ -30,7 +30,9 @@ var pitch := -0.22
 var _visual_data: CharacterVisualData = null
 var _model: Node3D = null
 var _anim: AnimationPlayer = null
-var _current_anim: StringName = &""
+var _tree: AnimationTree = null
+var _playback: AnimationNodeStateMachinePlayback = null
+var _state_node: StringName = &""
 var _targets: Array = []
 var _current: Interactable = null
 var _touch_mode := false
@@ -73,8 +75,10 @@ func _apply_character() -> void:
 	if _model != null and is_instance_valid(_model):
 		_model.queue_free()
 		_model = null
-		_anim = null
-	_current_anim = &""
+	_anim = null
+	_tree = null
+	_playback = null
+	_state_node = &""
 
 	_model = data.model_scene.instantiate() as Node3D
 	_model.scale = Vector3.ONE * data.model_scale
@@ -82,7 +86,7 @@ func _apply_character() -> void:
 	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim != null:
 		_configura_animazioni()
-		_play_anim(data.anim_idle)
+		_costruisci_albero()
 
 
 func _apply_placeholder_tint() -> void:
@@ -114,32 +118,74 @@ func _configura_animazioni() -> void:
 		j.loop_mode = Animation.LOOP_NONE
 
 
-func _play_anim(nome: StringName, velocita: float = 1.0) -> void:
-	if _anim == null or not _anim.has_animation(nome):
+func _costruisci_albero() -> void:
+	# AnimationTree con state machine piatta (skill godot-animation, pattern 2):
+	# gli stati sono i nomi delle animazioni del GLB, le transizioni hanno crossfade.
+	var nomi: Array[StringName] = [
+		_visual_data.anim_idle, _visual_data.anim_walk, _visual_data.anim_run,
+		_visual_data.anim_jump, _visual_data.anim_talk,
+	]
+	var presenti: Array[StringName] = []
+	for n in nomi:
+		if _anim.has_animation(n):
+			presenti.append(n)
+	if presenti.is_empty():
 		return
-	if _current_anim == nome:
+	var sm := AnimationNodeStateMachine.new()
+	for i in presenti.size():
+		var nodo := AnimationNodeAnimation.new()
+		nodo.animation = presenti[i]
+		sm.add_node(presenti[i], nodo, Vector2(i * 260.0, 0.0))
+	for a in presenti:
+		for b in presenti:
+			if a == b:
+				continue
+			var tr := AnimationNodeStateMachineTransition.new()
+			tr.xfade_time = 0.12 if (a == _visual_data.anim_jump or b == _visual_data.anim_jump) else 0.18
+			sm.add_transition(a, b, tr)
+	var tree := AnimationTree.new()
+	tree.name = "AnimationTree"
+	tree.tree_root = sm
+	tree.active = true
+	_model.add_child(tree)
+	tree.anim_player = tree.get_path_to(_anim)
+	_tree = tree
+	_playback = tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
+	_state_node = &""
+	if _playback != null:
+		_playback.start(_visual_data.anim_idle)
+		_state_node = _visual_data.anim_idle
+
+
+func _go_state(nome: StringName) -> void:
+	if _playback == null or nome == _state_node:
 		return
-	_current_anim = nome
-	_anim.play(nome, 0.15, velocita)
+	_state_node = nome
+	_playback.travel(nome)
+
+
+func _velocita_stato(nome: StringName) -> float:
+	if nome == _visual_data.anim_walk:
+		return 1.8
+	if nome == _visual_data.anim_run:
+		return 1.7
+	return 1.0
 
 
 func _update_animation() -> void:
-	if _anim == null or _visual_data == null:
+	if _tree == null or _visual_data == null:
 		return
+	var voluto: StringName = _visual_data.anim_idle
 	if frozen:
-		_play_anim(_visual_data.anim_talk)
-		return
-	if not is_on_floor():
-		_play_anim(_visual_data.anim_jump)
-		return
-	var sp := Vector2(velocity.x, velocity.z).length()
-	if sp > 0.2:
-		if Input.is_key_pressed(KEY_SHIFT) or Ui.run_held:
-			_play_anim(_visual_data.anim_run, 1.7)
-		else:
-			_play_anim(_visual_data.anim_walk, 1.8)
+		voluto = _visual_data.anim_talk
+	elif not is_on_floor():
+		voluto = _visual_data.anim_jump
 	else:
-		_play_anim(_visual_data.anim_idle)
+		var sp := Vector2(velocity.x, velocity.z).length()
+		if sp > 0.2:
+			voluto = _visual_data.anim_run if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else _visual_data.anim_walk
+	_anim.speed_scale = _velocita_stato(voluto)
+	_go_state(voluto)
 
 
 func _physics_process(delta: float) -> void:

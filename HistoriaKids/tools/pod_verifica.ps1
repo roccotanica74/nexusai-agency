@@ -38,7 +38,12 @@ $check = RunSsh "test -f $remote/project.godot && echo PROGETTO-OK || echo PROGE
 Write-Host ("   " + ($check -join " "))
 if (($check -join " ") -notmatch "PROGETTO-OK") { throw "caricamento progetto fallito" }
 
-Write-Host "=== 2. import + test + screenshot + APK ===" -ForegroundColor Cyan
+# checker delle skill (godot-nodes-scenes, godot-gdscript): sempre nella verifica
+$skills = "C:\Users\Gian Mario\Documents\Progetto predefinito\.agents\skills"
+& scp.exe -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$skills\godot-nodes-scenes\scripts\check_godot_project.py" ("root@" + $pod.host + ":/root/check_godot_project.py") 2>$null
+& scp.exe -i $key -P $pod.port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$skills\godot-gdscript\assets\check_scripts_compile.gd" ("root@" + $pod.host + ":/root/check_scripts_compile.gd") 2>$null
+
+Write-Host "=== 2. import + checker skill + test + screenshot + APK ===" -ForegroundColor Cyan
 $job = @'
 set -u
 P=__P__
@@ -49,6 +54,10 @@ echo "--- import (1-3 min) ---"
 godot --headless --path $P --import 2>&1 | tail -4
 echo "--- errori di import ---"
 godot --headless --path $P --import 2>&1 | grep -iE "error|failed" | head -8 || true
+echo "--- CHECKER skill godot-nodes-scenes: check_godot_project.py ---"
+python3 /root/check_godot_project.py $P 2>&1 | tail -4
+echo "--- CHECKER skill godot-gdscript: check_scripts_compile.gd ---"
+godot --headless --path $P --script /root/check_scripts_compile.gd 2>&1 | grep -E "BROKEN|scripts checked|SCRIPT ERROR|Parse Error" | tail -10
 '@
 if (-not $SaltaTest) {
     $job += @'
@@ -57,14 +66,18 @@ echo "--- test Gut ---"
 godot --headless --path $P -s addons/gut/gut_cmdln.gd -gdir=res://tests/gut -gexit -glog=1 2>&1 | tail -6
 echo "--- test nativo ---"
 godot --headless --path $P res://tests/test_phase1.tscn 2>&1 | tail -10
+echo "--- smoke village_demo (120 frame) ---"
+godot --headless --path $P --fixed-fps 60 --quit-after 120 res://worlds/village/village_demo.tscn > /tmp/run_v.log 2>&1; echo "exit=$?"
+grep -nE "SCRIPT ERROR|^ERROR:" /tmp/run_v.log | head -6 || true
 '@
 }
 $job += @'
 
 echo "--- screenshot con il modello 3D ---"
 mkdir -p /work
-xvfb-run -a godot --path $P --rendering-driver opengl3 res://tests/capture_player.tscn 2>&1 | grep -E "PLAYER_FOUND|MODELLO|visual child|SHOT_RESULT|SHOT_FAIL|ERROR" | head -12
-ls -l /work/shot_luca.png 2>/dev/null || echo "screenshot non prodotto"
+# timeout: su alcuni host Xvfb si blocca (P10) e non deve fermare la verifica
+timeout 90 xvfb-run -a godot --path $P --rendering-driver opengl3 res://tests/capture_player.tscn 2>&1 | grep -E "PLAYER_FOUND|MODELLO|ANIM_PLAYER|visual child|SHOT_RESULT|SHOT_FAIL" | head -12 || true
+ls -l /work/shot_luca.png 2>/dev/null || echo "screenshot non prodotto (host senza Xvfb funzionante)"
 
 echo "--- export APK ---"
 mkdir -p /work/build

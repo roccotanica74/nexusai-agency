@@ -27,32 +27,52 @@ func _ready() -> void:
 
 
 func _build_sky() -> void:
+	# Cielo azzurro con sole: ProceduralSkyMaterial + luce direzionale orientata verso il sole.
+	# Prima: orizzonte quasi bianco + nebbia che copriva il cielo -> sembrava grigio.
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.42, 0.72)
-	sky_mat.sky_horizon_color = Color(0.82, 0.87, 0.90)
-	sky_mat.ground_bottom_color = Color(0.30, 0.32, 0.26)
+	sky_mat.sky_top_color = Color(0.12, 0.34, 0.80)
+	sky_mat.sky_horizon_color = Color(0.58, 0.79, 0.97)
+	sky_mat.sky_curve = 0.12
+	sky_mat.sky_energy_multiplier = 1.0
+	sky_mat.ground_horizon_color = Color(0.58, 0.79, 0.97)
+	sky_mat.ground_bottom_color = Color(0.24, 0.34, 0.22)
+	sky_mat.ground_curve = 0.06
+	sky_mat.sun_angle_max = 14.0
+	sky_mat.sun_curve = 0.10
+	sky_mat.use_debanding = true
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	env.background_energy_multiplier = 1.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.30
+	env.ambient_light_energy = 0.75
+	env.ambient_light_sky_contribution = 1.0
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.82, 0.87, 0.90)
-	env.fog_density = 0.002
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.72
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_light_color = Color(0.62, 0.79, 0.95)
+	env.fog_light_energy = 1.0
+	env.fog_density = 0.0008
+	env.fog_sky_affect = 0.0        # la nebbia non deve ingrigire il cielo
+	env.fog_aerial_perspective = 0.35
 	var we := WorldEnvironment.new()
+	we.name = "WorldEnvironment"
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-45, -35, 0)
-	sun.light_energy = 0.95
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.name = "Sole"
+	sun.rotation_degrees = Vector3(-48, -40, 0)
+	sun.light_energy = 1.35
+	sun.light_color = Color(1.0, 0.95, 0.84)
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 80.0
+	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
 
 
@@ -64,7 +84,7 @@ func _build_ground() -> void:
 	plane.size = Vector2(160, 160)
 	mesh.mesh = plane
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.30, 0.40, 0.22)
+	m.albedo_color = Color(0.33, 0.50, 0.24)
 	m.roughness = 1.0
 	mesh.material_override = m
 	body.add_child(mesh)
