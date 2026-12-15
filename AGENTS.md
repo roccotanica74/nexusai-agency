@@ -16,6 +16,9 @@ output reale, il lavoro non è fatto.
   Non proporre installazioni locali: la scelta è deliberata.
 - **Gli asset 3D da immagine si generano su Replicate** (`hyper3d/rodin`), non su pod.
 - **Un solo pod acceso alla volta.** Si accende con `pod_up.ps1`.
+- **Vast può restare in `loading` 6-8 minuti** (pull immagine): aspettare almeno
+  **9 minuti** prima di dire "non parte". Mai modificare uno script mentre è in
+  esecuzione: il processo usa il codice vecchio finché non lo si ferma e rilancia.
 - 🔴 **MAI distruggere il pod di iniziativa.** Prima si CHIEDE il permesso
   all'utente, ogni volta, anche se la sessione sembra finita e anche se costa.
   `pod_down.ps1` senza `-Confermo` non distrugge nulla: elenca e si ferma.

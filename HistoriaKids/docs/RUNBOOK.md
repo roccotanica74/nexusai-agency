@@ -160,6 +160,8 @@ Mai dire "dovrebbe funzionare", "installato", "pronto" senza la riga di output.
 | 25 | `-Flag $true` a `powershell -File` | diventa `"true"`: usare `-Flag 1` |
 | 26 | pre-flight su host che non si usano (PyPI/pytorch) | misurare solo GitHub/Blender/Google/HF, cioè ciò che si scarica davvero |
 | 27 | modello GLB messo in scena a occhio | calcolare scala/offset/rotazione dal bbox e verificare con uno screenshot |
+| 28 | attendere solo 4,5 min che Vast passi da `loading` a `running` | il pull dell'immagine può durare 6-8 min: aspettare **9 min** prima di dichiarare "non parte". Tre host (DE, IE, IE) sono stati distrutti mentre stavano per partire |
+| 29 | modificare uno script mentre è in esecuzione | la modifica vale solo per la prossima esecuzione: il processo già avviato usa il codice vecchio. Per cambiare davvero: fermare il processo e rilanciare |
 
 ---
 

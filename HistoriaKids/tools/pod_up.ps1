@@ -73,7 +73,8 @@ foreach ($o in $offers) {
     try { $r = Invoke-WebRequest -Uri ("https://console.vast.ai/api/v0/asks/" + $o.id + "/") -Method Put -Headers $H -Body $body -ContentType "application/json" -TimeoutSec 90 -UseBasicParsing } catch { Write-Host "   creazione fallita"; continue }
     $cid = ($r.Content | ConvertFrom-Json).new_contract
     $inst = $null
-    for ($i = 0; $i -lt 45; $i++) {
+    # Vast puo' restare in 'loading' (pull immagine) anche 6-8 minuti: prima di dire 'non parte' si aspetta 9 min
+    for ($i = 0; $i -lt 90; $i++) {
         Start-Sleep -Seconds 6
         $inst = Instances | Where-Object { $_.id -eq $cid }
         if ($inst -and $inst.actual_status -eq "running") { break }
