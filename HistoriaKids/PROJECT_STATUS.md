@@ -28,6 +28,20 @@ Pipeline asset: Blender -> GLB.
   `CharacterVisual` + `AnimationTree`, checker delle skill dentro `pod_verifica.ps1`.
   In attesa di approvazione.
 
+### Aggiornamento 15/12/2026 (sera) — personaggi animati in gioco
+
+- **Sofia** e **Guerriero** generati con Rodin (Replicate), 37k triangoli ciascuno, texture PBR 2K.
+- **Luca e Sofia riggati e animati in Blender** (pod 4090): 1,30 m, base a terra, fronte -Z,
+  25.499 triangoli, 20 ossa, `idle/walk/run/jump/talk` a 30 fps dentro il GLB.
+- **Godot**: `CharacterVisualData` (`resources/characters/luca_visual.tres`, `sofia_visual.tres`),
+  `player.gd` istanzia il modello da dati e pilota le animazioni (idle/walk/run/jump/talk).
+  Risolve P1: selezionando Sofia appare Sofia.
+- **Verifica sul pod**: import OK, checker skill 0 errori (1 warning Gut), 103 script compilati 0 rotti,
+  Gut 5/5, test nativo **8 gruppi PASS** (nuovo gruppo sul player animato), smoke run OK,
+  **APK 58,6 MB** -> `Desktop\HistoriaKids-anim-20261215.apk`.
+- Screenshot Xvfb ancora non producibile su questo host (P10); i test funzionali sono verdi.
+- `git push` eseguito (backup su GitHub).
+
 ## Integrazione repository e plugin
 
 Analisi completa in `THIRD_PARTY_LICENSES.md`. Sintesi:
