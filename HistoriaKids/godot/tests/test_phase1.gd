@@ -94,7 +94,7 @@ func _ready() -> void:
 	if anim == null:
 		_fails.append("player: AnimationPlayer assente")
 	else:
-		for nome in ["idle", "walk", "run", "jump", "talk"]:
+		for nome in ["idle", "walk", "run", "jump", "talk", "pickup"]:
 			if not anim.has_animation(nome):
 				_fails.append("player: animazione mancante " + nome)
 	var tree: AnimationTree = player.get("_tree") as AnimationTree
@@ -105,7 +105,7 @@ func _ready() -> void:
 		_fails.append("player: playback della state machine assente")
 	else:
 		tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		for stato in ["walk", "run", "jump", "talk", "idle"]:
+		for stato in ["walk", "run", "jump", "talk", "pickup", "idle"]:
 			player.call("_go_state", StringName(stato))
 			for i in 10:
 				tree.advance(0.05)

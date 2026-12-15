@@ -14,3 +14,5 @@ extends Resource
 @export var anim_run: StringName = &"run"
 @export var anim_jump: StringName = &"jump"
 @export var anim_talk: StringName = &"talk"
+@export var anim_pickup: StringName = &"pickup"
+@export var pickup_duration: float = 0.73

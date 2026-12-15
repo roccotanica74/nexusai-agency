@@ -33,6 +33,7 @@ var _anim: AnimationPlayer = null
 var _tree: AnimationTree = null
 var _playback: AnimationNodeStateMachinePlayback = null
 var _state_node: StringName = &""
+var _pickup_timer := 0.0
 var _targets: Array = []
 var _current: Interactable = null
 var _touch_mode := false
@@ -116,6 +117,9 @@ func _configura_animazioni() -> void:
 	var j: Animation = _anim.get_animation(_visual_data.anim_jump)
 	if j != null:
 		j.loop_mode = Animation.LOOP_NONE
+	var pk: Animation = _anim.get_animation(_visual_data.anim_pickup)
+	if pk != null:
+		pk.loop_mode = Animation.LOOP_NONE
 
 
 func _costruisci_albero() -> void:
@@ -123,7 +127,7 @@ func _costruisci_albero() -> void:
 	# gli stati sono i nomi delle animazioni del GLB, le transizioni hanno crossfade.
 	var nomi: Array[StringName] = [
 		_visual_data.anim_idle, _visual_data.anim_walk, _visual_data.anim_run,
-		_visual_data.anim_jump, _visual_data.anim_talk,
+		_visual_data.anim_jump, _visual_data.anim_talk, _visual_data.anim_pickup,
 	]
 	var presenti: Array[StringName] = []
 	for n in nomi:
@@ -141,7 +145,8 @@ func _costruisci_albero() -> void:
 			if a == b:
 				continue
 			var tr := AnimationNodeStateMachineTransition.new()
-			tr.xfade_time = 0.12 if (a == _visual_data.anim_jump or b == _visual_data.anim_jump) else 0.18
+			var uno_shot := a == _visual_data.anim_jump or b == _visual_data.anim_jump or a == _visual_data.anim_pickup or b == _visual_data.anim_pickup
+			tr.xfade_time = 0.12 if uno_shot else 0.18
 			sm.add_transition(a, b, tr)
 	var tree := AnimationTree.new()
 	tree.name = "AnimationTree"
@@ -172,11 +177,14 @@ func _velocita_stato(nome: StringName) -> float:
 	return 1.0
 
 
-func _update_animation() -> void:
+func _update_animation(delta: float = 0.0) -> void:
 	if _tree == null or _visual_data == null:
 		return
 	var voluto: StringName = _visual_data.anim_idle
-	if frozen:
+	if _pickup_timer > 0.0:
+		_pickup_timer -= delta
+		voluto = _visual_data.anim_pickup
+	elif frozen:
 		voluto = _visual_data.anim_talk
 	elif not is_on_floor():
 		voluto = _visual_data.anim_jump
@@ -192,7 +200,7 @@ func _physics_process(delta: float) -> void:
 	if frozen:
 		velocity = Vector3.ZERO
 		move_and_slide()
-		_update_animation()
+		_update_animation(delta)
 		return
 
 	if not is_on_floor():
@@ -226,7 +234,7 @@ func _physics_process(delta: float) -> void:
 		var target := atan2(-dir.x, -dir.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target, 8.0 * delta)
 
-	_update_animation()
+	_update_animation(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -265,7 +273,11 @@ func _try_interact() -> void:
 		return
 	if not _current.can_interact():
 		return
+	var era_reperto: bool = _current is Collectible
 	_current.interact()
+	if era_reperto and _visual_data != null:
+		# animazione di presa: allunga il braccio e raccoglie l'oggetto
+		_pickup_timer = _visual_data.pickup_duration
 
 
 func _on_area_entered(area: Area3D) -> void:
