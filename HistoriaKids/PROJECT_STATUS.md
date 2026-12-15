@@ -9,6 +9,25 @@ Pipeline asset: Blender -> GLB.
 ## Fase corrente
 **Fase 1 — Prototipo tecnico: COMPLETATA** (in attesa di approvazione)
 
+### Aggiornamento 15/12/2026 — analisi e Gamedev Agent Skills
+
+- **Skill installate**: `awesome-gamedev-agent-skills` commit `b673603e` (Apache-2.0),
+  82 skill + router in `.agents/skills/`, `skills-lock.json` alla radice. Dettagli in
+  `docs/ANALISI-2026-12-15.md`.
+- **Regressione Fase 1** (pod Vast 4090, Godot 4.8): import OK, `check_godot_project.py`
+  0 errori / 1 warning, `check_scripts_compile.gd` 102 script / 0 rotti, Gut tutti verdi,
+  test nativo 7 gruppi PASS, smoke run senza errori, APK 40 MB firmato. Unico passo non
+  riprodotto: screenshot Xvfb (bloccato su questo host). Referto in
+  `docs/REGRESSIONE-2026-12-15.md`.
+- **Problemi aperti** (proposta, nessuna modifica al codice): P1 scelta Luca/Sofia non
+  cambia il modello visibile; P2 `nuraghe_monotorre.glb` non usato; P3 nessuna azione
+  InputMap; P4 Luca senza rig/animazioni; P5 tipizzazione parziale; P6 villaggio
+  procedurale; P7 enciclopedia 3 voci su 10 categorie; P8 nessun `git push`; P9 export
+  web non testato; P10 screenshot Xvfb.
+- **Prossima attività proposta**: push di backup, rig + animazioni di Luca in Blender,
+  `CharacterVisual` + `AnimationTree`, checker delle skill dentro `pod_verifica.ps1`.
+  In attesa di approvazione.
+
 ## Integrazione repository e plugin
 
 Analisi completa in `THIRD_PARTY_LICENSES.md`. Sintesi:
