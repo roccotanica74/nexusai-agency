@@ -17,10 +17,19 @@ riferimento:     "Capanna 2.png"
 | Materiali | 1 PBR (3 texture 2K) | ≤ 3 | ✅ |
 | Collisione | cilindro r 2,45 × h 3,5 | — | ✅ |
 
-Posizionamento: **5 capanne** in anello di 10 m attorno al Nuraghe 1
+Posizionamento: **5 capanne** in anello di 10,8 m attorno al Nuraghe 1
 (angoli 120°, 190°, 235°, 280°, 325°, ruotate diversamente) e **5 capanne**
 in anello di 10 m attorno al Nuraghe 2 (angoli 30°, 90°, 150°, 210°, 330°,
 ingressi verso il centro). 10 istanze dello stesso GLB (risorsa condivisa).
+
+**Correzione 15/12 — seconda apertura sul retro**: il modello Rodin di Capanna 2
+aveva due varchi (uno frontale e uno sul retro a 90°). Rimossa con
+`tools/chiudi_varco.py`: duplica un settore di parete adiacente (22° di arco,
+stesso cilindro) e lo ruota attorno all'asse Z fino a coprire il varco
+(879 facce copiate, tessitura e UV identici alla parete). Verificato sui render:
+retro chiuso, nessuna apertura oltre all'ingresso principale
+(`capanna2_retro_chiuso.png`). Materiale doubleSided: sì (interno visibile
+attraverso l'ingresso).
 
 ## CapannaRiunioni_v01 (capanna delle riunioni — una sola)
 
