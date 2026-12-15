@@ -15,6 +15,7 @@ Ultimo aggiornamento: 13/12/2026.
 | Componente | Versione / commit | Licenza | Dove | Motivo |
 |---|---|---|---|---|
 | **Gut** (Godot Unit Test) | **9.6.1**, commit `cf45f66` | **MIT** (`addons/gut/LICENSE.md`) | `godot/addons/gut/` | test automatici richiesti dalle istruzioni |
+| **Awesome GameDev Agent Skills** | commit `b673603e9cbb12c02bf8efe8f21881bbfeeae2e5` (15/12/2026), 82 skill + router | **Apache-2.0** (`LICENSE`) | `.agents/skills/` + `skills-lock.json` | competenze per l'agente (Godot, game-loop, UI, asset, ecc.) |
 
 Esclusa dall'export dei pacchetti tramite `exclude_filter="addons/gut/*"`:
 verificato che l'APK non contenga file dell'addon.

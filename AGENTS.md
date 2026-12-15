@@ -79,7 +79,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\pod_down.ps1      # s
 - Prima di dichiarare riuscito un asset: `glb_info.ps1` + **render** guardato.
 - Le immagini per Rodin: un solo oggetto, sfondo semplice, soggetto > 50% dell'inquadratura.
 
-## 5. Definizione di "fatto"
+## 5. Skill di sviluppo (Gamedev Agent Skills)
+
+Installate in `.agents/skills/` (commit `b673603e9cbb12c02bf8efe8f21881bbfeeae2e5`,
+Apache-2.0, `skills-lock.json` alla radice). Il pacchetto contiene 82 skill per 12
+motori: caricare **solo** quelle pertinenti al compito (Godot + trasversali).
+Le priorità del progetto sono in `HistoriaKids/docs/ANALISI-2026-12-15.md` §1.
+
+Regole pratiche:
+
+- prima di consegnare modifiche a scene/script: `check_godot_project.py`
+  (percorsi `res://`) e `check_scripts_compile.gd` (compilazione), più i test
+- niente `godot-multiplayer`, niente multiplayer/combattimento/RPG
+- usare `game-loop` in modalità **Arcade** (max 8 cicli per attività)
+- dopo ogni consegna: aggiornare `PROJECT_STATUS.md` e il documento di analisi
+
+## 6. Definizione di "fatto"
 
 - output reale incollato (log, conteggio, dimensione file)
 - percorso provato per intero, non solo l'avvio
