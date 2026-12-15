@@ -35,8 +35,11 @@ const RIUNIONI_ALTEZZA := 3.6
 const RIUNIONI_RAGGIO_COLLISIONE := 3.1
 
 ## Ambiente (Poly Haven, CC0)
-const ENV_ALBERO := preload("res://assets/models/env/Alberello_v01.glb")
+const ENV_LECCIO := preload("res://assets/models/env/Leccio_v01.glb")
+const ENV_CESPUGLIO := preload("res://assets/models/env/Cespuglio_v01.glb")
+const ENV_ARBUSTO := preload("res://assets/models/env/Arbusto_v01.glb")
 const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
+const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_FELCE := preload("res://assets/models/env/Felce_v01.glb")
 const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -220,10 +223,10 @@ func _build_huts() -> void:
 
 
 # ---------------------------------------------------------------- ambiente
-func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator, scala_min: float, scala_max: float, raggio: float, occupa: bool = true) -> Node3D:
-	for tentativo in 40:
-		var x := rng.randf_range(-42.0, 42.0)
-		var z := rng.randf_range(-42.0, 42.0)
+func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator, scala_min: float, scala_max: float, raggio: float, occupa: bool = true, centro: Vector3 = Vector3.ZERO, estensione: float = 42.0) -> Node3D:
+	for tentativo in 60:
+		var x := centro.x + rng.randf_range(-estensione, estensione)
+		var z := centro.z + rng.randf_range(-estensione, estensione)
 		if not _libero(x, z, raggio):
 			continue
 		var n := scena.instantiate() as Node3D
@@ -239,25 +242,48 @@ func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator,
 	return null
 
 
+func _albero_fisso(nome: String, pos: Vector3, scala: float, rot: float) -> void:
+	var n := ENV_LECCIO.instantiate() as Node3D
+	n.name = nome
+	n.position = pos
+	n.scale = Vector3.ONE * scala
+	n.rotation.y = rot
+	add_child(n)
+	_occupa(pos, 1.5)
+
+
 func _build_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
-	# piccoli alberi
-	for i in range(6):
-		_piazza_scena("Alberello%d" % i, ENV_ALBERO, rng, 1.1, 1.7, 1.6)
-	# massi e rocce
-	for i in range(14):
-		_piazza_scena("Masso%d" % i, ENV_BOULDER, rng, 0.12, 0.50, 1.8, i >= 4)
-	# felci
-	for i in range(10):
+	# Lecci (Poly Haven island_tree_02, quercia sempreverde mediterranea):
+	# due grandi alberi vicino al Nuraghe 2, come nell'ambientazione di riferimento
+	_albero_fisso("Leccio_N2_1", Vector3(-8.0, 0.0, 22.5), 1.35, 0.4)
+	_albero_fisso("Leccio_N2_2", Vector3(8.4, 0.0, 21.8), 1.20, 2.3)
+	for i in range(3):
+		_piazza_scena("Leccio%d" % i, ENV_LECCIO, rng, 1.0, 1.35, 3.2)
+	# cespugli della macchia (Poly Haven weed_plant_02): sparsi e attorno al Nuraghe 2
+	for i in range(9):
+		_piazza_scena("Cespuglio%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.6, 1.2)
+	for i in range(5):
+		_piazza_scena("CespuglioN2_%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.5, 1.1, true, Vector3(0.0, 0.0, 27.0), 10.0)
+	# arbusti (Poly Haven shrub_03)
+	for i in range(8):
+		_piazza_scena("Arbusto%d" % i, ENV_ARBUSTO, rng, 0.9, 1.4, 0.9)
+	# felci e fiori
+	for i in range(8):
 		_piazza_scena("Felce%d" % i, ENV_FELCE, rng, 0.7, 1.25, 1.0)
-	# fiori
 	for i in range(10):
 		_piazza_scena("Fiore%d" % i, ENV_FIORE, rng, 0.8, 1.2, 0.8)
+	# massi grandi (Poly Haven boulder)
+	for i in range(10):
+		_piazza_scena("Masso%d" % i, ENV_BOULDER, rng, 0.30, 0.70, 1.8, i >= 3)
+	# pietre piccole (stesso masso decimato a 400 triangoli), tante e sparse
+	for i in range(48):
+		_piazza_scena("Sasso%d" % i, ENV_SASSO, rng, 0.05, 0.16, 0.35, false)
 
 
 func _build_erba() -> void:
-	# ciuffi d'erba: 1 mesh (12 fili) in MultiMesh -> un solo draw call
+	# erba bassa e alta: ciuffi procedurali in MultiMesh (un draw call per tipo)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var mat := StandardMaterial3D.new()
@@ -265,20 +291,29 @@ func _build_erba() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 1.0
 	mat.normal_enabled = false
+	_crea_erba("ErbaBassa", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
+			300, rng, 0.7, 1.6, Vector3.ZERO, 42.0, 0.25, mat)
+	_crea_erba("ErbaAlta", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
+			140, rng, 0.7, 1.4, Vector3(0.0, 0.0, 27.0), 12.0, 0.35, mat)
+	_crea_erba("ErbaAlta2", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
+			90, rng, 0.7, 1.4, Vector3.ZERO, 42.0, 0.35, mat)
+
+
+func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
-	mm.mesh = _mesh_ciuffo_erba()
+	mm.mesh = mesh
 	var posizioni: Array[Transform3D] = []
 	var colori: Array[Color] = []
-	for tentativo in 2500:
-		if posizioni.size() >= 280:
+	for tentativo in 4000:
+		if posizioni.size() >= quanti:
 			break
-		var x := rng.randf_range(-42.0, 42.0)
-		var z := rng.randf_range(-42.0, 42.0)
-		if not _libero(x, z, 0.25):
+		var x := centro.x + rng.randf_range(-estensione, estensione)
+		var z := centro.z + rng.randf_range(-estensione, estensione)
+		if not _libero(x, z, raggio):
 			continue
-		var s := rng.randf_range(0.7, 1.6)
+		var s := rng.randf_range(scala_min, scala_max)
 		var b := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
 		posizioni.append(Transform3D(b, Vector3(x, 0.0, z)))
 		var g := rng.randf_range(0.75, 1.15)
@@ -288,30 +323,28 @@ func _build_erba() -> void:
 		mm.set_instance_transform(i, posizioni[i])
 		mm.set_instance_color(i, colori[i])
 	var inst := MultiMeshInstance3D.new()
-	inst.name = "Erba"
+	inst.name = nome
 	inst.multimesh = mm
 	inst.material_override = mat
 	add_child(inst)
 
 
-func _mesh_ciuffo_erba() -> ArrayMesh:
+func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_max: float, c_bassa: Color, c_alta: Color) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(12):
+	for i in range(n_fili):
 		var ang := rng.randf_range(0.0, TAU)
 		var dir := Vector3(cos(ang), 0.0, sin(ang))
 		var side := Vector3(-dir.z, 0.0, dir.x)
-		var h := rng.randf_range(0.22, 0.44)
-		var w := rng.randf_range(0.020, 0.035)
+		var h := rng.randf_range(h_min, h_max)
+		var w := rng.randf_range(w_min, w_max)
 		var base := dir * rng.randf_range(0.0, 0.07)
-		var piega := dir * rng.randf_range(0.04, 0.16)
+		var piega := dir * rng.randf_range(0.04, 0.20)
 		var a := base - side * w
 		var b := base + side * w
 		var e := base + Vector3(0.0, h, 0.0) + piega
-		var c_bassa := Color(0.18, 0.30, 0.10)
-		var c_alta := Color(0.42, 0.64, 0.24)
 		st.set_normal(Vector3.UP)
 		st.set_color(c_bassa)
 		st.add_vertex(a)

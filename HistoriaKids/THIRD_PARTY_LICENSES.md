@@ -60,16 +60,16 @@ nessun obbligo di attribuzione; attribuzione comunque riportata qui):
 | Asset | Tipo | File nel progetto | Uso |
 |---|---|---|---|
 | `grass_ground` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/ground/grass_ground_*_1k.jpg` | prato del villaggio |
-| `namaqualand_boulder_04` | modello | `godot/assets/models/env/Boulder_v01.glb` | massi/rocce sparsi |
+| `namaqualand_boulder_04` | modello | `godot/assets/models/env/Boulder_v01.glb` (6.030 tris) e `Sasso_v01.glb` (402 tris) | massi grandi e pietre piccole |
 | `fern_02` | modello | `godot/assets/models/env/Felce_v01.glb` | felci |
 | `flower_empodium` | modello | `godot/assets/models/env/Fiore_v01.glb` | fiori |
-| `quiver_tree_02` | modello | `godot/assets/models/env/Alberello_v01.glb` | piccoli alberi |
+| `island_tree_02` | modello | `godot/assets/models/env/Leccio_v01.glb` (1.072.212 → 14.070 tris) | lecci (quercia sempreverde mediterranea): 2 vicino al Nuraghe 2 + 3 sparsi |
+| `weed_plant_02` | modello | `godot/assets/models/env/Cespuglio_v01.glb` (11.116 → 5.025 tris) | cespugli della macchia |
+| `shrub_03` | modello | `godot/assets/models/env/Arbusto_v01.glb` (8.287 → 7.034 tris) | arbusti |
 
-Preparazione: `tools/pulizia_asset.py` (decimazione: boulder 59k→6k, alberello 82k→12k).
-L'erba a ciuffi è generata in codice (MultiMesh in `village_demo.gd`).
-Nota botanica: `quiver_tree_02` è un'albero del genere *Aloidendron* (Namibia), usato come
-albero generico stilizzato: non è una specie sarda. Da sostituire se serve accuratezza
-botanica.
+Preparazione: `tools/pulizia_asset.py`. L'erba bassa e alta è generata in codice (tre MultiMesh
+in `village_demo.gd`: ErbaBassa, ErbaAlta, ErbaAlta2).
+**Rimosso** `quiver_tree_02` (pianta del deserto namibiano, impropria per la Sardegna) il 15/12/2026.
 
 ## Servizi in uso dal 13/12/2026
 

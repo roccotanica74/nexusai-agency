@@ -154,8 +154,10 @@ func _ready() -> void:
 		if cap.find_children("*", "MeshInstance3D", true, false).is_empty():
 			_fails.append("capanna senza mesh: " + percorso)
 		cap.queue_free()
-	for risorsa in ["res://assets/models/env/Boulder_v01.glb", "res://assets/models/env/Felce_v01.glb",
-			"res://assets/models/env/Fiore_v01.glb", "res://assets/models/env/Alberello_v01.glb",
+	for risorsa in ["res://assets/models/env/Boulder_v01.glb", "res://assets/models/env/Sasso_v01.glb",
+			"res://assets/models/env/Felce_v01.glb", "res://assets/models/env/Fiore_v01.glb",
+			"res://assets/models/env/Leccio_v01.glb", "res://assets/models/env/Cespuglio_v01.glb",
+			"res://assets/models/env/Arbusto_v01.glb",
 			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa ambiente mancante: " + risorsa)
