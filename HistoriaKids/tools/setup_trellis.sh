@@ -24,8 +24,14 @@ cd /work/ComfyUI
 [ -d venv ] || python3 -m venv venv
 ./venv/bin/pip install -q -U pip wheel setuptools
 
-echo "--- torch 2.9.1 cu128 ---"
-./venv/bin/pip install -q torch==2.9.1 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128 || echo "TORCH_FAIL"
+echo "--- torch 2.9.1 cu128 (da PyPI: download.pytorch.org e' strozzato su molti host) ---"
+if python3 -c "import torch" 2>/dev/null; then
+  echo "torch gia' presente: $(python3 -c 'import torch;print(torch.__version__)')"
+  [ -d venv ] || python3 -m venv --system-site-packages venv
+else
+  [ -d venv ] || python3 -m venv venv
+  ./venv/bin/pip install -q torch==2.9.1 torchvision torchaudio || echo "TORCH_FAIL"
+fi
 
 echo "--- comfyui requirements ---"
 ./venv/bin/pip install -q -r requirements.txt || echo "REQ_FAIL"

@@ -207,3 +207,24 @@ Da riportare allo Studio prima dell'integrazione.
 In attesa dei primi modelli 3D. Nessuna costruzione del villaggio iniziata,
 base Fase 1 invariata.
 
+---
+
+### Aggiornamento 15/12/2026 (notte) — Area 1: villaggio nuragico con asset 3D
+
+- **Edifici**: Nuraghe 1 (11 m, con balaustra), **Nuraghe 2** (11 m, lato opposto a 52 m,
+  senza balaustra, ingresso con nicchia), 3 Capanna tipo 1, **10 Capanna tipo 2**
+  (5 attorno a ciascun nuraghe; corretto il secondo varco sul retro), 1 **Capanna delle
+  Riunioni** (6,4 m). GLB da Rodin (Replicate), preparati con `monumento_glb.py`,
+  texture PBR 1K, collisioni cilindriche.
+- **Ambiente** (Poly Haven CC0): prato fotografico, lecci (`island_tree_02`), cespugli,
+  arbusti, felci, fiori, 10 massi grandi, 48 sassi piccoli, erba bassa e alta procedurale
+  (MultiMesh). Rimosse le palme.
+- **Ottimizzazione**: texture GLB 2048->1024 (`ottimizza_glb.py`), APK 142,7 -> 78,3 MB
+  (97,9 MB con i nuovi asset ambiente).
+- **Test**: 10 gruppi nativo PASS, Gut 5/5, checker skill 0 errori, smoke villaggio OK.
+- **Script nuovi in tools/**: `monumento_glb.py`, `ottimizza_glb.py`, `pulizia_asset.py`,
+  `chiudi_varco.py`, `anima_umanoide.py` aggiornata.
+- **Git**: tutto pushato su `origin/main` (repo `roccotanica74/nexusai-agency`, pubblico).
+- **Pod Vast distrutto** a fine sessione: per riprendere basta `C:\llm\pod_up.ps1`.
+- **Disco PC**: liberati ~740 MB di file temporanei.
+
