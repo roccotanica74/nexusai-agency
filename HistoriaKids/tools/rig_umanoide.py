@@ -20,8 +20,9 @@ Stampa un blocco "RIG_JSON:" con le misure: serve al report, non fidarsi a occhi
 import bpy
 import bmesh
 import json
+import math
 import sys
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 
 # ---------------------------------------------------------------- utility
@@ -80,6 +81,35 @@ def world_verts(obj):
     return [mw @ v.co for v in obj.data.vertices]
 
 
+def normalize_model(obj, target_height=1.30):
+    """Porta il modello a: altezza target_height, base a z=0, centrato in x/y,
+    rivolto verso +Y di Blender (= -Z in glTF/Godot).
+    I modelli Rodin arrivano a 1,71 m, centrati sull'origine e rivolti verso -Y."""
+    me = obj.data
+    # ruota 180 gradi su Z: fronte verso +Y in Blender
+    me.transform(Matrix.Rotation(math.pi, 4, "Z"))
+    me.update()
+    zs = [v.co.z for v in me.vertices]
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    h = max(zs) - min(zs)
+    if h <= 1e-6:
+        raise SystemExit("altezza nulla")
+    s = target_height / h
+    me.transform(Matrix.Scale(s, 4))
+    me.update()
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    cx = (max(xs) + min(xs)) / 2.0
+    cy = (max(ys) + min(ys)) / 2.0
+    zmin = min(zs)
+    me.transform(Matrix.Translation(Vector((-cx, -cy, -zmin))))
+    me.update()
+    return {"scala_applicata": round(s, 4), "altezza_m": target_height,
+            "offset_xy": [round(-cx, 4), round(-cy, 4)], "z_min": 0.0}
+
+
 def decimate(obj, target_tris):
     obj.data.calc_loop_triangles()
     tris = len(obj.data.loop_triangles)
@@ -106,15 +136,23 @@ def silhouette(points, nbins=80):
     zmin = min(p.z for p in points)
     zmax = max(p.z for p in points)
     h = (zmax - zmin) / nbins
-    bins = [{"z": zmin + (i + 0.5) * h, "xmax": 0.0, "zext": 0.0, "n": 0}
+    bins = [{"z": zmin + (i + 0.5) * h, "xmax": 0.0, "zext": 0.0, "n": 0,
+             "zmin": zmin + i * h, "zmax": zmin + (i + 1) * h}
             for i in range(nbins)]
+    zlo = [None] * nbins
+    zhi = [None] * nbins
     for p in points:
         i = min(nbins - 1, max(0, int((p.z - zmin) / h)))
         b = bins[i]
         b["xmax"] = max(b["xmax"], abs(p.x))
         b["n"] += 1
-    for b in bins:
-        b["zmin"] = b["z"] - h / 2
+        zlo[i] = p.z if zlo[i] is None else min(zlo[i], p.z)
+        zhi[i] = p.z if zhi[i] is None else max(zhi[i], p.z)
+    for i, b in enumerate(bins):
+        if zlo[i] is not None:
+            b["zmin"] = zlo[i]
+            b["zmax"] = zhi[i]
+            b["zext"] = zhi[i] - zlo[i]
     return bins, zmin, zmax
 
 
@@ -139,87 +177,73 @@ def x_profile(points, x_limit=0.0, nbins=40):
 
 
 def estimate_joints(obj):
+    """Articolazioni da proporzioni MISURATE sul profilo di Luca/Sofia (Rodin).
+    Modello normalizzato: altura H=1.30 m, base a z=0, fronte verso +Y di Blender.
+    Profilo misurato (frazione dell'altezza):
+       scarpe 0.00-0.10, gambe 0.00-0.32, bacino 0.32-0.45,
+       braccia (T) 0.605-0.663 (centro 0.634), collo 0.70, testa 0.72-1.00.
+    """
     pts = world_verts(obj)
     H = max(p.z for p in pts)
-    sil, zmin, zmax = silhouette(pts)
-    m = {}
 
-    # 1. altezza delle braccia: la fetta con la massima apertura in X
-    arm = max(sil, key=lambda b: b["xmax"])
-    z_arm = arm["z"]
-    arm_reach = arm["xmax"]
+    # centro y del torace (fascia 0.45H..0.65H): mediana
+    tor = sorted(p.y for p in pts if 0.45 * H <= p.z <= 0.65 * H)
+    y0 = tor[len(tor) // 2] if tor else 0.0
 
-    # 2. bacino: prima fetta (dal basso) in cui la larghezza X supera il 55%
-    #    della larghezza del torace -> punto in cui le gambe si uniscono
-    torso_x = max(b["xmax"] for b in sil if b["z"] > 0.55 * H)
-    crotch = 0.5 * H
-    for b in sil:
-        if b["z"] > 0.35 * H and b["xmax"] > 0.62 * torso_x and b["z"] < 0.62 * H:
-            crotch = b["z"]
-            break
+    # centro gamba: media di |x| nella fascia cosce 0.12H..0.25H
+    band = [abs(p.x) for p in pts if 0.12 * H <= p.z <= 0.25 * H and abs(p.x) > 0.01]
+    leg_x = (sum(band) / len(band)) if band else 0.12 * H
 
-    # 3. spalle: ai due lati del torace, dove lo spessore Z crolla (inizio braccio)
-    xp, xmax = x_profile(pts)
-    shoulder_x = 0.085 * H
-    for i in range(1, len(xp) - 1):
-        b = xp[i]
-        if b["x"] > 0.05 * H and b["zext"] < 0.45 * (arm["zmax"] - arm["zmin"] + 1e-6) / 2:
-            shoulder_x = b["x"]
-            break
+    z_crotch = 0.32 * H
+    z_arm = 0.634 * H
+    z_neck = 0.70 * H
+    z_ankle = 0.085 * H
+    z_knee = 0.5 * (z_crotch + z_ankle)
+    shoulder_x = 0.120 * H
+    elbow_x = 0.245 * H
+    wrist_x = 0.368 * H
+    hand_x = 0.415 * H
 
-    # 4. polso: ultima fetta in X in cui lo spessore Z e' ancora "da braccio"
-    wrist_x = 0.72 * arm_reach
-    for i in range(len(xp) - 2, 1, -1):
-        b = xp[i]
-        if b["zext"] > 0.30 * max(1e-6, xp[len(xp) // 2]["zext"]) and b["x"] < 0.9 * arm_reach:
-            wrist_x = b["x"]
-            break
-    elbow_x = 0.5 * (shoulder_x + wrist_x)
-
-    # 5. ginocchia: punto medio tra bacino e caviglia
-    ankle_z = 0.055 * H
-    knee_z = 0.5 * (crotch + ankle_z)
-    leg_x = 0.30 * torso_x
-
-    m.update({
+    m = {
         "altezza_m": round(H, 3),
         "larghezza_m": round(max(p.x for p in pts) - min(p.x for p in pts), 3),
         "profondita_m": round(max(p.y for p in pts) - min(p.y for p in pts), 3),
         "quota_braccia_m": round(z_arm, 3),
-        "apertura_braccia_m": round(2 * arm_reach, 3),
-        "bacino_m": round(crotch, 3),
-        "caviglia_m": round(ankle_z, 3),
-        "ginocchio_m": round(knee_z, 3),
+        "apertura_braccia_m": round(2 * hand_x, 3),
+        "bacino_m": round(z_crotch, 3),
+        "caviglia_m": round(z_ankle, 3),
+        "ginocchio_m": round(z_knee, 3),
         "spalla_x_m": round(shoulder_x, 3),
         "gomito_x_m": round(elbow_x, 3),
         "polso_x_m": round(wrist_x, 3),
         "anca_x_m": round(leg_x, 3),
-        "y_centro_m": round(sum(p.y for p in pts) / len(pts), 3),
-    })
+        "y_centro_m": round(y0, 3),
+    }
 
-    # posizioni 3D (x, y, z) delle articolazioni; x > 0 = lato sinistro del
-    # modello visto in fronte (in Godot: -Z avanti, x+ = sinistra schermo)
-    y0 = m["y_centro_m"]
-    z_sh = z_arm + 0.02 * H
+    # x > 0 = lato DESTRO del personaggio (fronte +Y in Blender);
+    # "_l" = sinistro = x negativo
     J = {
-        "hips":        (0.0, y0, crotch + 0.02 * H),
-        "spine":       (0.0, y0, crotch + 0.10 * H),
-        "chest":       (0.0, y0, crotch + 0.22 * H),
-        "neck":        (0.0, y0, z_sh + 0.05 * H),
-        "head":        (0.0, y0, z_sh + 0.09 * H),
-        "head_top":    (0.0, y0, H),
-        "shoulder_l":  (shoulder_x, y0, z_sh),
-        "elbow_l":     (elbow_x, y0, z_arm),
-        "wrist_l":     (wrist_x, y0, z_arm),
-        "hand_l":      (arm_reach, y0, z_arm),
-        "hip_l":       (leg_x, y0, crotch),
-        "knee_l":      (leg_x, y0, knee_z),
-        "ankle_l":     (leg_x, y0, ankle_z),
-        "toe_l":       (leg_x, y0 - 0.10 * H, ankle_z * 0.4),
+        "hips":      (0.0, y0, z_crotch + 0.110 * H),
+        "spine":     (0.0, y0, z_crotch + 0.200 * H),
+        "chest":     (0.0, y0, z_crotch + 0.330 * H),
+        "neck":      (0.0, y0, z_neck),
+        "head":      (0.0, y0, z_neck + 0.060 * H),
+        "head_top":  (0.0, y0, H),
+        "shoulder_l": (-shoulder_x, y0, z_arm),
+        "elbow_l":   (-elbow_x, y0, z_arm),
+        "wrist_l":   (-wrist_x, y0, z_arm),
+        "hand_l":    (-hand_x, y0, z_arm),
+        "hip_l":     (-leg_x, y0, z_crotch + 0.02 * H),
+        "knee_l":    (-leg_x, y0, z_knee),
+        "ankle_l":   (-leg_x, y0, z_ankle),
+        "toe_l":     (-leg_x, y0 + 0.10 * H, 0.020),
     }
     for k in [k for k in J if k.endswith("_l")]:
         x, y, z = J[k]
         J[k[:-2] + "_r"] = (-x, y, z)
+    # lo "shoulder" parte dal collo: dal lato sinistro (-x)
+    J["clav_l"] = (-0.03 * H, y0, z_arm + 0.035 * H)
+    J["clav_r"] = (0.03 * H, y0, z_arm + 0.035 * H)
     return m, J
 
 
@@ -232,11 +256,11 @@ BONES = [
     ("Chest",        "chest",     "neck",      "Spine",   True),
     ("Neck",         "neck",      "head",      "Chest",   True),
     ("Head",         "head",      "head_top",  "Neck",    True),
-    ("ShoulderL",    "neck",      "shoulder_l", "Chest",  False),
+    ("ShoulderL",    "clav_l",    "shoulder_l", "Chest",  False),
     ("UpperArmL",    "shoulder_l", "elbow_l",  "ShoulderL", True),
     ("LowerArmL",    "elbow_l",   "wrist_l",   "UpperArmL", True),
     ("HandL",        "wrist_l",   "hand_l",    "LowerArmL", True),
-    ("ShoulderR",    "neck",      "shoulder_r", "Chest",  False),
+    ("ShoulderR",    "clav_r",    "shoulder_r", "Chest",  False),
     ("UpperArmR",    "shoulder_r", "elbow_r",  "ShoulderR", True),
     ("LowerArmR",    "elbow_r",   "wrist_r",   "UpperArmR", True),
     ("HandR",        "wrist_r",   "hand_r",    "LowerArmR", True),
@@ -306,9 +330,13 @@ def main():
     before = mesh_stats(obj)
     log("importato:", json.dumps(before))
 
+    norm = normalize_model(obj, target_height=1.30)
+    log("normalizzato:", json.dumps(norm))
+
     tris_before, tris_after = decimate(obj, tri_target)
 
     measurements, J = estimate_joints(obj)
+    measurements.update(norm)
     measurements.update({
         "glb_in": src,
         "tris_prima": tris_before,

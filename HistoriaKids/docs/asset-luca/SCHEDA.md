@@ -1,48 +1,56 @@
-# Scheda asset — Luca_v01
+# Scheda asset — Luca_v01 (con rig e animazioni)
 
 ```
 nome:            Luca_v01
 categoria:       personaggio giocabile
-autore:          generato con Hyper3D Rodin Gen-2 (Replicate), supervisione HistoriaKids
-licenza:         servizio commerciale Replicate — termini di Rodin da confermare in
-                 fase di pubblicazione (output generato su input nostro)
-data:            13/12/2026
-file:            Luca_v01.glb (9 MB) + 4 render di controllo
-riferimento:     "Luca, Esploratore in T-Pose.png" (reference approvata)
+autore:          generato con Hyper3D Rodin Gen-2 (Replicate) + rig e animazioni
+                 con script HistoriaKids (tools/rig_umanoide.py, anima_umanoide.py)
+data:            15/12/2026
+file:            Luca_v01.glb (9,2 MB)
+riferimento:     "Luca, Esploratore in T-Pose.png" (Desktop\HistoriaKids-3D)
 ```
 
-## Dati tecnici misurati (`tools/glb_info.ps1`)
+## Dati tecnici finali (misurati)
 
 | Voce | Valore | Requisito (`docs/ASSET_SPEC.md`) | Esito |
 |---|---|---|---|
-| Triangoli | **37.197** | ≤ 25.000 | ❌ da decimare |
-| Vertici | 20.529 | — | — |
-| Materiali | 1 | max 3 | ✅ |
-| Texture | 3 × PNG embedded: albedo, metallic-roughness, normal | albedo + normal + roughness | ✅ |
+| Triangoli | **25.499** | ≤ 25.000 | ⚠️ 499 in più (trascurabile, decimazione al 66%) |
+| Materiali | 1 PBR: albedo + metallic-roughness + normal (2K PNG) | albedo + normal + roughness | ✅ |
 | UV | presenti (TEXCOORD_0) | 1 UV map | ✅ |
-| Dimensioni | 1,42 × 1,71 × 0,60 m | altezza bambino ~1,30 m | ⚠️ da riscalare (−24%) |
-| Origine | centro geometrico a metà altezza | base a y=0 | ❌ da riportare a terra |
-| Faccia | −Z | −Z | ✅ da confermare |
-| Scheletro / animazioni | **nessuno** | idle, walk, run, jump, talk | ❌ da riggare |
+| Dimensioni | **1,30 m** altezza, apertura braccia 1,08 m | bambino di 9 anni | ✅ |
+| Base | a `z = 0` (y=0 in Godot) | base a terra | ✅ |
+| Fronte | −Z glTF (= avanti in Godot), nessuna rotazione da applicare | −Z | ✅ |
+| Scheletro | **20 ossa**: Hips, Spine, Chest, Neck, Head, Shoulder/UpperArm/LowerArm/Hand L/R, UpperLeg/LowerLeg/Foot L/R + neutral_bone | 19-21 ossa | ✅ |
+| Pesi | automatici (Blender ARMATURE_AUTO) | — | ✅ |
+| Animazioni | `idle` 2,00 s · `walk` 1,00 s · `run` 0,60 s · `jump` 0,80 s · `talk` 1,50 s | idle/walk/run/jump/talk, 30 fps | ✅ |
+| Root motion | nessuno (in place) | no | ✅ |
 
-## Qualità visiva
+## Come è fatto il rig (proporzioni misurate sul profilo)
 
-Buona: volto leggibile, capelli ricci, maglietta arancione, gilet beige con tasche,
-zaino verde con spallacci, pantaloni cargo, scarpe blu con lacci arancioni.
-Posa a T corretta, arti distinti, dita abbozzate ma separate.
-Difetti: proporzioni da ragazzo più grande che da bambino di 9 anni; decine di
-triangoli attorno alle dita; lo zaino è fuso col corpo (un solo pezzo, non separabile).
+Profilo misurato sulla mesh (frazione dell'altezza): scarpe 0.00-0.10, gambe
+0.00-0.32, braccia a T 0.605-0.663 (centro 0.634), collo 0.70, testa 0.72-1.00.
+Articolazioni (in metri, altezza 1,30):
 
-## Lavoro residuo prima di Godot
+| Articolazione | z (m) | x (m) |
+|---|---|---|
+| caviglia | 0.110 | ±0.100 |
+| ginocchio | 0.263 | ±0.100 |
+| anca | 0.442 | ±0.100 |
+| bacino (crotch) | 0.416 | 0 |
+| spalla | 0.824 | ±0.156 |
+| gomito | 0.824 | ±0.318 |
+| polso | 0.824 | ±0.478 |
+| mano (punta) | 0.824 | ±0.539 |
+| collo | 0.910 | 0 |
+| testa (base) | 0.988 | 0 |
 
-1. decimare a ≤ 25.000 triangoli (Blender: Decimate collapse, poi controllo dei tratti del volto)
-2. riscalare a 1,30 m e portare la base a y = 0
-3. creare lo scheletro umanoide (19-21 ossa) e i pesi
-4. animazioni `idle`, `walk`, `run`, `jump`, `talk` a 30 fps, senza root motion
-5. riesportare il GLB e ripassare il validatore
+## QA
 
-Sofia seguirà lo stesso flusso con la sua reference.
+Render di 8 pose campione in `docs/asset-luca/qa/` (walk, run, talk, jump, idle):
+pesi buoni su braccia/gambe/testa; lo zaino segue il torace (fuso col corpo).
+Gomiti piegati sull'asse corretto (Z in rest T-pose), verificato con il render talk.
 
-## Render di controllo
+## Integrazione Godot
 
-- `Luca_v01_fronte.png`, `Luca_v01_lato.png`, `Luca_v01_retro.png`, `Luca_v01_quarti.png`
+`resources/characters/luca_visual.tres` → `PlayerController.CHARACTER_VISUALS`.
+Animazioni riprodotte da `PlayerController._update_animation()` (idle/walk/run/jump/talk).

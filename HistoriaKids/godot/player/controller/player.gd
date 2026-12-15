@@ -2,6 +2,7 @@ class_name PlayerController
 extends CharacterBody3D
 
 ## Controller in terza persona con telecamera su SpringArm3D.
+## Il modello del personaggio arriva da CharacterVisualData (GLB riggato + animazioni).
 
 const SPEED := 3.6
 const RUN_SPEED := 6.5
@@ -9,6 +10,12 @@ const JUMP_FORCE := 5.2
 const GRAVITY := 16.0
 const MOUSE_SENS := 0.0024
 const TOUCH_SENS := 0.0045
+
+## Aggiungere un personaggio = nuovo .tres in resources/characters/ + una riga qui.
+const CHARACTER_VISUALS: Array = [
+	preload("res://resources/characters/luca_visual.tres"),
+	preload("res://resources/characters/sofia_visual.tres"),
+]
 
 var frozen := false
 var yaw := 0.0
@@ -20,6 +27,10 @@ var pitch := -0.22
 @onready var interaction_area: Area3D = $InteractionArea
 @onready var visual: Node3D = $Visual
 
+var _visual_data: CharacterVisualData = null
+var _model: Node3D = null
+var _anim: AnimationPlayer = null
+var _current_anim: StringName = &""
 var _targets: Array = []
 var _current: Interactable = null
 var _touch_mode := false
@@ -28,6 +39,7 @@ var _look_last := Vector2.ZERO
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	GameState.character_changed.connect(_apply_character)
 	_apply_character()
@@ -40,18 +52,50 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _apply_character() -> void:
-	var body := get_node_or_null("Visual/Body") as MeshInstance3D
-	if body == null:
-		return
-	var m := StandardMaterial3D.new()
-	if GameState.selected_character == "sofia":
-		m.albedo_color = Color(0.82, 0.32, 0.55)
-	else:
-		m.albedo_color = Color(0.22, 0.45, 0.85)
-	m.roughness = 0.7
-	body.material_override = m
+func _find_visual(id: String) -> CharacterVisualData:
+	for res in CHARACTER_VISUALS:
+		var d: CharacterVisualData = res as CharacterVisualData
+		if d != null and d.id == id:
+			return d
+	return null
 
+
+func _apply_character() -> void:
+	_apply_placeholder_tint()
+
+	var data: CharacterVisualData = _find_visual(GameState.selected_character)
+	if data == null:
+		data = _find_visual("luca")
+	if data == null or data.model_scene == null:
+		return
+	_visual_data = data
+
+	if _model != null and is_instance_valid(_model):
+		_model.queue_free()
+		_model = null
+		_anim = null
+	_current_anim = &""
+
+	_model = data.model_scene.instantiate() as Node3D
+	_model.scale = Vector3.ONE * data.model_scale
+	visual.add_child(_model)
+	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _anim != null:
+		_configura_animazioni()
+		_play_anim(data.anim_idle)
+
+
+func _apply_placeholder_tint() -> void:
+	# colora i segnaposto Body/Head (nascosti) nel caso in cui il modello manchi
+	var body := get_node_or_null("Visual/Body") as MeshInstance3D
+	if body != null:
+		var m := StandardMaterial3D.new()
+		if GameState.selected_character == "sofia":
+			m.albedo_color = Color(0.82, 0.32, 0.55)
+		else:
+			m.albedo_color = Color(0.22, 0.45, 0.85)
+		m.roughness = 0.7
+		body.material_override = m
 	var head := get_node_or_null("Visual/Head") as MeshInstance3D
 	if head != null:
 		var hm := StandardMaterial3D.new()
@@ -60,10 +104,49 @@ func _apply_character() -> void:
 		head.material_override = hm
 
 
+func _configura_animazioni() -> void:
+	for nome in [_visual_data.anim_idle, _visual_data.anim_walk, _visual_data.anim_run, _visual_data.anim_talk]:
+		var a: Animation = _anim.get_animation(nome)
+		if a != null:
+			a.loop_mode = Animation.LOOP_LINEAR
+	var j: Animation = _anim.get_animation(_visual_data.anim_jump)
+	if j != null:
+		j.loop_mode = Animation.LOOP_NONE
+
+
+func _play_anim(nome: StringName, velocita: float = 1.0) -> void:
+	if _anim == null or not _anim.has_animation(nome):
+		return
+	if _current_anim == nome:
+		return
+	_current_anim = nome
+	_anim.play(nome, 0.15, velocita)
+
+
+func _update_animation() -> void:
+	if _anim == null or _visual_data == null:
+		return
+	if frozen:
+		_play_anim(_visual_data.anim_talk)
+		return
+	if not is_on_floor():
+		_play_anim(_visual_data.anim_jump)
+		return
+	var sp := Vector2(velocity.x, velocity.z).length()
+	if sp > 0.2:
+		if Input.is_key_pressed(KEY_SHIFT) or Ui.run_held:
+			_play_anim(_visual_data.anim_run, 1.7)
+		else:
+			_play_anim(_visual_data.anim_walk, 1.8)
+	else:
+		_play_anim(_visual_data.anim_idle)
+
+
 func _physics_process(delta: float) -> void:
 	if frozen:
 		velocity = Vector3.ZERO
 		move_and_slide()
+		_update_animation()
 		return
 
 	if not is_on_floor():
@@ -96,6 +179,8 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.01:
 		var target := atan2(-dir.x, -dir.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target, 8.0 * delta)
+
+	_update_animation()
 
 
 func _unhandled_input(event: InputEvent) -> void:

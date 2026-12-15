@@ -65,6 +65,11 @@ scene.render.resolution_x = RES
 scene.render.resolution_y = RES
 scene.render.film_transparent = False
 scene.render.image_settings.file_format = "PNG"
+# Cycles su CPU: in modalita' headless l'engine EEVEE puo' bloccarsi se non c'e' un contesto GL
+scene.render.engine = "CYCLES"
+scene.cycles.device = "CPU"
+scene.cycles.samples = 24
+scene.cycles.use_denoising = False
 
 # distanza per inquadrare: fov verticale della lente 60 mm su sensore 36 mm
 fov = 2 * math.atan(36 / (2 * 60))

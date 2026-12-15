@@ -82,9 +82,34 @@ func _ready() -> void:
 		_fails.append("collezione: pannello non visibile")
 	Ui.close_collection()
 
+	# 8. personaggio giocabile con modello 3D animato e cambio personaggio
+	var player_scene: PackedScene = load("res://player/controller/player.tscn") as PackedScene
+	var player: Node = player_scene.instantiate()
+	add_child(player)
+	await get_tree().process_frame
+	if not player.is_in_group("player"):
+		_fails.append("player: non nel gruppo player")
+	var anim: AnimationPlayer = player.get("_anim") as AnimationPlayer
+	if anim == null:
+		_fails.append("player: AnimationPlayer assente")
+	else:
+		for nome in ["idle", "walk", "run", "jump", "talk"]:
+			if not anim.has_animation(nome):
+				_fails.append("player: animazione mancante " + nome)
+		if not anim.is_playing():
+			_fails.append("player: nessuna animazione in riproduzione")
+	GameState.set_character("sofia")
+	await get_tree().process_frame
+	var model: Node3D = player.get("_model") as Node3D
+	if model == null:
+		_fails.append("player: modello Sofia non istanziato")
+	elif not model.scene_file_path.contains("Sofia_v01"):
+		_fails.append("player: modello sbagliato dopo il cambio personaggio (%s)" % model.scene_file_path)
+	player.queue_free()
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 7 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 8 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="CharacterVisualData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://player/visual/character_visual_data.gd" id="1_cvd"]
+[ext_resource type="PackedScene" path="res://assets/models/Luca_v01.glb" id="2_model"]
+
+[resource]
+script = ExtResource("1_cvd")
+id = "luca"
+display_name = "Luca"
+model_scene = ExtResource("2_model")
+model_scale = 1.0

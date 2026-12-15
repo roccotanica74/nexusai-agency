@@ -26,10 +26,13 @@ func _ready() -> void:
 		if visual != null:
 			visual.rotation.y = PI
 		print("PLAYER_FOUND: ", player.name)
-		var model: Node = player.get_node_or_null("Visual/LucaModel")
+		var model: Node = player.get("_model")
 		print("MODELLO_PRESENTE: ", model != null)
 		if model is Node3D:
 			print("MODELLO_SCALA: ", (model as Node3D).scale)
+			print("MODELLO_FILE: ", (model as Node3D).scene_file_path)
+			var anim: AnimationPlayer = player.get("_anim") as AnimationPlayer
+			print("ANIM_PLAYER: ", anim != null, " anim_in_corso: ", anim.current_animation if anim != null else "-")
 		for child in player.get_node("Visual").get_children():
 			print("  visual child: ", child.name, " visibile=", (child as Node3D).visible if child is Node3D else "?")
 	for i in range(30):
