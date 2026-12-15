@@ -11,6 +11,9 @@ const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
 const NURAGHE_POS := Vector3(0, 0, -18)
 const NURAGHE_ALTEZZA := 11.0
 const NURAGHE_RAGGIO_COLLISIONE := 3.4
+const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
+const CAPANNA_ALTEZZA := 3.8
+const CAPANNA_RAGGIO_COLLISIONE := 2.3
 
 var _player: Node3D
 
@@ -101,13 +104,6 @@ func _build_ground() -> void:
 	add_child(body)
 
 
-func _stone() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.46, 0.41, 0.33)
-	m.roughness = 0.95
-	return m
-
-
 func _wood() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.30, 0.20, 0.12)
@@ -139,36 +135,28 @@ func _build_nuraghe() -> void:
 
 
 func _build_huts() -> void:
-	var spots := [Vector3(9, 0, -10), Vector3(-10, 0, -8), Vector3(12, 0, 2), Vector3(-12, 0, 4), Vector3(2, 0, -6)]
-	for p in spots:
+	# 3 capanne di pietra con tetto di paglia vicino al nuraghe, orientate in modo diverso
+	# (la porta del modello guarda +Z locale: la rotazione Y la gira verso il villaggio).
+	var posti := [
+		{"pos": Vector3(-7.6, 0.0, -14.4), "rot": 28.0},
+		{"pos": Vector3(6.9, 0.0, -14.1), "rot": 205.0},
+		{"pos": Vector3(1.2, 0.0, -10.3), "rot": 300.0},
+	]
+	for i in posti.size():
+		var p: Dictionary = posti[i]
 		var hut := StaticBody3D.new()
-		hut.position = p
-		var wall := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 2.1
-		cyl.bottom_radius = 2.1
-		cyl.height = 2.4
-		cyl.radial_segments = 18
-		wall.mesh = cyl
-		wall.position = Vector3(0, 1.2, 0)
-		wall.material_override = _stone()
-		hut.add_child(wall)
-		var roof := MeshInstance3D.new()
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = 2.5
-		cone.height = 1.6
-		cone.radial_segments = 18
-		roof.mesh = cone
-		roof.position = Vector3(0, 3.2, 0)
-		roof.material_override = _wood()
-		hut.add_child(roof)
+		hut.name = "Capanna%d" % (i + 1)
+		hut.position = p["pos"]
+		hut.rotation_degrees.y = float(p["rot"])
+		var model := CAPANNA_SCENE.instantiate() as Node3D
+		model.name = "Modello"
+		hut.add_child(model)
 		var col := CollisionShape3D.new()
 		var shape := CylinderShape3D.new()
-		shape.radius = 2.1
-		shape.height = 3.6
+		shape.radius = CAPANNA_RAGGIO_COLLISIONE
+		shape.height = CAPANNA_ALTEZZA
 		col.shape = shape
-		col.position = Vector3(0, 1.8, 0)
+		col.position = Vector3(0, CAPANNA_ALTEZZA * 0.5, 0)
 		hut.add_child(col)
 		add_child(hut)
 

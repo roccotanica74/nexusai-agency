@@ -140,9 +140,22 @@ func _ready() -> void:
 				_fails.append("nuraghe: mesh vuota")
 		nur.queue_free()
 
+	# 10. capanna 3D (GLB) caricabile e con mesh
+	var cap_scene: PackedScene = load("res://assets/models/Capanna_v01.glb") as PackedScene
+	if cap_scene == null or not cap_scene.can_instantiate():
+		_fails.append("capanna: GLB non caricabile")
+	else:
+		var cap: Node3D = cap_scene.instantiate() as Node3D
+		add_child(cap)
+		await get_tree().process_frame
+		var cap_meshes: Array = cap.find_children("*", "MeshInstance3D", true, false)
+		if cap_meshes.is_empty():
+			_fails.append("capanna: nessuna mesh nel GLB")
+		cap.queue_free()
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 9 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 10 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:
