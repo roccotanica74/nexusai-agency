@@ -280,3 +280,28 @@ base Fase 1 invariata.
   Gut verde; test nativo **PASS - 11 gruppi** (nuovo gruppo capanna visitabile); smoke exit=0; screenshot SHOT_RESULT 0;
   **APK 122,8 MB** -> `Desktop\HistoriaKids-test-20261217-1631.apk`.
 - **Nota**: 2 generazioni extra Replicate (forno e scaffale separati) rifiutate per credito insufficiente; non addebitate.
+
+---
+
+### Aggiornamento 17/12/2026 (sera) - Fucina, scaffale e nuraghi maestosi in blocchi di pietra
+
+- **Nuraghe Santu Antine**: portato a **16,0 m** di altezza (23,48 x 24,09 m di ingombro, collisione 11,5 m);
+  **Nuraghe Losa**: portato a **14,0 m** (26,83 x 21,31 m, collisione 12,5 m).
+  Entrambi rimaterializzati con una **muratura a blocchi di pietra** (texture tileable + normal map ricavate
+  dallo stile del Nuraghe 2, UV box-projection in Blender): file GLB da ~1,5 MB ciascuno.
+  Aggiornati alberi fissi spostati piu' in fuori, aree di scatter ampliate (19-22 m), cespugli/arbusti/massi/sassi/erba aumentati.
+- **Capanna visitabile** spostata a **(-42, 0, 25)** per lasciare spazio a Santu Antine piu' grande.
+- **Forno-fucina** `capanna_visitabile/Forno_v01.glb`: cupola in blocchi di pietra con apertura ad arco,
+  interno scuro e braci emissive, costruita in Blender (il primo tentativo Rodin era inutilizzabile).
+- **Scaffale con vasi** `capanna_visitabile/Scaffale_v01.glb`: da Rodin (nuovo run riuscito), normalizzato a 1,55 m.
+- **Fuoco acceso e animato**: `fiamma_fucina.gd` con sprite fiamma (`assets/textures/fx/fiamma.png`),
+  CPUParticles3D additive, lingua centrale pulsante e OmniLight tremolante.
+  Verifica runtime: `FUOCO_TROVATO: true`, `FUOCO_ANIMATO: true` (luce 1,49 -> 2,07).
+- **Visitabilita' confermata**: `RAY_PASSAGGIO_LIBERO: true`, `CAPSULA_NEL_VARCO_LIBERA: true`, `MURO_COLPISCE: true`.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 104 script 0 rotti; Gut verde;
+  test nativo **PASS - 11 gruppi** (gruppo capanna con Forno e Scaffale); smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 119,6 MB** -> `Desktop\HistoriaKids-test-20261217-1744.apk`.
+- **Screenshot**: `C:\llm\out\capanna_interno.png` (fucina con fuoco e scaffale), `capanna_zona.png`,
+  `zone_santu.png`, `zone_losa.png`, `zone_panoramica.png`.
+- **Costi**: Replicate 2 run riusciti (,80) + 1 run forno Rodin inutilizzabile (,40) = ,20 in questa fase;
+  pod Vast acceso dalle 15:24 (~0,40 $/h). Qwen in pausa (0,0139 $/h).

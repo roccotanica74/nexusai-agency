@@ -24,20 +24,23 @@ const NURAGHE2_RAGGIO_COLLISIONE := 5.0
 ## Due complessi nuragici polilobati in zone lontane dal villaggio (Ovest e Est)
 const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
 const SANTUANTINE_POS := Vector3(-48.0, 0.0, 8.0)
-const SANTUANTINE_ALTEZZA := 12.5
-const SANTUANTINE_RAGGIO_COLLISIONE := 9.0
+const SANTUANTINE_ALTEZZA := 16.0
+const SANTUANTINE_RAGGIO_COLLISIONE := 11.5
 
 const LOSA_SCENE := preload("res://assets/models/Losa_v01.glb")
 const LOSA_POS := Vector3(48.0, 0.0, 8.0)
-const LOSA_ALTEZZA := 10.8
-const LOSA_RAGGIO_COLLISIONE := 9.7
+const LOSA_ALTEZZA := 14.0
+const LOSA_RAGGIO_COLLISIONE := 12.5
 
 ## Capanna nuragica visitabile (interni accessibili) vicino a Santu Antine
 const CAP_VIS_MURO := preload("res://assets/models/capanna_visitabile/Muro_v01.glb")
 const CAP_VIS_TETTO := preload("res://assets/models/capanna_visitabile/Tetto_v01.glb")
 const CAP_VIS_PAVIMENTO := preload("res://assets/models/capanna_visitabile/Pavimento_v01.glb")
 const CAP_VIS_ARREDI := preload("res://assets/models/capanna_visitabile/Arredi_v01.glb")
-const CAP_VIS_POS := Vector3(-48.0, 0.0, 23.0)
+const CAP_VIS_FORNO := preload("res://assets/models/capanna_visitabile/Forno_v01.glb")
+const CAP_VIS_SCAFFALE := preload("res://assets/models/capanna_visitabile/Scaffale_v01.glb")
+const CAP_VIS_FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
+const CAP_VIS_POS := Vector3(-42.0, 0.0, 25.0)
 const CAP_VIS_ROT := 135.0
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
@@ -270,6 +273,23 @@ func _build_capanna_visitabile() -> void:
 	arredi.position = Vector3(0.0, 0.0, -0.85)
 	corpo.add_child(arredi)
 
+	# forno-fucina in pietra sul lato sinistro, con fuoco acceso e animato
+	var forno := CAP_VIS_FORNO.instantiate() as Node3D
+	forno.name = "FornoFucina"
+	forno.position = Vector3(-1.70, 0.02, -0.40)
+	forno.rotation.y = deg_to_rad(77.0)
+	corpo.add_child(forno)
+	var fiamma := CAP_VIS_FIAMMA.new() as Node3D
+	fiamma.name = "FuocoFucina"
+	fiamma.position = Vector3(0.0, 0.36, 0.56)
+	forno.add_child(fiamma)
+	# scaffale con vasi sul lato destro
+	var scaffale := CAP_VIS_SCAFFALE.instantiate() as Node3D
+	scaffale.name = "ScaffaleVasi"
+	scaffale.position = Vector3(1.55, 0.02, -1.95)
+	scaffale.rotation.y = deg_to_rad(-38.5)
+	corpo.add_child(scaffale)
+
 	# luce calda interna per rendere leggibile l'interno anche di giorno
 	var luce := OmniLight3D.new()
 	luce.name = "LuceInterna"
@@ -313,6 +333,27 @@ func _build_capanna_visitabile() -> void:
 	col_tetto.shape = forma_tetto
 	col_tetto.position = Vector3(0.0, 2.4 + 1.2, 0.0)
 	corpo.add_child(col_tetto)
+	# collisioni arredi interni (banco, forno, scaffale)
+	var forma_banco := BoxShape3D.new()
+	forma_banco.size = Vector3(1.15, 0.55, 1.9)
+	var col_banco := CollisionShape3D.new()
+	col_banco.shape = forma_banco
+	col_banco.position = Vector3(0.0, 0.28, -0.30)
+	corpo.add_child(col_banco)
+	var forma_forno := CylinderShape3D.new()
+	forma_forno.radius = 0.86
+	forma_forno.height = 1.25
+	var col_forno := CollisionShape3D.new()
+	col_forno.shape = forma_forno
+	col_forno.position = Vector3(-1.70, 0.625, -0.40)
+	corpo.add_child(col_forno)
+	var forma_scaffale := BoxShape3D.new()
+	forma_scaffale.size = Vector3(1.65, 1.55, 0.36)
+	var col_scaffale := CollisionShape3D.new()
+	col_scaffale.shape = forma_scaffale
+	col_scaffale.position = Vector3(1.55, 0.80, -1.95)
+	col_scaffale.rotation.y = deg_to_rad(-38.5)
+	corpo.add_child(col_scaffale)
 
 	# tiene libero il passaggio davanti alla porta e l'area attorno
 	_occupa(CAP_VIS_POS, 4.4)
@@ -386,10 +427,10 @@ func _build_zone_nuraghe() -> void:
 	# RNG separato: non altera la disposizione gia' verificata del villaggio
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
-	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-12.8, 0.0, -2.5), 1.30, 0.7)
-	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(12.2, 0.0, 6.5), 1.15, 2.1)
-	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-12.9, 0.0, -2.8), 1.25, 1.1)
-	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(12.4, 0.0, 4.2), 1.20, 2.8)
+	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-16.0, 0.0, -3.0), 1.35, 0.7)
+	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(15.0, 0.0, 8.0), 1.20, 2.1)
+	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-16.5, 0.0, -3.5), 1.30, 1.1)
+	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(16.0, 0.0, 5.0), 1.25, 2.8)
 	for zona in [
 		{"nome": "Santu", "pos": SANTUANTINE_POS},
 		{"nome": "Losa", "pos": LOSA_POS},
@@ -398,23 +439,23 @@ func _build_zone_nuraghe() -> void:
 		var n: String = zona["nome"]
 		# lecci attorno al complesso
 		for i in range(4):
-			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 18.0)
+			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 22.0)
 		# cespugli e arbusti tipici della macchia sarda, fitti attorno alla base
+		for i in range(12):
+			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 20.0)
 		for i in range(10):
-			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 14.5)
-		for i in range(8):
-			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 14.5)
+			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 20.0)
 		# felci e fiori
-		for i in range(6):
-			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 14.0)
-		for i in range(8):
-			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 14.0)
-		# massi grandi
 		for i in range(7):
-			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 15.0)
+			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 19.0)
+		for i in range(9):
+			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 19.0)
+		# massi grandi
+		for i in range(8):
+			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 20.0)
 		# pietre piccole
-		for i in range(24):
-			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 14.5)
+		for i in range(28):
+			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 19.5)
 
 
 func _build_erba() -> void:
@@ -439,11 +480,11 @@ func _build_erba() -> void:
 		var c: Vector3 = zona["pos"]
 		var n: String = zona["nome"]
 		_crea_erba("ErbaBassa_%s" % n, _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-				260, rngz, 0.7, 1.6, c, 15.0, 0.25, mat)
+				320, rngz, 0.7, 1.6, c, 20.0, 0.25, mat)
 		_crea_erba("ErbaAlta_%s" % n, _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-				100, rngz, 0.7, 1.4, c, 15.0, 0.35, mat)
+				130, rngz, 0.7, 1.4, c, 20.0, 0.35, mat)
 		_crea_erba("ErbaAlta2_%s" % n, _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-				80, rngz, 0.7, 1.4, c, 15.0, 0.35, mat)
+				100, rngz, 0.7, 1.4, c, 20.0, 0.35, mat)
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:

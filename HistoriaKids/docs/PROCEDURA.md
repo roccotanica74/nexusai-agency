@@ -188,6 +188,7 @@ Ogni spesa va segnata qui:
 | 13/12/2026 | primo personaggio Luca (Rodin) | pochi centesimi |
 | 17/12/2026 | 2 nuraghi Santu Antine + Losa (Rodin) + pod Godot 60 GB | ~0,24 $ Vast (15:24-16:00) + pochi centesimi Replicate |
 | 17/12/2026 | Capanna visitabile (4 modelli Rodin + Blender) + pod Godot | ~0,45 $ Vast (15:24-16:40) + pochi centesimi Replicate |
+| 17/12/2026 | Fucina, scaffale, fuoco animato, nuraghi ingranditi in blocchi | 1,20 $ Replicate + ~0,95 $ Vast (15:24-17:45) |
 
 ---
 

@@ -167,7 +167,9 @@ func _ready() -> void:
 	for percorso in ["res://assets/models/capanna_visitabile/Muro_v01.glb",
 			"res://assets/models/capanna_visitabile/Tetto_v01.glb",
 			"res://assets/models/capanna_visitabile/Pavimento_v01.glb",
-			"res://assets/models/capanna_visitabile/Arredi_v01.glb"]:
+			"res://assets/models/capanna_visitabile/Arredi_v01.glb",
+			"res://assets/models/capanna_visitabile/Forno_v01.glb",
+			"res://assets/models/capanna_visitabile/Scaffale_v01.glb"]:
 		var sc: PackedScene = load(percorso) as PackedScene
 		if sc == null or not sc.can_instantiate():
 			_fails.append("capanna visitabile non caricabile: " + percorso)
