@@ -124,7 +124,8 @@ func _ready() -> void:
 	player.queue_free()
 
 	# 9. nuraghi 3D (GLB) caricabili e con mesh
-	for percorso in ["res://assets/models/Nuraghe_v01.glb", "res://assets/models/Nuraghe2_v01.glb"]:
+	for percorso in ["res://assets/models/Nuraghe_v01.glb", "res://assets/models/Nuraghe2_v01.glb",
+			"res://assets/models/SantuAntine_v01.glb", "res://assets/models/Losa_v01.glb"]:
 		var sc: PackedScene = load(percorso) as PackedScene
 		if sc == null or not sc.can_instantiate():
 			_fails.append("nuraghe non caricabile: " + percorso)

@@ -228,3 +228,29 @@ base Fase 1 invariata.
 - **Pod Vast distrutto** a fine sessione: per riprendere basta `C:\llm\pod_up.ps1`.
 - **Disco PC**: liberati ~740 MB di file temporanei.
 
+
+---
+
+### Aggiornamento 17/12/2026 - Nuraghe Santu Antine e Losa in due nuove zone
+
+- **Nuovi asset 3D** (Replicate, hyper3d/rodin Gen-2, da immagini fornite dallo Studio):
+  - `SantuAntine_v01.glb`: 36.668 triangoli, 18,34 x 18,82 x 12,5 m, raggio ingombro 9,41 m, texture PBR 1K, 5,23 MB
+  - `Losa_v01.glb`: 37.570 triangoli, 20,70 x 16,44 x 10,8 m, raggio ingombro 10,35 m, texture PBR 1K, 5,19 MB
+  - Preparazione Blender sul pod: `monumento_glb.py` (scala, base a terra, centro XY)
+    + `ottimizza_glb.py` (texture 2048 -> 1024, nessuna modifica a mesh/UV).
+    Validazione `validate_glb.py`: `ok: true`, 0 problemi, 0 warning; render di controllo guardati.
+- **Posizionamento in `village_demo.gd`**: Santu Antine a **Ovest (-48, 0, 8)** con rotazione 90 gradi,
+  Losa a **Est (48, 0, 8)** con rotazione -90 gradi (ingressi verso il villaggio), collisioni cilindriche
+  9,0 m e 9,7 m. Distano ~55 m da entrambi i nuraghi esistenti e ~96 m tra loro: nascono due zone distinte.
+- **Ambiente attorno alle due zone**: per ciascuna 2 lecci fissi + 4 a random (6 totali), 10 cespugli,
+  8 arbusti, 6 felci, 8 fiori, 4 massi grandi, 24 sassi piccoli e 3 MultiMesh di erba (260 bassa,
+  100 alta, 80 alta2). Verifica runtime: 268 nodi figli nel villaggio, conteggi ambiente confermati.
+  Layout preesistente del villaggio non alterato (RNG separato, seed 1234 e 77).
+- **Verifica sul pod** (Godot 4.8, 17/12/2026):
+  - import OK; `check_godot_project.py`: 0 errori, 1 warning (`addons/gut/menu_manager.gd.uid` gia' noto)
+  - `check_scripts_compile.gd`: 103 script esaminati, 0 rotti
+  - Gut: tutti i test passati; test nativo: **PASS - 10 gruppi** (aggiunti SantuAntine e Losa al gruppo nuraghi)
+  - smoke `village_demo` 120 frame: exit=0; screenshot: `SHOT_RESULT: 0`; screenshot zone in `C:\llm\out\zone_*.png`
+  - APK: **108,8 MB** -> `Desktop\HistoriaKids-test-20261217-1554.apk`
+- **Costi**: 2 run Rodin (Replicate, ~239 s GPU totali, pochi centesimi); pod Vast 66430654
+  (Poland, RTX 4090, disco 60 GB, ~0,40 $/h) acceso dalle 15:24; Qwen 66394770 in pausa (0,0139 $/h).

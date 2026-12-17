@@ -118,3 +118,13 @@ godot --headless --path gut --import
 ```
 
 Esito reale: `gut` 0 errori, `scatter` 0 errori, `save-system` 0 errori.
+
+## Asset 3D generati il 17/12/2026
+
+| Asset | File nel progetto | Generatore | Reference | Note |
+|---|---|---|---|---|
+| Nuraghe Santu Antine | `godot/assets/models/SantuAntine_v01.glb` | Hyper3D Rodin Gen-2 via Replicate | immagine Studio `Ricostruzione 3D del Nuraghe Santu Antine.png` | 36.668 tris, 12,5 m, PBR 1K, preparato con `monumento_glb.py` + `ottimizza_glb.py` |
+| Nuraghe Losa | `godot/assets/models/Losa_v01.glb` | Hyper3D Rodin Gen-2 via Replicate | immagine Studio `Ricostruzione 3D del Nuraghe Losa.png` | 37.570 tris, 10,8 m, PBR 1K, preparato con `monumento_glb.py` + `ottimizza_glb.py` |
+
+Gli asset Poly Haven CC0 (lecci, cespugli, arbusti, massi, sassi, felci, fiori) sono ora usati anche
+attorno alle due nuove zone nuragiche.
