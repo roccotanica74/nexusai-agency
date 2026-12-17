@@ -163,9 +163,25 @@ func _ready() -> void:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa ambiente mancante: " + risorsa)
 
+	# 11. capanna visitabile: parti GLB caricabili e con mesh
+	for percorso in ["res://assets/models/capanna_visitabile/Muro_v01.glb",
+			"res://assets/models/capanna_visitabile/Tetto_v01.glb",
+			"res://assets/models/capanna_visitabile/Pavimento_v01.glb",
+			"res://assets/models/capanna_visitabile/Arredi_v01.glb"]:
+		var sc: PackedScene = load(percorso) as PackedScene
+		if sc == null or not sc.can_instantiate():
+			_fails.append("capanna visitabile non caricabile: " + percorso)
+			continue
+		var parte: Node3D = sc.instantiate() as Node3D
+		add_child(parte)
+		await get_tree().process_frame
+		if parte.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fails.append("capanna visitabile senza mesh: " + percorso)
+		parte.queue_free()
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 10 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 11 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:

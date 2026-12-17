@@ -128,3 +128,14 @@ Esito reale: `gut` 0 errori, `scatter` 0 errori, `save-system` 0 errori.
 
 Gli asset Poly Haven CC0 (lecci, cespugli, arbusti, massi, sassi, felci, fiori) sono ora usati anche
 attorno alle due nuove zone nuragiche.
+
+## Asset 3D generati il 17/12/2026 (pomeriggio) - Capanna visitabile
+
+| File | Fonte | Lavorazione |
+|---|---|---|
+| `godot/assets/models/capanna_visitabile/Muro_v01.glb` | Rodin (Replicate) da `Muretto Circolare in Pietra a Secco-1.png` | rimodellato in Blender: Ø 7,0 m, h 2,4 m, spessore 0,6 m, ingresso 1,2 m |
+| `godot/assets/models/capanna_visitabile/Tetto_v01.glb` | Rodin (Replicate) da `Tetto conico di paglia intrecciata-2.png` (texture) | cono chiuso Ø 7,4 m h 2,4 m + 12 travi, 2 anelli, tappo |
+| `godot/assets/models/capanna_visitabile/Pavimento_v01.glb` | Rodin (Replicate) da `Arena circolare in pietra e terra-3.png` | scala a Ø 5,8 m, ribassato |
+| `godot/assets/models/capanna_visitabile/Arredi_v01.glb` | Rodin (Replicate) da `Fucina nuragica nella capanna di pietra.png` | scala 1,85, cesto appoggiato a terra, base a 0 |
+
+Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.

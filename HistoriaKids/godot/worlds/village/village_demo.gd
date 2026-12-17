@@ -32,6 +32,14 @@ const LOSA_POS := Vector3(48.0, 0.0, 8.0)
 const LOSA_ALTEZZA := 10.8
 const LOSA_RAGGIO_COLLISIONE := 9.7
 
+## Capanna nuragica visitabile (interni accessibili) vicino a Santu Antine
+const CAP_VIS_MURO := preload("res://assets/models/capanna_visitabile/Muro_v01.glb")
+const CAP_VIS_TETTO := preload("res://assets/models/capanna_visitabile/Tetto_v01.glb")
+const CAP_VIS_PAVIMENTO := preload("res://assets/models/capanna_visitabile/Pavimento_v01.glb")
+const CAP_VIS_ARREDI := preload("res://assets/models/capanna_visitabile/Arredi_v01.glb")
+const CAP_VIS_POS := Vector3(-48.0, 0.0, 23.0)
+const CAP_VIS_ROT := 135.0
+
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
 const CAPANNA_RAGGIO_COLLISIONE := 2.3
@@ -72,6 +80,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_nuraghe()
 	_build_huts()
+	_build_capanna_visitabile()
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -234,6 +243,81 @@ func _build_huts() -> void:
 
 	# una sola capanna delle riunioni, presso la piazza del villaggio
 	_costruisci_edificio("CapannaRiunioni", RIUNIONI_SCENE, RIUNIONI_POS, 90.0, RIUNIONI_ALTEZZA, RIUNIONI_RAGGIO_COLLISIONE)
+
+
+func _build_capanna_visitabile() -> void:
+	# Capanna circolare con interno visitabile vicino al Nuraghe Santu Antine.
+	# Misure: muratura Ø 7,0 m, h 2,4 m, spessore 0,6 m; ingresso 1,2 x 1,9 m;
+	# tetto conico Ø 7,4 m; pavimento Ø 5,8 m.
+	var corpo := StaticBody3D.new()
+	corpo.name = "CapannaVisitabile"
+	corpo.position = CAP_VIS_POS
+	corpo.rotation.y = deg_to_rad(CAP_VIS_ROT)
+	add_child(corpo)
+
+	var muro := CAP_VIS_MURO.instantiate() as Node3D
+	muro.name = "Muro"
+	corpo.add_child(muro)
+	var pavimento := CAP_VIS_PAVIMENTO.instantiate() as Node3D
+	pavimento.name = "Pavimento"
+	corpo.add_child(pavimento)
+	var tetto := CAP_VIS_TETTO.instantiate() as Node3D
+	tetto.name = "Tetto"
+	tetto.position.y = 2.4
+	corpo.add_child(tetto)
+	var arredi := CAP_VIS_ARREDI.instantiate() as Node3D
+	arredi.name = "ArrediInterni"
+	arredi.position = Vector3(0.0, 0.0, -0.85)
+	corpo.add_child(arredi)
+
+	# luce calda interna per rendere leggibile l'interno anche di giorno
+	var luce := OmniLight3D.new()
+	luce.name = "LuceInterna"
+	luce.position = Vector3(0.0, 2.05, 0.15)
+	luce.light_color = Color(1.0, 0.78, 0.50)
+	luce.light_energy = 1.5
+	luce.omni_range = 6.5
+	luce.shadow_enabled = false
+	corpo.add_child(luce)
+
+	# Collisione muratura: 24 settori attorno all'anello, con varco frontale (ingresso)
+	var r_medio := 3.2
+	var spessore := 0.6
+	var altezza := 2.4
+	var gap := deg_to_rad(11.5)
+	var settori := 24
+	var passo := (TAU - 2.0 * gap) / float(settori)
+	for i in range(settori):
+		var a0 := gap + passo * float(i)
+		var ac := a0 + passo * 0.5
+		var larghezza := 2.0 * r_medio * sin(passo * 0.5) * 1.05
+		var forma := BoxShape3D.new()
+		forma.size = Vector3(larghezza, altezza, spessore)
+		var col := CollisionShape3D.new()
+		col.shape = forma
+		col.position = Vector3(sin(ac) * r_medio, altezza * 0.5, cos(ac) * r_medio)
+		col.rotation.y = ac
+		corpo.add_child(col)
+	# architrave sopra l'ingresso (luce 1,2 m x 1,9 m)
+	var architrave := BoxShape3D.new()
+	architrave.size = Vector3(1.5, 0.5, spessore)
+	var col_arch := CollisionShape3D.new()
+	col_arch.shape = architrave
+	col_arch.position = Vector3(0.0, 1.9 + 0.25, r_medio)
+	corpo.add_child(col_arch)
+	# tetto: collisione cilindrica (sopra i 2,4 m) per la telecamera
+	var forma_tetto := CylinderShape3D.new()
+	forma_tetto.radius = 3.4
+	forma_tetto.height = 2.4
+	var col_tetto := CollisionShape3D.new()
+	col_tetto.shape = forma_tetto
+	col_tetto.position = Vector3(0.0, 2.4 + 1.2, 0.0)
+	corpo.add_child(col_tetto)
+
+	# tiene libero il passaggio davanti alla porta e l'area attorno
+	_occupa(CAP_VIS_POS, 4.4)
+	var dir_avanti := Vector3(sin(deg_to_rad(CAP_VIS_ROT)), 0.0, cos(deg_to_rad(CAP_VIS_ROT)))
+	_occupa(CAP_VIS_POS + dir_avanti * 3.6, 1.2)
 
 
 # ---------------------------------------------------------------- ambiente

@@ -254,3 +254,29 @@ base Fase 1 invariata.
   - APK: **108,8 MB** -> `Desktop\HistoriaKids-test-20261217-1554.apk`
 - **Costi**: 2 run Rodin (Replicate, ~239 s GPU totali, pochi centesimi); pod Vast 66430654
   (Poland, RTX 4090, disco 60 GB, ~0,40 $/h) acceso dalle 15:24; Qwen 66394770 in pausa (0,0139 $/h).
+
+---
+
+### Aggiornamento 17/12/2026 (pomeriggio) - Capanna visitabile vicino a Santu Antine
+
+- **Riferimenti forniti**: muro circolare in pietra a secco, tetto conico in paglia, pavimento in terra battuta, interno con fucina.
+- **Generazione 3D**: 4 modelli con Rodin (Replicate) -> lavorati in Blender:
+  - `capanna_visitabile/Muro_v01.glb`: muratura circolare ricavata dal modello Rodin e rimodellata:
+    Ø esterno 7,0 m, Ø interno 5,8 m, altezza 2,4 m, spessore 0,6 m, varco di luce 1,2 m (~1,9 m di altezza);
+  - `capanna_visitabile/Tetto_v01.glb`: tetto conico chiuso Ø 7,4 m, altezza 2,4 m, paglia con texture dal modello Rodin + 12 travi radiali, 2 anelli e tappo;
+  - `capanna_visitabile/Pavimento_v01.glb`: pavimento Ø 5,8 m, bordo pietre ribassato per essere calpestabile;
+  - `capanna_visitabile/Arredi_v01.glb`: banco da lavoro con utensili, mantice, cesto, sgabello (dal modello "Fucina nuragica"), riposizionati e appoggiati a terra.
+  - Texture PBR ridotte a 1K (`ottimizza_glb.py`); dimensioni file: 4,07 + 0,68 + 4,82 + 4,33 MB.
+- **Godot** (`village_demo.gd`): `_build_capanna_visitabile()` a **(-48, 0, 23)**, rotazione 135 gradi (ingresso verso Santu Antine/villaggio).
+  Collisione ad anello con **24 settori** + architrave sopra la porta, varco libero; collisione cilindrica tetto per la telecamera;
+  luce calda interna (OmniLight3D) per rendere visibile l'interno.
+- **Test di visitabilita' in gioco** (Godot su pod, scena di controllo):
+  - `HUT_FOUND: true`
+  - `RAY_PASSAGGIO_LIBERO: true` (raggio attraverso la porta)
+  - `MURO_COLPISCE: true collider=CapannaVisitabile`
+  - `CAPSULA_NEL_VARCO_LIBERA: true n=0` (capsula giocatore 0,35 x 1,6 m)
+  - screenshot: `C:\llm\out\capanna_zona.png`, `capanna_esterno.png`, `capanna_interno.png`
+- **Verifica completa**: import OK; checker 0 errori / 1 warning (uid Gut); 103 script 0 rotti;
+  Gut verde; test nativo **PASS - 11 gruppi** (nuovo gruppo capanna visitabile); smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 122,8 MB** -> `Desktop\HistoriaKids-test-20261217-1631.apk`.
+- **Nota**: 2 generazioni extra Replicate (forno e scaffale separati) rifiutate per credito insufficiente; non addebitate.
