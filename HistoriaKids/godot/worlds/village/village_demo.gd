@@ -28,9 +28,15 @@ const SANTUANTINE_ALTEZZA := 20.8
 const SANTUANTINE_RAGGIO_COLLISIONE := 14.5
 
 const LOSA_SCENE := preload("res://assets/models/Losa_v01.glb")
-const LOSA_POS := Vector3(48.0, 0.0, 8.0)
+const LOSA_POS := Vector3(54.0, 0.0, 50.0)
 const LOSA_ALTEZZA := 18.2
 const LOSA_RAGGIO_COLLISIONE := 16.2
+
+## Tomba dei giganti in una zona lontana (sud-ovest), da raggiungere a piedi
+const TOMBA_SCENE := preload("res://assets/models/TombaGiganti_v01.glb")
+const TOMBA_POS := Vector3(-52.0, 0.0, -54.0)
+const TOMBA_ALTEZZA := 4.5
+const TOMBA_RAGGIO_COLLISIONE := 8.6
 
 ## Capanna nuragica visitabile (interni accessibili) vicino a Santu Antine
 const CAP_VIS_MURO := preload("res://assets/models/capanna_visitabile/Muro_v01.glb")
@@ -39,7 +45,9 @@ const CAP_VIS_PAVIMENTO := preload("res://assets/models/capanna_visitabile/Pavim
 const CAP_VIS_ARREDI := preload("res://assets/models/capanna_visitabile/Arredi_v01.glb")
 const CAP_VIS_FORNO := preload("res://assets/models/capanna_visitabile/Forno_v01.glb")
 const CAP_VIS_SCAFFALE := preload("res://assets/models/capanna_visitabile/Scaffale_v01.glb")
+const CAP_VIS_FABBRO := preload("res://assets/models/Fabbro_v01.glb")
 const CAP_VIS_FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
+const FABBRO_SCRIPT := preload("res://components/fabbro/fabbro.gd")
 const CAP_VIS_POS := Vector3(-42.0, 0.0, 29.0)
 const CAP_VIS_ROT := 135.0
 
@@ -82,6 +90,7 @@ func _ready() -> void:
 	_build_sky()
 	_build_ground()
 	_build_nuraghe()
+	_build_tomba()
 	_build_huts()
 	_build_capanna_visitabile()
 	_build_vegetation()
@@ -219,6 +228,11 @@ func _build_nuraghe() -> void:
 	_costruisci_edificio("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0, LOSA_ALTEZZA, LOSA_RAGGIO_COLLISIONE)
 
 
+func _build_tomba() -> void:
+	# Tomba dei giganti lontana dal villaggio e da Losa, in zona sud-ovest
+	_costruisci_edificio("TombaGiganti", TOMBA_SCENE, TOMBA_POS, 40.0, TOMBA_ALTEZZA, TOMBA_RAGGIO_COLLISIONE)
+
+
 func _build_huts() -> void:
 	# 3 capanne tipo 1 vicino al nuraghe 1, orientate diversamente
 	var capanne1 := [
@@ -277,7 +291,7 @@ func _build_capanna_visitabile() -> void:
 	var forno := CAP_VIS_FORNO.instantiate() as Node3D
 	forno.name = "FornoFucina"
 	forno.position = Vector3(-1.70, 0.02, -0.40)
-	forno.rotation.y = deg_to_rad(77.0)
+	forno.rotation.y = deg_to_rad(35.0)
 	corpo.add_child(forno)
 	var fiamma := CAP_VIS_FIAMMA.new() as Node3D
 	fiamma.name = "FuocoFucina"
@@ -289,6 +303,21 @@ func _build_capanna_visitabile() -> void:
 	scaffale.position = Vector3(1.55, 0.02, -1.95)
 	scaffale.rotation.y = deg_to_rad(-38.5)
 	corpo.add_child(scaffale)
+
+	# fabbro che lavora il bronzo vicino al fuoco; si ferma e guarda chi entra
+	var fabbro := Node3D.new()
+	fabbro.set_script(FABBRO_SCRIPT)
+	fabbro.name = "Fabbro"
+	fabbro.capanna = corpo
+	var pos_fabbro_loc := Vector3(-1.05, 0.02, 0.50)
+	fabbro.position = corpo.to_global(pos_fabbro_loc)
+	var dir_forge: Vector3 = corpo.to_global(Vector3(-1.70, 0.02, -0.40)) - fabbro.position
+	dir_forge.y = 0.0
+	fabbro.rotation.y = atan2(-dir_forge.x, -dir_forge.z)
+	var modello_fabbro := CAP_VIS_FABBRO.instantiate() as Node3D
+	modello_fabbro.name = "Modello"
+	fabbro.add_child(modello_fabbro)
+	add_child(fabbro)
 
 	# luce calda interna per rendere leggibile l'interno anche di giorno
 	var luce := OmniLight3D.new()
@@ -354,6 +383,14 @@ func _build_capanna_visitabile() -> void:
 	col_scaffale.position = Vector3(1.55, 0.80, -1.95)
 	col_scaffale.rotation.y = deg_to_rad(-38.5)
 	corpo.add_child(col_scaffale)
+	# collisione fabbro
+	var forma_fabbro := CylinderShape3D.new()
+	forma_fabbro.radius = 0.32
+	forma_fabbro.height = 1.3
+	var col_fabbro := CollisionShape3D.new()
+	col_fabbro.shape = forma_fabbro
+	col_fabbro.position = Vector3(-1.05, 0.65, 0.50)
+	corpo.add_child(col_fabbro)
 
 	# tiene libero il passaggio davanti alla porta e l'area attorno
 	_occupa(CAP_VIS_POS, 4.4)
@@ -456,6 +493,23 @@ func _build_zone_nuraghe() -> void:
 		# pietre piccole
 		for i in range(32):
 			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 22.0)
+	# ambiente attorno alla tomba dei giganti
+	var nt := "Tomba"
+	var ct := TOMBA_POS
+	for i in range(4):
+		_piazza_scena("Leccio%s_%d" % [nt, i], ENV_LECCIO, rng, 1.05, 1.4, 2.8, true, ct, 18.0)
+	for i in range(9):
+		_piazza_scena("Cespuglio%s_%d" % [nt, i], ENV_CESPUGLIO, rng, 1.0, 1.7, 1.15, true, ct, 16.0)
+	for i in range(8):
+		_piazza_scena("Arbusto%s_%d" % [nt, i], ENV_ARBUSTO, rng, 1.0, 1.5, 0.9, true, ct, 16.0)
+	for i in range(5):
+		_piazza_scena("Felce%s_%d" % [nt, i], ENV_FELCE, rng, 0.75, 1.25, 1.0, true, ct, 15.0)
+	for i in range(6):
+		_piazza_scena("Fiore%s_%d" % [nt, i], ENV_FIORE, rng, 0.8, 1.2, 0.8, true, ct, 15.0)
+	for i in range(7):
+		_piazza_scena("Masso%s_%d" % [nt, i], ENV_BOULDER, rng, 0.35, 0.8, 1.8, true, ct, 16.0)
+	for i in range(22):
+		_piazza_scena("Sasso%s_%d" % [nt, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, ct, 15.5)
 
 
 func _build_erba() -> void:
@@ -485,6 +539,13 @@ func _build_erba() -> void:
 				170, rngz, 0.7, 1.4, c, 23.0, 0.35, mat)
 		_crea_erba("ErbaAlta2_%s" % n, _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
 				130, rngz, 0.7, 1.4, c, 23.0, 0.35, mat)
+	# erba attorno alla tomba dei giganti
+	_crea_erba("ErbaBassa_Tomba", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
+			220, rngz, 0.7, 1.6, TOMBA_POS, 16.0, 0.25, mat)
+	_crea_erba("ErbaAlta_Tomba", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
+			80, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
+	_crea_erba("ErbaAlta2_Tomba", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
+			60, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:

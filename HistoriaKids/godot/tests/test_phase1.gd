@@ -181,9 +181,30 @@ func _ready() -> void:
 			_fails.append("capanna visitabile senza mesh: " + percorso)
 		parte.queue_free()
 
+	# 12. fabbro animato e tomba dei giganti
+	for percorso in ["res://assets/models/Fabbro_v01.glb", "res://assets/models/TombaGiganti_v01.glb"]:
+		var sc: PackedScene = load(percorso) as PackedScene
+		if sc == null or not sc.can_instantiate():
+			_fails.append("modello non caricabile: " + percorso)
+			continue
+		var nodo: Node3D = sc.instantiate() as Node3D
+		add_child(nodo)
+		await get_tree().process_frame
+		if nodo.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fails.append("modello senza mesh: " + percorso)
+		if percorso.contains("Fabbro"):
+			var anims: Array = nodo.find_children("*", "AnimationPlayer", true, false)
+			if anims.is_empty():
+				_fails.append("fabbro senza AnimationPlayer")
+			else:
+				var ap: AnimationPlayer = anims[0] as AnimationPlayer
+				if not ap.has_animation("work") or not ap.has_animation("idle"):
+					_fails.append("fabbro: animazioni work/idle mancanti")
+		nodo.queue_free()
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 11 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 12 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:

@@ -323,3 +323,26 @@ base Fase 1 invariata.
   test nativo **PASS - 11 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0;
   **APK 121,9 MB** -> `Desktop\HistoriaKids-test-20261219-2231.apk`.
   Screenshot aggiornati: `C:\llm\out\zone_santu.png`, `zone_losa.png`, `zone_panoramica.png`.
+
+---
+
+### Aggiornamento 19/12/2026 (notte) - Fabbro animato nella capanna e Tomba dei giganti
+
+- **Fabbro** `Fabbro_v01.glb` (Rodin, 38k -> 25.500 tris, 1,30 m, texture 1K, 4,06 MB):
+  rig a 20 ossa con `rig_umanoide.py`; nuove animazioni `idle` e `work` create con `anima_fabbro.py`
+  (in `tools/`). Inserito nella capanna visitabile accanto al forno (forno ruotato a 35 gradi per lasciare
+  spazio davanti al fuoco). Logica in `components/fabbro/fabbro.gd`: mentre il giocatore e' fuori lavora
+  (animazione `work`), quando entra nel raggio interno della capanna (2,75 m) passa a `idle` e ruota verso il giocatore.
+  Verifica runtime: `FABBRO_ANIM_INIZIO: work`, `FABBRO_ANIM_INGRESSO: idle`, `FABBRO_GUARDA_PLAYER_DOT: 1.0`.
+- **Tomba dei giganti** `TombaGiganti_v01.glb` (Rodin -> `monumento_glb.py` + `ottimizza_glb.py`):
+  34.672 tris, **4,5 m** di altezza, ingombro 12,94 x 17,87 m, raggio 8,93 m, texture 1K, 4,7 MB;
+  validazione `ok: true` senza problemi; render di controllo guardato.
+- **Posizioni lontane**: Losa spostata a **(54, 0, 50)**, tomba dei giganti a **(-52, 0, -54)** (rotazione 40 gradi):
+  due zone distinte, lontane da nuraghi e capanne del villaggio e tra loro; il giocatore deve camminare per raggiungerle.
+  Vegetazione dedicata attorno alla tomba (lecci, cespugli, arbusti, felci, fiori, massi, sassi, erba).
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi** (nuovo gruppo fabbro/tomba con controllo animazioni); smoke exit=0;
+  screenshot SHOT_RESULT 0; **APK 130,4 MB** -> `Desktop\HistoriaKids-test-20261219-2304.apk`.
+  Screenshot: `C:\llm\out\capanna_fabbro_lavora.png`, `capanna_fabbro_guarda.png`,
+  `zona_losa_lontana.png`, `zona_tomba.png`, `zona_panoramica2.png`.
+- **Costi**: Replicate 2 run Rodin (,80); pod Vast acceso (0,27 $/h).

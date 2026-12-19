@@ -153,3 +153,10 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 
 - `SantuAntine_v01.glb` e `Losa_v01.glb`: scala +30% (20,8 m e 18,2 m), texture pietre e colori
   derivati dalla reference del Nuraghe 2 (immagine fornita dallo Studio HistoriaKids), normal map generata.
+
+## Asset 3D aggiunti il 19/12/2026 (notte)
+
+| File | Fonte | Note |
+|---|---|---|
+| `godot/assets/models/Fabbro_v01.glb` | Rodin (Replicate) da `Fabbro mediterraneo in posa eroica.png` | rig 20 ossa, animazioni `work` e `idle` (`tools/anima_fabbro.py`), texture 1K |
+| `godot/assets/models/TombaGiganti_v01.glb` | Rodin (Replicate) da `Tomba 1.png` | normalizzata a 4,5 m con `monumento_glb.py`, texture 1K |
