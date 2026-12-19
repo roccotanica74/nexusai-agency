@@ -191,6 +191,7 @@ Ogni spesa va segnata qui:
 | 17/12/2026 | Fucina, scaffale, fuoco animato, nuraghi ingranditi in blocchi | 1,20 $ Replicate + ~0,95 $ Vast (15:24-17:45) |
 | 19/12/2026 | Santu Antine e Losa +30% con pietre del Nuraghe 2 + verifica/APK | ~0,12 $ Vast (22:12-22:40), nessun costo Replicate |
 | 19/12/2026 | Fabbro animato + Tomba dei giganti + verifica/APK | 0,80 $ Replicate + ~0,15 $ Vast |
+| 19/12/2026 | Nuraghi +20% e distanze +30% + verifica/APK | ~0,15 $ Vast, nessun costo Replicate |
 
 ---
 

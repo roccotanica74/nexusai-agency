@@ -346,3 +346,21 @@ base Fase 1 invariata.
   Screenshot: `C:\llm\out\capanna_fabbro_lavora.png`, `capanna_fabbro_guarda.png`,
   `zona_losa_lontana.png`, `zona_tomba.png`, `zona_panoramica2.png`.
 - **Costi**: Replicate 2 run Rodin (,80); pod Vast acceso (0,27 $/h).
+
+---
+
+### Aggiornamento 19/12/2026 (notte 2) - Nuraghi +20% e distanze +30% tra tutti i nuraghi
+
+- **Santu Antine** e **Losa** ingranditi del **20%**:
+  - Santu Antine: **24,96 m** (36,62 x 37,58 m), collisione 17,4 m
+  - Losa: **21,84 m** (41,85 x 33,25 m), collisione 19,4 m
+- **Tutte le distanze tra i quattro nuraghi +30%**: posizioni scalate di 1,3 rispetto al centro:
+  - Nuraghe (0, -23.4), Nuraghe 2 (0, 44.2), Santu Antine (-62.4, 10.4), Losa (70.2, 65.0)
+  - distanze: N1-N2 67,6 m; N1-Santu 71,0 m; N2-Santu 71,0 m; N2-Losa 73,2 m; N1-Losa 112,9 m; Santu-Losa 143,4 m
+- **Terreno ampliato** a 240 x 240 m (collisione e texture prato riscalate), capanne del Nuraghe 1 spostate con esso,
+  alberi fissi e scatter aggiornati per N2, Santu e Losa; capanna visitabile spostata a (-55, 33) vicino a Santu Antine.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 130,4 MB** -> `Desktop\HistoriaKids-test-20261219-2327.apk`.
+  Screenshot: `C:\llm\out\zone_panoramica.png` (tutti i nuraghi distanziati), `zone_santu.png`,
+  `zone_losa.png`, `zona_tomba.png`.

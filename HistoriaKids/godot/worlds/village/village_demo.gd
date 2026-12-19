@@ -12,25 +12,25 @@ const ITEM_DATA := preload("res://resources/collectibles/bronzetto.tres")
 
 ## Edifici
 const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
-const NURAGHE_POS := Vector3(0, 0, -18)
+const NURAGHE_POS := Vector3(0, 0, -23.4)
 const NURAGHE_ALTEZZA := 11.0
 const NURAGHE_RAGGIO_COLLISIONE := 3.4
 
 const NURAGHE2_SCENE := preload("res://assets/models/Nuraghe2_v01.glb")
-const NURAGHE2_POS := Vector3(0, 0, 34)
+const NURAGHE2_POS := Vector3(0, 0, 44.2)
 const NURAGHE2_ALTEZZA := 11.0
 const NURAGHE2_RAGGIO_COLLISIONE := 5.0
 
 ## Due complessi nuragici polilobati in zone lontane dal villaggio (Ovest e Est)
 const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
-const SANTUANTINE_POS := Vector3(-48.0, 0.0, 8.0)
-const SANTUANTINE_ALTEZZA := 20.8
-const SANTUANTINE_RAGGIO_COLLISIONE := 14.5
+const SANTUANTINE_POS := Vector3(-62.4, 0.0, 10.4)
+const SANTUANTINE_ALTEZZA := 24.96
+const SANTUANTINE_RAGGIO_COLLISIONE := 17.4
 
 const LOSA_SCENE := preload("res://assets/models/Losa_v01.glb")
-const LOSA_POS := Vector3(54.0, 0.0, 50.0)
-const LOSA_ALTEZZA := 18.2
-const LOSA_RAGGIO_COLLISIONE := 16.2
+const LOSA_POS := Vector3(70.2, 0.0, 65.0)
+const LOSA_ALTEZZA := 21.84
+const LOSA_RAGGIO_COLLISIONE := 19.4
 
 ## Tomba dei giganti in una zona lontana (sud-ovest), da raggiungere a piedi
 const TOMBA_SCENE := preload("res://assets/models/TombaGiganti_v01.glb")
@@ -48,7 +48,7 @@ const CAP_VIS_SCAFFALE := preload("res://assets/models/capanna_visitabile/Scaffa
 const CAP_VIS_FABBRO := preload("res://assets/models/Fabbro_v01.glb")
 const CAP_VIS_FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
 const FABBRO_SCRIPT := preload("res://components/fabbro/fabbro.gd")
-const CAP_VIS_POS := Vector3(-42.0, 0.0, 29.0)
+const CAP_VIS_POS := Vector3(-55.0, 0.0, 33.0)
 const CAP_VIS_ROT := 135.0
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
@@ -174,7 +174,7 @@ func _build_ground() -> void:
 	body.name = "Ground"
 	var mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(160, 160)
+	plane.size = Vector2(240, 240)
 	mesh.mesh = plane
 	# prato fotografico Poly Haven CC0 (albedo + normal + roughness), piastrellato
 	var m := StandardMaterial3D.new()
@@ -186,13 +186,13 @@ func _build_ground() -> void:
 	m.roughness_texture = GROUND_ROUGH
 	m.roughness = 1.0
 	m.metallic = 0.0
-	m.uv1_scale = Vector3(36.0, 36.0, 1.0)
+	m.uv1_scale = Vector3(54.0, 54.0, 1.0)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mesh.material_override = m
 	body.add_child(mesh)
 	var col := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(160, 1, 160)
+	box.size = Vector3(240, 1, 240)
 	col.shape = box
 	col.position = Vector3(0, -0.5, 0)
 	body.add_child(col)
@@ -236,9 +236,9 @@ func _build_tomba() -> void:
 func _build_huts() -> void:
 	# 3 capanne tipo 1 vicino al nuraghe 1, orientate diversamente
 	var capanne1 := [
-		{"pos": Vector3(-7.6, 0.0, -14.4), "rot": 28.0},
-		{"pos": Vector3(6.9, 0.0, -14.1), "rot": 205.0},
-		{"pos": Vector3(1.2, 0.0, -10.3), "rot": 300.0},
+		{"pos": NURAGHE_POS + Vector3(-7.6, 0.0, 3.6), "rot": 28.0},
+		{"pos": NURAGHE_POS + Vector3(6.9, 0.0, 3.9), "rot": 205.0},
+		{"pos": NURAGHE_POS + Vector3(1.2, 0.0, 7.7), "rot": 300.0},
 	]
 	for i in capanne1.size():
 		_costruisci_edificio("Capanna%d" % (i + 1), CAPANNA_SCENE, capanne1[i]["pos"], float(capanne1[i]["rot"]), CAPANNA_ALTEZZA, CAPANNA_RAGGIO_COLLISIONE)
@@ -433,15 +433,15 @@ func _build_vegetation() -> void:
 	rng.seed = 42
 	# Lecci (Poly Haven island_tree_02, quercia sempreverde mediterranea):
 	# due grandi alberi vicino al Nuraghe 2, come nell'ambientazione di riferimento
-	_albero_fisso("Leccio_N2_1", Vector3(-8.0, 0.0, 22.5), 1.35, 0.4)
-	_albero_fisso("Leccio_N2_2", Vector3(8.4, 0.0, 21.8), 1.20, 2.3)
+	_albero_fisso("Leccio_N2_1", NURAGHE2_POS + Vector3(-8.0, 0.0, -11.5), 1.35, 0.4)
+	_albero_fisso("Leccio_N2_2", NURAGHE2_POS + Vector3(8.4, 0.0, -12.2), 1.20, 2.3)
 	for i in range(3):
 		_piazza_scena("Leccio%d" % i, ENV_LECCIO, rng, 1.0, 1.35, 3.2)
 	# cespugli della macchia (Poly Haven weed_plant_02): sparsi e attorno al Nuraghe 2
 	for i in range(9):
 		_piazza_scena("Cespuglio%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.6, 1.2)
 	for i in range(5):
-		_piazza_scena("CespuglioN2_%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.5, 1.1, true, Vector3(0.0, 0.0, 27.0), 10.0)
+		_piazza_scena("CespuglioN2_%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.5, 1.1, true, NURAGHE2_POS + Vector3(0.0, 0.0, -7.0), 14.0)
 	# arbusti (Poly Haven shrub_03)
 	for i in range(8):
 		_piazza_scena("Arbusto%d" % i, ENV_ARBUSTO, rng, 0.9, 1.4, 0.9)
@@ -464,10 +464,10 @@ func _build_zone_nuraghe() -> void:
 	# RNG separato: non altera la disposizione gia' verificata del villaggio
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
-	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-21.0, 0.0, -4.0), 1.40, 0.7)
-	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(20.0, 0.0, 10.0), 1.25, 2.1)
-	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-22.0, 0.0, -4.5), 1.35, 1.1)
-	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(21.0, 0.0, 6.0), 1.30, 2.8)
+	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-24.0, 0.0, -4.5), 1.40, 0.7)
+	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(22.0, 0.0, 11.0), 1.25, 2.1)
+	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-25.0, 0.0, -5.0), 1.35, 1.1)
+	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(24.0, 0.0, 7.0), 1.30, 2.8)
 	for zona in [
 		{"nome": "Santu", "pos": SANTUANTINE_POS},
 		{"nome": "Losa", "pos": LOSA_POS},
@@ -476,23 +476,23 @@ func _build_zone_nuraghe() -> void:
 		var n: String = zona["nome"]
 		# lecci attorno al complesso
 		for i in range(5):
-			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 26.0)
+			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 30.0)
 		# cespugli e arbusti tipici della macchia sarda, fitti attorno alla base
+		for i in range(16):
+			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 27.0)
 		for i in range(14):
-			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 23.0)
-		for i in range(12):
-			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 23.0)
+			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 27.0)
 		# felci e fiori
-		for i in range(8):
-			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 22.0)
-		for i in range(10):
-			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 22.0)
+		for i in range(9):
+			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 26.0)
+		for i in range(11):
+			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 26.0)
 		# massi grandi
-		for i in range(10):
-			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 23.0)
+		for i in range(11):
+			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 27.0)
 		# pietre piccole
-		for i in range(32):
-			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 22.0)
+		for i in range(36):
+			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 26.0)
 	# ambiente attorno alla tomba dei giganti
 	var nt := "Tomba"
 	var ct := TOMBA_POS
@@ -524,7 +524,7 @@ func _build_erba() -> void:
 	_crea_erba("ErbaBassa", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
 			300, rng, 0.7, 1.6, Vector3.ZERO, 42.0, 0.25, mat)
 	_crea_erba("ErbaAlta", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-			140, rng, 0.7, 1.4, Vector3(0.0, 0.0, 27.0), 12.0, 0.35, mat)
+			140, rng, 0.7, 1.4, NURAGHE2_POS + Vector3(0.0, 0.0, -7.0), 12.0, 0.35, mat)
 	_crea_erba("ErbaAlta2", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
 			90, rng, 0.7, 1.4, Vector3.ZERO, 42.0, 0.35, mat)
 	# erba bassa e alta attorno ai due complessi nuragici lontani
@@ -534,11 +534,11 @@ func _build_erba() -> void:
 		var c: Vector3 = zona["pos"]
 		var n: String = zona["nome"]
 		_crea_erba("ErbaBassa_%s" % n, _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-				420, rngz, 0.7, 1.6, c, 23.0, 0.25, mat)
+				520, rngz, 0.7, 1.6, c, 27.0, 0.25, mat)
 		_crea_erba("ErbaAlta_%s" % n, _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-				170, rngz, 0.7, 1.4, c, 23.0, 0.35, mat)
+				200, rngz, 0.7, 1.4, c, 27.0, 0.35, mat)
 		_crea_erba("ErbaAlta2_%s" % n, _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-				130, rngz, 0.7, 1.4, c, 23.0, 0.35, mat)
+				150, rngz, 0.7, 1.4, c, 27.0, 0.35, mat)
 	# erba attorno alla tomba dei giganti
 	_crea_erba("ErbaBassa_Tomba", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
 			220, rngz, 0.7, 1.6, TOMBA_POS, 16.0, 0.25, mat)
