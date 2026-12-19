@@ -364,3 +364,25 @@ base Fase 1 invariata.
   **APK 130,4 MB** -> `Desktop\HistoriaKids-test-20261219-2327.apk`.
   Screenshot: `C:\llm\out\zone_panoramica.png` (tutti i nuraghi distanziati), `zone_santu.png`,
   `zone_losa.png`, `zona_tomba.png`.
+
+---
+
+### Aggiornamento 20/12/2026 - Area remota sud-est: Nuraghe 12, Pozzo Su Tempiesu, Tomba 12
+
+- **Nuraghe 12** `Nuraghe12_v01.glb` (Rodin -> Blender): 35.256 tris, **14,0 m**, 8,75 x 9,59 m,
+  rimaterializzato con le stesse pietre/colore del Nuraghe 2 (tile 480x430 + normal map), 2,5 MB.
+- **Sacro Pozzo Su Tempiesu** `PozzoTempiesu_v01.glb`: 37.092 tris, **4,5 m**, 4,33 x 8,64 m,
+  raggio 4,32 m, texture 1K, 5,1 MB; validazione `ok: true`.
+- **Tomba 12** `TombaGiganti2_v01.glb`: 33.326 tris, **4,5 m**, 11,65 x 17,69 m,
+  raggio 8,85 m, texture 1K, 5,1 MB; validazione `ok: true`.
+- **Posizionamento**: nuova area remota a **sud-est**, lontana da tutto il resto:
+  Nuraghe 12 a **(62, -62)** rot -42; Pozzo Su Tempiesu a **(86, -78)** rot -45;
+  Tomba 12 a **(42, -84)** rot -25. Nessun altro edificio nelle vicinanze; si raggiunge camminando dal villaggio.
+- **Bosco e macchia fitta** attorno all'area (centro 62, -74): conteggi verificati in runtime:
+  **42 lecci**, **44 cespugli**, **38 arbusti**, 28 felci, 34 fiori, **36 massi grandi**, **120 pietre piccole**,
+  erba MultiMesh 1300 bassa + 480 alta + 340 alta2. Totale 342 alberi/cespugli/arbusti/pietre + 2120 ciuffi d'erba.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi** (gruppo fabbro/tomba esteso ai 3 nuovi GLB); smoke exit=0;
+  screenshot SHOT_RESULT 0; **APK 143,4 MB** -> `Desktop\HistoriaKids-test-20261220-0013.apk`.
+  Screenshot: `C:\llm\out\remota_area.png`, `remota_nuraghe12.png`, `remota_pozzo.png`, `remota_tomba2.png`.
+- **Costi**: Replicate 3 run Rodin = 1,20 $; pod Vast acceso (0,27 $/h).

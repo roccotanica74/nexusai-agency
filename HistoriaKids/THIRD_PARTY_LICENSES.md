@@ -160,3 +160,11 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 |---|---|---|
 | `godot/assets/models/Fabbro_v01.glb` | Rodin (Replicate) da `Fabbro mediterraneo in posa eroica.png` | rig 20 ossa, animazioni `work` e `idle` (`tools/anima_fabbro.py`), texture 1K |
 | `godot/assets/models/TombaGiganti_v01.glb` | Rodin (Replicate) da `Tomba 1.png` | normalizzata a 4,5 m con `monumento_glb.py`, texture 1K |
+
+## Asset 3D aggiunti il 20/12/2026
+
+| File | Fonte | Note |
+|---|---|---|
+| `godot/assets/models/Nuraghe12_v01.glb` | Rodin (Replicate) da `Nuraghe 12.png` | 14 m, pietre e colori del Nuraghe 2 (texture tile + normal) |
+| `godot/assets/models/PozzoTempiesu_v01.glb` | Rodin (Replicate) da `Ricostruzione del Sacro Pozzo Su Tempiesu.png` | 4,5 m, normalizzato con `monumento_glb.py`, texture 1K |
+| `godot/assets/models/TombaGiganti2_v01.glb` | Rodin (Replicate) da `tomba 12.png` | 4,5 m, normalizzata, texture 1K |

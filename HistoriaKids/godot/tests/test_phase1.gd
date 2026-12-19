@@ -182,7 +182,9 @@ func _ready() -> void:
 		parte.queue_free()
 
 	# 12. fabbro animato e tomba dei giganti
-	for percorso in ["res://assets/models/Fabbro_v01.glb", "res://assets/models/TombaGiganti_v01.glb"]:
+	for percorso in ["res://assets/models/Fabbro_v01.glb", "res://assets/models/TombaGiganti_v01.glb",
+			"res://assets/models/Nuraghe12_v01.glb", "res://assets/models/PozzoTempiesu_v01.glb",
+			"res://assets/models/TombaGiganti2_v01.glb"]:
 		var sc: PackedScene = load(percorso) as PackedScene
 		if sc == null or not sc.can_instantiate():
 			_fails.append("modello non caricabile: " + percorso)

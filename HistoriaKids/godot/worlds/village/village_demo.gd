@@ -38,6 +38,24 @@ const TOMBA_POS := Vector3(-52.0, 0.0, -54.0)
 const TOMBA_ALTEZZA := 4.5
 const TOMBA_RAGGIO_COLLISIONE := 8.6
 
+## Nuova area remota a sud-est: Nuraghe 12, Pozzo Su Tempiesu, Tomba 12
+const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
+const NURAGHE12_POS := Vector3(62.0, 0.0, -62.0)
+const NURAGHE12_ALTEZZA := 14.0
+const NURAGHE12_RAGGIO_COLLISIONE := 4.5
+
+const POZZO_SCENE := preload("res://assets/models/PozzoTempiesu_v01.glb")
+const POZZO_POS := Vector3(86.0, 0.0, -78.0)
+const POZZO_ALTEZZA := 4.5
+const POZZO_RAGGIO_COLLISIONE := 4.0
+
+const TOMBA2_SCENE := preload("res://assets/models/TombaGiganti2_v01.glb")
+const TOMBA2_POS := Vector3(42.0, 0.0, -84.0)
+const TOMBA2_ALTEZZA := 4.5
+const TOMBA2_RAGGIO_COLLISIONE := 8.5
+
+const AREA_REMOTA_CENTRO := Vector3(62.0, 0.0, -74.0)
+
 ## Capanna nuragica visitabile (interni accessibili) vicino a Santu Antine
 const CAP_VIS_MURO := preload("res://assets/models/capanna_visitabile/Muro_v01.glb")
 const CAP_VIS_TETTO := preload("res://assets/models/capanna_visitabile/Tetto_v01.glb")
@@ -91,6 +109,7 @@ func _ready() -> void:
 	_build_ground()
 	_build_nuraghe()
 	_build_tomba()
+	_build_area_remota()
 	_build_huts()
 	_build_capanna_visitabile()
 	_build_vegetation()
@@ -231,6 +250,13 @@ func _build_nuraghe() -> void:
 func _build_tomba() -> void:
 	# Tomba dei giganti lontana dal villaggio e da Losa, in zona sud-ovest
 	_costruisci_edificio("TombaGiganti", TOMBA_SCENE, TOMBA_POS, 40.0, TOMBA_ALTEZZA, TOMBA_RAGGIO_COLLISIONE)
+
+
+func _build_area_remota() -> void:
+	# Nuova area a sud-est, lontana da tutto il resto: tre monumenti immersi nel bosco
+	_costruisci_edificio("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE12_ALTEZZA, NURAGHE12_RAGGIO_COLLISIONE)
+	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_POS, -45.0, POZZO_ALTEZZA, POZZO_RAGGIO_COLLISIONE)
+	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_POS, -25.0, TOMBA2_ALTEZZA, TOMBA2_RAGGIO_COLLISIONE)
 
 
 func _build_huts() -> void:
@@ -458,6 +484,33 @@ func _build_vegetation() -> void:
 		_piazza_scena("Sasso%d" % i, ENV_SASSO, rng, 0.05, 0.16, 0.35, false)
 	# macchia mediterranea, alberi, massi, sassi ed erba attorno alle due nuove zone
 	_build_zone_nuraghe()
+	# bosco fitto attorno all'area remota sud-est
+	_build_vegetazione_remota()
+
+
+func _build_vegetazione_remota() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261220
+	var c := AREA_REMOTA_CENTRO
+	# moltissimi lecci
+	for i in range(42):
+		_piazza_scena("LeccioRemoto_%d" % i, ENV_LECCIO, rng, 0.95, 1.55, 2.9, true, c, 43.0)
+	# cespugli e arbusti della macchia sarda
+	for i in range(44):
+		_piazza_scena("CespuglioRemoto_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.8, 1.2, true, c, 42.0)
+	for i in range(38):
+		_piazza_scena("ArbustoRemoto_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 42.0)
+	# felci e fiori
+	for i in range(28):
+		_piazza_scena("FelceRemoto_%d" % i, ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 41.0)
+	for i in range(34):
+		_piazza_scena("FioreRemoto_%d" % i, ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 41.0)
+	# molti massi grandi
+	for i in range(36):
+		_piazza_scena("MassoRemoto_%d" % i, ENV_BOULDER, rng, 0.35, 0.90, 1.8, true, c, 42.0)
+	# moltissime pietre piccole
+	for i in range(120):
+		_piazza_scena("SassoRemoto_%d" % i, ENV_SASSO, rng, 0.05, 0.22, 0.35, false, c, 41.0)
 
 
 func _build_zone_nuraghe() -> void:
@@ -546,6 +599,15 @@ func _build_erba() -> void:
 			80, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
 	_crea_erba("ErbaAlta2_Tomba", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
 			60, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
+	# erba fitta attorno all'area remota sud-est
+	var rngr := RandomNumberGenerator.new()
+	rngr.seed = 909
+	_crea_erba("ErbaBassa_Remota", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
+			1300, rngr, 0.7, 1.6, AREA_REMOTA_CENTRO, 39.0, 0.25, mat)
+	_crea_erba("ErbaAlta_Remota", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
+			480, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
+	_crea_erba("ErbaAlta2_Remota", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
+			340, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:
