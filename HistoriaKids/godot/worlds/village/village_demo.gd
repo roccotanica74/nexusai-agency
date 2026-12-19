@@ -46,8 +46,8 @@ const NURAGHE12_RAGGIO_COLLISIONE := 4.5
 
 const POZZO_SCENE := preload("res://assets/models/PozzoTempiesu_v01.glb")
 const POZZO_POS := Vector3(86.0, 0.0, -78.0)
-const POZZO_ALTEZZA := 4.5
-const POZZO_RAGGIO_COLLISIONE := 4.0
+const POZZO_ALTEZZA := 5.85
+const POZZO_RAGGIO_COLLISIONE := 5.2
 
 const TOMBA2_SCENE := preload("res://assets/models/TombaGiganti2_v01.glb")
 const TOMBA2_POS := Vector3(42.0, 0.0, -84.0)
@@ -93,6 +93,9 @@ const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const GROUND_NOR := preload("res://assets/textures/ground/grass_ground_nor_gl_1k.jpg")
 const GROUND_ROUGH := preload("res://assets/textures/ground/grass_ground_rough_1k.jpg")
+const GROUND_DIRT := preload("res://assets/textures/ground/dirt_path.png")
+const PLAYER_START := Vector3(0.0, 1.0, -88.0)
+const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
 
 var _player: Node3D
 ## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
@@ -107,6 +110,7 @@ func _ready() -> void:
 	_occupa(Vector3(-2.5, 0, 4), 1.6)
 	_build_sky()
 	_build_ground()
+	_build_sentiero()
 	_build_nuraghe()
 	_build_tomba()
 	_build_area_remota()
@@ -216,6 +220,79 @@ func _build_ground() -> void:
 	col.position = Vector3(0, -0.5, 0)
 	body.add_child(col)
 	add_child(body)
+
+
+# ---------------------------------------------------------------- sentiero
+func _build_sentiero() -> void:
+	# Sentiero di terra battuta dal bosco iniziale fino alla piazza del villaggio
+	var ctrl: Array[Vector2] = [
+		Vector2(0.0, -99.0), Vector2(0.5, -89.0), Vector2(1.6, -79.0),
+		Vector2(-1.2, -69.0), Vector2(0.2, -59.0), Vector2(1.2, -49.0),
+		Vector2(4.0, -43.0), Vector2(8.0, -38.0), Vector2(11.8, -33.0),
+		Vector2(13.2, -27.0), Vector2(12.0, -21.0), Vector2(9.8, -15.0),
+		Vector2(8.0, -9.0), Vector2(5.2, -3.0), Vector2(2.2, 2.5), Vector2(0.2, 7.0),
+	]
+	var punti: Array[Vector2] = []
+	var passi := 7
+	for i in range(ctrl.size() - 1):
+		var p0: Vector2 = ctrl[max(i - 1, 0)]
+		var p1: Vector2 = ctrl[i]
+		var p2: Vector2 = ctrl[i + 1]
+		var p3: Vector2 = ctrl[min(i + 2, ctrl.size() - 1)]
+		for k in range(passi):
+			var t := float(k) / float(passi)
+			var t2 := t * t
+			var t3 := t2 * t
+			var p := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+			punti.append(p)
+	punti.append(ctrl[ctrl.size() - 1])
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var distanza := 0.0
+	var largh := 1.20
+	for i in range(punti.size()):
+		if i > 0:
+			distanza += punti[i].distance_to(punti[i - 1])
+		var dirv: Vector2
+		if i == 0:
+			dirv = (punti[1] - punti[0]).normalized()
+		elif i == punti.size() - 1:
+			dirv = (punti[i] - punti[i - 1]).normalized()
+		else:
+			dirv = (punti[i + 1] - punti[i - 1]).normalized()
+		var perp := Vector2(-dirv.y, dirv.x)
+		var w := largh + 0.12 * sin(float(i) * 0.55) + 0.07 * sin(float(i) * 1.7)
+		var l := punti[i] + perp * w
+		var r := punti[i] - perp * w
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(0.0, distanza / 2.4))
+		st.add_vertex(Vector3(l.x, 0.035, l.y))
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2(1.0, distanza / 2.4))
+		st.add_vertex(Vector3(r.x, 0.035, r.y))
+		if i > 0:
+			var i0 := (i - 1) * 2
+			var i1 := i * 2
+			st.add_index(i0)
+			st.add_index(i0 + 1)
+			st.add_index(i1)
+			st.add_index(i0 + 1)
+			st.add_index(i1 + 1)
+			st.add_index(i1)
+		if i % 2 == 0:
+			_occupa(Vector3(punti[i].x, 0.0, punti[i].y), 1.45)
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = "Sentiero"
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = GROUND_DIRT
+	mat.albedo_color = Color(0.72, 0.60, 0.45)
+	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	add_child(mi)
 
 
 # ---------------------------------------------------------------- edifici
@@ -486,6 +563,35 @@ func _build_vegetation() -> void:
 	_build_zone_nuraghe()
 	# bosco fitto attorno all'area remota sud-est
 	_build_vegetazione_remota()
+	# bosco fitto iniziale attorno al punto di partenza, con sentiero centrale
+	_build_bosco_iniziale()
+
+
+func _build_bosco_iniziale() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5151
+	# grandi alberi che incorniciano il sentiero vicino alla partenza
+	_albero_fisso("LeccioBosco_1", Vector3(-5.4, 0.0, -88.0), 1.60, 0.5)
+	_albero_fisso("LeccioBosco_2", Vector3(5.6, 0.0, -86.5), 1.55, 2.2)
+	_albero_fisso("LeccioBosco_3", Vector3(-5.8, 0.0, -64.0), 1.45, 1.1)
+	_albero_fisso("LeccioBosco_4", Vector3(6.2, 0.0, -59.0), 1.50, 2.9)
+	# moltissimi lecci fitti attorno al sentiero
+	for i in range(48):
+		_piazza_scena("LeccioBosco_%d" % i, ENV_LECCIO, rng, 0.95, 1.65, 2.8, true, BOSCO_CENTRO, 32.0)
+	# sottobosco: cespugli, arbusti, felci e fiori
+	for i in range(46):
+		_piazza_scena("CespuglioBosco_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.2, true, BOSCO_CENTRO, 32.0)
+	for i in range(40):
+		_piazza_scena("ArbustoBosco_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.7, 0.9, true, BOSCO_CENTRO, 32.0)
+	for i in range(72):
+		_piazza_scena("FelceBosco_%d" % i, ENV_FELCE, rng, 0.8, 1.45, 1.0, true, BOSCO_CENTRO, 32.0)
+	for i in range(36):
+		_piazza_scena("FioreBosco_%d" % i, ENV_FIORE, rng, 0.8, 1.3, 0.8, true, BOSCO_CENTRO, 32.0)
+	# massi e pietre
+	for i in range(32):
+		_piazza_scena("MassoBosco_%d" % i, ENV_BOULDER, rng, 0.35, 0.9, 1.8, true, BOSCO_CENTRO, 32.0)
+	for i in range(130):
+		_piazza_scena("SassoBosco_%d" % i, ENV_SASSO, rng, 0.05, 0.22, 0.35, false, BOSCO_CENTRO, 31.0)
 
 
 func _build_vegetazione_remota() -> void:
@@ -608,6 +714,15 @@ func _build_erba() -> void:
 			480, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
 	_crea_erba("ErbaAlta2_Remota", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
 			340, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
+	# erba fitta del bosco iniziale (evita il sentiero per occupazione)
+	var rngb := RandomNumberGenerator.new()
+	rngb.seed = 6161
+	_crea_erba("ErbaBassa_Bosco", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
+			1400, rngb, 0.7, 1.7, BOSCO_CENTRO, 32.0, 0.25, mat)
+	_crea_erba("ErbaAlta_Bosco", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
+			560, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat)
+	_crea_erba("ErbaAlta2_Bosco", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
+			420, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat)
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:
@@ -617,7 +732,7 @@ func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGen
 	mm.mesh = mesh
 	var posizioni: Array[Transform3D] = []
 	var colori: Array[Color] = []
-	for tentativo in 4000:
+	for tentativo in 9000:
 		if posizioni.size() >= quanti:
 			break
 		var x := centro.x + rng.randf_range(-estensione, estensione)
@@ -671,7 +786,10 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 # ---------------------------------------------------------------- personaggi e oggetti
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
-	_player.position = Vector3(0, 1.0, 8)
+	_player.position = PLAYER_START
+	# parte nel bosco guardando verso il sentiero/villaggio (+Z)
+	_player.set("yaw", PI)
+	(_player.get_node("Visual") as Node3D).rotation.y = PI
 	_player.add_to_group("player")
 	add_child(_player)
 

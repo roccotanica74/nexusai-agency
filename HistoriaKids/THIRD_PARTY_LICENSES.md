@@ -168,3 +168,8 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 | `godot/assets/models/Nuraghe12_v01.glb` | Rodin (Replicate) da `Nuraghe 12.png` | 14 m, pietre e colori del Nuraghe 2 (texture tile + normal) |
 | `godot/assets/models/PozzoTempiesu_v01.glb` | Rodin (Replicate) da `Ricostruzione del Sacro Pozzo Su Tempiesu.png` | 4,5 m, normalizzato con `monumento_glb.py`, texture 1K |
 | `godot/assets/models/TombaGiganti2_v01.glb` | Rodin (Replicate) da `tomba 12.png` | 4,5 m, normalizzata, texture 1K |
+
+## Aggiornamento 20/12/2026 (mattina)
+
+- `godot/assets/textures/ground/dirt_path.png`: texture procedurale del sentiero di terra battuta.
+- `PozzoTempiesu_v01.glb`: scala +30% (5,85 m).

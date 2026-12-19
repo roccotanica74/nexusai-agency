@@ -386,3 +386,21 @@ base Fase 1 invariata.
   screenshot SHOT_RESULT 0; **APK 143,4 MB** -> `Desktop\HistoriaKids-test-20261220-0013.apk`.
   Screenshot: `C:\llm\out\remota_area.png`, `remota_nuraghe12.png`, `remota_pozzo.png`, `remota_tomba2.png`.
 - **Costi**: Replicate 3 run Rodin = 1,20 $; pod Vast acceso (0,27 $/h).
+
+---
+
+### Aggiornamento 20/12/2026 (mattina) - Partenza nel bosco con sentiero e Pozzo Su Tempiesu +30%
+
+- **Nuova partenza**: il giocatore inizia in mezzo al **bosco fitto** a **(0, 1, -88)** con visuale rivolta verso il sentiero/villaggio.
+- **Bosco iniziale** attorno a (0, -82): 4 grandi lecci fissi che incorniciano la partenza + lecci, cespugli, arbusti,
+  felci, fiori, massi e sassi (conteggio runtime: 42 lecci, 46 cespugli, 40 arbusti, 52 felci, 26 fiori, 130 sassi,
+  massi visibili in scena) e **2.380 ciuffi d'erba** (1400 bassa + 560 alta + 420 alta2), con erba che evita il sentiero.
+- **Sentiero di terra battuta**: mesh a nastro lungo ~110 m da (0,-99) alla piazza del villaggio (0,7),
+  aggira le capanne del Nuraghe 1; texture procedurale `assets/textures/ground/dirt_path.png`;
+  occupazione lungo il percorso per tenere liberi alberi/pietre/erba.
+- **Pozzo Su Tempiesu ingrandito del 30%**: da 4,5 m a **5,85 m** (5,62 x 11,23 m), collisione 5,2 m.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 143,4 MB** -> `Desktop\HistoriaKids-test-20261220-0042.apk`.
+  Screenshot: `C:\llm\out\start_bosco.png`, `bosco_dall_alto.png`, `uscita_bosco.png`, `pozzo_big.png`.
+- **Costi**: nessun costo Replicate; pod Vast acceso (~0,15 $).
