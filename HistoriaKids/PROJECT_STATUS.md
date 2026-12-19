@@ -305,3 +305,21 @@ base Fase 1 invariata.
   `zone_santu.png`, `zone_losa.png`, `zone_panoramica.png`.
 - **Costi**: Replicate 2 run riusciti (,80) + 1 run forno Rodin inutilizzabile (,40) = ,20 in questa fase;
   pod Vast acceso dalle 15:24 (~0,40 $/h). Qwen in pausa (0,0139 $/h).
+
+---
+
+### Aggiornamento 19/12/2026 - Santu Antine e Losa: pietre del Nuraghe 2 e +30% dimensioni
+
+- **Pietre e colore copiati dal Nuraghe 2**: texture ricavata direttamente dalla reference del Nuraghe 2
+  (pietre tondeggianti bruno-oro con lichene), resa continua senza cuciture e applicata con UV box-projection
+  in Blender + normal map derivata; stessa resa cromatica dei primi due nuraghi.
+- **Dimensioni +30%** rispetto alla versione precedente:
+  - Santu Antine: **20,8 m** di altezza, ingombro 30,52 x 31,32 m, collisione 14,5 m
+  - Losa: **18,2 m** di altezza, ingombro 34,88 x 27,71 m, collisione 16,2 m
+  - GLB: 2,49 MB e 2,52 MB (texture embedded).
+- **Ambiente e capanna**: alberi fissi spostati piu' in fuori, aree di scatter ampliate (22-26 m),
+  conteggi vegetazione/erba aumentati; capanna visitabile spostata a **(-42, 0, 29)** per non sovrapporsi al Santu Antine.
+- **Verifica completa** (pod 66841142): checker 0 errori / 1 warning (uid Gut); 104 script 0 rotti; Gut verde;
+  test nativo **PASS - 11 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 121,9 MB** -> `Desktop\HistoriaKids-test-20261219-2231.apk`.
+  Screenshot aggiornati: `C:\llm\out\zone_santu.png`, `zone_losa.png`, `zone_panoramica.png`.

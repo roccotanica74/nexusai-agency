@@ -148,3 +148,8 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 | `godot/assets/models/capanna_visitabile/Scaffale_v01.glb` | Rodin (Replicate) da `Scaffale vasi in legno.png` | normalizzato a 1,55 m, texture 1K |
 | `godot/assets/textures/fx/fiamma.png` | generata proceduralmente | sprite per le particelle del fuoco animato |
 | `SantuAntine_v01.glb` / `Losa_v01.glb` (aggiornati) | geometria Rodin + Blender | scala 16 m / 14 m, nuova muratura a blocchi di pietra |
+
+## Aggiornamento asset 19/12/2026
+
+- `SantuAntine_v01.glb` e `Losa_v01.glb`: scala +30% (20,8 m e 18,2 m), texture pietre e colori
+  derivati dalla reference del Nuraghe 2 (immagine fornita dallo Studio HistoriaKids), normal map generata.
