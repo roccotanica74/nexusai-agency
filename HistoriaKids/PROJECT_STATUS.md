@@ -473,3 +473,18 @@ base Fase 1 invariata.
   Screenshot: `C:\llm\out\interno_camera.png`, `interno_vasca.png`, `interno_scala.png`,
   `interno_ingresso.png`, `player_interno.png`, `player_interno2.png`.
 - **Costi**: nessun costo Replicate; ~0,32 $ Vast per questa fase (pod acceso 0,377 $/h). Pod messo in pausa.
+
+---
+
+### Aggiornamento 20/12/2026 - Revisione interno Pozzo Santa Cristina (ingresso frontale, pietra fedele, telecamera confinata)
+
+Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato sul retro).
+- **Ingresso frontale**: si entra dal portale della casa-vestibolo (+Z locale, 127 gradi nel mondo), attraverso il varco del recinto ovale e il portale trapezoidale; una scala di 16 gradini in pietra scende dall'interno del portale fino a -4,4 m nella camera tholos sotto la torre. Eliminato il foro sul retro nel prato: ora il prato ha solo il foro ruotato del vano scala (trimesh con triangoli d'angolo) e collisioni dedicate per recinto, pilastri, muri casa, portale (passaggio 1,24 m), torre, muri scala, rampa e vasca.
+- **Modello GLB**: ripulito `PozzoSantaCristina_v01.glb` dai triangoli finti interni (pavimento, scaletta, setti): 34.006 -> 31.133 triangoli; facciata, tetto, torre e recinto invariati.
+- **Fedelta' alle immagini di riferimento**: nuova pietra rustica a grandi blocchi caldi (ocra/marrone), cupola a corbelle con oculo, raggio di luce additivo (`raggio_pozzo.gdshader`), cornice in lastre attorno alla vasca, gradini in pietra, fondo con sassi arrotondati, acqua turchese/verde trasparente al centro con onde e riflessi (`acqua_pozzo.gdshader`). Sistemati i normals delle facce (prima i muri risultavano verde/blu).
+- **Telecamera**: muri del vano scala alzati fino a 2,75 m + soletta di copertura e chiusura sopra l'apertura della camera; `PozzoInterno` espone `contiene_player`/`limita_camera` e `player.gd` confina la telecamera all'interno di camera/scala, accorcia la SpringArm a 1,45 m e nasconde il modello solo se la camera e' a meno di 0,55 m. Nessuna vista sull'esterno.
+- **Test con controller reale** (coordinate locali del pozzo): ingresso da `(0, 0, 11.6)` -> scala `(0, -1.70, 2.41)` (camera dentro il vano `y=-0.04`) -> camera tholos `(0, -4.40, -1.68)` fermo al bordo vasca -> giro attorno alla vasca `(2.33, -4.40, -2.85)` con camera dentro il pozzo -> risalita `(0, -0.13, 4.31)` sul pianerottolo alto, sempre `on_floor=true`.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 106 script 0 rotti; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0; **APK 156,3 MB** -> `Desktop\HistoriaKids-test-20261220-1953.apk`.
+  Screenshot: `C:\llm\out\pozzo_est_ingresso.png`, `pozzo_est_portale.png`, `pozzo_int_camera.png`, `pozzo_int_scala.png`, `pozzo_int_vasca.png`, `pozzo_player_scala.png`, `pozzo_player_camera.png`, `pozzo_player_giro.png`.
+- **Infrastruttura**: nuovo pod **66993809** (Romania, RTX 4090, 0,256 $/h); vecchio pod 66944379 distrutto su richiesta esplicita dell'utente (non ripartiva per `resources_unavailable`).
+- **Costi**: nessun costo Replicate; ~0,14 $ Vast per questa fase (credito 2,22 -> 2,08 $).

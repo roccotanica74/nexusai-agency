@@ -72,13 +72,12 @@ const CAP_VIS_ROT := 135.0
 ## Pozzo sacro di Santa Cristina, vicino alla capanna visitabile
 const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
 const POZZO_SC_POS := Vector3(-34.0, 0.0, 34.0)
-const POZZO_SC_ALTEZZA := 6.0
-const POZZO_SC_RAGGIO_COLLISIONE := 9.0
+const POZZO_SC_ROT := 127.0
 const POZZO_INTERNO := preload("res://worlds/village/pozzo_interno.gd")
-const POZZO_HOLE_X0 := -35.5
-const POZZO_HOLE_X1 := -32.5
-const POZZO_HOLE_Z0 := 21.3
-const POZZO_HOLE_Z1 := 30.0
+# foro nel prato per la scala interna del pozzo (coordinate locali del pozzo, +Z = porta)
+const POZZO_FORO_HALF_X := 0.95
+const POZZO_FORO_Z0 := -0.95
+const POZZO_FORO_Z1 := 4.62
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
@@ -130,13 +129,9 @@ func _ready() -> void:
 	_build_area_remota()
 	_build_huts()
 	_build_capanna_visitabile()
-	_costruisci_edificio("PozzoSantaCristina", POZZO_SC_SCENE, POZZO_SC_POS, 127.0, POZZO_SC_ALTEZZA, POZZO_SC_RAGGIO_COLLISIONE)
-	var interno := POZZO_INTERNO.new() as Node3D
-	interno.name = "PozzoInterno"
-	interno.position = POZZO_SC_POS
-	add_child(interno)
-	_occupa(Vector3(-34.0, 0.0, 23.0), 3.8)
-	_occupa(Vector3(-34.0, 0.0, 27.0), 3.2)
+	_build_pozzo_santa_cristina()
+	_occupa(POZZO_SC_POS, 9.6)
+	_occupa(Vector3(-26.33, 0.0, 28.22), 2.8)
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -213,22 +208,25 @@ func _build_sky() -> void:
 
 
 # ---------------------------------------------------------------- terreno
-func _ground_quad(st: SurfaceTool, x0: float, x1: float, z0: float, z1: float) -> void:
+func _pozzo_world_xz(lx: float, lz: float) -> Vector2:
+	var a := deg_to_rad(POZZO_SC_ROT)
+	var c := cos(a)
+	var s := sin(a)
+	return Vector2(POZZO_SC_POS.x + lx * c + lz * s, POZZO_SC_POS.z - lx * s + lz * c)
+
+
+func _ground_tri(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2) -> void:
 	var sc := 54.0 / 240.0
-	var p1 := Vector3(x0, 0.0, z0)
-	var p2 := Vector3(x1, 0.0, z0)
-	var p3 := Vector3(x1, 0.0, z1)
-	var p4 := Vector3(x0, 0.0, z1)
-	var u1 := Vector2((x0 + 120.0) * sc, (z0 + 120.0) * sc)
-	var u2 := Vector2((x1 + 120.0) * sc, (z0 + 120.0) * sc)
-	var u3 := Vector2((x1 + 120.0) * sc, (z1 + 120.0) * sc)
-	var u4 := Vector2((x0 + 120.0) * sc, (z1 + 120.0) * sc)
-	st.set_normal(Vector3.UP); st.set_uv(u1); st.add_vertex(p1)
-	st.set_normal(Vector3.UP); st.set_uv(u2); st.add_vertex(p2)
-	st.set_normal(Vector3.UP); st.set_uv(u3); st.add_vertex(p3)
-	st.set_normal(Vector3.UP); st.set_uv(u1); st.add_vertex(p1)
-	st.set_normal(Vector3.UP); st.set_uv(u3); st.add_vertex(p3)
-	st.set_normal(Vector3.UP); st.set_uv(u4); st.add_vertex(p4)
+	for p in [a, b, c]:
+		var v: Vector2 = p
+		st.set_normal(Vector3.UP)
+		st.set_uv(Vector2((v.x + 120.0) * sc, (v.y + 120.0) * sc))
+		st.add_vertex(Vector3(v.x, 0.0, v.y))
+
+
+func _ground_quad_tri(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
+	_ground_tri(st, a, b, c)
+	_ground_tri(st, a, c, d)
 
 
 func _build_ground() -> void:
@@ -247,33 +245,52 @@ func _build_ground() -> void:
 	m.uv1_scale = Vector3(1.0, 1.0, 1.0)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# suolo con foro rettangolare per la scala del pozzo (interno visitabile)
+	# suolo con foro rettangolare (ruotato con il pozzo) per la scala interna
+	var c1 := _pozzo_world_xz(-POZZO_FORO_HALF_X, POZZO_FORO_Z0)
+	var c2 := _pozzo_world_xz(POZZO_FORO_HALF_X, POZZO_FORO_Z0)
+	var c3 := _pozzo_world_xz(POZZO_FORO_HALF_X, POZZO_FORO_Z1)
+	var c4 := _pozzo_world_xz(-POZZO_FORO_HALF_X, POZZO_FORO_Z1)
+	var ax0 := minf(minf(c1.x, c2.x), minf(c3.x, c4.x))
+	var ax1 := maxf(maxf(c1.x, c2.x), maxf(c3.x, c4.x))
+	var az0 := minf(minf(c1.y, c2.y), minf(c3.y, c4.y))
+	var az1 := maxf(maxf(c1.y, c2.y), maxf(c3.y, c4.y))
+	var vL := c1
+	var vR := c1
+	var vB := c1
+	var vT := c1
+	for p in [c1, c2, c3, c4]:
+		var v: Vector2 = p
+		if v.x < vL.x:
+			vL = v
+		if v.x > vR.x:
+			vR = v
+		if v.y < vB.y:
+			vB = v
+		if v.y > vT.y:
+			vT = v
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_ground_quad(st, -120.0, POZZO_HOLE_X0, -120.0, 120.0)
-	_ground_quad(st, POZZO_HOLE_X1, 120.0, -120.0, 120.0)
-	_ground_quad(st, POZZO_HOLE_X0, POZZO_HOLE_X1, -120.0, POZZO_HOLE_Z0)
-	_ground_quad(st, POZZO_HOLE_X0, POZZO_HOLE_X1, POZZO_HOLE_Z1, 120.0)
+	# quattro fasce esterne attorno al riquadro del foro
+	_ground_quad_tri(st, Vector2(-120.0, -120.0), Vector2(ax0, -120.0), Vector2(ax0, 120.0), Vector2(-120.0, 120.0))
+	_ground_quad_tri(st, Vector2(ax1, -120.0), Vector2(120.0, -120.0), Vector2(120.0, 120.0), Vector2(ax1, 120.0))
+	_ground_quad_tri(st, Vector2(ax0, -120.0), Vector2(ax1, -120.0), Vector2(ax1, az0), Vector2(ax0, az0))
+	_ground_quad_tri(st, Vector2(ax0, az1), Vector2(ax1, az1), Vector2(ax1, 120.0), Vector2(ax0, 120.0))
+	# quattro triangoli d'angolo tra il riquadro e il foro ruotato
+	_ground_tri(st, Vector2(ax0, az0), vL, vB)
+	_ground_tri(st, Vector2(ax1, az0), vB, vR)
+	_ground_tri(st, Vector2(ax1, az1), vR, vT)
+	_ground_tri(st, Vector2(ax0, az1), vT, vL)
 	var mesh := MeshInstance3D.new()
 	mesh.name = "Prato"
 	mesh.mesh = st.commit()
 	mesh.material_override = m
 	body.add_child(mesh)
-	# collisione del suolo in 4 lastre attorno al foro
-	var rects := [
-		[-120.0, POZZO_HOLE_X0, -120.0, 120.0],
-		[POZZO_HOLE_X1, 120.0, -120.0, 120.0],
-		[POZZO_HOLE_X0, POZZO_HOLE_X1, -120.0, POZZO_HOLE_Z0],
-		[POZZO_HOLE_X0, POZZO_HOLE_X1, POZZO_HOLE_Z1, 120.0],
-	]
-	for r in rects:
-		var x0: float = r[0]; var x1: float = r[1]; var z0: float = r[2]; var z1: float = r[3]
-		var col := CollisionShape3D.new()
-		var box := BoxShape3D.new()
-		box.size = Vector3(x1 - x0, 1.0, z1 - z0)
-		col.shape = box
-		col.position = Vector3((x0 + x1) * 0.5, -0.5, (z0 + z1) * 0.5)
-		body.add_child(col)
+	# collisione trimesh identica al prato (foro compreso)
+	var forma := mesh.mesh.create_trimesh_shape()
+	forma.backface_collision = true
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	body.add_child(col)
 	add_child(body)
 
 
@@ -368,6 +385,72 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, rot_y:
 	body.add_child(col)
 	add_child(body)
 	_occupa(pos, raggio + 0.8)
+
+
+func _aggiungi_col_box(radice: Node3D, pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
+	var forma := BoxShape3D.new()
+	forma.size = size
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = pos
+	col.rotation.y = yaw
+	radice.add_child(col)
+
+
+func _aggiungi_col_cil(radice: Node3D, pos: Vector3, raggio: float, altezza: float) -> void:
+	var forma := CylinderShape3D.new()
+	forma.radius = raggio
+	forma.height = altezza
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = pos
+	radice.add_child(col)
+
+
+func _build_pozzo_santa_cristina() -> void:
+	# Pozzo con interno visitabile: si entra dall'apertura frontale del modello (+Z locale),
+	# si scende la scala interna fino alla camera a tholos sotto la torre.
+	var radice := StaticBody3D.new()
+	radice.name = "PozzoSantaCristina"
+	radice.position = POZZO_SC_POS
+	radice.rotation_degrees.y = POZZO_SC_ROT
+	radice.collision_layer = 1
+	radice.collision_mask = 0
+	var modello := POZZO_SC_SCENE.instantiate() as Node3D
+	modello.name = "Modello"
+	radice.add_child(modello)
+	var interno := POZZO_INTERNO.new() as Node3D
+	interno.name = "PozzoInterno"
+	radice.add_child(interno)
+	# recinto ovale con varco frontale (ellisse, apertura verso +Z)
+	var a_ell := 5.55
+	var b_ell := 9.15
+	var n_seg := 20
+	var ang_gap := 0.36
+	for i in range(n_seg):
+		var a0 := ang_gap + (TAU - 2.0 * ang_gap) * float(i) / float(n_seg)
+		var a1 := ang_gap + (TAU - 2.0 * ang_gap) * float(i + 1) / float(n_seg)
+		var am := (a0 + a1) * 0.5
+		var px := a_ell * sin(am)
+		var pz := b_ell * cos(am)
+		var tang := Vector2(a_ell * cos(am), -b_ell * sin(am))
+		var lung := Vector2(a_ell * (sin(a1) - sin(a0)), b_ell * (cos(a1) - cos(a0))).length() * 1.12
+		var yaw := atan2(-tang.y, tang.x)
+		_aggiungi_col_box(radice, Vector3(px, 1.2, pz), Vector3(lung, 2.4, 0.65), yaw)
+	# pilastri del varco frontale (passaggio 1,5 m)
+	_aggiungi_col_box(radice, Vector3(-1.6, 1.2, 9.0), Vector3(1.7, 2.4, 1.2))
+	_aggiungi_col_box(radice, Vector3(1.6, 1.2, 9.0), Vector3(1.7, 2.4, 1.2))
+	# muri laterali della casa-vestibolo
+	_aggiungi_col_box(radice, Vector3(-1.85, 1.7, 2.45), Vector3(0.75, 3.4, 5.0))
+	_aggiungi_col_box(radice, Vector3(1.85, 1.7, 2.45), Vector3(0.75, 3.4, 5.0))
+	# facciata frontale ai lati del portale (apertura utile 1,24 m)
+	_aggiungi_col_box(radice, Vector3(-1.42, 1.7, 4.90), Vector3(1.6, 3.4, 0.62))
+	_aggiungi_col_box(radice, Vector3(1.42, 1.7, 4.90), Vector3(1.6, 3.4, 0.62))
+	# muro di raccordo tra casa e recinto sul lato destro
+	_aggiungi_col_box(radice, Vector3(3.7, 1.15, 2.9), Vector3(3.4, 2.3, 0.9))
+	# torre sopra la camera (piena sopra il piano di calpestio)
+	_aggiungi_col_cil(radice, Vector3(0.0, 3.0, -3.44), 3.15, 6.0)
+	add_child(radice)
 
 
 func _build_nuraghe() -> void:

@@ -8,6 +8,7 @@ const SPEED := 3.6
 const RUN_SPEED := 6.5
 const JUMP_FORCE := 5.2
 const GRAVITY := 16.0
+const SPRING_BASE := 4.2
 const MOUSE_SENS := 0.0024
 const TOUCH_SENS := 0.0045
 
@@ -275,6 +276,21 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if Ui.consume_interact():
 		_try_interact()
+	# interno del pozzo: telecamera piu' corta e confinata dentro camera/scala
+	if cam != null and spring != null:
+		var limite := get_tree().get_first_node_in_group("limite_camera_pozzo")
+		var dentro := false
+		if limite != null and limite.has_method("contiene_player"):
+			dentro = bool(limite.call("contiene_player", global_position))
+		if dentro:
+			spring.spring_length = 1.45
+			var punt := limite.call("limita_camera", cam.global_position, global_position) as Vector3
+			cam.global_position = punt
+			cam.look_at(global_position + Vector3(0.0, 1.35, 0.0), Vector3.UP)
+			if visual != null:
+				visual.visible = cam.global_position.distance_to(global_position + Vector3(0.0, 1.2, 0.0)) > 0.55
+		else:
+			spring.spring_length = SPRING_BASE
 
 
 func _try_interact() -> void:

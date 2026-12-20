@@ -197,6 +197,7 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Sacerdote al posto di Tani + Pozzo Santa Cristina + collisioni oggetti + verifica/APK | 0,80 $ Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Alberi Pino/Quercia/Ulivo (Poly Haven CC0) + verifica/APK | 1,60 $ Replicate (tentativi Rodin scartati) + ~0,44 $ Vast |
 | 20/12/2026 | Interno visitabile Pozzo Santa Cristina (scala, tholos, vasca, acqua animata) + verifica/APK | nessun costo Replicate + ~0,32 $ Vast |
+| 20/12/2026 | Revisione interno Pozzo Santa Cristina (ingresso frontale, pietra fedele, camera confinata) + verifica/APK | nessun costo Replicate + ~0,14 $ Vast (nuovo pod 66993809) |
 
 ---
 

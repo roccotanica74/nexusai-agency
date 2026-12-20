@@ -1,66 +1,87 @@
 extends Node3D
 
-## Interno visitabile del Pozzo di Santa Cristina:
-## scala discendente -> camera circolare a tholos -> vasca con acqua animata.
+## Interno visitabile del Pozzo di Santa Cristina (coordinate locali del modello):
+## ingresso dall'apertura frontale (+Z) -> scala discendente -> camera circolare a tholos
+## con corone di pietra, oculo, vasca con acqua turchese e sassi sul fondo.
+## Costruzione fedele alle immagini di riferimento: blocchi rustici caldi, tholos a
+## corbelle, cornice di lastre attorno alla vasca, scala in pietra.
 
 const STONE := preload("res://assets/textures/well/stone_calda.png")
 const STONE_NOR := preload("res://assets/textures/well/stone_calda_normal.png")
 const POOL_BOTTOM := preload("res://assets/textures/well/pool_bottom.png")
 const WATER_SHADER := preload("res://worlds/village/acqua_pozzo.gdshader")
+const SHAFT_SHADER := preload("res://worlds/village/raggio_pozzo.gdshader")
 
-const R_CAMERA := 4.0
+# --- camera a tholos (sotto la torre del modello, centro locale z = -3.44)
+const CH_Z := -3.44
+const R_CH := 2.75
 const Y_FLOOR := -4.4
-const Y_TOP := -2.2
-const Y_APEX := -1.2
-const R_POOL := 2.0
-const R_POOL_EXT := 2.24
-const RIM_TOP := -4.24
-const POOL_BOTTOM_Y := -4.92
-const WATER_Y := -4.295
+const Y_SPRING := -2.25
+const Y_APEX := -0.55
 const OCULUS := 0.55
-const TILE := 2.4
+const Y_OPEN := -2.42
+const APERTURA_HALF_BOTTOM := 0.80
+const APERTURA_HALF_TOP := 0.58
 
-const STAIR_Z0 := -12.7
-const STAIR_Z1 := -4.0
-const STAIR_HALF_W := 1.1
-const STAIR_TOP := 0.35
+# --- vasca
+const R_POOL := 1.35
+const R_POOL_EXT := 1.58
+const RIM_TOP := -4.26
+const POOL_BOTTOM_Y := -4.95
+const WATER_Y := -4.30
+const TILE := 2.2
+const TILE_PAV := 1.9
 
-var _mat_surf: StandardMaterial3D
-var _mat_pav: StandardMaterial3D
+# --- scala (dalla soglia del portale frontale giu' fino alla camera)
+const Z_TOP := 4.62
+const Y_TOP := 0.03
+const Z_BOT := -0.69
+const Y_BOT := -4.4
+const CORR_HALF_W := 0.75
+const CORR_WALL_T := 0.30
+const N_STEP := 16
+const STEP_FONDO := -4.85
+
 var _mat_muro: StandardMaterial3D
-var _mat_gradini: StandardMaterial3D
+var _mat_pav: StandardMaterial3D
 var _mat_vasca: StandardMaterial3D
 var _mat_fondo: StandardMaterial3D
+var _mat_oculo: StandardMaterial3D
+var _fisica: StaticBody3D
 
 
 func _ready() -> void:
-	_mat_surf = _nuovo_materiale(0.8, 0.95)
-	# pavimento: tonalita' calda per compensare la luce ambiente del cielo
-	_mat_pav = _nuovo_materiale(0.8, 0.95)
-	_mat_pav.albedo_color = Color(1.18, 0.97, 0.72)
-	_mat_muro = _nuovo_materiale(0.8, 0.95)
-	_mat_muro.uv1_scale = Vector3(3.3, 2.1, 1.0)
-	_mat_gradini = _nuovo_materiale(0.8, 0.95)
-	_mat_gradini.uv1_scale = Vector3(0.9, 0.28, 1.0)
-	# pietra bagnata della vasca: piu' scura e liscia
-	_mat_vasca = _nuovo_materiale(0.7, 0.45)
-	_mat_vasca.albedo_color = Color(0.34, 0.37, 0.34)
+	add_to_group("limite_camera_pozzo")
+	_mat_muro = _nuovo_materiale(0.65, 0.95, Color(0.80, 0.76, 0.70))
+	_mat_pav = _nuovo_materiale(0.55, 1.0, Color(0.64, 0.62, 0.58))
+	_mat_vasca = _nuovo_materiale(0.5, 0.45, Color(0.40, 0.43, 0.40))
 	_mat_fondo = StandardMaterial3D.new()
 	_mat_fondo.albedo_texture = POOL_BOTTOM
-	_mat_fondo.albedo_color = Color(0.68, 0.78, 0.75)
+	_mat_fondo.albedo_color = Color(0.95, 1.0, 0.96)
 	_mat_fondo.roughness = 1.0
 	_mat_fondo.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_fondo.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_oculo = StandardMaterial3D.new()
+	_mat_oculo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_mat_oculo.albedo_color = Color(0.86, 0.94, 1.0)
+	_mat_oculo.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	_fisica = StaticBody3D.new()
+	_fisica.name = "FisicaPozzo"
+	_fisica.collision_layer = 1
+	_fisica.collision_mask = 0
+	add_child(_fisica)
 
 	_costruisci_camera()
 	_costruisci_scala()
-	_costruisci_acqua()
+	_costruisci_vasca()
 	_costruisci_luci()
 
 
-func _nuovo_materiale(normal_scale: float, rough: float) -> StandardMaterial3D:
+func _nuovo_materiale(normal_scale: float, rough: float, tinta: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = STONE
+	m.albedo_color = tinta
 	m.normal_enabled = true
 	m.normal_texture = STONE_NOR
 	m.normal_scale = normal_scale
@@ -74,6 +95,15 @@ func _nuovo_materiale(normal_scale: float, rough: float) -> StandardMaterial3D:
 # ---------------------------------------------------------------- helper mesh
 func _quad(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3,
 		u1: Vector2, u2: Vector2, u3: Vector2, u4: Vector2, n: Vector3) -> void:
+	# in Godot la faccia frontale e' oraria: garantisco che la normale della mesh
+	# coincida con quella richiesta (altrimenti le luci interne non illuminano)
+	if (p2 - p1).cross(p4 - p1).dot(n) > 0.0:
+		var tp := p2
+		p2 = p4
+		p4 = tp
+		var tu := u2
+		u2 = u4
+		u4 = tu
 	st.set_normal(n); st.set_uv(u1); st.add_vertex(p1)
 	st.set_normal(n); st.set_uv(u2); st.add_vertex(p2)
 	st.set_normal(n); st.set_uv(u3); st.add_vertex(p3)
@@ -82,183 +112,367 @@ func _quad(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3,
 	st.set_normal(n); st.set_uv(u4); st.add_vertex(p4)
 
 
-func _aggiungi_mesh(mesh: Mesh, nome: String, mat: Material, pos := Vector3.ZERO) -> MeshInstance3D:
+func _uv_asse(p: Vector3, n: Vector3, tile: float) -> Vector2:
+	if absf(n.y) > 0.5:
+		return Vector2(p.x / tile, p.z / tile)
+	if absf(n.x) > 0.5:
+		return Vector2(p.z / tile, p.y / tile)
+	return Vector2(p.x / tile, p.y / tile)
+
+
+func _quad_asse(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3, n: Vector3, tile: float) -> void:
+	_quad(st, p1, p2, p3, p4,
+		_uv_asse(p1, n, tile), _uv_asse(p2, n, tile),
+		_uv_asse(p3, n, tile), _uv_asse(p4, n, tile), n)
+
+
+func _box_pietra(st: SurfaceTool, x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, tile: float) -> void:
+	# faccia alto (+Y)
+	_quad_asse(st, Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3.UP, tile)
+	# faccia basso (-Y)
+	_quad_asse(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3.DOWN, tile)
+	# faccia fronte (+Z)
+	_quad_asse(st, Vector3(x0, y0, z1), Vector3(x1, y0, z1), Vector3(x1, y1, z1), Vector3(x0, y1, z1), Vector3(0.0, 0.0, 1.0), tile)
+	# faccia retro (-Z)
+	_quad_asse(st, Vector3(x1, y0, z0), Vector3(x0, y0, z0), Vector3(x0, y1, z0), Vector3(x1, y1, z0), Vector3(0.0, 0.0, -1.0), tile)
+	# faccia destra (+X)
+	_quad_asse(st, Vector3(x1, y0, z1), Vector3(x1, y0, z0), Vector3(x1, y1, z0), Vector3(x1, y1, z1), Vector3(1.0, 0.0, 0.0), tile)
+	# faccia sinistra (-X)
+	_quad_asse(st, Vector3(x0, y0, z0), Vector3(x0, y0, z1), Vector3(x0, y1, z1), Vector3(x0, y1, z0), Vector3(-1.0, 0.0, 0.0), tile)
+
+
+func _aggiungi_mesh(mesh: Mesh, nome: String, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = nome
 	mi.mesh = mesh
 	mi.material_override = mat
-	mi.position = pos
 	add_child(mi)
 	return mi
 
 
-func _box(pos: Vector3, size: Vector3, mat: Material, nome: String) -> MeshInstance3D:
-	var bm := BoxMesh.new()
-	bm.size = size
-	return _aggiungi_mesh(bm, nome, mat, pos)
+func _col_box(px: float, py: float, pz: float, sx: float, sy: float, sz: float, yaw: float = 0.0) -> void:
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(sx, sy, sz)
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(px, py, pz)
+	col.rotation.y = yaw
+	_fisica.add_child(col)
 
 
-func _collider_box(pos: Vector3, size: Vector3) -> void:
+func _col_cil(px: float, py: float, pz: float, raggio: float, altezza: float) -> void:
+	var forma := CylinderShape3D.new()
+	forma.radius = raggio
+	forma.height = altezza
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(px, py, pz)
+	_fisica.add_child(col)
+
+
+# ---------------------------------------------------------------- pareti e cupola
+func _halfw_apertura(y: float) -> float:
+	var t := clampf((y - Y_FLOOR) / (Y_OPEN - Y_FLOOR), 0.0, 1.0)
+	return lerpf(APERTURA_HALF_BOTTOM, APERTURA_HALF_TOP, t)
+
+
+func _punto_cil(a: float, r: float, y: float) -> Vector3:
+	return Vector3(sin(a) * r, y, CH_Z + cos(a) * r)
+
+
+func _costruisci_camera() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var stj := SurfaceTool.new()
+	stj.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# fasce verticali della muratura: apertura trapezoidale verso la scala (+Z)
+	var n_bande := 5
+	for bi in range(n_bande + 1):
+		var ya: float
+		var yb: float
+		if bi < n_bande:
+			ya = lerpf(Y_FLOOR, Y_OPEN, float(bi) / float(n_bande))
+			yb = lerpf(Y_FLOOR, Y_OPEN, float(bi + 1) / float(n_bande))
+		else:
+			ya = Y_OPEN
+			yb = Y_SPRING
+		var gap := 0.0
+		if ya < Y_OPEN - 0.001:
+			var hm := (_halfw_apertura(ya) + _halfw_apertura(minf(yb, Y_OPEN))) * 0.5
+			gap = asin(clampf(hm / R_CH, 0.0, 0.99))
+		var a_start := gap
+		var a_end := TAU - gap
+		var segs := 40
+		for i in range(segs):
+			var a0 := a_start + (a_end - a_start) * float(i) / float(segs)
+			var a1 := a_start + (a_end - a_start) * float(i + 1) / float(segs)
+			var p1 := _punto_cil(a0, R_CH, ya)
+			var p2 := _punto_cil(a1, R_CH, ya)
+			var p3 := _punto_cil(a1, R_CH, yb)
+			var p4 := _punto_cil(a0, R_CH, yb)
+			var am := (a0 + a1) * 0.5
+			var n := Vector3(-sin(am), 0.0, -cos(am))
+			_quad(st, p1, p2, p3, p4,
+				Vector2(a0 * R_CH / TILE, ya / TILE), Vector2(a1 * R_CH / TILE, ya / TILE),
+				Vector2(a1 * R_CH / TILE, yb / TILE), Vector2(a0 * R_CH / TILE, yb / TILE), n)
+		# stipiti dell'apertura (spessore del muro)
+		if gap > 0.001:
+			var r_out := R_CH + 0.45
+			var n0 := Vector3(-cos(a_start), 0.0, sin(a_start))
+			_quad(stj, _punto_cil(a_start, R_CH, ya), _punto_cil(a_start, r_out, ya),
+				_punto_cil(a_start, r_out, yb), _punto_cil(a_start, R_CH, yb),
+				Vector2(R_CH / TILE, ya / TILE), Vector2(r_out / TILE, ya / TILE),
+				Vector2(r_out / TILE, yb / TILE), Vector2(R_CH / TILE, yb / TILE), n0)
+			var n1 := Vector3(cos(a_end), 0.0, -sin(a_end))
+			_quad(stj, _punto_cil(a_end, r_out, ya), _punto_cil(a_end, R_CH, ya),
+				_punto_cil(a_end, R_CH, yb), _punto_cil(a_end, r_out, yb),
+				Vector2(r_out / TILE, ya / TILE), Vector2(R_CH / TILE, ya / TILE),
+				Vector2(R_CH / TILE, yb / TILE), Vector2(r_out / TILE, yb / TILE), n1)
+	_aggiungi_mesh(st.commit(), "ParetiCamera", _mat_muro)
+	_aggiungi_mesh(stj.commit(), "StipitiApertura", _mat_muro)
+
+	# cupola a corbelle (anelli concentrici) con oculo
+	var st2 := SurfaceTool.new()
+	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var anelli := 7
+	var segd := 40
+	var pr: Array[float] = []
+	var py: Array[float] = []
+	var pv: Array[float] = []
+	var arco := 0.0
+	for j in range(anelli + 1):
+		var t := float(j) / float(anelli)
+		var rr := OCULUS + (R_CH - OCULUS) * cos(t * PI * 0.5)
+		var yy := Y_SPRING + (Y_APEX - Y_SPRING) * sin(t * PI * 0.5)
+		if j > 0:
+			arco += Vector2(rr - pr[j - 1], yy - py[j - 1]).length()
+		pr.append(rr)
+		py.append(yy)
+		pv.append(arco / TILE)
+	for j in range(anelli):
+		var r0: float = pr[j]
+		var r1: float = pr[j + 1]
+		var y0: float = py[j]
+		var y1: float = py[j + 1]
+		var v0: float = pv[j]
+		var v1: float = pv[j + 1]
+		var dr := r1 - r0
+		var dy := y1 - y0
+		var ln := sqrt(dr * dr + dy * dy)
+		var out_r := dy / ln
+		var out_y := -dr / ln
+		var ravg := (r0 + r1) * 0.5
+		for i in range(segd):
+			var a0 := TAU * float(i) / float(segd)
+			var a1 := TAU * float(i + 1) / float(segd)
+			var p1 := _punto_cil(a0, r0, y0)
+			var p2 := _punto_cil(a1, r0, y0)
+			var p3 := _punto_cil(a1, r1, y1)
+			var p4 := _punto_cil(a0, r1, y1)
+			var am := (a0 + a1) * 0.5
+			var n := Vector3(-sin(am) * out_r, -out_y, -cos(am) * out_r).normalized()
+			var u0 := a0 * ravg / TILE
+			var u1 := a1 * ravg / TILE
+			_quad(st2, p1, p2, p3, p4,
+				Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), n)
+	_aggiungi_mesh(st2.commit(), "CupolaTholos", _mat_muro)
+
+	# oculo: disco luminoso (cielo) in cima alla cupola
+	var st3 := SurfaceTool.new()
+	st3.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var yo := Y_APEX + 0.015
+	for i in range(28):
+		var a0 := TAU * float(i) / 28.0
+		var a1 := TAU * float(i + 1) / 28.0
+		st3.set_normal(Vector3.DOWN)
+		st3.add_vertex(Vector3(0.0, yo, CH_Z))
+		st3.set_normal(Vector3.DOWN)
+		st3.add_vertex(_punto_cil(a0, OCULUS + 0.03, yo))
+		st3.set_normal(Vector3.DOWN)
+		st3.add_vertex(_punto_cil(a1, OCULUS + 0.03, yo))
+	_aggiungi_mesh(st3.commit(), "OculoCielo", _mat_oculo)
+
+	# pavimento ad anello attorno alla vasca
+	var st4 := SurfaceTool.new()
+	st4.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var seg_pav := 44
+	for i in range(seg_pav):
+		var a0 := TAU * float(i) / float(seg_pav)
+		var a1 := TAU * float(i + 1) / float(seg_pav)
+		var p1 := _punto_cil(a0, R_POOL_EXT, Y_FLOOR)
+		var p2 := _punto_cil(a1, R_POOL_EXT, Y_FLOOR)
+		var p3 := _punto_cil(a1, R_CH, Y_FLOOR)
+		var p4 := _punto_cil(a0, R_CH, Y_FLOOR)
+		_quad(st4, p1, p2, p3, p4,
+			Vector2(p1.x / TILE_PAV, p1.z / TILE_PAV), Vector2(p2.x / TILE_PAV, p2.z / TILE_PAV),
+			Vector2(p3.x / TILE_PAV, p3.z / TILE_PAV), Vector2(p4.x / TILE_PAV, p4.z / TILE_PAV), Vector3.UP)
+	_aggiungi_mesh(st4.commit(), "PavimentoCamera", _mat_pav)
+
+	# raccordo tra fondo scala e pavimento circolare (chiude lo spicchio ai lati del corridoio)
+	var st5 := SurfaceTool.new()
+	st5.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sy := Y_FLOOR + 0.004
+	_quad_asse(st5, Vector3(-CORR_HALF_W - 0.2, sy, Z_BOT - 0.42), Vector3(CORR_HALF_W + 0.2, sy, Z_BOT - 0.42),
+		Vector3(CORR_HALF_W + 0.2, sy, Z_BOT + 0.15), Vector3(-CORR_HALF_W - 0.2, sy, Z_BOT + 0.15), Vector3.UP, TILE_PAV)
+	_aggiungi_mesh(st5.commit(), "RaccordoCamera", _mat_pav)
+
+	# collisione muratura ad anelli (con varco per la scala)
+	var gap_col := asin(clampf(0.84 / R_CH, 0.0, 0.99))
+	var settori := 28
+	var passo := (TAU - 2.0 * gap_col) / float(settori)
+	var r_mid := R_CH + 0.25
+	var h_col := 3.0
+	for i in range(settori):
+		var a0 := gap_col + passo * float(i)
+		var ac := a0 + passo * 0.5
+		var larg := 2.0 * r_mid * sin(passo * 0.5) * 1.06
+		_col_box(sin(ac) * r_mid, Y_FLOOR + h_col * 0.5, CH_Z + cos(ac) * r_mid, larg, h_col, 0.5, ac)
+	# pavimento camera e raccordo
+	_col_cil(0.0, Y_FLOOR - 0.2, CH_Z, R_CH, 0.4)
+	_col_box(0.0, Y_FLOOR - 0.2, Z_BOT - 0.14, (CORR_HALF_W + 0.2) * 2.0, 0.4, 0.6)
+
+
+# ---------------------------------------------------------------- scala
+func _ramp_y(z: float) -> float:
+	return Y_TOP + (z - Z_TOP) * (Y_BOT - Y_TOP) / (Z_BOT - Z_TOP)
+
+
+func _costruisci_scala() -> void:
+	# gradini in pietra
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rise := (Y_TOP - Y_BOT) / float(N_STEP)
+	var run := (Z_TOP - Z_BOT) / float(N_STEP)
+	for i in range(N_STEP):
+		var top := Y_TOP - rise * float(i + 1)
+		var z0 := Z_TOP - run * float(i + 1) - 0.015
+		var z1 := Z_TOP - run * float(i) + 0.015
+		_box_pietra(st, -CORR_HALF_W - 0.02, CORR_HALF_W + 0.02, STEP_FONDO, top, z0, z1, TILE)
+	_aggiungi_mesh(st.commit(), "Gradini", _mat_pav)
+
+	# pareti laterali del vano scala (alte fino al solaio della casa: niente vista sull'esterno)
+	var stc := SurfaceTool.new()
+	stc.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z_wall0 := Z_BOT - 0.2
+	var z_wall1 := Z_TOP + 0.14
+	var top_wall := 2.75
+	var x_out := CORR_HALF_W + CORR_WALL_T
+	# sinistra (-X) faccia interna
+	_quad_asse(stc, Vector3(-CORR_HALF_W, STEP_FONDO, z_wall1), Vector3(-CORR_HALF_W, STEP_FONDO, z_wall0),
+		Vector3(-CORR_HALF_W, top_wall, z_wall0), Vector3(-CORR_HALF_W, top_wall, z_wall1), Vector3(1.0, 0.0, 0.0), TILE)
+	# destra (+X) faccia interna
+	_quad_asse(stc, Vector3(CORR_HALF_W, STEP_FONDO, z_wall0), Vector3(CORR_HALF_W, STEP_FONDO, z_wall1),
+		Vector3(CORR_HALF_W, top_wall, z_wall1), Vector3(CORR_HALF_W, top_wall, z_wall0), Vector3(-1.0, 0.0, 0.0), TILE)
+	# cime dei muri
+	_quad_asse(stc, Vector3(-x_out, top_wall, z_wall0), Vector3(-CORR_HALF_W, top_wall, z_wall0),
+		Vector3(-CORR_HALF_W, top_wall, z_wall1), Vector3(-x_out, top_wall, z_wall1), Vector3.UP, TILE)
+	_quad_asse(stc, Vector3(CORR_HALF_W, top_wall, z_wall0), Vector3(x_out, top_wall, z_wall0),
+		Vector3(x_out, top_wall, z_wall1), Vector3(CORR_HALF_W, top_wall, z_wall1), Vector3.UP, TILE)
+	# soletta di copertura del vano scala (sotto il tetto della casa)
+	var y_soff := 2.66
+	_quad_asse(stc, Vector3(-x_out, y_soff, z_wall0), Vector3(x_out, y_soff, z_wall0),
+		Vector3(x_out, y_soff, z_wall1), Vector3(-x_out, y_soff, z_wall1), Vector3.DOWN, TILE)
+	# chiusura del vano sopra l'apertura della camera (niente vista oltre la cupola)
+	_quad_asse(stc, Vector3(-x_out, Y_OPEN, Z_BOT), Vector3(x_out, Y_OPEN, Z_BOT),
+		Vector3(x_out, y_soff, Z_BOT), Vector3(-x_out, y_soff, Z_BOT), Vector3(0.0, 0.0, 1.0), TILE)
+	# facce interne dei muri verso il corridoio sopra il piano di calpestio
+	# (chiudono lo spessore del muro verso il vano scala)
+	_quad_asse(stc, Vector3(-x_out, top_wall, z_wall0), Vector3(-x_out, top_wall, z_wall1),
+		Vector3(-x_out, y_soff, z_wall1), Vector3(-x_out, y_soff, z_wall0), Vector3(1.0, 0.0, 0.0), TILE)
+	# soglia del portale (lastra in pietra alla quota del cortile)
+	var z_sog0 := Z_TOP - 0.03
+	var z_sog1 := 5.38
+	_quad_asse(stc, Vector3(-CORR_HALF_W - 0.22, Y_TOP + 0.004, z_sog0), Vector3(CORR_HALF_W + 0.22, Y_TOP + 0.004, z_sog0),
+		Vector3(CORR_HALF_W + 0.22, Y_TOP + 0.004, z_sog1), Vector3(-CORR_HALF_W - 0.22, Y_TOP + 0.004, z_sog1), Vector3.UP, TILE_PAV)
+	_aggiungi_mesh(stc.commit(), "MuriScala", _mat_muro)
+
+	# collisione muri laterali del corridoio
+	var zc := (z_wall0 + z_wall1) * 0.5
+	var zl := z_wall1 - z_wall0
+	var y_c := (STEP_FONDO + top_wall) * 0.5
+	var h_y := top_wall - STEP_FONDO
+	_col_box(-(CORR_HALF_W + CORR_WALL_T * 0.5), y_c, zc, CORR_WALL_T, h_y, zl)
+	_col_box(CORR_HALF_W + CORR_WALL_T * 0.5, y_c, zc, CORR_WALL_T, h_y, zl)
+	# rampa liscia di collisione
+	var dz := Z_BOT - Z_TOP
+	var dy := Y_BOT - Y_TOP
+	var ramp_len := sqrt(dz * dz + dy * dy)
+	var ang := atan2(Y_TOP - Y_BOT, Z_TOP - Z_BOT)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
 	body.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var sh := BoxShape3D.new()
-	sh.size = size
+	sh.size = Vector3((CORR_HALF_W + 0.05) * 2.0, 0.2, ramp_len)
 	cs.shape = sh
-	cs.position = pos
+	var ny := cos(ang)
+	var nz := sin(ang)
+	cs.position = Vector3(0.0, (Y_TOP + Y_BOT) * 0.5 - 0.1 * ny, (Z_TOP + Z_BOT) * 0.5 + 0.1 * nz)
+	cs.rotation.x = -ang
 	body.add_child(cs)
 	add_child(body)
+	# soglia e stipiti del portale frontale (passaggio libero 1,24 m)
+	_col_box(0.0, Y_TOP - 0.2, (Z_TOP + z_sog1) * 0.5, (CORR_HALF_W + 0.2) * 2.0, 0.4, z_sog1 - Z_TOP + 0.04)
+	_col_box(-0.96, 1.5, 4.92, 0.68, 3.0, 0.62)
+	_col_box(0.96, 1.5, 4.92, 0.68, 3.0, 0.62)
 
 
-# ---------------------------------------------------------------- camera a tholos
-func _costruisci_camera() -> void:
-	# muratura circolare con varco a sud per la scala
-	var gap := asin(1.12 / R_CAMERA)
-	var a_start := PI + gap
-	var a_end := PI + TAU - gap
-	var segs := 36
+# ---------------------------------------------------------------- vasca e acqua
+func _costruisci_vasca() -> void:
+	# cornice in lastre attorno alla vasca
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(segs):
-		var a0 := a_start + (a_end - a_start) * float(i) / float(segs)
-		var a1 := a_start + (a_end - a_start) * float(i + 1) / float(segs)
-		var p1 := Vector3(sin(a0) * R_CAMERA, Y_FLOOR, cos(a0) * R_CAMERA)
-		var p2 := Vector3(sin(a1) * R_CAMERA, Y_FLOOR, cos(a1) * R_CAMERA)
-		var p3 := Vector3(sin(a1) * R_CAMERA, Y_TOP, cos(a1) * R_CAMERA)
-		var p4 := Vector3(sin(a0) * R_CAMERA, Y_TOP, cos(a0) * R_CAMERA)
-		var am := (a0 + a1) * 0.5
-		var n := Vector3(-sin(am), 0.0, -cos(am))
-		var u0 := a0 * R_CAMERA / TILE
-		var u1 := a1 * R_CAMERA / TILE
+	var seg := 44
+	var r_mid := (R_POOL + R_POOL_EXT) * 0.5
+	for i in range(seg):
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		# cima della cornice
+		var p1 := _punto_cil(a0, R_POOL, RIM_TOP)
+		var p2 := _punto_cil(a1, R_POOL, RIM_TOP)
+		var p3 := _punto_cil(a1, R_POOL_EXT, RIM_TOP)
+		var p4 := _punto_cil(a0, R_POOL_EXT, RIM_TOP)
 		_quad(st, p1, p2, p3, p4,
-			Vector2(u0, Y_FLOOR / TILE), Vector2(u1, Y_FLOOR / TILE),
-			Vector2(u1, Y_TOP / TILE), Vector2(u0, Y_TOP / TILE), n)
-	_aggiungi_mesh(st.commit(), "ParetiCamera", _mat_surf)
+			Vector2(a0 * r_mid / TILE_PAV, (R_POOL - R_POOL) / TILE_PAV), Vector2(a1 * r_mid / TILE_PAV, 0.0),
+			Vector2(a1 * r_mid / TILE_PAV, (R_POOL_EXT - R_POOL) / TILE_PAV + 0.16), Vector2(a0 * r_mid / TILE_PAV, (R_POOL_EXT - R_POOL) / TILE_PAV + 0.16), Vector3.UP)
+		# faccia esterna della cornice
+		var o1 := _punto_cil(a0, R_POOL_EXT, Y_FLOOR)
+		var o2 := _punto_cil(a1, R_POOL_EXT, Y_FLOOR)
+		var o3 := _punto_cil(a1, R_POOL_EXT, RIM_TOP)
+		var o4 := _punto_cil(a0, R_POOL_EXT, RIM_TOP)
+		var am := (a0 + a1) * 0.5
+		var n_out := Vector3(sin(am), 0.0, cos(am))
+		_quad(st, o1, o2, o3, o4,
+			Vector2(a0 * R_POOL_EXT / TILE_PAV, Y_FLOOR / TILE_PAV), Vector2(a1 * R_POOL_EXT / TILE_PAV, Y_FLOOR / TILE_PAV),
+			Vector2(a1 * R_POOL_EXT / TILE_PAV, RIM_TOP / TILE_PAV), Vector2(a0 * R_POOL_EXT / TILE_PAV, RIM_TOP / TILE_PAV), n_out)
+	_aggiungi_mesh(st.commit(), "CorniceVasca", _mat_pav)
 
-	# cupola tholos con oculo centrale
+	# parete interna bagnata della vasca (dal bordo fino al fondo)
 	var st2 := SurfaceTool.new()
 	st2.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var anelli := 8
-	var segd := 36
-	var dome_h := Y_APEX - Y_TOP
-	for j in range(anelli):
-		var t0 := float(j) / float(anelli)
-		var t1 := float(j + 1) / float(anelli)
-		var r0 := OCULUS + (R_CAMERA - OCULUS) * cos(t0 * PI * 0.5)
-		var r1 := OCULUS + (R_CAMERA - OCULUS) * cos(t1 * PI * 0.5)
-		var y0 := Y_TOP + dome_h * sin(t0 * PI * 0.5)
-		var y1 := Y_TOP + dome_h * sin(t1 * PI * 0.5)
-		for i in range(segd):
-			var a0 := TAU * float(i) / float(segd)
-			var a1 := TAU * float(i + 1) / float(segd)
-			var p1 := Vector3(sin(a0) * r0, y0, cos(a0) * r0)
-			var p2 := Vector3(sin(a1) * r0, y0, cos(a1) * r0)
-			var p3 := Vector3(sin(a1) * r1, y1, cos(a1) * r1)
-			var p4 := Vector3(sin(a0) * r1, y1, cos(a0) * r1)
-			var am := (a0 + a1) * 0.5
-			var n := Vector3(-sin(am), -0.35, -cos(am)).normalized()
-			_quad(st2, p1, p2, p3, p4,
-				Vector2(a0 * r0 / TILE, t0 * 2.2), Vector2(a1 * r0 / TILE, t0 * 2.2),
-				Vector2(a1 * r1 / TILE, t1 * 2.2), Vector2(a0 * r1 / TILE, t1 * 2.2), n)
-	_aggiungi_mesh(st2.commit(), "CupolaTholos", _mat_surf)
-
-	# pavimento ad anello attorno alla vasca
-	var st3 := SurfaceTool.new()
-	st3.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(36):
-		var a0 := TAU * float(i) / 36.0
-		var a1 := TAU * float(i + 1) / 36.0
-		var ri := R_POOL
-		var ro := R_CAMERA
-		var p1 := Vector3(sin(a0) * ri, Y_FLOOR, cos(a0) * ri)
-		var p2 := Vector3(sin(a1) * ri, Y_FLOOR, cos(a1) * ri)
-		var p3 := Vector3(sin(a1) * ro, Y_FLOOR, cos(a1) * ro)
-		var p4 := Vector3(sin(a0) * ro, Y_FLOOR, cos(a0) * ro)
-		_quad(st3, p1, p2, p3, p4,
-			Vector2(p1.x / TILE, p1.z / TILE), Vector2(p2.x / TILE, p2.z / TILE),
-			Vector2(p3.x / TILE, p3.z / TILE), Vector2(p4.x / TILE, p4.z / TILE), Vector3.UP)
-	_aggiungi_mesh(st3.commit(), "PavimentoCamera", _mat_pav)
-
-	# soglia tra la scala e il pavimento circolare (chiude lo spicchio tra cerchio e corridoio)
-	var sts := SurfaceTool.new()
-	sts.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var s_y := Y_FLOOR + 0.004
-	var sx := STAIR_HALF_W + 0.05
-	var sz0 := -4.35
-	var sz1 := -3.2
-	_quad(sts, Vector3(-sx, s_y, sz0), Vector3(sx, s_y, sz0), Vector3(sx, s_y, sz1), Vector3(-sx, s_y, sz1),
-		Vector2(-sx / TILE, sz0 / TILE), Vector2(sx / TILE, sz0 / TILE),
-		Vector2(sx / TILE, sz1 / TILE), Vector2(-sx / TILE, sz1 / TILE), Vector3.UP)
-	_aggiungi_mesh(sts.commit(), "SogliaScala", _mat_pav)
-	_collider_box(Vector3(0.0, Y_FLOOR - 0.2, -3.85), Vector3(sx * 2.0, 0.4, 1.2))
-
-	# bordo in pietra della vasca (cima + faccia esterna + faccia interna bagnata)
-	var st4 := SurfaceTool.new()
-	st4.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(36):
-		var a0 := TAU * float(i) / 36.0
-		var a1 := TAU * float(i + 1) / 36.0
-		var ri := R_POOL
-		var ro := R_POOL_EXT
-		# cima del bordo
-		var p1 := Vector3(sin(a0) * ri, RIM_TOP, cos(a0) * ri)
-		var p2 := Vector3(sin(a1) * ri, RIM_TOP, cos(a1) * ri)
-		var p3 := Vector3(sin(a1) * ro, RIM_TOP, cos(a1) * ro)
-		var p4 := Vector3(sin(a0) * ro, RIM_TOP, cos(a0) * ro)
-		_quad(st4, p1, p2, p3, p4,
-			Vector2(p1.x / TILE, p1.z / TILE), Vector2(p2.x / TILE, p2.z / TILE),
-			Vector2(p3.x / TILE, p3.z / TILE), Vector2(p4.x / TILE, p4.z / TILE), Vector3.UP)
-		# faccia esterna del bordo
-		var o1 := Vector3(sin(a0) * ro, Y_FLOOR, cos(a0) * ro)
-		var o2 := Vector3(sin(a1) * ro, Y_FLOOR, cos(a1) * ro)
-		var o3 := Vector3(sin(a1) * ro, RIM_TOP, cos(a1) * ro)
-		var o4 := Vector3(sin(a0) * ro, RIM_TOP, cos(a0) * ro)
-		var am := (a0 + a1) * 0.5
-		_quad(st4, o1, o2, o3, o4,
-			Vector2(a0 * ro / TILE, Y_FLOOR / TILE), Vector2(a1 * ro / TILE, Y_FLOOR / TILE),
-			Vector2(a1 * ro / TILE, RIM_TOP / TILE), Vector2(a0 * ro / TILE, RIM_TOP / TILE),
-			Vector3(sin(am), 0.0, cos(am)))
-	_aggiungi_mesh(st4.commit(), "BordoVasca", _mat_surf)
-
-	# faccia interna del bordo (bagnata) + parete cilindrica della vasca fino al fondo
-	var st5 := SurfaceTool.new()
-	st5.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(36):
-		var a0 := TAU * float(i) / 36.0
-		var a1 := TAU * float(i + 1) / 36.0
+	for i in range(seg):
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
 		var am := (a0 + a1) * 0.5
 		var n_in := Vector3(-sin(am), 0.0, -cos(am))
-		var u0 := a0 * R_POOL / TILE
-		var u1 := a1 * R_POOL / TILE
-		# bordo interno (da Y_FLOOR a RIM_TOP)
-		var q1 := Vector3(sin(a0) * R_POOL, Y_FLOOR, cos(a0) * R_POOL)
-		var q2 := Vector3(sin(a1) * R_POOL, Y_FLOOR, cos(a1) * R_POOL)
-		var q3 := Vector3(sin(a1) * R_POOL, RIM_TOP, cos(a1) * R_POOL)
-		var q4 := Vector3(sin(a0) * R_POOL, RIM_TOP, cos(a0) * R_POOL)
-		_quad(st5, q1, q2, q3, q4,
-			Vector2(u0, Y_FLOOR / TILE), Vector2(u1, Y_FLOOR / TILE),
-			Vector2(u1, RIM_TOP / TILE), Vector2(u0, RIM_TOP / TILE), n_in)
-		# parete della vasca sotto il pavimento (da POOL_BOTTOM_Y a Y_FLOOR)
-		var w1 := Vector3(sin(a0) * R_POOL, POOL_BOTTOM_Y, cos(a0) * R_POOL)
-		var w2 := Vector3(sin(a1) * R_POOL, POOL_BOTTOM_Y, cos(a1) * R_POOL)
-		var w3 := Vector3(sin(a1) * R_POOL, Y_FLOOR, cos(a1) * R_POOL)
-		var w4 := Vector3(sin(a0) * R_POOL, Y_FLOOR, cos(a0) * R_POOL)
-		_quad(st5, w1, w2, w3, w4,
-			Vector2(u0, POOL_BOTTOM_Y / TILE), Vector2(u1, POOL_BOTTOM_Y / TILE),
-			Vector2(u1, Y_FLOOR / TILE), Vector2(u0, Y_FLOOR / TILE), n_in)
-	_aggiungi_mesh(st5.commit(), "PareteVasca", _mat_vasca)
+		var q1 := _punto_cil(a0, R_POOL, POOL_BOTTOM_Y)
+		var q2 := _punto_cil(a1, R_POOL, POOL_BOTTOM_Y)
+		var q3 := _punto_cil(a1, R_POOL, RIM_TOP)
+		var q4 := _punto_cil(a0, R_POOL, RIM_TOP)
+		_quad(st2, q1, q2, q3, q4,
+			Vector2(a0 * R_POOL / TILE, POOL_BOTTOM_Y / TILE), Vector2(a1 * R_POOL / TILE, POOL_BOTTOM_Y / TILE),
+			Vector2(a1 * R_POOL / TILE, RIM_TOP / TILE), Vector2(a0 * R_POOL / TILE, RIM_TOP / TILE), n_in)
+	_aggiungi_mesh(st2.commit(), "PareteVasca", _mat_vasca)
 
-	# fondo della vasca con sassolini (solo dentro la vasca)
+	# fondo della vasca (sassi arrotondati)
 	var stf := SurfaceTool.new()
 	stf.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var yb := POOL_BOTTOM_Y
-	for i in range(36):
-		var a0 := TAU * float(i) / 36.0
-		var a1 := TAU * float(i + 1) / 36.0
-		var pm := Vector3(0.0, yb, 0.0)
-		var p1 := Vector3(sin(a0) * R_POOL, yb, cos(a0) * R_POOL)
-		var p2 := Vector3(sin(a1) * R_POOL, yb, cos(a1) * R_POOL)
+	for i in range(seg):
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		var pm := Vector3(0.0, POOL_BOTTOM_Y, CH_Z)
+		var p1 := _punto_cil(a0, R_POOL, POOL_BOTTOM_Y)
+		var p2 := _punto_cil(a1, R_POOL, POOL_BOTTOM_Y)
 		var u0 := Vector2(0.5, 0.5)
 		var u1 := Vector2(0.5 + 0.5 * sin(a0), 0.5 + 0.5 * cos(a0))
 		var u2 := Vector2(0.5 + 0.5 * sin(a1), 0.5 + 0.5 * cos(a1))
@@ -267,170 +481,135 @@ func _costruisci_camera() -> void:
 		stf.set_normal(Vector3.UP); stf.set_uv(u2); stf.add_vertex(p2)
 	_aggiungi_mesh(stf.commit(), "FondoVasca", _mat_fondo)
 
-	# collider pavimento camera + blocco vasca + muratura anello
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var cil := CylinderShape3D.new()
-	cil.radius = R_CAMERA
-	cil.height = 0.4
-	cs.shape = cil
-	cs.position = Vector3(0.0, Y_FLOOR - 0.2, 0.0)
-	body.add_child(cs)
-	add_child(body)
-
-	var body_vasca := StaticBody3D.new()
-	var cs2 := CollisionShape3D.new()
-	var cil2 := CylinderShape3D.new()
-	cil2.radius = R_POOL + 0.05
-	cil2.height = 0.8
-	cs2.shape = cil2
-	cs2.position = Vector3(0.0, Y_FLOOR + 0.4, 0.0)
-	body_vasca.add_child(cs2)
-	add_child(body_vasca)
-
-	var mura := StaticBody3D.new()
-	var r_mid := R_CAMERA + 0.25
-	var spess := 0.5
-	var settori := 28
-	var passo := (TAU - 2.0 * gap) / float(settori)
-	for i in range(settori):
-		var a0 := a_start + passo * float(i)
-		var ac := a0 + passo * 0.5
-		var larg := 2.0 * r_mid * sin(passo * 0.5) * 1.05
-		var forma := BoxShape3D.new()
-		forma.size = Vector3(larg, 3.2, spess)
-		var col := CollisionShape3D.new()
-		col.shape = forma
-		col.position = Vector3(sin(ac) * r_mid, -2.8, cos(ac) * r_mid)
-		col.rotation.y = ac
-		mura.add_child(col)
-	add_child(mura)
-
-
-# ---------------------------------------------------------------- scala
-func _costruisci_scala() -> void:
-	var lung := STAIR_Z1 - STAIR_Z0
-	var discesa := -Y_FLOOR
-	var n_step := 15
-	var rise := discesa / float(n_step)
-	var run := lung / float(n_step)
-
-	# pareti laterali della scala (spessore 0.4, dal piano di sotto fino a 0.35 sopra terra)
-	for lato in [-1.0, 1.0]:
-		var x: float = float(lato) * (STAIR_HALF_W + 0.2)
-		var cx: float = x
-		var cz := (STAIR_Z0 + STAIR_Z1) * 0.5
-		var hy := STAIR_TOP - (-4.7)
-		var cy := (-4.7 + STAIR_TOP) * 0.5
-		_box(Vector3(cx, cy, cz), Vector3(0.4, hy, lung + 0.4), _mat_muro, "MuroScala")
-		_collider_box(Vector3(cx, cy, cz), Vector3(0.4, hy, lung + 0.4))
-
-	# gradini in pietra
-	var y_fondo := -4.7
-	for i in range(n_step):
-		var top := -rise * float(i + 1)
-		var z0 := STAIR_Z0 + run * float(i)
-		var zc := z0 + run * 0.5
-		var h := top - y_fondo
-		var cy := (top + y_fondo) * 0.5
-		_box(Vector3(0.0, cy, zc), Vector3(STAIR_HALF_W * 2.0, h, run + 0.025), _mat_gradini, "Gradino%d" % i)
-
-	# collisione rampa liscia (per salire e scendere senza gradini fisici)
-	var z_top := STAIR_Z0
-	var z_bot := STAIR_Z1
-	var y_top := 0.0
-	var y_bot := Y_FLOOR
-	var dz := z_bot - z_top
-	var dy := y_bot - y_top
-	var ramp_len := sqrt(dz * dz + dy * dy)
-	var ang := atan2(y_top - y_bot, dz)
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(STAIR_HALF_W * 2.0, 0.2, ramp_len)
-	cs.shape = sh
-	var ny := cos(ang)
-	var nz := sin(ang)
-	cs.position = Vector3(0.0, (y_top + y_bot) * 0.5 - 0.1 * ny, (z_top + z_bot) * 0.5 - 0.1 * nz)
-	cs.rotation.x = ang
-	body.add_child(cs)
-	add_child(body)
-
-
-# ---------------------------------------------------------------- acqua
-func _costruisci_acqua() -> void:
-	var y_acqua := WATER_Y
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in range(40):
-		var a0 := TAU * float(i) / 40.0
-		var a1 := TAU * float(i + 1) / 40.0
-		var p0 := Vector3(0.0, y_acqua, 0.0)
-		var p1 := Vector3(sin(a0) * R_POOL, y_acqua, cos(a0) * R_POOL)
-		var p2 := Vector3(sin(a1) * R_POOL, y_acqua, cos(a1) * R_POOL)
+	# superficie dell'acqua
+	var sta := SurfaceTool.new()
+	sta.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(seg):
+		var a0 := TAU * float(i) / float(seg)
+		var a1 := TAU * float(i + 1) / float(seg)
+		var pm := Vector3(0.0, WATER_Y, CH_Z)
+		var p1 := _punto_cil(a0, R_POOL, WATER_Y)
+		var p2 := _punto_cil(a1, R_POOL, WATER_Y)
 		var u0 := Vector2(0.5, 0.5)
 		var u1 := Vector2(0.5 + 0.5 * sin(a0), 0.5 + 0.5 * cos(a0))
 		var u2 := Vector2(0.5 + 0.5 * sin(a1), 0.5 + 0.5 * cos(a1))
-		st.set_normal(Vector3.UP); st.set_uv(u0); st.add_vertex(p0)
-		st.set_normal(Vector3.UP); st.set_uv(u1); st.add_vertex(p1)
-		st.set_normal(Vector3.UP); st.set_uv(u2); st.add_vertex(p2)
-	var mesh := st.commit()
-	var mat := ShaderMaterial.new()
-	mat.shader = WATER_SHADER
-	var mi := _aggiungi_mesh(mesh, "AcquaPozzo", mat)
+		sta.set_normal(Vector3.UP); sta.set_uv(u0); sta.add_vertex(pm)
+		sta.set_normal(Vector3.UP); sta.set_uv(u1); sta.add_vertex(p1)
+		sta.set_normal(Vector3.UP); sta.set_uv(u2); sta.add_vertex(p2)
+	var mat_acqua := ShaderMaterial.new()
+	mat_acqua.shader = WATER_SHADER
+	var mi := _aggiungi_mesh(sta.commit(), "AcquaPozzo", mat_acqua)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+	# blocco vasca (non si cammina nell'acqua)
+	_col_cil(0.0, Y_FLOOR + 0.4, CH_Z, R_POOL + 0.06, 0.8)
 
-# ---------------------------------------------------------------- luci e oculo
+
+# ---------------------------------------------------------------- luci e raggio
 func _costruisci_luci() -> void:
-	# disco luminoso dell'oculo in cima alla cupola (finto cielo)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var yo := Y_APEX - 0.02
-	for i in range(24):
-		var a0 := TAU * float(i) / 24.0
-		var a1 := TAU * float(i + 1) / 24.0
-		var p0 := Vector3(0.0, yo, 0.0)
-		var p1 := Vector3(sin(a0) * OCULUS, yo, cos(a0) * OCULUS)
-		var p2 := Vector3(sin(a1) * OCULUS, yo, cos(a1) * OCULUS)
-		st.set_normal(Vector3.DOWN); st.add_vertex(p0)
-		st.set_normal(Vector3.DOWN); st.add_vertex(p1)
-		st.set_normal(Vector3.DOWN); st.add_vertex(p2)
-	var mat_oc := StandardMaterial3D.new()
-	mat_oc.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_oc.albedo_color = Color(0.88, 0.95, 1.0)
-	mat_oc.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_aggiungi_mesh(st.commit(), "OculoCielo", mat_oc)
+	# raggio morbido dall'oculo verso la vasca
+	var cono := CylinderMesh.new()
+	cono.top_radius = OCULUS * 0.95
+	cono.bottom_radius = 1.50
+	cono.height = 3.45
+	cono.radial_segments = 24
+	cono.rings = 1
+	var mat_raggio := ShaderMaterial.new()
+	mat_raggio.shader = SHAFT_SHADER
+	var raggio := MeshInstance3D.new()
+	raggio.name = "RaggioOculo"
+	raggio.mesh = cono
+	raggio.material_override = mat_raggio
+	raggio.position = Vector3(0.0, (Y_APEX + Y_FLOOR + 0.2) * 0.5, CH_Z)
+	raggio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(raggio)
 
-	# luce dall'oculo verso l'acqua (con alone morbido sul pavimento e sulla vasca)
 	var spot := SpotLight3D.new()
 	spot.name = "LuceOculo"
-	spot.position = Vector3(0.0, Y_APEX - 0.05, 0.0)
+	spot.position = Vector3(0.0, Y_APEX - 0.04, CH_Z)
 	spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
-	spot.light_color = Color(1.0, 0.94, 0.84)
+	spot.light_color = Color(1.0, 0.92, 0.80)
 	spot.light_energy = 4.6
-	spot.spot_range = 8.0
-	spot.spot_angle = 26.0
-	spot.spot_angle_attenuation = 0.8
+	spot.spot_range = 8.5
+	spot.spot_angle = 27.0
+	spot.spot_angle_attenuation = 0.85
 	spot.spot_attenuation = 1.0
 	spot.shadow_enabled = false
 	add_child(spot)
 
-	var warm := OmniLight3D.new()
-	warm.name = "LuceCaldaCamera"
-	warm.position = Vector3(0.0, -3.1, 0.0)
-	warm.light_color = Color(1.0, 0.86, 0.66)
-	warm.light_energy = 2.7
-	warm.omni_range = 8.5
-	warm.shadow_enabled = false
-	add_child(warm)
+	var calda := OmniLight3D.new()
+	calda.name = "LuceCaldaCamera"
+	calda.position = Vector3(0.0, -3.25, CH_Z)
+	calda.light_color = Color(1.0, 0.80, 0.56)
+	calda.light_energy = 2.0
+	calda.omni_range = 8.0
+	calda.shadow_enabled = false
+	add_child(calda)
 
-	# luci calde lungo la scala, tutte dentro il vano (nessun alone sul prato)
-	for p in [Vector3(0.0, -0.55, -11.2), Vector3(0.0, -1.7, -9.4), Vector3(0.0, -3.1, -6.2)]:
+	# luce diurna che entra dal portale frontale
+	var giorno := OmniLight3D.new()
+	giorno.name = "LucePortale"
+	giorno.position = Vector3(0.0, 1.55, 4.1)
+	giorno.light_color = Color(1.0, 0.95, 0.86)
+	giorno.light_energy = 0.9
+	giorno.omni_range = 4.0
+	giorno.shadow_enabled = false
+	add_child(giorno)
+
+	# luci calde lungo la scala
+	for p in [Vector3(0.0, -0.35, 3.55), Vector3(0.0, -1.95, 1.75), Vector3(0.0, -3.25, 0.25)]:
 		var l := OmniLight3D.new()
 		l.position = p
-		l.light_color = Color(1.0, 0.84, 0.64)
-		l.light_energy = 0.8
-		l.omni_range = 3.8
+		l.light_color = Color(1.0, 0.80, 0.58)
+		l.light_energy = 0.75
+		l.omni_range = 3.6
 		l.shadow_enabled = false
 		add_child(l)
+
+
+# ---------------------------------------------------------------- camera (limiti interni)
+func contiene_player(player_world: Vector3) -> bool:
+	var p := to_local(player_world)
+	var rel := Vector2(p.x, p.z - CH_Z)
+	if rel.length() <= R_CH + 0.05 and p.y < 0.4:
+		return true
+	if absf(p.x) <= CORR_HALF_W + 0.12 and p.z >= Z_BOT - 0.25 and p.z <= Z_TOP + 0.18 and p.y < 0.6:
+		return true
+	return false
+
+
+func _dome_y(r: float) -> float:
+	if r <= OCULUS:
+		return Y_APEX
+	var c := clampf((r - OCULUS) / (R_CH - OCULUS), 0.0, 1.0)
+	var t := acos(c)
+	return Y_SPRING + (Y_APEX - Y_SPRING) * sin(t * PI * 0.5)
+
+
+func limita_camera(cam_world: Vector3, player_world: Vector3) -> Vector3:
+	var c := to_local(cam_world)
+	var pl := to_local(player_world)
+	# volume 1: camera a tholos
+	var rel := Vector2(c.x, c.z - CH_Z)
+	var rr := rel.length()
+	var rmax := R_CH - 0.48
+	var rc := minf(rr, rmax)
+	var dr := rel / maxf(rr, 0.0001)
+	var cy := clampf(c.y, Y_FLOOR + 0.42, _dome_y(rc) - 0.28)
+	var c1 := Vector3(dr.x * rc, cy, CH_Z + dr.y * rc)
+	# se la camera e' troppo addosso al giocatore (angolo stretto vicino al muro),
+	# la tiro verso il centro della camera per non finire contro la pietra
+	if c1.distance_to(pl) < 1.25:
+		c1 = c1.lerp(Vector3(0.0, c1.y, CH_Z), 0.40)
+		var rel2 := Vector2(c1.x, c1.z - CH_Z)
+		if rel2.length() > rmax:
+			rel2 = rel2.normalized() * rmax
+			c1 = Vector3(rel2.x, c1.y, CH_Z + rel2.y)
+	# volume 2: vano scala
+	var zc := clampf(c.z, Z_BOT + 0.02, Z_TOP + 0.10)
+	var ry := _ramp_y(zc)
+	var xmax := CORR_HALF_W - 0.24
+	var c2 := Vector3(clampf(c.x, -xmax, xmax), clampf(c.y, ry + 0.36, ry + 1.95), zc)
+	var d1 := c1.distance_to(c)
+	var d2 := c2.distance_to(c)
+	return to_global(c1 if d1 <= d2 else c2)
