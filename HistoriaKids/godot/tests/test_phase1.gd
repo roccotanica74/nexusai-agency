@@ -19,7 +19,7 @@ func _ready() -> void:
 	# 2. NPC narrante
 	GameState.new_game("luca")
 	var npc: Node = (load("res://components/educational_npc/educational_npc.tscn") as PackedScene).instantiate()
-	npc.set("data", load("res://resources/npcs/bronzista.tres"))
+	npc.set("data", load("res://resources/npcs/sacerdote.tres"))
 	add_child(npc)
 	await get_tree().process_frame
 	npc.interact()
@@ -184,7 +184,8 @@ func _ready() -> void:
 	# 12. fabbro animato e tomba dei giganti
 	for percorso in ["res://assets/models/Fabbro_v01.glb", "res://assets/models/TombaGiganti_v01.glb",
 			"res://assets/models/Nuraghe12_v01.glb", "res://assets/models/PozzoTempiesu_v01.glb",
-			"res://assets/models/TombaGiganti2_v01.glb"]:
+			"res://assets/models/TombaGiganti2_v01.glb", "res://assets/models/Sacerdote_v01.glb",
+			"res://assets/models/PozzoSantaCristina_v01.glb"]:
 		var sc: PackedScene = load(percorso) as PackedScene
 		if sc == null or not sc.can_instantiate():
 			_fails.append("modello non caricabile: " + percorso)

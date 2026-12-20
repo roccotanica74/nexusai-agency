@@ -173,3 +173,10 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 
 - `godot/assets/textures/ground/dirt_path.png`: texture procedurale del sentiero di terra battuta.
 - `PozzoTempiesu_v01.glb`: scala +30% (5,85 m).
+
+## Asset 3D aggiunti il 20/12/2026 (pomeriggio)
+
+| File | Fonte | Note |
+|---|---|---|
+| `godot/assets/models/Sacerdote_v01.glb` | Rodin (Replicate) da `Sacerdote nuragico in posa benevola.png` | 1,55 m, 33.844 tris, texture 1K; sostituisce il segnaposto Tani |
+| `godot/assets/models/PozzoSantaCristina_v01.glb` | Rodin (Replicate) da `Pozzo santa cristina.png` | 6,0 m, 34.006 tris, texture 1K; vicino alla capanna visitabile |

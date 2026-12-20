@@ -404,3 +404,26 @@ base Fase 1 invariata.
   **APK 143,4 MB** -> `Desktop\HistoriaKids-test-20261220-0042.apk`.
   Screenshot: `C:\llm\out\start_bosco.png`, `bosco_dall_alto.png`, `uscita_bosco.png`, `pozzo_big.png`.
 - **Costi**: nessun costo Replicate; pod Vast acceso (~0,15 $).
+
+---
+
+### Aggiornamento 20/12/2026 - Sacerdote al posto di Tani, Pozzo Santa Cristina e collisioni oggetti
+
+- **Sacerdote nuragico** `Sacerdote_v01.glb` (Rodin -> Blender): 33.844 tris, **1,55 m**, texture 1K, 4,1 MB;
+  sostituisce il segnaposto Tani: nuovo `resources/npcs/sacerdote.tres` (display_name "Sacerdote nuragico",
+  character_model impostato, narrazione bronzetti mantenuta). Posa sorridente con mano alzata; quando il giocatore
+  si avvicina entro 4,5 m si gira verso di lui e oscilla/agita le braccia in segno di saluto.
+  Verifica runtime: `NPC_MODELLO: true`, `SACERDOTE_SALUTA: true`, `SACERDOTE_OSCILLA: true`.
+- **Pozzo di Santa Cristina** `PozzoSantaCristina_v01.glb` (Rodin -> `monumento_glb.py` + `ottimizza_glb.py`):
+  34.006 tris, **6,0 m** di altezza, 11,71 x 19,14 m, raggio 9,57 m, texture 1K, 4,5 MB; validazione `ok: true`.
+  Posizionato a **(-34, 0, 34)** (rot 127) vicino alla capanna visitabile (-55, 33) e a Santu Antine; collisione 9,0 m.
+- **Collisioni oggetti**: aggiunta collisione cilindrica alle istanze di alberi, massi, cespugli e arbusti
+  (`_collisione_cerchio`) in tutte le zone (bosco iniziale, villaggio, nuraghi, tombe, area remota);
+  sacerdote con collisione solida `CollisioneCorpo`. Verifica con raggi fisici: `ALBERO_BLOCCA: true`,
+  `MASSO_BLOCCA: true`; sentiero ancora libero (occupazione del percorso). I sassolini/piante basse restano calpestabili.
+  (I massi del bosco iniziale sono stati spostati prima del sottobosco per trovare spazio e ricevere collisione.)
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi** (gruppo modelli esteso a Sacerdote e Pozzo Santa Cristina); smoke exit=0;
+  screenshot SHOT_RESULT 0; **APK 152,1 MB** -> `Desktop\HistoriaKids-test-20261220-0135.apk`.
+  Screenshot: `C:\llm\out\sacerdote_saluta.png`, `pozzo_sc_e_capanna.png`, `pozzo_santa_cristina.png`.
+- **Costi**: Replicate 2 run Rodin = 0,80 $; pod Vast acceso (0,27 $/h).

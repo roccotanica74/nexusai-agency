@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EducationalNPCData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://components/educational_npc/educational_npc_data.gd" id="1_npc"]
+[ext_resource type="Resource" path="res://resources/content/bronzetti.tres" id="2_content"]
+[ext_resource type="PackedScene" path="res://assets/models/Sacerdote_v01.glb" id="3_model"]
+
+[resource]
+script = ExtResource("1_npc")
+id = "npc.sacerdote"
+display_name = "Sacerdote nuragico"
+role = "sacerdote"
+character_model = ExtResource("3_model")
+idle_animation = "idle"
+talk_animation = "saluta"
+narration_content = ExtResource("2_content")

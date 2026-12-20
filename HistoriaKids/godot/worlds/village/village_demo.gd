@@ -7,7 +7,7 @@ extends Node3D
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const NPC_SCENE := preload("res://components/educational_npc/educational_npc.tscn")
 const COL_SCENE := preload("res://components/collectible/collectible.tscn")
-const NPC_DATA := preload("res://resources/npcs/bronzista.tres")
+const NPC_DATA := preload("res://resources/npcs/sacerdote.tres")
 const ITEM_DATA := preload("res://resources/collectibles/bronzetto.tres")
 
 ## Edifici
@@ -69,6 +69,12 @@ const FABBRO_SCRIPT := preload("res://components/fabbro/fabbro.gd")
 const CAP_VIS_POS := Vector3(-55.0, 0.0, 33.0)
 const CAP_VIS_ROT := 135.0
 
+## Pozzo sacro di Santa Cristina, vicino alla capanna visitabile
+const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
+const POZZO_SC_POS := Vector3(-34.0, 0.0, 34.0)
+const POZZO_SC_ALTEZZA := 6.0
+const POZZO_SC_RAGGIO_COLLISIONE := 9.0
+
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
 const CAPANNA_RAGGIO_COLLISIONE := 2.3
@@ -116,6 +122,7 @@ func _ready() -> void:
 	_build_area_remota()
 	_build_huts()
 	_build_capanna_visitabile()
+	_costruisci_edificio("PozzoSantaCristina", POZZO_SC_SCENE, POZZO_SC_POS, 127.0, POZZO_SC_ALTEZZA, POZZO_SC_RAGGIO_COLLISIONE)
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -515,10 +522,35 @@ func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator,
 		n.scale = Vector3.ONE * s
 		n.rotation.y = rng.randf_range(0.0, TAU)
 		add_child(n)
+		if scena == ENV_LECCIO:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.55 * s, 4.5 * s)
+		elif scena == ENV_BOULDER:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.95 * s, 1.1 * s)
+		elif scena == ENV_CESPUGLIO:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.65 * s, 0.8 * s)
+		elif scena == ENV_ARBUSTO:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.55 * s, 0.85 * s)
 		if occupa:
 			_occupa(Vector3(x, 0.0, z), raggio * s)
 		return n
 	return null
+
+
+func _collisione_cerchio(pos: Vector3, raggio: float, altezza: float) -> void:
+	# collisione cilindrica sul terreno per alberi, massi, cespugli, arbusti
+	var body := StaticBody3D.new()
+	body.name = "CollisioneOggetto"
+	body.position = pos
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var forma := CylinderShape3D.new()
+	forma.radius = raggio
+	forma.height = maxf(altezza, 0.2)
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, forma.height * 0.5, 0.0)
+	body.add_child(col)
+	add_child(body)
 
 
 func _albero_fisso(nome: String, pos: Vector3, scala: float, rot: float) -> void:
@@ -529,6 +561,7 @@ func _albero_fisso(nome: String, pos: Vector3, scala: float, rot: float) -> void
 	n.rotation.y = rot
 	add_child(n)
 	_occupa(pos, 1.5)
+	_collisione_cerchio(pos, 0.55 * scala, 4.5 * scala)
 
 
 func _build_vegetation() -> void:
@@ -578,6 +611,9 @@ func _build_bosco_iniziale() -> void:
 	# moltissimi lecci fitti attorno al sentiero
 	for i in range(48):
 		_piazza_scena("LeccioBosco_%d" % i, ENV_LECCIO, rng, 0.95, 1.65, 2.8, true, BOSCO_CENTRO, 32.0)
+	# massi grandi (prima del sottobosco, cosi' trovano spazio)
+	for i in range(32):
+		_piazza_scena("MassoBosco_%d" % i, ENV_BOULDER, rng, 0.35, 0.9, 1.8, true, BOSCO_CENTRO, 35.0)
 	# sottobosco: cespugli, arbusti, felci e fiori
 	for i in range(46):
 		_piazza_scena("CespuglioBosco_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.2, true, BOSCO_CENTRO, 32.0)
@@ -587,9 +623,7 @@ func _build_bosco_iniziale() -> void:
 		_piazza_scena("FelceBosco_%d" % i, ENV_FELCE, rng, 0.8, 1.45, 1.0, true, BOSCO_CENTRO, 32.0)
 	for i in range(36):
 		_piazza_scena("FioreBosco_%d" % i, ENV_FIORE, rng, 0.8, 1.3, 0.8, true, BOSCO_CENTRO, 32.0)
-	# massi e pietre
-	for i in range(32):
-		_piazza_scena("MassoBosco_%d" % i, ENV_BOULDER, rng, 0.35, 0.9, 1.8, true, BOSCO_CENTRO, 32.0)
+	# pietre piccole
 	for i in range(130):
 		_piazza_scena("SassoBosco_%d" % i, ENV_SASSO, rng, 0.05, 0.22, 0.35, false, BOSCO_CENTRO, 31.0)
 

@@ -324,13 +324,14 @@ def main():
         raise SystemExit("uso: blender -b -P rig_umanoide.py -- input.glb output.glb [tri_target]")
     src, out = args[0], args[1]
     tri_target = int(args[2]) if len(args) > 2 else 25000
+    target_height = float(args[3]) if len(args) > 3 else 1.30
 
     clear_scene()
     obj = import_glb(src)
     before = mesh_stats(obj)
     log("importato:", json.dumps(before))
 
-    norm = normalize_model(obj, target_height=1.30)
+    norm = normalize_model(obj, target_height=target_height)
     log("normalizzato:", json.dumps(norm))
 
     tris_before, tris_after = decimate(obj, tri_target)
