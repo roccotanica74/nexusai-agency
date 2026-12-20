@@ -488,3 +488,14 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   Screenshot: `C:\llm\out\pozzo_est_ingresso.png`, `pozzo_est_portale.png`, `pozzo_int_camera.png`, `pozzo_int_scala.png`, `pozzo_int_vasca.png`, `pozzo_player_scala.png`, `pozzo_player_camera.png`, `pozzo_player_giro.png`.
 - **Infrastruttura**: nuovo pod **66993809** (Romania, RTX 4090, 0,256 $/h); vecchio pod 66944379 distrutto su richiesta esplicita dell'utente (non ripartiva per `resources_unavailable`).
 - **Costi**: nessun costo Replicate; ~0,14 $ Vast per questa fase (credito 2,22 -> 2,08 $).
+
+---
+
+### Aggiornamento 20/12/2026 - Correzioni interno Pozzo Santa Cristina (uscita, pietra dei nuraghi, orientamento e telecamera)
+
+- **Uscita sbloccata**: rimosso il collider rialzato della soglia (creava uno spigolo a 3 cm che bloccava la capsula in salita); la rampa si innesta direttamente sul prato a quota 0. Aggiunto `floor_max_angle` a 50 gradi sul player. Test reale: risalita da `(0, -4.38, -1.55)` fino a uscire sul prato (`z` locale 26.2, `on_floor=true`).
+- **Pietre come i nuraghi**: sostituite le vecchie texture procedurali con `assets/textures/well/pietra_nuraghe.png` e `pietra_nuraghe_normal.png` estratte da `SantuAntine_v01.glb` (`tile_stone_big`, la stessa pietra di Santu Antine/Losa/Nuraghe12, con lo stesso colore e lichene/muschio). Usata su muri camera, cupola, pavimento, cornice, gradini, muri scala e soglia. Rimosse `stone_calda.png` e `stone_calda_normal.png`.
+- **Telecamera e personaggio**: eliminato il clamp forzato con `look_at` che bloccava la rotazione della visuale; ora la SpringArm (2,35 m all'interno) collide con la cupola (trimesh) e con soffitto/chiusura del vano scala, quindi resta dentro il pozzo ma mouse/touch ruotano liberamente la visuale e il personaggio si orienta col movimento. Verifica: ruotando la visuale di 140 gradi il personaggio si muove e guarda nella direzione di marcia (`vis_dot_move=1.0`), telecamera sempre dentro (`dentro=true` in scala, camera e giro).
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 106 script 0 rotti; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0; **APK 156,3 MB** -> `Desktop\HistoriaKids-test-20261220-2026.apk`.
+  Screenshot: `C:\llm\out\pozzo_est_ingresso.png`, `pozzo_est_portale.png`, `pozzo_int_camera.png`, `pozzo_int_scala.png`, `pozzo_int_vasca.png`, `pozzo_player_scala.png`, `pozzo_player_camera.png`, `pozzo_player_giro.png`, `pozzo_player_uscita.png`.
+- **Costi**: nessun costo Replicate; ~0,15 $ Vast per questa fase (credito 2,08 -> 1,93 $).

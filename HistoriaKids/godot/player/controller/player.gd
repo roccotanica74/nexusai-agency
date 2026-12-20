@@ -44,6 +44,7 @@ var _look_last := Vector2.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
+	floor_max_angle = deg_to_rad(50.0)
 	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	GameState.character_changed.connect(_apply_character)
 	_apply_character()
@@ -276,21 +277,15 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if Ui.consume_interact():
 		_try_interact()
-	# interno del pozzo: telecamera piu' corta e confinata dentro camera/scala
-	if cam != null and spring != null:
+	# interno del pozzo: SpringArm piu' corta; e' la collisione con la cupola/muri
+	# (CollisionShape del pozzo) a tenere la telecamera dentro, senza forzare lo sguardo:
+	# mouse/touch continuano a girare la visuale e il personaggio si orienta col movimento.
+	if spring != null:
 		var limite := get_tree().get_first_node_in_group("limite_camera_pozzo")
 		var dentro := false
 		if limite != null and limite.has_method("contiene_player"):
 			dentro = bool(limite.call("contiene_player", global_position))
-		if dentro:
-			spring.spring_length = 1.45
-			var punt := limite.call("limita_camera", cam.global_position, global_position) as Vector3
-			cam.global_position = punt
-			cam.look_at(global_position + Vector3(0.0, 1.35, 0.0), Vector3.UP)
-			if visual != null:
-				visual.visible = cam.global_position.distance_to(global_position + Vector3(0.0, 1.2, 0.0)) > 0.55
-		else:
-			spring.spring_length = SPRING_BASE
+		spring.spring_length = 2.35 if dentro else SPRING_BASE
 
 
 func _try_interact() -> void:

@@ -6,8 +6,8 @@ extends Node3D
 ## Costruzione fedele alle immagini di riferimento: blocchi rustici caldi, tholos a
 ## corbelle, cornice di lastre attorno alla vasca, scala in pietra.
 
-const STONE := preload("res://assets/textures/well/stone_calda.png")
-const STONE_NOR := preload("res://assets/textures/well/stone_calda_normal.png")
+const STONE := preload("res://assets/textures/well/pietra_nuraghe.png")
+const STONE_NOR := preload("res://assets/textures/well/pietra_nuraghe_normal.png")
 const POOL_BOTTOM := preload("res://assets/textures/well/pool_bottom.png")
 const WATER_SHADER := preload("res://worlds/village/acqua_pozzo.gdshader")
 const SHAFT_SHADER := preload("res://worlds/village/raggio_pozzo.gdshader")
@@ -52,9 +52,10 @@ var _fisica: StaticBody3D
 
 func _ready() -> void:
 	add_to_group("limite_camera_pozzo")
-	_mat_muro = _nuovo_materiale(0.65, 0.95, Color(0.80, 0.76, 0.70))
-	_mat_pav = _nuovo_materiale(0.55, 1.0, Color(0.64, 0.62, 0.58))
-	_mat_vasca = _nuovo_materiale(0.5, 0.45, Color(0.40, 0.43, 0.40))
+	# stessa pietra dei nuraghi (colore e muschio/lichene), senza tinte aggiuntive
+	_mat_muro = _nuovo_materiale(0.6, 0.95, Color(1.0, 1.0, 1.0))
+	_mat_pav = _nuovo_materiale(0.5, 1.0, Color(0.86, 0.86, 0.84))
+	_mat_vasca = _nuovo_materiale(0.45, 0.5, Color(0.58, 0.62, 0.58))
 	_mat_fondo = StandardMaterial3D.new()
 	_mat_fondo.albedo_texture = POOL_BOTTOM
 	_mat_fondo.albedo_color = Color(0.95, 1.0, 0.96)
@@ -275,7 +276,14 @@ func _costruisci_camera() -> void:
 			var u1 := a1 * ravg / TILE
 			_quad(st2, p1, p2, p3, p4,
 				Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), n)
-	_aggiungi_mesh(st2.commit(), "CupolaTholos", _mat_muro)
+	var mesh_cupola := st2.commit()
+	_aggiungi_mesh(mesh_cupola, "CupolaTholos", _mat_muro)
+	# collisione della cupola (serve alla SpringArm per restare dentro la camera)
+	var forma_cupola := mesh_cupola.create_trimesh_shape()
+	forma_cupola.backface_collision = true
+	var col_cupola := CollisionShape3D.new()
+	col_cupola.shape = forma_cupola
+	_fisica.add_child(col_cupola)
 
 	# oculo: disco luminoso (cielo) in cima alla cupola
 	var st3 := SurfaceTool.new()
@@ -411,10 +419,14 @@ func _costruisci_scala() -> void:
 	cs.rotation.x = -ang
 	body.add_child(cs)
 	add_child(body)
-	# soglia e stipiti del portale frontale (passaggio libero 1,24 m)
-	_col_box(0.0, Y_TOP - 0.2, (Z_TOP + z_sog1) * 0.5, (CORR_HALF_W + 0.2) * 2.0, 0.4, z_sog1 - Z_TOP + 0.04)
+	# stipiti del portale frontale (passaggio libero 1,24 m).
+	# Nessun collider sopraelevato sulla soglia: la rampa si innesta sul prato a quota 0
+	# (un gradino di 3 cm creava uno spigolo che bloccava il giocatore in uscita).
 	_col_box(-0.96, 1.5, 4.92, 0.68, 3.0, 0.62)
 	_col_box(0.96, 1.5, 4.92, 0.68, 3.0, 0.62)
+	# tappo del vano scala per la telecamera: soffitto e chiusura sopra l'apertura
+	_col_box(0.0, y_soff + 0.08, zc, x_out * 2.0, 0.16, zl)
+	_col_box(0.0, (Y_OPEN + y_soff) * 0.5, Z_BOT, x_out * 2.0, y_soff - Y_OPEN, 0.2)
 
 
 # ---------------------------------------------------------------- vasca e acqua
