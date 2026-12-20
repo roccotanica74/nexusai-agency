@@ -11,6 +11,7 @@ uniform float luminosita = 1.0;
 uniform float contrasto = 1.25;
 uniform float saturazione = 1.18;
 uniform float lato_fade = 0.16;
+uniform float notte = 0.0;
 
 void fragment() {
 	vec4 c = texture(tex, UV);
@@ -23,6 +24,9 @@ void fragment() {
 	float v = 1.0 - UV.y;
 	float hz = clamp(foschia * (1.20 - 0.80 * v), 0.0, 0.95);
 	col = mix(col, foschia_colore, hz);
+	// di notte le montagne diventano sagome blu scuro illuminate dalla luna
+	vec3 notte_col = col * vec3(0.16, 0.21, 0.34) + vec3(0.008, 0.012, 0.026);
+	col = mix(col, notte_col, clamp(notte, 0.0, 1.0));
 	ALBEDO = col;
 	float a = smoothstep(0.32, 0.62, c.a);
 	a *= smoothstep(0.0, lato_fade, UV.x) * smoothstep(0.0, lato_fade, 1.0 - UV.x);

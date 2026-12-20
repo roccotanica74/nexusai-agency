@@ -113,6 +113,14 @@ const NURAGHE_SCALA := 1.30
 const NURAGHE_SCALA_GRANDE := 1.40
 const GROUND_HALF := 360.0
 const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
+const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
+const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
+## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
+const FALO_POS := [
+	Vector3(-5.5, 0, 8.5), Vector3(-3.2, 0, -84.5), Vector3(5.0, 0, 32.0),
+	Vector3(-48.0, 0, 40.0), Vector3(35.0, 0, 30.0), Vector3(55.0, 0, -46.0),
+	Vector3(-38.0, 0, -47.0),
+]
 
 var _player: Node3D
 ## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
@@ -139,11 +147,17 @@ func _ready() -> void:
 	_build_pozzo_santa_cristina()
 	_occupa(POZZO_SC_POS, 9.6)
 	_occupa(Vector3(-26.33, 0.0, 28.22), 2.8)
+	for p in FALO_POS:
+		_occupa(p, 2.1)
 	_build_vegetation()
 	_build_erba()
 	_build_player()
 	_build_npc()
 	_build_item()
+	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
+	ciclo.name = "CicloGiornoNotte"
+	ciclo.set("posizioni_falo", FALO_POS)
+	add_child(ciclo)
 	Ui.show_hud()
 	Ui.show_toast("Benvenuto nel villaggio nuragico")
 	GameState.save_game()
@@ -166,18 +180,10 @@ func _libero(x: float, z: float, raggio: float) -> bool:
 
 # ---------------------------------------------------------------- cielo e luce
 func _build_sky() -> void:
-	# Cielo azzurro con sole: ProceduralSkyMaterial + luce direzionale orientata verso il sole.
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.12, 0.34, 0.80)
-	sky_mat.sky_horizon_color = Color(0.58, 0.79, 0.97)
-	sky_mat.sky_curve = 0.12
-	sky_mat.sky_energy_multiplier = 1.0
-	sky_mat.ground_horizon_color = Color(0.58, 0.79, 0.97)
-	sky_mat.ground_bottom_color = Color(0.24, 0.34, 0.22)
-	sky_mat.ground_curve = 0.06
-	sky_mat.sun_angle_max = 14.0
-	sky_mat.sun_curve = 0.10
-	sky_mat.use_debanding = true
+	# Cielo dinamico con shader: nuvole, sole, luna piena, stelle, stella cadente.
+	# Il ciclo giorno/notte (CicloGiornoNotte) aggiorna uniform, luci e ambiente.
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = CIELO_SHADER
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_64

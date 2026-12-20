@@ -164,7 +164,9 @@ func _ready() -> void:
 			"res://assets/textures/well/pool_bottom.png",
 			"res://worlds/village/acqua_pozzo.gdshader", "res://worlds/village/raggio_pozzo.gdshader",
 			"res://worlds/village/ambiente_esteso.gd", "res://worlds/village/fiume.gdshader",
-			"res://worlds/village/montagna_sfondo.gdshader",
+			"res://worlds/village/montagna_sfondo.gdshader", "res://worlds/village/cielo.gdshader",
+			"res://worlds/village/uccello.gdshader", "res://worlds/village/uccelli.gd",
+			"res://worlds/village/falo_nuragico.gd", "res://worlds/village/ciclo_giorno_notte.gd",
 			"res://assets/textures/landscape/montagna_picco.png", "res://assets/textures/landscape/montagna_crinale_fb.png",
 			"res://assets/textures/landscape/montagna_crinale_in.png",
 			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:

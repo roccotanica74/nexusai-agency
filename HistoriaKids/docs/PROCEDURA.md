@@ -200,6 +200,7 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Revisione interno Pozzo Santa Cristina (ingresso frontale, pietra fedele, camera confinata) + verifica/APK | nessun costo Replicate + ~0,14 $ Vast (nuovo pod 66993809) |
 | 20/12/2026 | Correzioni Pozzo Santa Cristina (uscita, pietra nuraghi, visuale/personaggio) + verifica/APK | nessun costo Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Nuraghe +30%/+40% + montagne e fiumi al perimetro + verifica/APK | nessun costo Replicate + ~0,30 $ Vast (stima) |
+| 20/12/2026 | Cielo dinamico + ciclo giorno/notte + uccelli/aquile + falò + verifica/APK | nessun costo Replicate + ~0,27 $ Vast |
 
 ---
 
