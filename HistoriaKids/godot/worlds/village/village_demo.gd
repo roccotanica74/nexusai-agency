@@ -66,7 +66,7 @@ const CAP_VIS_SCAFFALE := preload("res://assets/models/capanna_visitabile/Scaffa
 const CAP_VIS_FABBRO := preload("res://assets/models/Fabbro_v01.glb")
 const CAP_VIS_FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
 const FABBRO_SCRIPT := preload("res://components/fabbro/fabbro.gd")
-const CAP_VIS_POS := Vector3(-55.0, 0.0, 33.0)
+const CAP_VIS_POS := Vector3(-44.0, 0.0, 46.0)
 const CAP_VIS_ROT := 135.0
 
 ## Pozzo sacro di Santa Cristina, vicino alla capanna visitabile
@@ -109,6 +109,10 @@ const GROUND_ROUGH := preload("res://assets/textures/ground/grass_ground_rough_1
 const GROUND_DIRT := preload("res://assets/textures/ground/dirt_path.png")
 const PLAYER_START := Vector3(0.0, 1.0, -88.0)
 const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
+const NURAGHE_SCALA := 1.30
+const NURAGHE_SCALA_GRANDE := 1.40
+const GROUND_HALF := 360.0
+const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
 
 var _player: Node3D
 ## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
@@ -123,6 +127,9 @@ func _ready() -> void:
 	_occupa(Vector3(-2.5, 0, 4), 1.6)
 	_build_sky()
 	_build_ground()
+	var ambiente := AMBIENTE_ESTESO.new() as Node3D
+	ambiente.name = "AmbienteEsteso"
+	add_child(ambiente)
 	_build_sentiero()
 	_build_nuraghe()
 	_build_tomba()
@@ -220,7 +227,7 @@ func _ground_tri(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2) -> void:
 	for p in [a, b, c]:
 		var v: Vector2 = p
 		st.set_normal(Vector3.UP)
-		st.set_uv(Vector2((v.x + 120.0) * sc, (v.y + 120.0) * sc))
+		st.set_uv(Vector2((v.x + GROUND_HALF) * sc, (v.y + GROUND_HALF) * sc))
 		st.add_vertex(Vector3(v.x, 0.0, v.y))
 
 
@@ -270,11 +277,12 @@ func _build_ground() -> void:
 			vT = v
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# quattro fasce esterne attorno al riquadro del foro
-	_ground_quad_tri(st, Vector2(-120.0, -120.0), Vector2(ax0, -120.0), Vector2(ax0, 120.0), Vector2(-120.0, 120.0))
-	_ground_quad_tri(st, Vector2(ax1, -120.0), Vector2(120.0, -120.0), Vector2(120.0, 120.0), Vector2(ax1, 120.0))
-	_ground_quad_tri(st, Vector2(ax0, -120.0), Vector2(ax1, -120.0), Vector2(ax1, az0), Vector2(ax0, az0))
-	_ground_quad_tri(st, Vector2(ax0, az1), Vector2(ax1, az1), Vector2(ax1, 120.0), Vector2(ax0, 120.0))
+	# quattro fasce esterne attorno al riquadro del foro (prato esteso fino alle montagne)
+	var gh := GROUND_HALF
+	_ground_quad_tri(st, Vector2(-gh, -gh), Vector2(ax0, -gh), Vector2(ax0, gh), Vector2(-gh, gh))
+	_ground_quad_tri(st, Vector2(ax1, -gh), Vector2(gh, -gh), Vector2(gh, gh), Vector2(ax1, gh))
+	_ground_quad_tri(st, Vector2(ax0, -gh), Vector2(ax1, -gh), Vector2(ax1, az0), Vector2(ax0, az0))
+	_ground_quad_tri(st, Vector2(ax0, az1), Vector2(ax1, az1), Vector2(ax1, gh), Vector2(ax0, gh))
 	# quattro triangoli d'angolo tra il riquadro e il foro ruotato
 	_ground_tri(st, Vector2(ax0, az0), vL, vB)
 	_ground_tri(st, Vector2(ax1, az0), vB, vR)
@@ -368,23 +376,24 @@ func _build_sentiero() -> void:
 
 
 # ---------------------------------------------------------------- edifici
-func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, rot_y: float, altezza: float, raggio: float) -> void:
+func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, rot_y: float, altezza: float, raggio: float, scala: float = 1.0) -> void:
 	var body := StaticBody3D.new()
 	body.name = nome
 	body.position = pos
 	body.rotation_degrees.y = rot_y
 	var model := scena.instantiate() as Node3D
 	model.name = "Modello"
+	model.scale = Vector3.ONE * scala
 	body.add_child(model)
 	var col := CollisionShape3D.new()
 	var shape := CylinderShape3D.new()
-	shape.radius = raggio
-	shape.height = altezza
+	shape.radius = raggio * scala
+	shape.height = altezza * scala
 	col.shape = shape
-	col.position = Vector3(0, altezza * 0.5, 0)
+	col.position = Vector3(0, altezza * scala * 0.5, 0)
 	body.add_child(col)
 	add_child(body)
-	_occupa(pos, raggio + 0.8)
+	_occupa(pos, raggio * scala + 0.8)
 
 
 func _aggiungi_col_box(radice: Node3D, pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
@@ -454,12 +463,12 @@ func _build_pozzo_santa_cristina() -> void:
 
 
 func _build_nuraghe() -> void:
-	# Nuraghe 1 (con balaustra lignea) e Nuraghe 2 (senza, sulla parte opposta del villaggio)
-	_costruisci_edificio("Nuraghe", NURAGHE_SCENE, NURAGHE_POS, 0.0, NURAGHE_ALTEZZA, NURAGHE_RAGGIO_COLLISIONE)
-	_costruisci_edificio("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS, 180.0, NURAGHE2_ALTEZZA, NURAGHE2_RAGGIO_COLLISIONE)
-	# Complesso di Santu Antine a Ovest e Nuraghe Losa a Est: ingressi rivolti verso il villaggio
-	_costruisci_edificio("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0, SANTUANTINE_ALTEZZA, SANTUANTINE_RAGGIO_COLLISIONE)
-	_costruisci_edificio("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0, LOSA_ALTEZZA, LOSA_RAGGIO_COLLISIONE)
+	# Nuraghe 1 (con balaustra lignea) e Nuraghe 2 (senza, sulla parte opposta del villaggio): +30%
+	_costruisci_edificio("Nuraghe", NURAGHE_SCENE, NURAGHE_POS, 0.0, NURAGHE_ALTEZZA, NURAGHE_RAGGIO_COLLISIONE, NURAGHE_SCALA)
+	_costruisci_edificio("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS, 180.0, NURAGHE2_ALTEZZA, NURAGHE2_RAGGIO_COLLISIONE, NURAGHE_SCALA)
+	# Complesso di Santu Antine a Ovest e Nuraghe Losa a Est (+40%): ingressi rivolti verso il villaggio
+	_costruisci_edificio("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0, SANTUANTINE_ALTEZZA, SANTUANTINE_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
+	_costruisci_edificio("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0, LOSA_ALTEZZA, LOSA_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
 
 
 func _build_tomba() -> void:
@@ -469,17 +478,17 @@ func _build_tomba() -> void:
 
 func _build_area_remota() -> void:
 	# Nuova area a sud-est, lontana da tutto il resto: tre monumenti immersi nel bosco
-	_costruisci_edificio("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE12_ALTEZZA, NURAGHE12_RAGGIO_COLLISIONE)
+	_costruisci_edificio("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE12_ALTEZZA, NURAGHE12_RAGGIO_COLLISIONE, NURAGHE_SCALA)
 	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_POS, -45.0, POZZO_ALTEZZA, POZZO_RAGGIO_COLLISIONE)
 	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_POS, -25.0, TOMBA2_ALTEZZA, TOMBA2_RAGGIO_COLLISIONE)
 
 
 func _build_huts() -> void:
-	# 3 capanne tipo 1 vicino al nuraghe 1, orientate diversamente
+	# 3 capanne tipo 1 vicino al nuraghe 1 (spostate per il nuraghe +30%), orientate diversamente
 	var capanne1 := [
-		{"pos": NURAGHE_POS + Vector3(-7.6, 0.0, 3.6), "rot": 28.0},
-		{"pos": NURAGHE_POS + Vector3(6.9, 0.0, 3.9), "rot": 205.0},
-		{"pos": NURAGHE_POS + Vector3(1.2, 0.0, 7.7), "rot": 300.0},
+		{"pos": NURAGHE_POS + Vector3(-8.6, 0.0, 4.1), "rot": 28.0},
+		{"pos": NURAGHE_POS + Vector3(8.8, 0.0, -3.2), "rot": 205.0},
+		{"pos": NURAGHE_POS + Vector3(1.5, 0.0, 9.0), "rot": 300.0},
 	]
 	for i in capanne1.size():
 		_costruisci_edificio("Capanna%d" % (i + 1), CAPANNA_SCENE, capanne1[i]["pos"], float(capanne1[i]["rot"]), CAPANNA_ALTEZZA, CAPANNA_RAGGIO_COLLISIONE)
@@ -496,7 +505,7 @@ func _build_huts() -> void:
 	var angoli2 := [30.0, 90.0, 150.0, 210.0, 330.0]
 	for i in angoli2.size():
 		var ang := deg_to_rad(float(angoli2[i]))
-		var p := NURAGHE2_POS + Vector3(cos(ang) * 10.0, 0.0, sin(ang) * 10.0)
+		var p := NURAGHE2_POS + Vector3(cos(ang) * 12.6, 0.0, sin(ang) * 12.6)
 		_costruisci_edificio("Capanna2_N2_%d" % (i + 1), CAPANNA2_SCENE, p, float(angoli2[i]) + 180.0, CAPANNA2_ALTEZZA, CAPANNA2_RAGGIO_COLLISIONE)
 
 	# una sola capanna delle riunioni, presso la piazza del villaggio
@@ -849,10 +858,10 @@ func _build_zone_nuraghe() -> void:
 	# RNG separato: non altera la disposizione gia' verificata del villaggio
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
-	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-24.0, 0.0, -4.5), 1.40, 0.7)
-	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(22.0, 0.0, 11.0), 1.25, 2.1)
-	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-25.0, 0.0, -5.0), 1.35, 1.1)
-	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(24.0, 0.0, 7.0), 1.30, 2.8)
+	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-34.0, 0.0, -7.0), 1.40, 0.7)
+	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(32.0, 0.0, 15.0), 1.25, 2.1)
+	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-34.0, 0.0, -7.0), 1.35, 1.1)
+	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(33.0, 0.0, 10.0), 1.30, 2.8)
 	for zona in [
 		{"nome": "Santu", "pos": SANTUANTINE_POS},
 		{"nome": "Losa", "pos": LOSA_POS},
@@ -861,23 +870,23 @@ func _build_zone_nuraghe() -> void:
 		var n: String = zona["nome"]
 		# lecci attorno al complesso
 		for i in range(5):
-			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 30.0)
+			_piazza_scena("Leccio%s_%d" % [n, i], ENV_LECCIO, rng, 1.05, 1.45, 2.8, true, c, 38.0)
 		# cespugli e arbusti tipici della macchia sarda, fitti attorno alla base
 		for i in range(16):
-			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 27.0)
+			_piazza_scena("Cespuglio%s_%d" % [n, i], ENV_CESPUGLIO, rng, 1.0, 1.8, 1.15, true, c, 35.0)
 		for i in range(14):
-			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 27.0)
+			_piazza_scena("Arbusto%s_%d" % [n, i], ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 35.0)
 		# felci e fiori
 		for i in range(9):
-			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 26.0)
+			_piazza_scena("Felce%s_%d" % [n, i], ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 34.0)
 		for i in range(11):
-			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 26.0)
+			_piazza_scena("Fiore%s_%d" % [n, i], ENV_FIORE, rng, 0.8, 1.25, 0.8, true, c, 34.0)
 		# massi grandi
 		for i in range(11):
-			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 27.0)
+			_piazza_scena("Masso%s_%d" % [n, i], ENV_BOULDER, rng, 0.35, 0.80, 1.8, true, c, 35.0)
 		# pietre piccole
 		for i in range(36):
-			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 26.0)
+			_piazza_scena("Sasso%s_%d" % [n, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, c, 34.0)
 	# ambiente attorno alla tomba dei giganti
 	var nt := "Tomba"
 	var ct := TOMBA_POS
@@ -919,11 +928,11 @@ func _build_erba() -> void:
 		var c: Vector3 = zona["pos"]
 		var n: String = zona["nome"]
 		_crea_erba("ErbaBassa_%s" % n, _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-				520, rngz, 0.7, 1.6, c, 27.0, 0.25, mat)
+				700, rngz, 0.7, 1.6, c, 42.0, 0.25, mat)
 		_crea_erba("ErbaAlta_%s" % n, _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-				200, rngz, 0.7, 1.4, c, 27.0, 0.35, mat)
+				270, rngz, 0.7, 1.4, c, 42.0, 0.35, mat)
 		_crea_erba("ErbaAlta2_%s" % n, _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-				150, rngz, 0.7, 1.4, c, 27.0, 0.35, mat)
+				200, rngz, 0.7, 1.4, c, 42.0, 0.35, mat)
 	# erba attorno alla tomba dei giganti
 	_crea_erba("ErbaBassa_Tomba", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
 			220, rngz, 0.7, 1.6, TOMBA_POS, 16.0, 0.25, mat)

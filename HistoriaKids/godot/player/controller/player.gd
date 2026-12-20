@@ -45,6 +45,8 @@ var _look_last := Vector2.ZERO
 func _ready() -> void:
 	add_to_group("player")
 	floor_max_angle = deg_to_rad(50.0)
+	# layer 1 = terreno/muri/personaggi, layer 2 = barriere invisibili dei fiumi
+	collision_mask = 3
 	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	GameState.character_changed.connect(_apply_character)
 	_apply_character()

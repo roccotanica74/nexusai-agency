@@ -163,6 +163,10 @@ func _ready() -> void:
 			"res://assets/textures/well/pietra_nuraghe.png", "res://assets/textures/well/pietra_nuraghe_normal.png",
 			"res://assets/textures/well/pool_bottom.png",
 			"res://worlds/village/acqua_pozzo.gdshader", "res://worlds/village/raggio_pozzo.gdshader",
+			"res://worlds/village/ambiente_esteso.gd", "res://worlds/village/fiume.gdshader",
+			"res://worlds/village/montagna_sfondo.gdshader",
+			"res://assets/textures/landscape/montagna_picco.png", "res://assets/textures/landscape/montagna_crinale_fb.png",
+			"res://assets/textures/landscape/montagna_crinale_in.png",
 			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa ambiente mancante: " + risorsa)

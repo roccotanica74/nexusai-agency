@@ -190,3 +190,15 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 | Ulivo | `godot/assets/models/env/Ulivo_v01.glb` | `island_tree_03` | billboard 1024 RGBA, 5,5 m, 1,16 MB |
 
 Tutti CC0 1.0 (Poly Haven). I modelli Rodin provati dagli esempi dello Studio sono stati scartati e non sono distribuiti.
+
+## Paesaggio perimetrale aggiunto il 20/12/2026
+
+Foto paesaggistiche fornite dall'utente (archivio personale sardegna turistica), ritagliate con sfondo trasparente e rielaborate come quinte di sfondo:
+
+| File nel progetto | Fonte |
+|---|---|
+| `godot/assets/textures/landscape/montagna_picco.png` | `Monte Pulchiana.png` (archivio personale) |
+| `godot/assets/textures/landscape/montagna_crinale_fb.png` | `fb omodeo.png` (archivio personale, Lago Omodeo) |
+| `godot/assets/textures/landscape/montagna_crinale_in.png` | `insta omodeo2.png` (archivio personale, Lago Omodeo) |
+
+Le immagini sono usate solo come sfondo paesaggistico nel progetto educativo; watermark e didascalie originali sono stati rimossi nel ritaglio.

@@ -499,3 +499,15 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 106 script 0 rotti; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0; **APK 156,3 MB** -> `Desktop\HistoriaKids-test-20261220-2026.apk`.
   Screenshot: `C:\llm\out\pozzo_est_ingresso.png`, `pozzo_est_portale.png`, `pozzo_int_camera.png`, `pozzo_int_scala.png`, `pozzo_int_vasca.png`, `pozzo_player_scala.png`, `pozzo_player_camera.png`, `pozzo_player_giro.png`, `pozzo_player_uscita.png`.
 - **Costi**: nessun costo Replicate; ~0,15 $ Vast per questa fase (credito 2,08 -> 1,93 $).
+
+---
+
+### Aggiornamento 20/12/2026 - Nuraghe ingranditi + montagne e fiumi attorno al perimetro
+
+- **Nuraghe ingranditi**: Nuraghe 1, Nuraghe 2 e Nuraghe 12 **+30%** (`NURAGHE_SCALA = 1.30`); Santu Antine e Losa **+40%** (`NURAGHE_SCALA_GRANDE = 1.40`). Scala applicata a modello, collisione cilindrica e occupazione. Riposizionati per evitare sovrapposizioni: capanna visitabile `(-55,33) -> (-44,46)`, 3 capanne vicino al Nuraghe 1, anello capanne attorno al Nuraghe 2 (10 -> 12,6 m), lecci fissi attorno a Santu Antine e Losa; estese erba e macchia attorno ai complessi (estensione 42 m).
+- **Prato esteso**: suolo portato da 240x240 a 720x720 m (`GROUND_HALF = 360`) con stessa texture erba e collisione trimesh, per ospitare fiumi e montagne.
+- **Montagne fotorealistiche**: trovate foto reali nei archivi del PC (Monte Pulchiana, colline del Lago Omodeo), ritagliate con sfondo trasparente e salvate in `assets/textures/landscape/`: `montagna_picco.png`, `montagna_crinale_fb.png`, `montagna_crinale_in.png`. Nuovo script `worlds/village/ambiente_esteso.gd` + shader `montagna_sfondo.gdshader`: 36 quinte curve fotografiche su due file (raggi 266-332 m) con contrasto, colore, foschia atmosferica e fusione laterale morbida.
+- **Fiumi**: fiume ad anello a rettangolo arrotondato con meandri attorno all'area giocabile (~152 m) + 2 affluenti (est e ovest), shader `fiume.gdshader` (onde in scorrimento, Fresnel, schiuma leggera sulle rive), sponde in terra/ghiaia con profilo a 4 fasce, sassi, massi, felci, cespugli, arbusti e alberi billboard lungo le rive. Barriera invisibile sul corso su layer 2 (`player.collision_mask = 3`) per non camminare nell'acqua senza disturbare la telecamera.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 107 script 0 rotti; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0; **APK 158,1 MB** -> `Desktop\HistoriaKids-test-20261220-2126.apk`.
+  Screenshot: `C:\llm\out\amb_alto.png`, `amb_nord.png`, `amb_est.png`, `amb_ovest.png`, `amb_sud.png`, `amb_fiume_nord.png`, `amb_fiume_angolo.png`, `amb_santu.png`, `amb_losa.png`, `amb_nuraghe1.png`, `amb_nuraghe2.png`.
+- **Costi**: nessun costo Replicate; ~0,30 \$ Vast stimati per questa fase (pod 66993809, 0,256 \$/h; credito ricaricato dall'utente a 6,66 \$).
