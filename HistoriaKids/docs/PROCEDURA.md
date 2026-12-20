@@ -195,6 +195,7 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Nuraghe 12 + Pozzo Su Tempiesu + Tomba 12 + bosco + verifica/APK | 1,20 $ Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Partenza nel bosco con sentiero + Pozzo Su Tempiesu +30% + verifica/APK | ~0,15 $ Vast, nessun costo Replicate |
 | 20/12/2026 | Sacerdote al posto di Tani + Pozzo Santa Cristina + collisioni oggetti + verifica/APK | 0,80 $ Replicate + ~0,15 $ Vast |
+| 20/12/2026 | Alberi Pino/Quercia/Ulivo (Poly Haven CC0) + verifica/APK | 1,60 $ Replicate (tentativi Rodin scartati) + ~0,44 $ Vast |
 
 ---
 

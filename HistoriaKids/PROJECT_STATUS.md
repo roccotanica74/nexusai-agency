@@ -427,3 +427,25 @@ base Fase 1 invariata.
   screenshot SHOT_RESULT 0; **APK 152,1 MB** -> `Desktop\HistoriaKids-test-20261220-0135.apk`.
   Screenshot: `C:\llm\out\sacerdote_saluta.png`, `pozzo_sc_e_capanna.png`, `pozzo_santa_cristina.png`.
 - **Costi**: Replicate 2 run Rodin = 0,80 $; pod Vast acceso (0,27 $/h).
+
+---
+
+### Aggiornamento 20/12/2026 - Nuovi alberi: Pino, Quercia, Ulivo nel paesaggio
+
+- **Fonti**: modelli Poly Haven CC0 (come il Leccio esistente):
+  - **Pino** da `pine_tree_01` (variante b)
+  - **Quercia** da `island_tree_01`
+  - **Ulivo** da `island_tree_03`
+  (I 3 modelli Rodin dai riferimenti dello Studio erano inutilizzabili - chiome a blocchi - e NON sono stati inseriti.)
+- **Ottimizzazione per mobile**: ciascun albero e' stato renderizzato in Blender come immagine RGBA trasparente 1024x1024
+  e trasformato in un **billboard 3D a pannello singolo** (`Pino_v01.glb` 0,73 MB, `Quercia_v01.glb` 1,4 MB,
+  `Ulivo_v01.glb` 1,16 MB; 2 triangoli per albero, `BILLBOARD_FIXED_Y` + `ALPHA_SCISSOR`, non illuminato perche'
+  luce/ombre sono nel render). Dimensioni: Pino 9 m, Quercia 9,5 m, Ulivo 5,5 m.
+- **Inserimento**: 8 pini, 6 querce, 6 ulivi (20 alberi) distribuiti tra bosco iniziale, area remota e campagna,
+  con collisione cilindrica sul tronco. Conteggi verificati in runtime: `ALBERI_COUNTS: {Pino: 8, Quercia: 6, Ulivo: 6}`.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 105 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi** (controllo esistenza GLB ambiente esteso); smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 155,2 MB** -> `Desktop\HistoriaKids-test-20261220-1400.apk`.
+  Screenshot: `C:\llm\out\albero_pino.png`, `albero_quercia.png`, `albero_ulivo.png`.
+- **Costi**: Replicate 4 run Rodin = 1,60 $ (3 alberi + 1 uliveto partito per errore, output scartati);
+  pod Vast acceso (0,377 $/h).

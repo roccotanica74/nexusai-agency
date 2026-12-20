@@ -180,3 +180,13 @@ Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.
 |---|---|---|
 | `godot/assets/models/Sacerdote_v01.glb` | Rodin (Replicate) da `Sacerdote nuragico in posa benevola.png` | 1,55 m, 33.844 tris, texture 1K; sostituisce il segnaposto Tani |
 | `godot/assets/models/PozzoSantaCristina_v01.glb` | Rodin (Replicate) da `Pozzo santa cristina.png` | 6,0 m, 34.006 tris, texture 1K; vicino alla capanna visitabile |
+
+## Alberi aggiunti il 20/12/2026 (Poly Haven CC0)
+
+| Asset | File nel progetto | Fonte Poly Haven | Note |
+|---|---|---|---|
+| Pino | `godot/assets/models/env/Pino_v01.glb` | `pine_tree_01` (variante b) | billboard 1024 RGBA, 9 m, 0,73 MB |
+| Quercia | `godot/assets/models/env/Quercia_v01.glb` | `island_tree_01` | billboard 1024 RGBA, 9,5 m, 1,4 MB |
+| Ulivo | `godot/assets/models/env/Ulivo_v01.glb` | `island_tree_03` | billboard 1024 RGBA, 5,5 m, 1,16 MB |
+
+Tutti CC0 1.0 (Poly Haven). I modelli Rodin provati dagli esempi dello Studio sono stati scartati e non sono distribuiti.

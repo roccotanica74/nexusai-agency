@@ -96,6 +96,9 @@ const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_FELCE := preload("res://assets/models/env/Felce_v01.glb")
 const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
+const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
+const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
+const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const GROUND_NOR := preload("res://assets/textures/ground/grass_ground_nor_gl_1k.jpg")
 const GROUND_ROUGH := preload("res://assets/textures/ground/grass_ground_rough_1k.jpg")
@@ -522,8 +525,16 @@ func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator,
 		n.scale = Vector3.ONE * s
 		n.rotation.y = rng.randf_range(0.0, TAU)
 		add_child(n)
+		if scena == ENV_PINO or scena == ENV_QUERCIA or scena == ENV_ULIVO:
+			_prepara_billboard(n)
 		if scena == ENV_LECCIO:
 			_collisione_cerchio(Vector3(x, 0.0, z), 0.55 * s, 4.5 * s)
+		elif scena == ENV_PINO:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.38 * s, 5.0 * s)
+		elif scena == ENV_QUERCIA:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.70 * s, 4.5 * s)
+		elif scena == ENV_ULIVO:
+			_collisione_cerchio(Vector3(x, 0.0, z), 0.72 * s, 3.2 * s)
 		elif scena == ENV_BOULDER:
 			_collisione_cerchio(Vector3(x, 0.0, z), 0.95 * s, 1.1 * s)
 		elif scena == ENV_CESPUGLIO:
@@ -534,6 +545,30 @@ func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator,
 			_occupa(Vector3(x, 0.0, z), raggio * s)
 		return n
 	return null
+
+
+func _prepara_billboard(n: Node3D) -> void:
+	# alberi a pannelli incrociati: alpha scissor, double-sided, niente ombre quadrate
+	var lista: Array = []
+	if n is MeshInstance3D:
+		lista.append(n)
+	lista.append_array(n.find_children("*", "MeshInstance3D", true, false))
+	for nodo in lista:
+		var mi := nodo as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for s in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(s)
+			if mat is StandardMaterial3D:
+				var m := mat as StandardMaterial3D
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				m.alpha_scissor_threshold = 0.35
+				m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+				m.billboard_keep_scale = true
+				m.cull_mode = BaseMaterial3D.CULL_DISABLED
+				m.albedo_color = Color(1.0, 1.0, 1.0)
 
 
 func _collisione_cerchio(pos: Vector3, raggio: float, altezza: float) -> void:
@@ -598,6 +633,35 @@ func _build_vegetation() -> void:
 	_build_vegetazione_remota()
 	# bosco fitto iniziale attorno al punto di partenza, con sentiero centrale
 	_build_bosco_iniziale()
+	# pini, querce e ulivi nel paesaggio
+	_build_nuovi_alberi()
+
+
+func _build_nuovi_alberi() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8080
+	# attorno al bosco iniziale
+	for i in range(4):
+		_piazza_scena("PinoBosco_%d" % i, ENV_PINO, rng, 0.8, 1.25, 2.4, true, BOSCO_CENTRO, 36.0)
+	for i in range(4):
+		_piazza_scena("QuerciaBosco_%d" % i, ENV_QUERCIA, rng, 0.8, 1.2, 3.2, true, BOSCO_CENTRO, 36.0)
+	for i in range(4):
+		_piazza_scena("UlivoBosco_%d" % i, ENV_ULIVO, rng, 0.8, 1.25, 2.6, true, BOSCO_CENTRO, 36.0)
+	# area remota sud-est
+	for i in range(3):
+		_piazza_scena("PinoRemoto_%d" % i, ENV_PINO, rng, 0.8, 1.25, 2.4, true, AREA_REMOTA_CENTRO, 45.0)
+	for i in range(3):
+		_piazza_scena("QuerciaRemoto_%d" % i, ENV_QUERCIA, rng, 0.8, 1.2, 3.2, true, AREA_REMOTA_CENTRO, 45.0)
+	for i in range(3):
+		_piazza_scena("UlivoRemoto_%d" % i, ENV_ULIVO, rng, 0.8, 1.25, 2.6, true, AREA_REMOTA_CENTRO, 45.0)
+	# campagna attorno al villaggio
+	var c := Vector3(0.0, 0.0, 0.0)
+	for i in range(3):
+		_piazza_scena("PinoCampagna_%d" % i, ENV_PINO, rng, 0.8, 1.2, 2.4, true, c, 62.0)
+	for i in range(3):
+		_piazza_scena("QuerciaCampagna_%d" % i, ENV_QUERCIA, rng, 0.8, 1.2, 3.2, true, c, 62.0)
+	for i in range(2):
+		_piazza_scena("UlivoCampagna_%d" % i, ENV_ULIVO, rng, 0.8, 1.25, 2.6, true, c, 62.0)
 
 
 func _build_bosco_iniziale() -> void:
