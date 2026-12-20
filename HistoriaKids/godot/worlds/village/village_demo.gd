@@ -111,8 +111,9 @@ const PLAYER_START := Vector3(0.0, 1.0, -88.0)
 const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
 const NURAGHE_SCALA := 1.30
 const NURAGHE_SCALA_GRANDE := 1.40
-const GROUND_HALF := 360.0
+const GROUND_HALF := 380.0
 const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
+const TERRITORIO_EXTRA := preload("res://worlds/village/territorio_extra.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 ## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
@@ -147,6 +148,10 @@ func _ready() -> void:
 	_build_pozzo_santa_cristina()
 	_occupa(POZZO_SC_POS, 9.6)
 	_occupa(Vector3(-26.33, 0.0, 28.22), 2.8)
+	var extra := TERRITORIO_EXTRA.new() as Node3D
+	extra.name = "TerritorioExtra"
+	extra.set("village", self)
+	add_child(extra)
 	for p in FALO_POS:
 		_occupa(p, 2.1)
 	_build_vegetation()
@@ -242,6 +247,14 @@ func _ground_quad_tri(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, d: Ve
 	_ground_tri(st, a, c, d)
 
 
+func _z_shore_suolo(x: float) -> float:
+	return -238.0 + 10.0 * sin(x * 0.017 + 0.5) + 4.0 * sin(x * 0.045 + 1.7) - 0.006 * pow(minf(maxf(absf(x) - 200.0, 0.0), 105.0), 2.0)
+
+
+func _z_back_suolo(x: float) -> float:
+	return _z_shore_suolo(x) + 44.0
+
+
 func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
@@ -284,11 +297,28 @@ func _build_ground() -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# quattro fasce esterne attorno al riquadro del foro (prato esteso fino alle montagne)
+	# il prato si ferma a z_sud: a sud inizia la spiaggia (sabbia + mare, senza sovrapposizioni)
 	var gh := GROUND_HALF
-	_ground_quad_tri(st, Vector2(-gh, -gh), Vector2(ax0, -gh), Vector2(ax0, gh), Vector2(-gh, gh))
-	_ground_quad_tri(st, Vector2(ax1, -gh), Vector2(gh, -gh), Vector2(gh, gh), Vector2(ax1, gh))
-	_ground_quad_tri(st, Vector2(ax0, -gh), Vector2(ax1, -gh), Vector2(ax1, az0), Vector2(ax0, az0))
+	var z_sud := -180.0
+	_ground_quad_tri(st, Vector2(-gh, z_sud), Vector2(ax0, z_sud), Vector2(ax0, gh), Vector2(-gh, gh))
+	_ground_quad_tri(st, Vector2(ax1, z_sud), Vector2(gh, z_sud), Vector2(gh, gh), Vector2(ax1, gh))
+	_ground_quad_tri(st, Vector2(ax0, z_sud), Vector2(ax1, z_sud), Vector2(ax1, az0), Vector2(ax0, az0))
 	_ground_quad_tri(st, Vector2(ax0, az1), Vector2(ax1, az1), Vector2(ax1, gh), Vector2(ax0, gh))
+	# fascia costiera a griglia: il prato arriva fino all'inizio della spiaggia (z_back)
+	var passo := 4.0
+	var nx := int(round((2.0 * gh) / passo))
+	var nz := int(round((z_sud - (-gh)) / passo))
+	for iz in range(nz):
+		var z0 := -gh + float(iz) * passo
+		var z1 := minf(z0 + passo, z_sud)
+		for ix in range(nx):
+			var x0 := -gh + float(ix) * passo
+			var x1 := minf(x0 + passo, gh)
+			var xm := (x0 + x1) * 0.5
+			var limite := minf(_z_back_suolo(x0), minf(_z_back_suolo(xm), _z_back_suolo(x1)))
+			if z1 <= limite:
+				continue
+			_ground_quad_tri(st, Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1))
 	# quattro triangoli d'angolo tra il riquadro e il foro ruotato
 	_ground_tri(st, Vector2(ax0, az0), vL, vB)
 	_ground_tri(st, Vector2(ax1, az0), vB, vR)

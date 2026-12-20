@@ -59,7 +59,9 @@ nessun obbligo di attribuzione; attribuzione comunque riportata qui):
 
 | Asset | Tipo | File nel progetto | Uso |
 |---|---|---|---|
-| `grass_ground` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/ground/grass_ground_*_1k.jpg` | prato del villaggio |
+| `grass_ground` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/ground/grass_ground_*_1k.jpg` | prato del villaggio e prato del Monte Pulchiana |
+| `sand_01` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/spiaggia/sabbia.jpg`, `sabbia_normal.jpg`, `sabbia_rough.jpg` | sabbia della spiaggia e bordi delle lagune (21/12/2026) |
+| `rock_boulder_dry` (1K) | texture PBR (albedo, normal, roughness) | `godot/assets/textures/spiaggia/roccia_rosata.jpg`, `roccia_rosata_normal.jpg`, `roccia_rosata_rough.jpg` | rocce della spiaggia, massi e granito del Monte Pulchiana (21/12/2026) |
 | `namaqualand_boulder_04` | modello | `godot/assets/models/env/Boulder_v01.glb` (6.030 tris) e `Sasso_v01.glb` (402 tris) | massi grandi e pietre piccole |
 | `fern_02` | modello | `godot/assets/models/env/Felce_v01.glb` | felci |
 | `flower_empodium` | modello | `godot/assets/models/env/Fiore_v01.glb` | fiori |

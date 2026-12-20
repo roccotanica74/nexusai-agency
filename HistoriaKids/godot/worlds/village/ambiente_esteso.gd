@@ -29,11 +29,20 @@ const TERRA_Y_SCALA := 2.8
 const LARGHEZZA_BASE := 6.4
 const LARGHEZZA_VAR := 1.8
 
+## passaggi dei ponti di legno sul fiume ad anello (coordinate mondo x,z)
+const PASSAGGI_FIUME := [Vector2(42.0, -152.0), Vector2(152.0, 82.0)]
+## area del Monte Pulchiana visitabile (per non far intersecare quinte e vegetazione)
+const MONTE_CENTRO_XZ := Vector2(245.0, 130.0)
+const MONTE_RAGGIO_BASE := 78.0
+
 var _rng := RandomNumberGenerator.new()
 var _fisica: StaticBody3D
 var _mat_sponda: StandardMaterial3D
 var _mat_fiume: ShaderMaterial
 var _corsi: Array = []
+var _indici_ponti: Array = []
+var _ponti_info: Array = []
+var _mat_legno_ponte: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -52,9 +61,20 @@ func _ready() -> void:
 	_mat_fiume = ShaderMaterial.new()
 	_mat_fiume.shader = FIUME_SHADER
 	_costruisci_fiume_anello()
+	_costruisci_ponti()
 	_costruisci_tributari()
 	_costruisci_vegetazione_rive()
 	_costruisci_montagne()
+
+
+func punti_ponti() -> Array:
+	return _ponti_info
+
+
+func dati_anello() -> Array:
+	if _corsi.is_empty():
+		return []
+	return _corsi[0]["dati"]
 
 
 # ================================================================ fiumi
@@ -131,6 +151,18 @@ func _catmull(ctrl: Array, passo: float) -> Array:
 
 func _costruisci_fiume_anello() -> void:
 	var centri := _centri_anello()
+	_indici_ponti = []
+	for passaggio in PASSAGGI_FIUME:
+		var pp: Vector2 = passaggio
+		var migliore := 0
+		var md := 1.0e12
+		for i in range(centri.size()):
+			var c: Vector2 = centri[i]
+			var d := c.distance_squared_to(pp)
+			if d < md:
+				md = d
+				migliore = i
+		_indici_ponti.append(migliore)
 	_costruisci_corso("FiumeAnello", centri, true, LARGHEZZA_BASE, LARGHEZZA_VAR, true, 1.0)
 
 
@@ -276,33 +308,218 @@ func _costruisci_corso(nome: String, centri: Array, chiuso: bool, base_w: float,
 
 	# ---- barriera invisibile sul corso (layer 2: blocca il player, non la telecamera)
 	if collisione:
-		var passo_col := 3
-		var i := 0
-		while i < n:
-			var j := (i + passo_col) % n
-			if not chiuso and i + passo_col >= n:
-				break
-			var d0: Dictionary = dati[i]
-			var d1: Dictionary = dati[j]
-			var p0: Vector2 = d0["p"]
-			var p1: Vector2 = d1["p"]
-			var mid := (p0 + p1) * 0.5
-			var tan0: Vector2 = d0["t"]
-			var lun := (p1 - p0).length() + 1.6
-			var wmax := maxf(float(d0["w"]), float(d1["w"]))
-			var forma := BoxShape3D.new()
-			forma.size = Vector3(lun, 2.4, (wmax + 7.6) * 2.0)
-			var col := CollisionShape3D.new()
-			col.shape = forma
-			col.position = Vector3(mid.x, 1.2, mid.y)
-			col.rotation.y = atan2(-tan0.y, tan0.x)
-			_fisica.add_child(col)
-			i += passo_col
+		if chiuso:
+			# un box centrato su ogni punto dell'anello, con varco ampio ai ponti
+			# (i box vicini sono larghi e inclinati: saltare anche i due adiacenti)
+			var salta := {}
+			for idx in _indici_ponti:
+				salta[int(idx)] = true
+				salta[(int(idx) - 1 + n) % n] = true
+				salta[(int(idx) + 1) % n] = true
+			for i in range(n):
+				if salta.has(i):
+					continue
+				var d0: Dictionary = dati[i]
+				var p0: Vector2 = d0["p"]
+				var tan0: Vector2 = d0["t"]
+				var w0: float = float(d0["w"])
+				var ip := (i - 1 + n) % n
+				var inx := (i + 1) % n
+				var pprev: Vector2 = dati[ip]["p"]
+				var pnext: Vector2 = dati[inx]["p"]
+				var lun := (pprev.distance_to(p0) + pnext.distance_to(p0)) * 0.5 * 1.18
+				var forma := BoxShape3D.new()
+				forma.size = Vector3(lun, 2.4, (w0 + 7.6) * 2.0)
+				var col := CollisionShape3D.new()
+				col.shape = forma
+				col.position = Vector3(p0.x, 1.2, p0.y)
+				col.rotation.y = atan2(-tan0.y, tan0.x)
+				_fisica.add_child(col)
+		else:
+			var passo_col := 3
+			var i := 0
+			while i < n:
+				var j := (i + passo_col) % n
+				if i + passo_col >= n:
+					break
+				var d0: Dictionary = dati[i]
+				var d1: Dictionary = dati[j]
+				var p0: Vector2 = d0["p"]
+				var p1: Vector2 = d1["p"]
+				var mid := (p0 + p1) * 0.5
+				var tan0: Vector2 = d0["t"]
+				var lun := (p1 - p0).length() + 1.6
+				var wmax := maxf(float(d0["w"]), float(d1["w"]))
+				var forma := BoxShape3D.new()
+				forma.size = Vector3(lun, 2.4, (wmax + 7.6) * 2.0)
+				var col := CollisionShape3D.new()
+				col.shape = forma
+				col.position = Vector3(mid.x, 1.2, mid.y)
+				col.rotation.y = atan2(-tan0.y, tan0.x)
+				_fisica.add_child(col)
+				i += passo_col
 	_corsi.append({"dati": dati, "chiuso": chiuso, "densita": densita, "nome": nome})
+
+
+# ================================================================ ponti di legno
+func _ponte_box_st(st: SurfaceTool, centro: Vector3, dim: Vector3, rx: float, col: Color) -> void:
+	var bx := Basis(Vector3(1.0, 0.0, 0.0), rx)
+	var hx := dim.x * 0.5
+	var hy := dim.y * 0.5
+	var hz := dim.z * 0.5
+	var facce := [
+		[Vector3(0, 1, 0), [Vector3(-hx, hy, -hz), Vector3(hx, hy, -hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz)]],
+		[Vector3(0, -1, 0), [Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, -hy, -hz), Vector3(-hx, -hy, -hz)]],
+		[Vector3(0, 0, 1), [Vector3(-hx, -hy, hz), Vector3(hx, -hy, hz), Vector3(hx, hy, hz), Vector3(-hx, hy, hz)]],
+		[Vector3(0, 0, -1), [Vector3(hx, -hy, -hz), Vector3(-hx, -hy, -hz), Vector3(-hx, hy, -hz), Vector3(hx, hy, -hz)]],
+		[Vector3(1, 0, 0), [Vector3(hx, -hy, hz), Vector3(hx, -hy, -hz), Vector3(hx, hy, -hz), Vector3(hx, hy, hz)]],
+		[Vector3(-1, 0, 0), [Vector3(-hx, -hy, -hz), Vector3(-hx, -hy, hz), Vector3(-hx, hy, hz), Vector3(-hx, hy, -hz)]],
+	]
+	for f in facce:
+		var n: Vector3 = f[0]
+		var pts: Array = f[1]
+		var p0: Vector3 = centro + bx * (pts[0] as Vector3)
+		var p1: Vector3 = centro + bx * (pts[1] as Vector3)
+		var p2: Vector3 = centro + bx * (pts[2] as Vector3)
+		var p3: Vector3 = centro + bx * (pts[3] as Vector3)
+		var nn := (bx * n).normalized()
+		for tri in [[p0, p1, p2], [p0, p2, p3]]:
+			for v in tri:
+				st.set_normal(nn)
+				st.set_color(col)
+				st.add_vertex(v as Vector3)
+
+
+func _ponte_col(parent: Node3D, pos: Vector3, size: Vector3, rx: float = 0.0, layer: int = 1) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.collision_layer = layer
+	corpo.collision_mask = 0
+	var forma := BoxShape3D.new()
+	forma.size = size
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = pos
+	col.rotation.x = rx
+	corpo.add_child(col)
+	parent.add_child(corpo)
+
+
+func _costruisci_ponti() -> void:
+	if _corsi.is_empty():
+		return
+	var dati: Array = _corsi[0]["dati"]
+	if _mat_legno_ponte == null:
+		_mat_legno_ponte = StandardMaterial3D.new()
+		_mat_legno_ponte.vertex_color_use_as_albedo = true
+		_mat_legno_ponte.roughness = 0.95
+		_mat_legno_ponte.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_ponti_info = []
+	for k in range(_indici_ponti.size()):
+		var idx: int = int(_indici_ponti[k])
+		var d: Dictionary = dati[idx]
+		var p: Vector2 = d["p"]
+		var n: Vector2 = d["n"]
+		var t: Vector2 = d["t"]
+		var w: float = float(d["w"])
+		var ponte := Node3D.new()
+		ponte.name = "PonteLegno%d" % k
+		ponte.position = Vector3(p.x, 0.0, p.y)
+		ponte.rotation.y = atan2(n.x, n.y)
+		add_child(ponte)
+		var L_flat := w + 2.2
+		var L_tot := w + 9.0
+		var H := 0.90
+		var H_end := 0.03
+		var ramp_run := L_tot - L_flat
+		var rise := H - H_end
+		var ang := atan2(rise, ramp_run)
+		var ramp_len3 := sqrt(ramp_run * ramp_run + rise * rise)
+		var wood := Color(0.56, 0.40, 0.25)
+		var wood_scuro := Color(0.32, 0.20, 0.11)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# assi del piano centrale
+		var z := -L_flat + 0.16
+		while z < L_flat:
+			var variaz := 0.92 + 0.16 * absf(sin(z * 12.9898))
+			var c := Color(wood.r * variaz, wood.g * variaz, wood.b * variaz)
+			_ponte_box_st(st, Vector3(0.0, H - 0.04, z), Vector3(2.8, 0.08, 0.30), 0.0, c)
+			z += 0.34
+		# assi delle rampe
+		for seg in [-1.0, 1.0]:
+			var sg: float = seg
+			var zr := L_flat + 0.17
+			while zr < L_tot:
+				var y := H - (zr - L_flat) * (rise / ramp_run) - 0.04
+				var variaz := 0.92 + 0.16 * absf(sin(zr * 9.7 + sg))
+				var c := Color(wood.r * variaz, wood.g * variaz, wood.b * variaz)
+				_ponte_box_st(st, Vector3(0.0, y, sg * zr), Vector3(2.8, 0.08, 0.30), sg * ang, c)
+				zr += 0.34
+		# pali verticali e corrimano
+		for lato in [-1.32, 1.32]:
+			var xl: float = lato
+			var zp := -L_flat + 0.15
+			while zp <= L_flat:
+				_ponte_box_st(st, Vector3(xl, H + 0.50, zp), Vector3(0.11, 1.10, 0.11), 0.0, wood_scuro)
+				zp += 2.2
+			_ponte_box_st(st, Vector3(xl, H + 1.02, 0.0), Vector3(0.10, 0.12, 2.0 * L_flat + 0.25), 0.0, wood_scuro)
+			_ponte_box_st(st, Vector3(xl, H + 0.55, 0.0), Vector3(0.08, 0.10, 2.0 * L_flat + 0.15), 0.0, wood_scuro)
+			for seg in [-1.0, 1.0]:
+				var sg: float = seg
+				var nrm := Vector3(0.0, cos(ang), sg * sin(ang))
+				var zm := sg * (L_flat + ramp_run * 0.5)
+				var ym := (H + H_end) * 0.5
+				for dist_rail in [1.02, 0.55]:
+					var cc: Vector3 = Vector3(xl, ym, zm) + nrm * float(dist_rail)
+					_ponte_box_st(st, cc, Vector3(0.10, 0.12, ramp_len3 + 0.2), sg * ang, wood_scuro)
+				for q in [2.2, 4.5]:
+					if q < ramp_run:
+						var zq: float = L_flat + q
+						var yq: float = H - q * (rise / ramp_run)
+						_ponte_box_st(st, Vector3(xl, yq + 0.50, sg * zq), Vector3(0.11, 1.05, 0.11), 0.0, wood_scuro)
+		# piloni nell'acqua
+		for sx in [-0.95, 0.95]:
+			for sz in [-w * 0.5, w * 0.5]:
+				_ponte_box_st(st, Vector3(sx, 0.15, sz), Vector3(0.22, 1.15, 0.22), 0.0, wood_scuro)
+		var mi := MeshInstance3D.new()
+		mi.name = "StrutturaPonte"
+		mi.mesh = st.commit()
+		mi.material_override = _mat_legno_ponte
+		ponte.add_child(mi)
+		# collisioni: piano, rampe, sponde
+		_ponte_col(ponte, Vector3(0.0, H - 0.10, 0.0), Vector3(2.8, 0.2, 2.0 * L_flat))
+		for lato in [-1.34, 1.34]:
+			_ponte_col(ponte, Vector3(float(lato), H + 0.55, 0.0), Vector3(0.12, 1.1, 2.0 * L_flat + 0.3))
+		for seg in [-1.0, 1.0]:
+			var sg: float = seg
+			var nrm := Vector3(0.0, cos(ang), sg * sin(ang))
+			var zm := sg * (L_flat + ramp_run * 0.5)
+			var ym := (H + H_end) * 0.5
+			_ponte_col(ponte, Vector3(0.0, ym, zm) - nrm * 0.10, Vector3(2.8, 0.2, ramp_len3), sg * ang)
+			for lato in [-1.34, 1.34]:
+				var cc: Vector3 = Vector3(float(lato), ym, zm) + nrm * 0.55
+				_ponte_col(ponte, cc, Vector3(0.12, 1.1, ramp_len3 + 0.2), sg * ang)
+		# barriere laterali invisibili (layer 2) per chiudere il varco della barriera fiume
+		for lato in [-2.05, 2.05]:
+			_ponte_col(ponte, Vector3(float(lato), 1.3, 0.0), Vector3(1.0, 2.6, 2.0 * (w + 10.0)), 0.0, 2)
+		# tappano lo spazio tra le spallette e i box della barriera fiume ai lati del ponte
+		for lato in [-3.9, 3.9]:
+			_ponte_col(ponte, Vector3(float(lato), 1.3, 0.0), Vector3(4.8, 2.6, 2.0 * (w + 9.5)), 0.0, 2)
+		var p_in := p - n * L_tot
+		var p_out := p + n * L_tot
+		_ponti_info.append({
+			"centro": p, "normale": n, "tangente": t, "w": w,
+			"inizio": p_in, "fine": p_out, "quota": H,
+		})
 
 
 # ================================================================ vegetazione sulle rive
 func _piazza_modello(scena: PackedScene, x: float, z: float, scala: float, yaw: float, billboard: bool = false, y: float = 0.0) -> void:
+	# lascia libere la zona del Monte Pulchiana visitabile e la fascia costiera
+	if Vector2(x, z).distance_to(MONTE_CENTRO_XZ) < MONTE_RAGGIO_BASE + 6.0:
+		return
+	if z < -172.0:
+		return
 	var n := scena.instantiate() as Node3D
 	n.position = Vector3(x, y, z)
 	n.scale = Vector3.ONE * scala
@@ -415,7 +632,24 @@ func _costruisci_vegetazione_rive() -> void:
 
 
 # ================================================================ montagne (quinte fotografiche)
-func _carta_montagna(tex: Texture2D, raggio: float, centro_gradi: float, arco_gradi: float, altezza: float, base_y: float, inverti: bool, foschia: float, tinta: Color, luminosita: float, priorita: int, _fade: float) -> void:
+func _interseca_monte(raggio: float, centro_gradi: float, arco_gradi: float) -> bool:
+	for k in range(9):
+		var a := deg_to_rad(centro_gradi - arco_gradi * 0.5 + arco_gradi * float(k) / 8.0)
+		var p := Vector2(sin(a) * raggio, cos(a) * raggio)
+		if p.distance_to(MONTE_CENTRO_XZ) < MONTE_RAGGIO_BASE + 9.0:
+			return true
+	return false
+
+
+func _carta_montagna(tex: Texture2D, raggio: float, centro_gradi: float, arco_gradi: float, altezza: float, base_y: float, inverti: bool, foschia: float, tinta: Color, luminosita: float, priorita: int, _fade: float, controlla_monte: bool = true) -> void:
+	if controlla_monte and _interseca_monte(raggio, centro_gradi, arco_gradi):
+		return
+	# settore sud lasciato aperto sul mare (orizzonte marino)
+	if controlla_monte:
+		for k in range(9):
+			var a_sud := fposmod(centro_gradi - arco_gradi * 0.5 + arco_gradi * float(k) / 8.0, 360.0)
+			if a_sud > 116.0 and a_sud < 244.0:
+				return
 	var a0 := deg_to_rad(centro_gradi - arco_gradi * 0.5)
 	var a1 := deg_to_rad(centro_gradi + arco_gradi * 0.5)
 	var segs := 14
@@ -488,3 +722,7 @@ func _costruisci_montagne() -> void:
 	for i in range(3):
 		_carta_montagna(TEX_PICCO, 268.0, float(i) * 120.0 + 150.0, 21.0 + _rng.randf_range(-2.0, 2.0),
 			80.0 + _rng.randf_range(-8.0, 10.0), -1.5, i % 2 == 1, 0.05, Color(1.02, 0.92, 0.82), 0.96, 1, 0.07)
+	# ---- quinte di riempimento dietro il Monte Pulchiana visitabile (raggio 372-374 m)
+	_carta_montagna(TEX_IN, 374.0, 22.0, 62.0, 96.0, -2.5, false, 0.16, Color(0.94, 0.97, 1.0), 0.95, -1, 0.07, false)
+	_carta_montagna(TEX_IN, 374.0, 64.0, 56.0, 112.0, -2.5, true, 0.15, Color(0.98, 0.95, 0.90), 0.95, -1, 0.07, false)
+	_carta_montagna(TEX_FB, 372.0, 94.0, 56.0, 76.0, -2.5, false, 0.14, Color(0.80, 0.88, 0.84), 0.92, -1, 0.07, false)

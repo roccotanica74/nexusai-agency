@@ -28,6 +28,8 @@ var _luna_luce: DirectionalLight3D
 var _falò: Array = []
 var _uccelli: Node3D
 var _materie_montagne: Array = []
+var _materie_mare: Array = []
+var _materie_laguna: Array = []
 var _materie_alberi: Array = []
 var _ultima_tinta_alberi := Color(-1.0, -1.0, -1.0)
 var _t_stella := 0.0
@@ -77,7 +79,7 @@ func _ready() -> void:
 					var sm := mo as ShaderMaterial
 					if sm.shader != null and String(sm.shader.resource_path).contains("montagna_sfondo"):
 						_materie_montagne.append(sm)
-	# materiali degli alberi billboard (unshaded): vanno scuriti di notte
+	# materiali degli alberi billboard (unshaded) e acque del mare/lagune
 	_raccogli_materiali_alberi(radice)
 	_tempo = 0.0
 	_aggiorna_tutto(0.0)
@@ -93,6 +95,14 @@ func _raccogli_materiali_alberi(nodo: Node) -> void:
 					var m := mat as StandardMaterial3D
 					if m.billboard_mode == BaseMaterial3D.BILLBOARD_FIXED_Y and not _materie_alberi.has(m):
 						_materie_alberi.append(m)
+				if mat is ShaderMaterial and mi.material_override == mat:
+					var sm := mat as ShaderMaterial
+					if sm.shader != null:
+						var path := String(sm.shader.resource_path)
+						if path.contains("mare.gdshader"):
+							_materie_mare.append(sm)
+						elif path.contains("laguna.gdshader"):
+							_materie_laguna.append(sm)
 	for c in nodo.get_children():
 		_raccogli_materiali_alberi(c)
 
@@ -233,8 +243,14 @@ func _aggiorna_tutto(delta: float) -> void:
 		for m in _materie_alberi:
 			(m as StandardMaterial3D).albedo_color = tinta_alberi
 
-	# ---------- montagne, falò, uccelli ----------
+	# ---------- montagne, mare, lagune, falò, uccelli ----------
 	for m in _materie_montagne:
+		(m as ShaderMaterial).set_shader_parameter("notte", notte)
+	for m in _materie_mare:
+		var sm := m as ShaderMaterial
+		sm.set_shader_parameter("tempo", _tempo)
+		sm.set_shader_parameter("notte", notte)
+	for m in _materie_laguna:
 		(m as ShaderMaterial).set_shader_parameter("notte", notte)
 	var acceso := notte > 0.52
 	for f in _falò:

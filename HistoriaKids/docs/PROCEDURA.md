@@ -1,7 +1,7 @@
-# PROCEDURA — come si lavora su HistoriaKids
+﻿# PROCEDURA â€” come si lavora su HistoriaKids
 
-Documento unico e definitivo. Se una cosa non è scritta qui o nel `RUNBOOK.md`,
-non è una procedura: è un esperimento. **Non si ricomincia da capo.**
+Documento unico e definitivo. Se una cosa non Ã¨ scritta qui o nel `RUNBOOK.md`,
+non Ã¨ una procedura: Ã¨ un esperimento. **Non si ricomincia da capo.**
 
 Ultimo aggiornamento: 13/12/2026 (sera).
 
@@ -12,18 +12,18 @@ Ultimo aggiornamento: 13/12/2026 (sera).
 Da eseguire **prima** di qualsiasi comando, ogni volta:
 
 - [ ] ho letto `AGENTS.md` (regole vincolanti) e questo file
-- [ ] ho letto `RUNBOOK.md` §6 (errori già pagati)
-- [ ] `C:\llm\stato.ps1` → credito, pod accesi, costo proiettivo
+- [ ] ho letto `RUNBOOK.md` Â§6 (errori giÃ  pagati)
+- [ ] `C:\llm\stato.ps1` â†’ credito, pod accesi, costo proiettivo
 - [ ] se serve Godot/Blender: **un solo pod**, `pod_up.ps1` (si rifiuta di crearne un secondo)
 - [ ] se serve un asset 3D: prima l'immagine nella cartella, poi `converti_cartella.ps1`
-- [ ] so già **quale sarà la riga di output** che dimostra il successo
+- [ ] so giÃ  **quale sarÃ  la riga di output** che dimostra il successo
 
 ## 0.bis Fine sessione
 
 - [ ] file scaricati sul PC
-- [ ] costo segnato in §5
+- [ ] costo segnato in Â§5
 - [ ] commit (+ `git push` quando autorizzato)
-- [ ] 🔴 **chiedo all'utente il permesso di spegnere il pod**; solo dopo:
+- [ ] ðŸ”´ **chiedo all'utente il permesso di spegnere il pod**; solo dopo:
       `pod_down.ps1 -Confermo`. Senza `-Confermo` lo script mostra solo lo stato
       e il costo, **non distrugge niente**.
 
@@ -31,10 +31,10 @@ Da eseguire **prima** di qualsiasi comando, ogni volta:
 
 ## 1. Chi fa cosa
 
-| Ruolo | Dove | Perché |
+| Ruolo | Dove | PerchÃ© |
 |---|---|---|
 | **Controllo e orchestrazione** | questo PC | comanda, scarica, versiona. Il PC non deve far girare Godot/Blender |
-| **Godot 4.8** (import, test, APK) | **pod Vast** | il PC non regge l'editor; sul pod la build è riproducibile |
+| **Godot 4.8** (import, test, APK) | **pod Vast** | il PC non regge l'editor; sul pod la build Ã¨ riproducibile |
 | **Blender 4.5.9** (decimazione, rig, animazioni, render) | **pod Vast** | idem, e i file restano vicini agli asset |
 | **Asset 3D da immagine** | **Replicate** (`hyper3d/rodin`) | 2 minuti e pochi centesimi, nessuna GPU nostra |
 | **Backup del codice** | GitHub (`origin`) | unica copia di sicurezza: **push a fine sessione** |
@@ -67,7 +67,7 @@ cd "C:\Users\Gian Mario\Documents\Progetto predefinito"
 git add -A ; git commit -m "..." ; git push
 ```
 
-`pod_up.ps1` è **idempotente**: se il pod esiste già si rifiuta di crearne un
+`pod_up.ps1` Ã¨ **idempotente**: se il pod esiste giÃ  si rifiuta di crearne un
 secondo (mai due pod accesi insieme).
 
 ### Dopo ogni modifica al gioco: un solo comando
@@ -89,7 +89,7 @@ Esegue in fila, fermandosi al primo errore evidente:
 
 **Attenzione al caricamento**: `scp -r <cartella>` crea una **sottocartella** sul
 pod (`/work/godot/...`), non ne copia il contenuto. Per questo il percorso usato
-dagli script è `/work/godot` e non `/work/project`: se si cambia, si aggiorna
+dagli script Ã¨ `/work/godot` e non `/work/project`: se si cambia, si aggiorna
 la variabile `$remote` in tutti gli script.
 
 ### Pre-flight: quali server si misurano
@@ -99,13 +99,13 @@ procedura**. Soglie verificate il 13/12/2026 sull'host che poi ha funzionato:
 
 | Host | Cosa scarichiamo | Soglia | Misurato |
 |---|---|---|---|
-| `github.com` | Godot 4.8 + export templates | ≥ 5 MB/s | 31 MB/s |
-| `download.blender.org` | Blender 4.5.9 | ≥ 5 MB/s | 76 MB/s |
-| `dl.google.com` | Android cmdline-tools | ≥ 5 MB/s | 38 MB/s |
-| `huggingface.co` | eventuali pesi | ≥ 3 MB/s | 30 MB/s |
+| `github.com` | Godot 4.8 + export templates | â‰¥ 5 MB/s | 31 MB/s |
+| `download.blender.org` | Blender 4.5.9 | â‰¥ 5 MB/s | 76 MB/s |
+| `dl.google.com` | Android cmdline-tools | â‰¥ 5 MB/s | 38 MB/s |
+| `huggingface.co` | eventuali pesi | â‰¥ 3 MB/s | 30 MB/s |
 
 `download.pytorch.org` e `files.pythonhosted.org` servono solo nella pipeline
-TRELLIS (non più in uso): **non usarli come test**, su alcuni host sono strozzati
+TRELLIS (non piÃ¹ in uso): **non usarli come test**, su alcuni host sono strozzati
 anche quando il resto della rete va a 50 MB/s.
 
 ---
@@ -117,11 +117,11 @@ anche quando il resto della rete va a 50 MB/s.
 | Godot | **4.8 stable** | `/usr/local/bin/godot` | renderer del progetto: GL Compatibility |
 | Export templates | 4.8.stable | `~/.local/share/godot/export_templates/4.8.stable` | incluse `android_debug.apk` / `android_release.apk` |
 | JDK | **17** (headless) | `/usr/lib/jvm/java-17-openjdk-amd64` | richiesto dall'export Android |
-| Android SDK | build-tools **36.1.0**, platform **android-36** | `/opt/android` | `sdkmanager --licenses` già accettate |
-| Keystore debug | alias `androiddebugkey`, pass `android` | `/root/debug.keystore` | **path già scritti in `export_presets.cfg`** |
+| Android SDK | build-tools **36.1.0**, platform **android-36** | `/opt/android` | `sdkmanager --licenses` giÃ  accettate |
+| Keystore debug | alias `androiddebugkey`, pass `android` | `/root/debug.keystore` | **path giÃ  scritti in `export_presets.cfg`** |
 | Blender | **4.5.9 LTS** | `/usr/local/bin/blender` | con libSM/X11/libGL: senza, non parte |
 | Impostazioni editor Godot | SDK, JDK, keystore | `~/.config/godot/editor_settings-4.tres` | senza questo file l'export headless non trova l'SDK |
-| Python | 3.12 + venv | — | per i validatori GLB |
+| Python | 3.12 + venv | â€” | per i validatori GLB |
 
 Cartelle di lavoro sul pod: `/work/project` (copia del progetto), `/work/build`
 (APK), `/work/render` (render), `/work/assets` (GLB da validare).
@@ -163,7 +163,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\llm\converti_cartella.ps1
 
 ### Stato di Luca (13/12/2026)
 
-37.197 triangoli, 3 texture PBR 2K, nessun rig. Da fare: decimare a ≤25.000,
+37.197 triangoli, 3 texture PBR 2K, nessun rig. Da fare: decimare a â‰¤25.000,
 portare a 1,30 m con base a terra, rig + animazioni. Scheda completa in
 `docs/asset-luca/SCHEDA.md`.
 
@@ -174,8 +174,8 @@ portare a 1,30 m con base a terra, rig + animazioni. Scheda completa in
 | Voce | Costo | Regola |
 |---|---|---|
 | Pod Vast RTX 4090 | ~0,33 $/h | accendere solo per build/render, spegnere subito dopo |
-| Un asset con Rodin | pochi centesimi, ~2 min | rigenerare è più economico che ritoccare a mano |
-| Prova TRELLIS self-hosted | ~1,4 $ (fatta, **fallita**) | non riprovare finché il wrapper non corregge il remesh su Blackwell |
+| Un asset con Rodin | pochi centesimi, ~2 min | rigenerare Ã¨ piÃ¹ economico che ritoccare a mano |
+| Prova TRELLIS self-hosted | ~1,4 $ (fatta, **fallita**) | non riprovare finchÃ© il wrapper non corregge il remesh su Blackwell |
 
 **Prima di ogni sessione**: `stato.ps1` per credito e pod accesi.
 **A fine sessione**: `pod_down.ps1` e verifica `istanze residue: 0`.
@@ -200,29 +200,29 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Revisione interno Pozzo Santa Cristina (ingresso frontale, pietra fedele, camera confinata) + verifica/APK | nessun costo Replicate + ~0,14 $ Vast (nuovo pod 66993809) |
 | 20/12/2026 | Correzioni Pozzo Santa Cristina (uscita, pietra nuraghi, visuale/personaggio) + verifica/APK | nessun costo Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Nuraghe +30%/+40% + montagne e fiumi al perimetro + verifica/APK | nessun costo Replicate + ~0,30 $ Vast (stima) |
-| 20/12/2026 | Cielo dinamico + ciclo giorno/notte + uccelli/aquile + falò + verifica/APK | nessun costo Replicate + ~0,27 $ Vast |
+| 20/12/2026 | Cielo dinamico + ciclo giorno/notte + uccelli/aquile + falÃ² + verifica/APK | nessun costo Replicate + ~0,27 $ Vast |
 
 ---
 
-## 6. Errori già pagati — non ripeterli
+## 6. Errori giÃ  pagati â€” non ripeterli
 
-Elenco tecnico completo in `docs/RUNBOOK.md` §6. Qui solo quelli **di oggi**,
+Elenco tecnico completo in `docs/RUNBOOK.md` Â§6. Qui solo quelli **di oggi**,
 quelli che ci hanno fatto perdere tempo due volte:
 
 | Errore | Regola |
 |---|---|
-| funzione PowerShell chiamata `Ssh` che usa `& ssh` | si richiama da sola (case-insensitive) → `CallDepthOverflow`. Nome `RunSsh` e `& ssh.exe` |
-| `2>&1` su ssh con `$ErrorActionPreference="Stop"` | l'avviso known-hosts diventa fatale e lo script muore a metà. `2>$null` + `Continue` |
+| funzione PowerShell chiamata `Ssh` che usa `& ssh` | si richiama da sola (case-insensitive) â†’ `CallDepthOverflow`. Nome `RunSsh` e `& ssh.exe` |
+| `2>&1` su ssh con `$ErrorActionPreference="Stop"` | l'avviso known-hosts diventa fatale e lo script muore a metÃ . `2>$null` + `Continue` |
 | hashtable / JSON quotato a `powershell -File` | arriva come stringa: usare `-OptionsFile` con un `.json` |
 | `-AsJson $true` a `powershell -File` | diventa `"true"` e la conversione fallisce: `-AsJson 1` |
 | `key = $f $x` dentro un hashtable | errore di parsing: `key = ($f $x)` |
-| pre-flight su PyPI/pytorch quando serve GitHub/Blender/Google | si misura **solo** ciò che si scarica in quella sessione |
+| pre-flight su PyPI/pytorch quando serve GitHub/Blender/Google | si misura **solo** ciÃ² che si scarica in quella sessione |
 | `POST /interrupt` su ComfyUI | crash del server: `pkill -9` del runner e riavvio |
-| modello GLB inserito senza numeri | scala, offset Y e rotazione 180° calcolati dal bbox, non a occhio |
+| modello GLB inserito senza numeri | scala, offset Y e rotazione 180Â° calcolati dal bbox, non a occhio |
 | dichiarare "fatto" senza render | aprire sempre l'immagine prima di consegnare un asset |
 
 I cinque errori storici (banda, sm_120, `price`, due pod, "fatto" senza output)
-restano in `RUNBOOK.md` §6 e valgono ancora.
+restano in `RUNBOOK.md` Â§6 e valgono ancora.
 
 ---
 
@@ -236,16 +236,17 @@ cd "C:\Users\Gian Mario\Documents\Progetto predefinito"
 git push origin main
 ```
 
-⚠️ Il remote attuale contiene il **token GitHub in chiaro** dentro `.git/config`.
+âš ï¸ Il remote attuale contiene il **token GitHub in chiaro** dentro `.git/config`.
 Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 ---
 
 ## 8. Definizione di "fatto"
 
-- [ ] c'è un output reale incollato (log, conteggio, file con dimensione)
-- [ ] il percorso è stato provato **per intero**, non solo l'avvio
-- [ ] il costo è stato misurato e segnato in §5
+- [ ] c'Ã¨ un output reale incollato (log, conteggio, file con dimensione)
+- [ ] il percorso Ã¨ stato provato **per intero**, non solo l'avvio
+- [ ] il costo Ã¨ stato misurato e segnato in Â§5
 - [ ] i file sono scaricati sul PC (mai solo sul pod)
 - [ ] `PROJECT_STATUS.md` aggiornato se cambia qualcosa
 - [ ] pod distrutto, istanze residue = 0
+| 21/12/2026 | Spiaggia/mare/fenicotteri + boschi con 2 ponti + Monte Pulchiana visitabile + verifica/APK | nessun costo Replicate + ~0,33 $ Vast (credito 6,06 -> 5,73 $; pod 66993809 distrutto) |

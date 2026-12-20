@@ -167,6 +167,13 @@ func _ready() -> void:
 			"res://worlds/village/montagna_sfondo.gdshader", "res://worlds/village/cielo.gdshader",
 			"res://worlds/village/uccello.gdshader", "res://worlds/village/uccelli.gd",
 			"res://worlds/village/falo_nuragico.gd", "res://worlds/village/ciclo_giorno_notte.gd",
+			"res://worlds/village/spiaggia.gd", "res://worlds/village/fenicotteri.gd",
+			"res://worlds/village/monte_visitabile.gd", "res://worlds/village/territorio_extra.gd",
+			"res://worlds/village/mare.gdshader", "res://worlds/village/laguna.gdshader",
+			"res://worlds/village/monte_terreno.gdshader", "res://worlds/village/fenicottero.gdshader",
+			"res://assets/textures/spiaggia/sabbia.jpg", "res://assets/textures/spiaggia/sabbia_normal.jpg",
+			"res://assets/textures/spiaggia/sabbia_rough.jpg", "res://assets/textures/spiaggia/roccia_rosata.jpg",
+			"res://assets/textures/spiaggia/roccia_rosata_normal.jpg", "res://assets/textures/spiaggia/roccia_rosata_rough.jpg",
 			"res://assets/textures/landscape/montagna_picco.png", "res://assets/textures/landscape/montagna_crinale_fb.png",
 			"res://assets/textures/landscape/montagna_crinale_in.png",
 			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:
