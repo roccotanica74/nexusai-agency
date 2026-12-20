@@ -74,6 +74,11 @@ const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb"
 const POZZO_SC_POS := Vector3(-34.0, 0.0, 34.0)
 const POZZO_SC_ALTEZZA := 6.0
 const POZZO_SC_RAGGIO_COLLISIONE := 9.0
+const POZZO_INTERNO := preload("res://worlds/village/pozzo_interno.gd")
+const POZZO_HOLE_X0 := -35.5
+const POZZO_HOLE_X1 := -32.5
+const POZZO_HOLE_Z0 := 21.3
+const POZZO_HOLE_Z1 := 30.0
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
@@ -126,6 +131,12 @@ func _ready() -> void:
 	_build_huts()
 	_build_capanna_visitabile()
 	_costruisci_edificio("PozzoSantaCristina", POZZO_SC_SCENE, POZZO_SC_POS, 127.0, POZZO_SC_ALTEZZA, POZZO_SC_RAGGIO_COLLISIONE)
+	var interno := POZZO_INTERNO.new() as Node3D
+	interno.name = "PozzoInterno"
+	interno.position = POZZO_SC_POS
+	add_child(interno)
+	_occupa(Vector3(-34.0, 0.0, 23.0), 3.8)
+	_occupa(Vector3(-34.0, 0.0, 27.0), 3.2)
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -202,13 +213,27 @@ func _build_sky() -> void:
 
 
 # ---------------------------------------------------------------- terreno
+func _ground_quad(st: SurfaceTool, x0: float, x1: float, z0: float, z1: float) -> void:
+	var sc := 54.0 / 240.0
+	var p1 := Vector3(x0, 0.0, z0)
+	var p2 := Vector3(x1, 0.0, z0)
+	var p3 := Vector3(x1, 0.0, z1)
+	var p4 := Vector3(x0, 0.0, z1)
+	var u1 := Vector2((x0 + 120.0) * sc, (z0 + 120.0) * sc)
+	var u2 := Vector2((x1 + 120.0) * sc, (z0 + 120.0) * sc)
+	var u3 := Vector2((x1 + 120.0) * sc, (z1 + 120.0) * sc)
+	var u4 := Vector2((x0 + 120.0) * sc, (z1 + 120.0) * sc)
+	st.set_normal(Vector3.UP); st.set_uv(u1); st.add_vertex(p1)
+	st.set_normal(Vector3.UP); st.set_uv(u2); st.add_vertex(p2)
+	st.set_normal(Vector3.UP); st.set_uv(u3); st.add_vertex(p3)
+	st.set_normal(Vector3.UP); st.set_uv(u1); st.add_vertex(p1)
+	st.set_normal(Vector3.UP); st.set_uv(u3); st.add_vertex(p3)
+	st.set_normal(Vector3.UP); st.set_uv(u4); st.add_vertex(p4)
+
+
 func _build_ground() -> void:
 	var body := StaticBody3D.new()
 	body.name = "Ground"
-	var mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(240, 240)
-	mesh.mesh = plane
 	# prato fotografico Poly Haven CC0 (albedo + normal + roughness), piastrellato
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = GROUND_DIFF
@@ -219,16 +244,36 @@ func _build_ground() -> void:
 	m.roughness_texture = GROUND_ROUGH
 	m.roughness = 1.0
 	m.metallic = 0.0
-	m.uv1_scale = Vector3(54.0, 54.0, 1.0)
+	m.uv1_scale = Vector3(1.0, 1.0, 1.0)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# suolo con foro rettangolare per la scala del pozzo (interno visitabile)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_ground_quad(st, -120.0, POZZO_HOLE_X0, -120.0, 120.0)
+	_ground_quad(st, POZZO_HOLE_X1, 120.0, -120.0, 120.0)
+	_ground_quad(st, POZZO_HOLE_X0, POZZO_HOLE_X1, -120.0, POZZO_HOLE_Z0)
+	_ground_quad(st, POZZO_HOLE_X0, POZZO_HOLE_X1, POZZO_HOLE_Z1, 120.0)
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Prato"
+	mesh.mesh = st.commit()
 	mesh.material_override = m
 	body.add_child(mesh)
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(240, 1, 240)
-	col.shape = box
-	col.position = Vector3(0, -0.5, 0)
-	body.add_child(col)
+	# collisione del suolo in 4 lastre attorno al foro
+	var rects := [
+		[-120.0, POZZO_HOLE_X0, -120.0, 120.0],
+		[POZZO_HOLE_X1, 120.0, -120.0, 120.0],
+		[POZZO_HOLE_X0, POZZO_HOLE_X1, -120.0, POZZO_HOLE_Z0],
+		[POZZO_HOLE_X0, POZZO_HOLE_X1, POZZO_HOLE_Z1, 120.0],
+	]
+	for r in rects:
+		var x0: float = r[0]; var x1: float = r[1]; var z0: float = r[2]; var z1: float = r[3]
+		var col := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(x1 - x0, 1.0, z1 - z0)
+		col.shape = box
+		col.position = Vector3((x0 + x1) * 0.5, -0.5, (z0 + z1) * 0.5)
+		body.add_child(col)
 	add_child(body)
 
 

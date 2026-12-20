@@ -200,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	if frozen:
 		velocity = Vector3.ZERO
 		move_and_slide()
+		_aggiorna_visibilita_visual()
 		_update_animation(delta)
 		return
 
@@ -234,7 +235,15 @@ func _physics_process(delta: float) -> void:
 		var target := atan2(-dir.x, -dir.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target, 8.0 * delta)
 
+	_aggiorna_visibilita_visual()
 	_update_animation(delta)
+
+
+func _aggiorna_visibilita_visual() -> void:
+	# negli spazi stretti (es. interno del pozzo) la telecamera si avvicina:
+	# nascondo il modello quando la SpringArm e' troppo vicina per non coprire la vista
+	if visual != null and spring != null:
+		visual.visible = spring.get_hit_length() > 1.05
 
 
 func _unhandled_input(event: InputEvent) -> void:

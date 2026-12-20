@@ -160,6 +160,7 @@ func _ready() -> void:
 			"res://assets/models/env/Leccio_v01.glb", "res://assets/models/env/Cespuglio_v01.glb",
 			"res://assets/models/env/Arbusto_v01.glb", "res://assets/models/env/Pino_v01.glb",
 			"res://assets/models/env/Quercia_v01.glb", "res://assets/models/env/Ulivo_v01.glb",
+			"res://assets/textures/well/stone_calda.png", "res://worlds/village/acqua_pozzo.gdshader",
 			"res://assets/textures/ground/grass_ground_diff_1k.jpg"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa ambiente mancante: " + risorsa)

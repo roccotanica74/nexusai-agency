@@ -449,3 +449,27 @@ base Fase 1 invariata.
   Screenshot: `C:\llm\out\albero_pino.png`, `albero_quercia.png`, `albero_ulivo.png`.
 - **Costi**: Replicate 4 run Rodin = 1,60 $ (3 alberi + 1 uliveto partito per errore, output scartati);
   pod Vast acceso (0,377 $/h).
+
+---
+
+### Aggiornamento 20/12/2026 - Interno visitabile del Pozzo Santa Cristina con acqua animata
+
+- **Ingresso**: apertura nel terreno a sud del pozzo (lato villaggio), soglia in pietra, **15 gradini** che scendono
+  da 0 a -4,4 m; collisione a rampa liscia (discesa/risalita senza gradini fisici) e muri laterali solidi.
+- **Camera a tholos** sotto il pozzo: muratura circolare diametro 8 m in blocchi di pietra calda, cupola con **oculo**
+  luminoso e luce direzionata, luci calde; altezza 2,2 m + cupola.
+- **Vasca circolare** diametro 4 m con bordo in pietra, parete interna bagnata, fondo con sassolini e **acqua animata**
+  (`worlds/village/acqua_pozzo.gdshader`): onde stratificate, riflesso di Fresnel, trasparenza al centro,
+  tinta turchese, luccichii e movimento continuo.
+- **Script**: `worlds/village/pozzo_interno.gd` (geometria con SurfaceTool, collider, luci), integrato in
+  `village_demo.gd` (`POZZO_INTERNO`, foro nel prato con 4 lastre di collisione, `PozzoInterno` come figlio).
+- **Telecamera**: il modello del giocatore viene nascosto quando la SpringArm si avvicina troppo (<1,05 m)
+  negli spazi stretti (`player.gd`), per non coprire la vista.
+- **Test reale con controller**: discesa `(-34, 0, 20.4) -> (-34, -4.40, 31.6)` (bloccato dal bordo vasca),
+  giro attorno alla vasca `(-37.25, -4.40, 32.31)`, risalita `(-33.27, 0, 18.1)`, sempre `on_floor=true`.
+- **Verifica completa**: checker 0 errori / 1 warning (uid Gut); 106 script 0 rotti; Gut verde;
+  test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot SHOT_RESULT 0;
+  **APK 155,4 MB** -> `Desktop\HistoriaKids-test-20261220-1459.apk`.
+  Screenshot: `C:\llm\out\interno_camera.png`, `interno_vasca.png`, `interno_scala.png`,
+  `interno_ingresso.png`, `player_interno.png`, `player_interno2.png`.
+- **Costi**: nessun costo Replicate; ~0,32 $ Vast per questa fase (pod acceso 0,377 $/h). Pod messo in pausa.
