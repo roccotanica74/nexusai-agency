@@ -253,3 +253,4 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 | 21/12/2026 | Fix piedi sentiero + vegetazione fitta + 5 Domus de Janas sul Monte Pulchiana + verifica/APK | nessun costo Replicate + ~0,29 $ Vast (credito 5,71 -> 5,42 $; pod 67100405 acceso) |
 | 21/12/2026 | Fix alberi sui 2 ponti + 3 Domus de Janas 3D (Rodin + Hunyuan 3.1, pulizia Blender) + verifica/APK | 2,50 $ Replicate (5 Rodin + 1 Hunyuan) + ~1,09 $ Vast (credito 5,71 -> 4,62 $; pod 67100405 acceso) |
 | 21/12/2026 | Domus de Janas inglobate nella roccia del monte + colori allineati + verifica/APK | nessun nuovo costo Replicate + ~0,22 $ Vast (credito 4,62 -> 4,40 $; pod 67100405 acceso) |
+| 21/12/2026 | Interno camera sepolcrale seconda Domus + ingresso/uscita strisciando + verifica/APK | nessun costo Replicate + ~0,14 $ Vast (credito 4,13 -> 3,99 $; pod 67100405 acceso) |

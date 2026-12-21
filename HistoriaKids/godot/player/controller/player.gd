@@ -19,6 +19,7 @@ const CHARACTER_VISUALS: Array = [
 ]
 
 var frozen := false
+var crawling := false
 var yaw := 0.0
 var pitch := -0.22
 
@@ -226,11 +227,11 @@ func _physics_process(delta: float) -> void:
 			input = input.normalized()
 
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
-	var speed := RUN_SPEED if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else SPEED
+	var speed := 1.25 if crawling else (RUN_SPEED if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else SPEED)
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 
-	if is_on_floor() and (Input.is_key_pressed(KEY_SPACE) or Ui.consume_jump()):
+	if not crawling and is_on_floor() and (Input.is_key_pressed(KEY_SPACE) or Ui.consume_jump()):
 		velocity.y = JUMP_FORCE
 
 	move_and_slide()
@@ -279,15 +280,48 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	if Ui.consume_interact():
 		_try_interact()
-	# interno del pozzo: SpringArm piu' corta; e' la collisione con la cupola/muri
-	# (CollisionShape del pozzo) a tenere la telecamera dentro, senza forzare lo sguardo:
-	# mouse/touch continuano a girare la visuale e il personaggio si orienta col movimento.
+	# interno del pozzo / domus: SpringArm piu' corta; e' la collisione con le pareti
+	# a tenere la telecamera dentro, senza forzare lo sguardo.
 	if spring != null:
 		var limite := get_tree().get_first_node_in_group("limite_camera_pozzo")
 		var dentro := false
 		if limite != null and limite.has_method("contiene_player"):
 			dentro = bool(limite.call("contiene_player", global_position))
-		spring.spring_length = 2.35 if dentro else SPRING_BASE
+		var limite_dom := get_tree().get_first_node_in_group("limite_camera_domus")
+		var dentro_dom := false
+		if limite_dom != null and limite_dom.has_method("contiene_player"):
+			dentro_dom = bool(limite_dom.call("contiene_player", global_position))
+		if crawling:
+			spring.spring_length = 1.45
+		elif dentro_dom:
+			spring.spring_length = 2.45
+		elif dentro:
+			spring.spring_length = 2.35
+		else:
+			spring.spring_length = SPRING_BASE
+
+
+func imposta_strisciamento(attivo: bool) -> void:
+	# modalita' strisciamento: capsula abbassata, modello sdraiato a terra, camera bassa
+	if crawling == attivo:
+		return
+	crawling = attivo
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col != null and col.shape is CapsuleShape3D:
+		var cap := col.shape as CapsuleShape3D
+		if attivo:
+			cap.height = 0.76
+			col.position.y = 0.38
+		else:
+			cap.height = 1.6
+			col.position.y = 0.8
+	if visual != null:
+		visual.rotation.x = -PI / 2.0 if attivo else 0.0
+		visual.position.y = 0.34 if attivo else 0.0
+	if pivot != null:
+		pivot.position.y = 0.62 if attivo else 1.35
+	if attivo:
+		velocity.y = 0.0
 
 
 func _try_interact() -> void:
