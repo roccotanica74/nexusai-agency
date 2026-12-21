@@ -67,8 +67,11 @@ func _ready() -> void:
 	_mat_sentiero.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_sentiero.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_mat_tappo = StandardMaterial3D.new()
-	_mat_tappo.albedo_color = Color(0.035, 0.028, 0.022)
+	_mat_tappo.albedo_texture = TEX_ROCCIA
+	_mat_tappo.albedo_color = Color(0.17, 0.13, 0.10)
 	_mat_tappo.roughness = 1.0
+	_mat_tappo.metallic = 0.0
+	_mat_tappo.metallic_specular = 0.1
 	_fisica = StaticBody3D.new()
 	_fisica.name = "CollisioneMonte"
 	_fisica.collision_layer = 1
@@ -171,11 +174,11 @@ func _costruisci_piazzole_domus() -> void:
 	_domus_zone = []
 	domus_specs = []
 	# modelli 3D fedeli alle immagini (preparati in Blender: base a terra, fronte +Z)
-	# posizioni lungo il sentiero: inizio, ~20 s (72 m), ~40 s (144 m) a 3,6 m/s
+	# posizioni lungo il sentiero: inizio (~38 m), ~20 s (72 m), ~40 s (144 m) a 3,6 m/s
 	var defs: Array = [
-		{"tipo": "inizio", "t": 0.0, "modello": DOMUS_NURAGICA, "dim": Vector3(8.086, 4.2, 1.966), "dy": 0.0, "piazza": false, "fuori": true, "zona": 5.3, "r0": 6.0, "r1": 9.0, "tappo": true},
-		{"tipo": "fate", "t": 0.118, "modello": DOMUS_FATE, "dim": Vector3(8.577, 2.5, 3.825), "dy": 0.0, "piazza": true, "fuori": false, "zona": 5.8, "r0": 6.4, "r1": 9.8, "tappo": false},
-		{"tipo": "necropoli", "t": 0.250, "modello": DOMUS_NECROPOLI, "dim": Vector3(8.327, 3.0, 8.563), "dy": 0.0, "piazza": true, "fuori": false, "zona": 6.6, "r0": 7.2, "r1": 10.8, "tappo": false},
+		{"tipo": "inizio", "t": 0.055, "modello": DOMUS_NURAGICA, "dim": Vector3(8.086, 4.2, 1.966), "dy": 0.0, "piazza": true, "fuori": false, "zona": 5.3, "r0": 5.8, "r1": 9.2, "tappo": true, "masso_retro": true},
+		{"tipo": "fate", "t": 0.118, "modello": DOMUS_FATE, "dim": Vector3(8.577, 2.5, 3.825), "dy": 0.0, "piazza": true, "fuori": false, "zona": 5.8, "r0": 6.4, "r1": 9.8, "tappo": false, "masso_retro": false},
+		{"tipo": "necropoli", "t": 0.250, "modello": DOMUS_NECROPOLI, "dim": Vector3(8.327, 3.0, 8.563), "dy": 0.0, "piazza": true, "fuori": false, "zona": 6.6, "r0": 7.2, "r1": 10.8, "tappo": false, "masso_retro": false},
 	]
 	for d in defs:
 		var t: float = float(d["t"])
@@ -213,11 +216,20 @@ func _costruisci_piazzole_domus() -> void:
 		var spec := {
 			"tipo": String(d["tipo"]), "x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw, "front": front,
 			"modello": d["modello"], "dim": dim, "tappo": bool(d["tappo"]),
+			"masso_retro": bool(d.get("masso_retro", false)),
 		}
 		domus_specs.append(spec)
 		_domus_zone.append({"x": centro.x, "z": centro.y, "r": float(d["zona"])})
 		if bool(d["piazza"]):
-			_piazzole.append({"x": centro.x, "z": centro.y, "h": base_y, "r0": float(d["r0"]), "r1": float(d["r1"])})
+			# piazzola orientata: lastrico solo davanti/attorno alla facciata;
+			# subito dietro il corpo della domus il terreno risale e la ingloba.
+			_piazzole.append({
+				"x": centro.x, "z": centro.y, "fx": front.x, "fz": front.y,
+				"hw": dim.x * 0.5 + 0.40,
+				"ab": -(dim.z * 0.5 + 0.08),
+				"af": dim.z * 0.5 + 4.4,
+				"blend": 1.5, "h": base_y,
+			})
 
 
 func _costruisci_domus() -> void:
@@ -237,6 +249,59 @@ func _costruisci_domus() -> void:
 		var modello := scena.instantiate() as Node3D
 		modello.name = "Modello"
 		radice.add_child(modello)
+		# materiale roccioso opaco e senza lucido metallico, come la roccia del monte
+		for nodo_m in modello.find_children("*", "MeshInstance3D", true, false):
+			var mi_m := nodo_m as MeshInstance3D
+			if mi_m == null or mi_m.mesh == null:
+				continue
+			for si in range(mi_m.mesh.get_surface_count()):
+				var mat_m := mi_m.get_active_material(si) as StandardMaterial3D
+				if mat_m != null:
+					mat_m.metallic = 0.0
+					mat_m.metallic_texture = null
+					mat_m.roughness = 0.96
+					mat_m.roughness_texture = null
+					mat_m.metallic_specular = 0.16
+					if tipo == "inizio":
+						mat_m.albedo_color = Color(0.60, 0.50, 0.42)
+					elif tipo == "fate":
+						mat_m.albedo_color = Color(0.56, 0.46, 0.38)
+					else:
+						mat_m.albedo_color = Color(0.60, 0.48, 0.39)
+		# massa rocciosa dietro la facciata per incastonare la domus nella roccia del monte
+		if bool(s.get("masso_retro", false)):
+			var mr := MeshInstance3D.new()
+			mr.name = "MassoRetro"
+			mr.mesh = _crea_roccia_mesh(777, dim.x * 0.48, 2.8, 1.9)
+			mr.material_override = _mat_roccia
+			mr.position = Vector3(0.0, 1.0, -(dim.z * 0.5) - 2.35)
+			mr.rotation.y = 0.35
+			radice.add_child(mr)
+		# massi di raccordo ai lati e sul retro: la domus emerge dalla parete rocciosa
+		var sr := Vector3(dim.x * 0.17, dim.y * 0.46, maxf(1.2, dim.z * 0.38))
+		var sx := dim.x * 0.5 - 0.35 + sr.x * 1.15
+		var sz := -dim.z * 0.08
+		var sy := dim.y * 0.38
+		for lato in [-1.0, 1.0]:
+			var sg: float = lato
+			var mr_s := MeshInstance3D.new()
+			mr_s.name = "RocciaIngloboLato%d" % (0 if sg < 0.0 else 1)
+			mr_s.mesh = _crea_roccia_mesh(910 + (0 if sg < 0.0 else 17), sr.x, sr.y, sr.z)
+			mr_s.material_override = _mat_roccia
+			mr_s.position = Vector3(sg * sx, sy, sz)
+			mr_s.rotation.y = 0.4 + (0.7 if sg > 0.0 else 0.0)
+			radice.add_child(mr_s)
+		if not bool(s.get("masso_retro", false)):
+			var cr := Vector3(dim.x * 0.27, dim.y * 0.44, maxf(1.5, dim.z * 0.22))
+			for lato in [-1.0, 1.0]:
+				var sg2: float = lato
+				var mr_c := MeshInstance3D.new()
+				mr_c.name = "RocciaIngloboRetro%d" % (0 if sg2 < 0.0 else 1)
+				mr_c.mesh = _crea_roccia_mesh(940 + (0 if sg2 < 0.0 else 23), cr.x, cr.y, cr.z)
+				mr_c.material_override = _mat_roccia
+				mr_c.position = Vector3(sg2 * dim.x * 0.24, dim.y * 0.52, -(dim.z * 0.5) - cr.z * 1.05)
+				mr_c.rotation.y = 0.9 if sg2 > 0.0 else 0.2
+				radice.add_child(mr_c)
 		# collisione scatolare che segue l'ingombro del monumento
 		var corpo := StaticBody3D.new()
 		corpo.name = "CollisioneDomus"
@@ -249,6 +314,15 @@ func _costruisci_domus() -> void:
 		col.shape = forma
 		col.position = Vector3(0.0, forma.size.y * 0.5, -dim.z * 0.05)
 		corpo.add_child(col)
+		for lato in [-1.0, 1.0]:
+			var sg3: float = lato
+			var cil := CylinderShape3D.new()
+			cil.radius = maxf(sr.x, sr.z) * 0.62
+			cil.height = sr.y * 1.4
+			var ccs := CollisionShape3D.new()
+			ccs.shape = cil
+			ccs.position = Vector3(sg3 * sx, sr.y * 0.55, sz)
+			corpo.add_child(ccs)
 		# fondo scuro interno per le aperture passanti (Tomba nuragica cava)
 		if bool(s["tappo"]):
 			var bm := BoxMesh.new()
@@ -299,11 +373,19 @@ func _altezza(x: float, z: float) -> float:
 		for pz in _piazzole:
 			var px: float = float(pz["x"])
 			var pz2: float = float(pz["z"])
-			var r0: float = float(pz["r0"])
-			var r1: float = float(pz["r1"])
-			var dd := sqrt((x - px) * (x - px) + (z - pz2) * (z - pz2))
-			if dd < r1:
-				var wp := 1.0 - smoothstep(r0, r1, dd)
+			var pfx: float = float(pz["fx"])
+			var pfz: float = float(pz["fz"])
+			var hw: float = float(pz["hw"])
+			var ab: float = float(pz["ab"])
+			var af: float = float(pz["af"])
+			var bl: float = float(pz["blend"])
+			var dxp := x - px
+			var dzp := z - pz2
+			var along := dxp * pfx + dzp * pfz
+			var lat := dxp * (-pfz) + dzp * pfx
+			var fuori := maxf(maxf(absf(lat) - hw, along - af), ab - along)
+			if fuori < bl:
+				var wp := 1.0 - smoothstep(0.0, bl, maxf(fuori, 0.0))
 				h = lerpf(h, float(pz["h"]), wp * (1.0 - w_sent))
 	if u > 0.985:
 		h = lerpf(h, -0.10, smoothstep(0.985, 1.0, u))
