@@ -16,6 +16,41 @@ const PROP_PIETRA := preload("res://resources/props/pietra.tres")
 const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
 const BOULDER_SCENE := preload("res://assets/models/env/Boulder_v01.glb")
 const SASSO_SCENE := preload("res://assets/models/env/Sasso_v01.glb")
+const ANIMALS := {
+	"Pecora": preload("res://assets/models/animali/ANI001_sheep.glb"),
+	"Muflone": preload("res://assets/models/animali/ANI002_mouflon.glb"),
+	"Cinghiale": preload("res://assets/models/animali/ANI003_boar.glb"),
+	"Cervo": preload("res://assets/models/animali/ANI004_deer.glb"),
+}
+const PERSONAGGI := {
+	"Capotribu": preload("res://assets/models/personaggi/Capotribu_nuragico.glb"),
+	"Pastore": preload("res://assets/models/personaggi/Pastore_antico.glb"),
+	"Contadino": preload("res://assets/models/personaggi/Contadino_nuragico.glb"),
+	"Artigiana": preload("res://assets/models/personaggi/Artigiana_ceramica.glb"),
+	"Pellegrino": preload("res://assets/models/personaggi/Pellegrino_nuragico.glb"),
+	"Arciere": preload("res://assets/models/personaggi/Arciere_mediterraneo.glb"),
+	"Tessitrice": preload("res://assets/models/personaggi/Tessitrice_sarda.glb"),
+	"Sacerdotessa": preload("res://assets/models/personaggi/Sacerdotessa_nuragica.glb"),
+	"Suonatore": preload("res://assets/models/personaggi/Suonatore_sardo.glb"),
+	"DonnaOfferente": preload("res://assets/models/personaggi/Donna_offerente.glb"),
+}
+const PROPS_EXTRA := {
+	"Bersaglio": preload("res://assets/models/props/Bersaglio_v01.glb"),
+	"Bronzetto": preload("res://assets/models/props/Bronzetto_v01.glb"),
+	"Ciotola": preload("res://assets/models/props/Ciotola_offerta_v01.glb"),
+	"FascioGrano": preload("res://assets/models/props/Fascio_grano_v01.glb"),
+	"FusoLana": preload("res://assets/models/props/Fuso_lana_v01.glb"),
+}
+const TOOL_PICKUPS := [
+	{"id": "vaso", "pos": Vector3(-3.85, 0.57, 10.52), "rot": Vector3(0.0, 0.0, 0.0)},
+	{"id": "cesta", "pos": Vector3(-3.00, 0.57, 10.52), "rot": Vector3(0.0, 0.0, 0.0)},
+	{"id": "sacca", "pos": Vector3(-2.15, 0.57, 10.52), "rot": Vector3(0.0, 0.0, 0.0)},
+	{"id": "martello", "pos": Vector3(-3.85, 0.57, 10.05), "rot": Vector3(0.0, 0.0, -8.0)},
+	{"id": "ascia", "pos": Vector3(-3.00, 0.57, 10.05), "rot": Vector3(0.0, 0.0, -8.0)},
+	{"id": "corda", "pos": Vector3(-2.15, 0.57, 10.05), "rot": Vector3(0.0, 0.0, 0.0)},
+	{"id": "arco", "pos": Vector3(-4.25, 0.05, 9.95), "rot": Vector3(0.0, 0.0, 0.0)},
+	{"id": "tavola", "pos": Vector3(4.30, 0.06, 11.55), "rot": Vector3(0.0, 25.0, 0.0)},
+]
 const FIUME_SHADER := preload("res://worlds/village/fiume.gdshader")
 const TEX_GRASS := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const TEX_GRASS_NOR := preload("res://assets/textures/ground/grass_ground_nor_gl_1k.jpg")
@@ -63,6 +98,10 @@ func _ready() -> void:
 	_costruisci_rocce_e_ostacoli()
 	_costruisci_grotta()
 	_costruisci_torce_e_oggetti()
+	_costruisci_strumenti()
+	_costruisci_animali()
+	_costruisci_personaggi()
+	_costruisci_oggetti_extra()
 	_costruisci_enigma()
 	_costruisci_obiettivo()
 	_costruisci_checkpoint()
@@ -245,6 +284,18 @@ func _costruisci_terreno() -> void:
 	acqua.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	acqua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(acqua)
+	# sorgente d'acqua per gli strumenti (Vaso)
+	var fonte := WaterSourceComponent.new()
+	fonte.name = "AcquaFonte"
+	fonte.water_name = "torrente"
+	fonte.position = Vector3(0.0, WATER_Y, -1.0)
+	var cs_f := CollisionShape3D.new()
+	cs_f.name = "Shape"
+	var bs_f := BoxShape3D.new()
+	bs_f.size = Vector3(24.0, 1.0, 2.4)
+	cs_f.shape = bs_f
+	fonte.add_child(cs_f)
+	add_child(fonte)
 
 	# muri perimetrali di roccia (contenitivo, non si esce dal prato)
 	_solid_box("LimiteOvest", Vector3(-12.2, 1.2, 0.0), Vector3(0.5, 2.4, 32.4), _mat_pietra_scura)
@@ -327,6 +378,7 @@ func _costruisci_grotta() -> void:
 	var braciere := FlammableComponent.new()
 	braciere.name = "Braciere"
 	braciere.fuel_name = "braciere della grotta"
+	braciere.objective_id = "braciere_grotta"
 	braciere.position = Vector3(-8.4, 0.78, 7.4)
 	grotta.add_child(braciere)
 
@@ -354,7 +406,7 @@ func _costruisci_torce_e_oggetti() -> void:
 	torcia.name = "Torcia"
 	torcia.tool_id = "torcia"
 	torcia.display_name = "Torcia"
-	torcia.position = Vector3(1.8, 0.55, 10.2)
+	torcia.position = Vector3(1.8, 1.0, 10.2)
 	add_child(torcia)
 
 	# tronco spostabile/galleggiante (RigidBody3D con dati dichiarativi)
@@ -427,6 +479,209 @@ func _costruisci_torce_e_oggetti() -> void:
 	cs_s.shape = bs_s
 	_socket.add_child(cs_s)
 	add_child(_socket)
+
+
+func _costruisci_strumenti() -> void:
+	# banco di legno con gli strumenti raccoglibili (icone e modelli reali)
+	_solid_box("BancoStrumenti", Vector3(-2.90, 0.275, 10.30), Vector3(3.3, 0.55, 1.1), _mat_legno)
+	for voce in TOOL_PICKUPS:
+		var id: String = str(voce["id"])
+		var tc := ToolComponent.new()
+		tc.name = "Strumento_" + id
+		tc.tool_id = id
+		tc.display_name = ToolCatalog.display_name(id)
+		tc.position = voce["pos"]
+		tc.visual_rotation_deg = voce["rot"]
+		tc.area_height = 0.35
+		add_child(tc)
+	# piccolo cartello all'ingresso del banco
+	_visual_box("CartelloStrumenti", Vector3(-4.65, 0.55, 10.30), Vector3(0.10, 0.75, 0.55), _mat_legno)
+	_visual_box("PiedistalloCartello", Vector3(-4.65, 0.20, 10.30), Vector3(0.10, 0.40, 0.10), _mat_legno)
+
+
+func _costruisci_animali() -> void:
+	var posizioni := {
+		"Pecora": Vector3(8.4, 0.0, 7.2),
+		"Muflone": Vector3(9.4, 0.0, 9.2),
+		"Cinghiale": Vector3(-6.8, 0.0, 1.6),
+		"Cervo": Vector3(9.6, 0.0, -4.9),
+	}
+	var raggi := {"Pecora": 1.2, "Muflone": 1.4, "Cinghiale": 1.0, "Cervo": 1.8}
+	var velocita := {"Pecora": 0.28, "Muflone": 0.30, "Cinghiale": 0.36, "Cervo": 0.40}
+	for nome in ANIMALS.keys():
+		var a := AnimalActor.new()
+		a.name = "Animale_" + str(nome)
+		a.model_scene = ANIMALS[nome]
+		a.position = posizioni[nome]
+		a.wander_radius = float(raggi.get(nome, 1.2))
+		a.move_speed = float(velocita.get(nome, 0.3))
+		a.rotation.y = 0.0
+		add_child(a)
+
+
+func _costruisci_personaggi() -> void:
+	var capo := QuestNPC.new()
+	capo.name = "NPC_Capotribu"
+	capo.npc_id = "capotribu"
+	capo.display_name = "Capotribu nuragico"
+	capo.model_scene = PERSONAGGI["Capotribu"]
+	capo.body_height = 1.62
+	capo.quest_offer_id = "prova_capotribu"
+	capo.dialogue_text = "Benvenuto, piccolo esploratore! Il villaggio ha bisogno del tuo coraggio e della tua astuzia. Attraversa il torrente, accendi il braciere della grotta, risolvi l'enigma della pietra e raggiungi la colonna luminosa."
+	capo.active_text = "La prova del capotribu non e' ancora finita: guarda gli obiettivi e completa cio' che manca."
+	capo.completed_text = "Hai superato la prova! Acqua, fuoco e ingegno: ora conosci davvero il valore del nostro torrente."
+	capo.position = Vector3(-2.4, 0.0, 8.4)
+	add_child(capo)
+
+	var pastore := QuestNPC.new()
+	pastore.name = "NPC_Pastore"
+	pastore.npc_id = "pastore"
+	pastore.display_name = "Pastore antico"
+	pastore.model_scene = PERSONAGGI["Pastore"]
+	pastore.body_height = 1.58
+	pastore.dialogue_text = "Le mie pecore e i mufloni pascolano vicino al torrente. Avvicinati con calma: gli animali ti guarderanno curiosi."
+	pastore.position = Vector3(-7.8, 0.0, 12.4)
+	add_child(pastore)
+
+	var contadino := QuestNPC.new()
+	contadino.name = "NPC_Contadino"
+	contadino.npc_id = "contadino"
+	contadino.display_name = "Contadino nuragico"
+	contadino.model_scene = PERSONAGGI["Contadino"]
+	contadino.body_height = 1.55
+	contadino.dialogue_text = "La zappa e il grano sono il pane del villaggio. Con l'acqua del torrente crescono le spighe."
+	contadino.position = Vector3(7.0, 0.0, 13.8)
+	add_child(contadino)
+
+	var artigiana := QuestNPC.new()
+	artigiana.name = "NPC_Artigiana"
+	artigiana.npc_id = "artigiana"
+	artigiana.display_name = "Artigiana della ceramica"
+	artigiana.model_scene = PERSONAGGI["Artigiana"]
+	artigiana.body_height = 1.52
+	artigiana.dialogue_text = "Modello l'argilla e la cuocio nel forno: i vasi servono per l'acqua, il grano e le offerte."
+	artigiana.position = Vector3(-5.0, 0.0, 13.8)
+	add_child(artigiana)
+
+	var pellegrino := QuestNPC.new()
+	pellegrino.name = "NPC_Pellegrino"
+	pellegrino.npc_id = "pellegrino"
+	pellegrino.display_name = "Pellegrino nuragico"
+	pellegrino.model_scene = PERSONAGGI["Pellegrino"]
+	pellegrino.body_height = 1.56
+	pellegrino.dialogue_text = "Cammino tra i villaggi portando notizie e piccoli doni. Anche tu sei un viaggiatore curioso!"
+	pellegrino.position = Vector3(1.6, 0.0, 15.1)
+	add_child(pellegrino)
+
+	var arciere := QuestNPC.new()
+	arciere.name = "NPC_Arciere"
+	arciere.npc_id = "arciere"
+	arciere.display_name = "Arciere mediterraneo"
+	arciere.model_scene = PERSONAGGI["Arciere"]
+	arciere.body_height = 1.58
+	arciere.dialogue_text = "Prendi l'arco dal banco degli strumenti e allenati sul bersaglio vicino al muro: mira e scocca con R."
+	arciere.position = Vector3(8.8, 0.0, 13.6)
+	add_child(arciere)
+
+	var tessitrice := QuestNPC.new()
+	tessitrice.name = "NPC_Tessitrice"
+	tessitrice.npc_id = "tessitrice"
+	tessitrice.display_name = "Tessitrice sarda"
+	tessitrice.model_scene = PERSONAGGI["Tessitrice"]
+	tessitrice.body_height = 1.52
+	tessitrice.dialogue_text = "Filo la lana con il fuso e tesso coperte per le notti fredde. Il fuso e il gomitolo sono sul prato vicino a me."
+	tessitrice.position = Vector3(-8.8, 0.0, 14.4)
+	add_child(tessitrice)
+
+	var sacerdotessa := QuestNPC.new()
+	sacerdotessa.name = "NPC_Sacerdotessa"
+	sacerdotessa.npc_id = "sacerdotessa"
+	sacerdotessa.display_name = "Sacerdotessa nuragica"
+	sacerdotessa.model_scene = PERSONAGGI["Sacerdotessa"]
+	sacerdotessa.body_height = 1.55
+	sacerdotessa.dialogue_text = "Le offerte e i bronzetti accompagnano i riti del villaggio. La ciotola vicino a me ricorda i doni portati al santuario."
+	sacerdotessa.position = Vector3(5.2, 0.0, 13.1)
+	add_child(sacerdotessa)
+
+	var suonatore := QuestNPC.new()
+	suonatore.name = "NPC_Suonatore"
+	suonatore.npc_id = "suonatore"
+	suonatore.display_name = "Suonatore sardo"
+	suonatore.model_scene = PERSONAGGI["Suonatore"]
+	suonatore.body_height = 1.52
+	suonatore.dialogue_text = "Le launeddas suonano per le feste e per il lavoro nei campi. La musica unisce il villaggio!"
+	suonatore.position = Vector3(-2.6, 0.0, 15.1)
+	add_child(suonatore)
+
+	var offerente := QuestNPC.new()
+	offerente.name = "NPC_DonnaOfferente"
+	offerente.npc_id = "donna_offerente"
+	offerente.display_name = "Donna offerente"
+	offerente.model_scene = PERSONAGGI["DonnaOfferente"]
+	offerente.body_height = 1.53
+	offerente.dialogue_text = "Porto un'offerta di ringraziamento per il raccolto e per l'acqua del torrente. Ogni gesto quotidiano racconta la vita del villaggio."
+	offerente.position = Vector3(-6.4, 0.0, 10.2)
+	add_child(offerente)
+
+
+func _costruisci_oggetti_extra() -> void:
+	# bersaglio per l'Arco
+	var bersaglio := TargetComponent.new()
+	bersaglio.name = "Bersaglio"
+	bersaglio.position = Vector3(4.5, 0.0, 14.6)
+	var modello_b := PROPS_EXTRA["Bersaglio"].instantiate() as Node3D
+	if modello_b != null:
+		modello_b.name = "Modello"
+		bersaglio.add_child(modello_b)
+	var cs_b := CollisionShape3D.new()
+	cs_b.name = "Shape"
+	var bs_b := BoxShape3D.new()
+	bs_b.size = Vector3(0.92, 0.92, 0.18)
+	cs_b.shape = bs_b
+	cs_b.position = Vector3(0.0, 1.32, 0.0)
+	bersaglio.add_child(cs_b)
+	add_child(bersaglio)
+
+	# oggetti di scena / missione osservabili
+	_aggiungi_oggetto_osservabile("CiotolaOfferta", PROPS_EXTRA["Ciotola"], Vector3(5.9, 0.0, 13.0), 1.0, 0.0,
+		"pg.ciotola", "Ciotola di offerta",
+		"Oggetto narrativo di gioco: una ciotola bronzea per le offerte al santuario. Le ciotole e i bronzetti votivi sono documentati nella Sardegna nuragica; questa e' una ricostruzione stilizzata, non un reperto specifico.",
+		"pg.scoperta_ciotola", 50)
+	_aggiungi_oggetto_osservabile("FascioGrano", PROPS_EXTRA["FascioGrano"], Vector3(6.1, 0.0, 13.4), 1.0, 0.0,
+		"pg.grano", "Fascio di grano",
+		"Oggetto narrativo di gioco: il grano e l'orzo erano alla base dell'alimentazione nuragica. Un fascio di spighe ricorda il lavoro dei campi raccontato dal contadino.",
+		"pg.scoperta_grano", 50)
+	_aggiungi_oggetto_osservabile("FusoLana", PROPS_EXTRA["FusoLana"], Vector3(-5.9, 0.0, 13.3), 1.0, 0.0,
+		"pg.fuso", "Fuso e gomitolo di lana",
+		"Oggetto narrativo di gioco: il fuso serviva a filare la lana delle greggi. La tessitura era un'attivita' importante nella vita quotidiana nuragica.",
+		"pg.scoperta_fuso", 50)
+	_aggiungi_oggetto_osservabile("Bronzetto", PROPS_EXTRA["Bronzetto"], Vector3(-8.7, 0.0, 8.05), 1.0, 0.0,
+		"pg.bronzetto", "Bronzetto nuragico stilizzato",
+		"Oggetto narrativo di gioco: una figurina bronzea stilizzata ispirata ai bronzetti votivi nuragici. Non riproduce un reperto reale specifico: forma e dettagli sono semplificati per il gioco.",
+		"pg.scoperta_bronzetto", 50)
+
+
+func _aggiungi_oggetto_osservabile(nome: String, scena: PackedScene, pos: Vector3, scala: float, rot_y: float, inspect_id: String, titolo: String, descrizione: String, reward_key: String, xp: int) -> void:
+	var radice := Node3D.new()
+	radice.name = nome
+	radice.position = pos
+	radice.rotation_degrees.y = rot_y
+	add_child(radice)
+	if scena != null:
+		var modello := scena.instantiate() as Node3D
+		if modello != null:
+			modello.name = "Modello"
+			modello.scale = Vector3.ONE * scala
+			radice.add_child(modello)
+	var insp := InspectableComponent.new()
+	insp.name = "Osservabile"
+	insp.inspect_id = inspect_id
+	insp.title = titolo
+	insp.description = descrizione
+	insp.reward_key = reward_key
+	insp.reward_xp = xp
+	insp.position = Vector3(0.0, 0.35, 0.0)
+	radice.add_child(insp)
 
 
 # ---------------------------------------------------------------- enigma: piastra, cancello, puzzle manager
@@ -534,6 +789,7 @@ func _on_obiettivo_body_entered(body: Node) -> void:
 		return
 	goal_reached = true
 	GameState.award_once("playground.obiettivo", 100)
+	Quests.notify_event("goal", "playground_obiettivo")
 	Ui.show_toast("Obiettivo raggiunto! Playground completato (+100 XP)")
 	goal_completed.emit()
 

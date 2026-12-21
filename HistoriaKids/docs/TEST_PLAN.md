@@ -50,32 +50,43 @@ Verifica reale su scena giocata, con fisica e input:
 5. Stele: target corretto, scheda popup visibile, `pg.stele` ascoltato,
    `content.acqua_nuragica` sbloccato, +50 XP; chiusura popup.
 6. Braciere: non si accende senza torcia; si accende con torcia e luce visibile.
-7. Pietra: raccolta/trasporto; rilascio sulla piastra; piastra attiva; enigma
-   risolto; cancello completamente aperto; +200 XP; stato in GameState.
-8. Reset enigma: cancello chiuso e stato revocato; rivalutazione con pietra
-   ancora sulla piastra → enigma risolto di nuovo.
-9. Cancello attraversato (z<-10.5); obiettivo raggiunto; +100 XP.
-10. Percorso alternativo 1 (pietre): sponda nord raggiunta, checkpoint attivo.
-11. Percorso alternativo 2 (tronco): presa E, spinta fino all'aggancio in
+7. Personaggi e missione: NPC capotribù/pastore/contadino/artigiana (e gli
+   altri personaggi), modelli e animazioni, dialogo con pulsante "Accetta la
+   missione", missione `prova_capotribu` attiva; dialogo con il pastore.
+8. Torcia, grotta, stele, braciere; vaso al torrente e spegnimento braciere.
+9. Inventario: raccolta dei 9 strumenti, griglia con icone, equipaggiamento,
+   apertura/chiusura con freeze; arco che colpisce il bersaglio (+100 XP);
+   ciotola osservabile con scheda (+50 XP).
+10. Pietra: raccolta/trasporto; rilascio sulla piastra; piastra attiva; enigma
+    risolto; cancello completamente aperto; +200 XP; stato in GameState.
+11. Reset enigma: cancello chiuso e stato revocato; rivalutazione con pietra
+    ancora sulla piastra → enigma risolto di nuovo.
+12. Cancello attraversato (z<-10.5); obiettivo raggiunto; +100 XP.
+13. Percorso alternativo 1 (pietre): sponda nord raggiunta, checkpoint attivo.
+14. Percorso alternativo 2 (tronco): presa E, spinta fino all'aggancio in
     `PonteTronco` a (0, 0.02, -1.0), presa rilasciata, attraversamento a piedi
     fino a z<-2.5.
-12. Caduta voluta nel torrente: recupero automatico al checkpoint senza perdita
+15. Caduta voluta nel torrente: recupero automatico al checkpoint senza perdita
     di XP.
+16. Missione `prova_capotribu` completata (+500 XP), contenuto enciclopedico
+    sbloccato, dialogo finale del capotribù.
 
 Output atteso: `TEST_PLAYGROUND_OK`, exit code 0.
 
-### `tests/gut/test_core.gd` (5 test) + `tests/gut/test_systems.gd` (6 test)
+### `tests/gut/test_core.gd` (5 test) + `tests/gut/test_systems.gd` (8 test)
 
 Catalogo, raccolta anti-duplicati, salvataggio/ripristino, contenuti con testo,
 collectible con area; InputMap, punteggi/livelli, premi unici, strumenti/puzzle
-+ revoca, dati dichiarativi tronco/pietra, salvataggio progressione v2.
-Output atteso: `Tests 11 / Passing Tests 11 / All tests passed!`.
++ revoca, catalogo 9 strumenti con icone/modelli esistenti, dati dichiarativi
+tronco/pietra, missione `prova_capotribu` (accettazione, obiettivi, ricompensa,
+contenuto sbloccato), salvataggio progressione/missioni v3.
+Output atteso: `Tests 13 / Passing Tests 13 / All tests passed!`.
 
 ### Screenshot e smoke
 
 - `capture_player.tscn` (pipeline APK): `SHOT_RESULT: 0`, modello Luca presente.
-- `capture_playground.tscn`: 4 PNG (overview, player, grotta, enigma) in
-  `/work/`; QA visivo manuale (già ispezionati il 21/12/2026).
+- `capture_playground.tscn`: 6 PNG (overview, villaggio/NPC, animali, player,
+  grotta, enigma) in `/work/`; QA visivo manuale (ispezionati il 21/12/2026).
 - Smoke headless 120 frame di `village_demo.tscn` e
   `gameplay_playground.tscn`: exit 0, nessuna riga `SCRIPT ERROR`/`ERROR:`.
 - Compatibilità interni: test automatico di ingresso nel tunnel della prima e

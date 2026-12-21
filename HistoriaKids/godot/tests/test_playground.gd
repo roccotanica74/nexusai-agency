@@ -33,10 +33,12 @@ func _ready() -> void:
 
 	await _test_scena_e_input()
 	await _test_movimento_e_camera()
+	await _test_personaggi_quest()
 	await _test_torcia_grotta_stele()
 	await _test_trasporto_enigma_obiettivo()
 	await _test_percorsi_torrente()
 	await _test_caduta_checkpoint()
+	await _test_quest_completata()
 	_finisci()
 
 
@@ -78,7 +80,13 @@ func _test_scena_e_input() -> void:
 			_fail("InputMap: azione mancante " + str(azione))
 	var nomi := ["Tronco", "Pietra", "Pressione", "Cancello", "Enigma", "Torcia", "Grotta/Braciere",
 		"Grotta/Stele", "Obiettivo", "PonteTronco", "Rampa", "Piattaforma", "RocciaGradino",
-		"CheckpointSpondaNord", "Grotta", "AcquaTorrente"]
+		"CheckpointSpondaNord", "Grotta", "AcquaTorrente", "AcquaFonte", "BancoStrumenti",
+		"Strumento_vaso", "Strumento_corda", "Strumento_arco", "Strumento_tavola",
+		"Animale_Pecora", "Animale_Muflone", "Animale_Cinghiale", "Animale_Cervo",
+		"NPC_Capotribu", "NPC_Pastore", "NPC_Contadino", "NPC_Artigiana",
+		"NPC_Pellegrino", "NPC_Arciere", "NPC_Tessitrice", "NPC_Sacerdotessa",
+		"NPC_Suonatore", "NPC_DonnaOfferente",
+		"Bersaglio", "CiotolaOfferta", "FascioGrano", "FusoLana", "Bronzetto"]
 	for n in nomi:
 		if _pg.get_node_or_null(n) == null:
 			_fail("nodo mancante nel playground: " + n)
@@ -222,6 +230,91 @@ func _test_movimento_e_camera() -> void:
 	_ok("rampa percorsa: max y=%.2f" % max_ramp)
 
 
+func _test_personaggi_quest() -> void:
+	var riggati := ["NPC_Capotribu", "NPC_Pastore", "NPC_Contadino", "NPC_Artigiana", "NPC_Pellegrino"]
+	for nome in ["NPC_Capotribu", "NPC_Pastore", "NPC_Contadino", "NPC_Artigiana", "NPC_Pellegrino", "NPC_Arciere", "NPC_Tessitrice", "NPC_Sacerdotessa", "NPC_Suonatore", "NPC_DonnaOfferente"]:
+		var npc := _pg.get_node_or_null(nome) as QuestNPC
+		if npc == null:
+			_fail("personaggio mancante: " + nome)
+			continue
+		if nome in riggati:
+			var anim := npc.get("_anim") as AnimationPlayer
+			if anim == null or not anim.has_animation("idle"):
+				_fail("personaggio senza animazione idle: " + nome)
+		var modello := npc.get("_model") as Node3D
+		if modello == null or modello.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("personaggio senza mesh: " + nome)
+	var capo := _pg.get_node_or_null("NPC_Capotribu") as QuestNPC
+	if capo == null:
+		return
+	_posa(Vector3(-2.4, 0.1, 7.4), PI)
+	await _fisica(16)
+	await _processa(12)
+	if _player.get("_current") != capo:
+		_fail("capotribu: area di interazione non rilevata (current=%s)" % str(_player.get("_current")))
+	_player.call("_try_interact")
+	await _processa(2)
+	var popup := Ui.get("_popup") as PanelContainer
+	if popup == null or not popup.visible:
+		_fail("capotribu: dialogo non mostrato")
+	var bottoni := Ui.get("_popup_buttons") as HBoxContainer
+	var premuto := false
+	if bottoni != null and bottoni.get_child_count() > 0:
+		var b := bottoni.get_child(0) as Button
+		if b != null and b.text.to_lower().contains("accetta"):
+			b.emit_signal("pressed")
+			premuto = true
+	if not premuto:
+		_fail("capotribu: pulsante Accetta missione mancante")
+	await _processa(3)
+	if not Quests.is_active("prova_capotribu") or not GameState.is_quest_active("prova_capotribu"):
+		_fail("capotribu: missione non accettata")
+	if popup != null and popup.visible:
+		_fail("capotribu: dialogo non chiuso dopo l'accettazione")
+	if bool(_player.get("frozen")):
+		_fail("capotribu: player ancora congelato dopo il dialogo")
+	# dialogo semplice con il pastore
+	var pastore := _pg.get_node_or_null("NPC_Pastore") as QuestNPC
+	if pastore != null:
+		_posa(Vector3(-7.8, 0.1, 11.2), PI)
+		await _fisica(16)
+		await _processa(12)
+		if _player.get("_current") != pastore:
+			_fail("pastore: area di interazione non rilevata (current=%s)" % str(_player.get("_current")))
+		_player.call("_try_interact")
+		await _processa(2)
+		if popup == null or not popup.visible:
+			_fail("pastore: dialogo non mostrato")
+		Ui.close_popup()
+		await _processa(2)
+	_ok("personaggi: 10 NPC (5 riggati/animati + 5 statici), dialogo e missione accettata")
+
+
+func _test_quest_completata() -> void:
+	if not GameState.is_quest_completed("prova_capotribu"):
+		_fail("missione: non completata dopo torrente/braciere/enigma/obiettivo (attiva=%s)" % str(GameState.active_quests))
+	if Quests.is_active("prova_capotribu"):
+		_fail("missione: ancora attiva dopo il completamento")
+	if GameState.xp < 500:
+		_fail("missione: ricompensa XP mancante (xp=%d)" % GameState.xp)
+	if not ("content.acqua_nuragica" in GameState.discovered):
+		_fail("missione: contenuto enciclopedico non sbloccato")
+	var capo := _pg.get_node_or_null("NPC_Capotribu") as QuestNPC
+	if capo != null:
+		_posa(Vector3(-2.4, 0.1, 7.4), PI)
+		await _fisica(16)
+		await _processa(12)
+		_player.call("_try_interact")
+		await _processa(2)
+		var popup := Ui.get("_popup") as PanelContainer
+		if popup == null or not popup.visible:
+			_fail("capotribu: dialogo finale non mostrato")
+		Ui.close_popup()
+		await _processa(2)
+	if GameState.is_quest_completed("prova_capotribu"):
+		_ok("missione 'La prova del capotribu' completata (+500 XP) e dialogo finale")
+
+
 func _test_torcia_grotta_stele() -> void:
 	# raccolta torcia
 	var torcia := _pg.get_node_or_null("Torcia")
@@ -304,6 +397,100 @@ func _test_torcia_grotta_stele() -> void:
 		if luce_b == null or not luce_b.visible:
 			_fail("braciere: luce non visibile dopo l'accensione")
 	_ok("braciere: rifiutato senza torcia, acceso con torcia")
+
+	# vaso: si riempie al torrente e spegne il braciere
+	var vaso_nodo := _pg.get_node_or_null("Strumento_vaso")
+	if vaso_nodo != null:
+		vaso_nodo.call("interact")
+		await _processa(2)
+		if not GameState.has_tool("vaso") or str(_player.get("equipped_tool")) != "vaso":
+			_fail("vaso: raccolta/equipaggiamento fallito")
+		_posa(Vector3(4.0, 0.1, 0.9), 0.0)
+		await _fisica(12)
+		_player.call("usa_strumento")
+		if not bool(_player.get("vaso_pieno")):
+			_fail("vaso: non si riempie vicino al torrente")
+		_posa(Vector3(-7.6, 0.1, 7.4), PI * 0.5)
+		await _fisica(14)
+		_player.call("usa_strumento")
+		if bool(_player.get("vaso_pieno")):
+			_fail("vaso: acqua non versata sul braciere")
+		if braciere != null and braciere.lit:
+			_fail("vaso: il fuoco non si e' spento con l'acqua")
+		elif braciere != null:
+			_ok("vaso: riempito al torrente e usato per spegnere il braciere")
+	else:
+		_fail("vaso: ToolComponent mancante nel Playground")
+
+	# inventario: raccolta di tutti i 9 strumenti, griglia con icone, equipaggiamento
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		var nodo_str := _pg.get_node_or_null("Strumento_" + id)
+		if nodo_str != null:
+			nodo_str.call("interact")
+	await _processa(3)
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		if not GameState.has_tool(id):
+			_fail("inventario: strumento non raccolto " + id)
+	Ui.open_inventory()
+	await _processa(2)
+	var panel_inv := Ui.get("_panel_inventory") as PanelContainer
+	if panel_inv == null or not panel_inv.visible:
+		_fail("inventario: pannello non visibile")
+	if not bool(_player.get("frozen")):
+		_fail("inventario: il player non e' congelato col pannello aperto")
+	var griglia := Ui.get("_inventory_grid") as GridContainer
+	if griglia == null or griglia.get_child_count() != ToolCatalog.ids().size():
+		_fail("inventario: griglia strumenti incompleta (%s)" % str(griglia.get_child_count() if griglia != null else -1))
+	Ui.call("_equip_from_inventory", "vaso")
+	await _processa(2)
+	if str(_player.get("equipped_tool")) != "vaso":
+		_fail("inventario: selezione strumento non equipaggiata")
+	Ui.close_inventory()
+	await _processa(3)
+	if panel_inv != null and panel_inv.visible:
+		_fail("inventario: pannello non chiuso")
+	if bool(_player.get("frozen")):
+		_fail("inventario: player ancora congelato dopo la chiusura")
+	_ok("inventario: 9 strumenti con icone/modelli, equipaggiamento e chiusura")
+
+	# arco: colpisce il bersaglio
+	var bersaglio := _pg.get_node_or_null("Bersaglio") as TargetComponent
+	if bersaglio == null:
+		_fail("arco: bersaglio mancante")
+	else:
+		_player.call("equip_tool", "arco")
+		_posa(Vector3(4.5, 0.1, 12.2), PI)
+		await _fisica(10)
+		var xp_arco: int = GameState.xp
+		_player.call("usa_strumento")
+		await _processa(2)
+		if bersaglio.get_hit_count() < 1:
+			_fail("arco: il bersaglio non e' stato colpito")
+		elif GameState.xp < xp_arco + 100:
+			_fail("arco: XP del bersaglio non assegnati")
+		else:
+			_ok("arco: bersaglio colpito (+100 XP)")
+
+	# oggetto di scena osservabile (ciotola di offerta)
+	var ciotola := _pg.get_node_or_null("CiotolaOfferta/Osservabile") as InspectableComponent
+	if ciotola == null:
+		_fail("oggetti extra: ciotola osservabile mancante")
+	else:
+		var xp_ciotola: int = GameState.xp
+		ciotola.interact()
+		await _processa(2)
+		if not bool(Ui.get("_popup").visible):
+			_fail("oggetti extra: scheda ciotola non mostrata")
+		if not GameState.has_heard("pg.ciotola"):
+			_fail("oggetti extra: scoperta ciotola non registrata")
+		if GameState.xp < xp_ciotola + 50:
+			_fail("oggetti extra: XP ciotola non assegnati")
+		Ui.close_popup()
+		await _processa(2)
+		if GameState.has_heard("pg.ciotola"):
+			_ok("oggetti extra: ciotola osservabile con scheda e +50 XP")
 
 
 func _test_trasporto_enigma_obiettivo() -> void:

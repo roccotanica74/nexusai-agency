@@ -47,4 +47,5 @@ func _on_body_entered(body: Node) -> void:
 		body.call("segna_checkpoint_id", checkpoint_id)
 	if Ui != null:
 		Ui.show_toast("Checkpoint raggiunto")
+	Quests.notify_event("checkpoint", checkpoint_id)
 	checkpoint_reached.emit(checkpoint_id)

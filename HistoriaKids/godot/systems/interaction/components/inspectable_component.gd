@@ -36,6 +36,7 @@ func interact() -> void:
 		Ui.show_info_card(title, description)
 	if inspect_id != "":
 		GameState.mark_heard(inspect_id)
+		Quests.notify_event("inspect", inspect_id)
 	if unlock_content_id != "":
 		GameState.discover_content(unlock_content_id)
 	if reward_key != "":

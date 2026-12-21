@@ -53,6 +53,7 @@ func _risolvi() -> void:
 	_set_solved(true, false)
 	if Ui != null:
 		Ui.show_toast("Enigma risolto: " + title + " (+%d XP)" % reward_xp)
+	Quests.notify_event("solve_puzzle", puzzle_id)
 	puzzle_solved.emit(puzzle_id)
 
 

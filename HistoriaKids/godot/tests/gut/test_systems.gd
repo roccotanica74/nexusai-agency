@@ -64,11 +64,47 @@ func test_dati_oggetti_dichiarativi() -> void:
 		assert_gt(pietra.weight, 0.0)
 
 
+func test_catalogo_strumenti_con_icone_e_modelli() -> void:
+	assert_eq(ToolCatalog.ids().size(), 9, "strumenti attesi: 9")
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		var info: Dictionary = ToolCatalog.get_tool(id)
+		assert_ne(str(info.get("name", "")), "", "nome mancante: " + id)
+		assert_true(ResourceLoader.exists(ToolCatalog.icon_path(id)), "icona mancante: " + id)
+		assert_true(ResourceLoader.exists(ToolCatalog.model_path(id)), "modello mancante: " + id)
+	assert_true(bool(ToolCatalog.get_tool("torcia").get("implemented", false)), "torcia non operativa")
+	assert_true(bool(ToolCatalog.get_tool("vaso").get("implemented", false)), "vaso non operativo")
+	assert_true(bool(ToolCatalog.get_tool("corda").get("implemented", false)), "corda non operativa")
+	assert_true(bool(ToolCatalog.get_tool("arco").get("implemented", false)), "arco non operativo")
+
+
+func test_missione_prova_capotribu() -> void:
+	GameState.new_game("luca")
+	assert_true(Quests.can_accept("prova_capotribu"), "missione non accettabile")
+	assert_true(Quests.accept("prova_capotribu"), "accettazione fallita")
+	assert_true(Quests.is_active("prova_capotribu"), "missione non attiva")
+	assert_false(Quests.accept("prova_capotribu"), "doppia accettazione")
+	Quests.notify_event("checkpoint", "playground_sponda_nord")
+	Quests.notify_event("light", "braciere_grotta")
+	Quests.notify_event("inspect", "pg.stele")
+	Quests.notify_event("solve_puzzle", "playground_pressione")
+	assert_true(Quests.is_active("prova_capotribu"), "missione completata troppo presto")
+	Quests.notify_event("goal", "playground_obiettivo")
+	assert_true(GameState.is_quest_completed("prova_capotribu"), "missione non completata")
+	assert_false(Quests.is_active("prova_capotribu"), "missione ancora attiva")
+	assert_eq(Quests.get_progress("prova_capotribu", "raggiungi_obiettivo"), 1)
+	assert_eq(GameState.xp, 500, "ricompensa XP missione errata")
+	assert_true("content.acqua_nuragica" in GameState.discovered, "contenuto missione non sbloccato")
+	assert_false(Quests.accept("prova_capotribu"), "missione completata riaccettata")
+
+
 func test_salvataggio_progressione() -> void:
 	GameState.award_once("test.scoperta", 50)
 	GameState.add_tool("torcia")
 	GameState.complete_puzzle("p_save", 200)
 	GameState.discover_content("content.acqua_nuragica")
+	Quests.accept("prova_capotribu")
+	Quests.notify_event("light", "braciere_grotta")
 	assert_true(GameState.save_game(), "scrittura salvataggio")
 	GameState.new_game("luca")
 	assert_eq(GameState.xp, 0, "new_game non azzera XP")
@@ -77,3 +113,5 @@ func test_salvataggio_progressione() -> void:
 	assert_true(GameState.has_tool("torcia"), "strumento non ripristinato")
 	assert_true(GameState.is_puzzle_solved("p_save"), "puzzle non ripristinato")
 	assert_true("content.acqua_nuragica" in GameState.discovered, "scoperta non ripristinata")
+	assert_true(Quests.is_active("prova_capotribu"), "missione attiva non ripristinata")
+	assert_eq(Quests.get_progress("prova_capotribu", "accendi_braciere"), 1, "progresso missione non ripristinato")

@@ -7,6 +7,9 @@ extends Interactable
 @export var tool_id: String = "torcia"
 @export var display_name: String = "Torcia"
 @export var show_simple_visual: bool = true
+@export var visual_rotation_deg: Vector3 = Vector3.ZERO
+@export var visual_scale: float = 1.0
+@export var area_height: float = 0.5
 
 var taken: bool = false
 var _visual: Node3D
@@ -20,6 +23,7 @@ func _ready() -> void:
 	_assicura_forma()
 	if show_simple_visual:
 		_costruisci_visual()
+		_applica_trasformazione_visual()
 	if GameState.has_tool(tool_id):
 		taken = true
 		enabled = false
@@ -34,13 +38,30 @@ func _assicura_forma() -> void:
 	var s := SphereShape3D.new()
 	s.radius = 0.9
 	cs.shape = s
+	cs.position = Vector3(0.0, area_height, 0.0)
 	add_child(cs)
+
+
+func _applica_trasformazione_visual() -> void:
+	if _visual == null:
+		return
+	_visual.rotation_degrees = visual_rotation_deg
+	_visual.scale = Vector3.ONE * visual_scale
 
 
 func _costruisci_visual() -> void:
 	_visual = Node3D.new()
 	_visual.name = "VisualTool"
 	add_child(_visual)
+	var model_path: String = ToolCatalog.model_path(tool_id)
+	if model_path != "" and ResourceLoader.exists(model_path):
+		var sc: PackedScene = load(model_path) as PackedScene
+		if sc != null:
+			var modello := sc.instantiate() as Node3D
+			if modello != null:
+				modello.name = "Modello"
+				_visual.add_child(modello)
+				return
 	var legno := StandardMaterial3D.new()
 	legno.albedo_color = Color(0.42, 0.27, 0.15)
 	legno.roughness = 0.85
@@ -91,6 +112,7 @@ func interact() -> void:
 			_visual.visible = false
 		if p != null and p.has_method("equip_tool"):
 			p.call("equip_tool", tool_id)
+		Quests.notify_event("collect_tool", tool_id)
 		if Ui != null:
 			var chiave := ""
 			var info: Dictionary = ToolCatalog.get_tool(tool_id)

@@ -67,13 +67,28 @@ nessun loot box, nessuna penalizzazione per l'assenza.
 - **Sistema di interazione universale** con componenti riusabili e proprietà
   dichiarative.
 - **Trasporto, spinta, trascinamento, galleggiamento**.
-- **Torcia** equipaggiabile con luce e accensione braciere.
+- **Inventario e strumenti**: 9 strumenti con modelli GLB e icone UI
+  (torcia, corda, martello, ascia, vaso, cesta, tavola, arco, sacca),
+  pannello inventario (`I` / pulsante STRUMENTI / menu pausa), equipaggiamento
+  visuale sul personaggio. Uso contestuale operativo per **Torcia** (luce e
+  accensione bracieri), **Vaso** (riempimento al torrente e spegnimento del
+  fuoco), **Corda** (portata di presa aumentata) e **Arco** (bersaglio con XP).
 - **Enigma ambientale** con piastra a pressione, cancello, reset e stato
   persistente.
-- **Gameplay Playground** completo dei requisiti del primo milestone:
+- **Animali ambientali**: pecora, muflone, cinghiale e cervo nel Playground,
+  con vagabondaggio dolce e reazione al giocatore.
+- **NPC e missioni (prima parte Fase 6)**: 4 personaggi riggati e animati
+  (Capotribù, Pastore, Contadino, Artigiana della ceramica) e altri personaggi
+  statici, dialoghi con scheda, Quest Manager data-driven con missione
+  *La prova del capotribù* (obiettivi, progresso, ricompensa 500 XP, stato
+  persistente).
+- **Oggetti di scena e missione** procedurali: bersaglio per l'arco, ciotola
+  di offerta, fascio di grano, fuso con lana, bronzetto stilizzato.
+- **Gameplay Playground** completo dei requisiti del primo milestone e arricchito:
   terreno pianeggiante, rocce, rampa, piattaforma, gradino, torrente, tronco
   spostabile, pietra trasportabile, torcia, grotta attraversabile, piastra a
-  pressione, obiettivo con due percorsi alternativi.
+  pressione, obiettivo con due percorsi alternativi, banco strumenti, villaggio
+  con NPC e animali.
 
 ### Parzialmente implementato / predisposto
 
@@ -86,9 +101,10 @@ nessun loot box, nessuna penalizzazione per l'assenza.
 
 ### Non ancora implementato
 
-- Inventario visuale completo, strumenti Corda/Martello/Ascia/Vaso/Cesta/Tavola/
-  Arco/Sacca (definiti solo nel catalogo come contratto futuro).
-- Quest Manager, dialoghi strutturati, NPC con NavigationAgent3D, missioni.
+- Uso contestuale dedicato per Martello, Ascia, Cesta, Tavola e Sacca (sono
+  già raccoglibili/equipaggiabili con modello e icona, ma l'uso in R e' generico).
+- Missioni secondarie complete, NPC con NavigationAgent3D e routine quotidiane,
+  animali interattivi (salvataggio/segui).
 - Vertical slice *Il mistero del nuraghe* (15-20 minuti).
 - Backend Nakama, PostgreSQL, Docker, Social Hub, multiplayer cooperativo.
 
@@ -127,6 +143,8 @@ sociale condiviso, non il modello grafico.
 | Accovacciarsi (toggle) | Ctrl / C | B | — |
 | Lasciare l'oggetto | G / Q (oppure E senza bersaglio) | Y | — |
 | Torcia accesa/spenta | F | LB | — |
+| Usa strumento equipaggiato (vaso, corda, arco...) | R | D-pad su | — |
+| Apri/chiudi inventario e strumenti | I / Tab | Back | pulsante STRUMENTI |
 | Ruotare telecamera | mouse | — | trascinamento schermo |
 
 Le azioni sono registrate in `InputMap` da `core/input/input_actions.gd`

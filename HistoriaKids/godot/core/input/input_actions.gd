@@ -19,6 +19,8 @@ const AZIONI := {
 	"crouch": {"keys": [KEY_CTRL, KEY_C], "buttons": [JOY_BUTTON_B]},
 	"drop_item": {"keys": [KEY_G, KEY_Q], "buttons": [JOY_BUTTON_Y]},
 	"toggle_torch": {"keys": [KEY_F], "buttons": [JOY_BUTTON_LEFT_SHOULDER]},
+	"inventory": {"keys": [KEY_I, KEY_TAB], "buttons": [JOY_BUTTON_BACK]},
+	"use_tool": {"keys": [KEY_R], "buttons": [JOY_BUTTON_DPAD_UP]},
 }
 
 

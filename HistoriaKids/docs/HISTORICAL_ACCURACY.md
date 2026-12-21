@@ -44,7 +44,25 @@ Nel Gameplay Playground sono esplicitamente **invenzioni di game design**:
   specifico");
 - la piastra a pressione, il cancello e il meccanismo di apertura;
 - il ponte di tronco e il tronco galleggiante come enigma;
-- il segnale luminoso dell'obiettivo e il sistema di XP.
+- il segnale luminoso dell'obiettivo e il sistema di XP;
+- il bersaglio per l'arco, la missione "La prova del capotribù", i dialoghi e
+  le battute dei personaggi;
+- gli oggetti di scena procedurali (ciotola di offerta, fascio di grano, fuso
+  con lana, bronzetto stilizzato): le relative schede dichiarano che sono
+  ricostruzioni stilizzate e non repliche di reperti specifici.
+
+## 4.bis Pacchetti asset forniti dallo Studio (21/12/2026)
+
+- **Strumenti** (`Pacchetto B`): modelli procedurali stilizzati; il catalogo
+  originale dichiara "interpretazioni generiche, non repliche di reperti
+  documentati. Validare con riferimenti archeologici prima dell'uso didattico".
+- **Animali**: modelli stilizzati, non anatomici/scientifici, senza rig; le
+  dimensioni sono indicative e non misure archeozoologiche.
+- **Personaggi** (4+6 generati da Rodin su immagini di riferimento dello
+  Studio): ricostruzioni artistiche semplificate, non ritratti o costumi
+  documentati metro per metro.
+- **Props procedurali** (`crea_oggetti_extra.py`): forme generiche dichiarate
+  nel codice come non repliche archeologiche.
 
 Nessuno di questi elementi va presentato come caratteristica archeologica
 documentata dei nuraghi o delle domus.

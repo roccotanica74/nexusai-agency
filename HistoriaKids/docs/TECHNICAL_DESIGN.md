@@ -39,20 +39,33 @@ res://
       components/tool_component.gd
       components/inspectable_component.gd
       components/climbable_component.gd
-    inventory/tool_catalog.gd
+    inventory/tool_catalog.gd       # 9 strumenti: icone, modelli, uso, stato
     progression/progression_rules.gd
+    quests/quest_data.gd, quest_objective.gd, quest_catalog.gd
+    quests/quest_manager.gd         # autoload "Quests"
+    dialogue/quest_npc.gd           # NPC dialogante / assegnatore missioni
     puzzles/weight_trigger.gd
     puzzles/pressure_plate.gd
     puzzles/door_controller.gd
     puzzles/puzzle_manager.gd
     puzzles/object_socket.gd
     save_game/checkpoint_component.gd
+  components/animal/animal_actor.gd # fauna ambientale (4 animali)
+  systems/interaction/components/water_source_component.gd
+  systems/interaction/components/target_component.gd
   worlds/
     village/                        # mondo esistente (villaggio, monte, spiaggia, domus...)
     nuragic_age/gameplay_playground.gd/.tscn   # nuovo Playground
   resources/
     props/tronco.tres, pietra.tres
     content/playground_acqua.tres
+    quests/prova_capotribu.tres
+  assets/models/oggetti/            # 9 strumenti GLB (PBR)
+  assets/models/animali/            # 4 animali GLB (PBR)
+  assets/models/personaggi/         # personaggi Rodin riggati/statici
+  assets/models/props/              # bersaglio, ciotola, grano, fuso, bronzetto
+  assets/icons/strumenti/           # 9 icone 512x512 RGBA
+  assets/icons/animali/             # 4 icone 512x512 RGBA
   ui/                               # main_menu.gd, ui.gd (autoload Ui)
   tests/                            # test_phase1, test_playground, capture, gut/
 ```
@@ -64,14 +77,20 @@ sarà popolata nelle fasi successive; il codice storico in `worlds/village/` non
 
 ## 3. Autoload e input
 
-- `GameState` (`core/game_state/game_state.gd`): stato globale e **registrazione
-  InputMap** (`InputActions.ensure()` in `_ready()`).
+- `GameState` (`core/game_state/game_state.gd`): stato globale, progressione,
+  missioni (`active_quests`, `completed_quests`, `quest_progress`) e
+  **registrazione InputMap** (`InputActions.ensure()` in `_ready()`).
+- `Quests` (`systems/quests/quest_manager.gd`): Quest Manager data-driven con
+  risorse `QuestData`/`QuestObjective` (`resources/quests/prova_capotribu.tres`),
+  eventi (`notify_event`), ricompense, prerequisiti, stato persistente.
 - `Ui` (`ui/ui.tscn`, `ui/ui.gd`): HUD, prompt, schede, collezione, enciclopedia,
-  pausa, touch; ora mostra anche livello/XP e hint strumento/trasporto.
+  pausa, touch, **pannello inventario/strumenti** (9 slot con icone, equipaggia),
+  **scheda dialogo** (`show_dialogue_card`) e livello/XP/hint strumento.
 - `InputActions` (`core/input/input_actions.gd`) registra in modo idempotente:
   `move_forward/back/left/right`, `sprint`, `jump`, `interact`, `crouch`,
-  `drop_item`, `toggle_torch` con eventi tastiera (`physical_keycode`) e
-  gamepad (stick sinistro, A/B/X/Y/LB/RB). Deadzone 0.25.
+  `drop_item`, `toggle_torch`, `inventory`, `use_tool` con eventi tastiera
+  (`physical_keycode`) e gamepad (stick sinistro, A/B/X/Y/LB/RB, Back, D-pad).
+  Deadzone 0.25.
 - Il controller combina `Input.get_vector(...)` con `Ui.move_vector` (touch) e
   `Ui.run_held`.
 
@@ -113,6 +132,13 @@ barriere invisibili dei fiumi).
 
 - `equip_tool(id)` verifica `GameState.has_tool(id)`; `set_torch_active`,
   `toggle_torch`, `is_torch_lit`.
+- Modello 3D dello strumento equipaggiato in `Visual/StrumentoEquipaggiato`
+  (`_aggiorna_modello_strumento`, modelli da `assets/models/oggetti/`).
+- Uso contestuale `usa_strumento()` (tasto R): Torcia accende/spegne, Vaso si
+  riempie presso `WaterSourceComponent` e spegne un `FlammableComponent` acceso,
+  Corda estende la portata di presa a 5.2 m, Arco lancia un raycast e chiama
+  `TargetComponent.colpito()` (+100 XP una volta); gli altri strumenti sono
+  equipaggiabili e pronti per usi dedicati.
 - `Torcia` (Node3D) + `LuceTorcia` (OmniLight3D 2.8 energia, raggio 9.5) +
   `FiammaTorcia` (QuadMesh con texture `fiamma.png`, additive).
 - Accende `FlammableComponent` solo se `is_torch_lit()` è vero.
@@ -176,8 +202,14 @@ barriere invisibili dei fiumi).
   `add_xp`, `add_tool`, `complete_puzzle`, `revoke_puzzle`, `discover_content`.
   I progressi locali sono separati da futuri punteggi online verificati.
 - `SaveSystem`: JSON in `user://historiakids_save.json`, scrittura atomica con
-  file `.tmp` + rename (fallback diretto), `SAVE_VERSION=2`; i salvataggi
-  versione 1 vengono letti con valori di default per i nuovi campi.
+  file `.tmp` + rename (fallback diretto), `SAVE_VERSION=3`; i salvataggi
+  precedenti vengono letti con valori di default per i nuovi campi (missioni e
+  progressi inclusi).
+- `QuestManager` (`Quests`): `accept`, `can_accept`, `notify_event(type,
+  target_id)`, `evaluate`, `get_progress`, `get_quest_progress_text`,
+  `reset_all`; eventi emessi da `ToolComponent`, `FlammableComponent`,
+  `InspectableComponent`, `PuzzleManager`, `CheckpointComponent`, Playground e
+  `PlayerController` (bersaglio).
 
 ## 8. UI
 
@@ -189,16 +221,21 @@ barriere invisibili dei fiumi).
 
 ## 9. Test e verifica
 
-- `tests/test_phase1.tscn` (nativo, 13 gruppi) include ora esistenza di tutti i
-  nuovi script/risorse, InputMap, dati tronco/pietra, punteggi e catalogo.
+- `tests/test_phase1.tscn` (nativo, 13 gruppi) include esistenza di tutti i
+  nuovi script/risorse (strumenti, animali, personaggi, missioni), InputMap,
+  dati tronco/pietra, punteggi, catalogo e icone/modelli dei 9 strumenti.
 - `tests/test_playground.tscn` (nativo end-to-end, headless): verifica InputMap,
   Luca/Sofia, camera, camminata/corsa/salto/accovacciamento/gradino/rampa,
-  torcia, grotta, stele, braciere, trasporto pietra, piastra→cancello→obiettivo,
-  reset enigma, percorsi alternativi pietre/tronco, caduta→checkpoint.
-- `tests/gut/test_systems.gd` (6 nuovi test Gut + 5 esistenti): InputMap,
-  punteggi/livelli, premi unici, strumenti/puzzle, dati oggetti, salvataggio
-  progressione.
-- `tests/capture_playground.tscn`: 4 screenshot per QA visivo.
+  7 NPC e missione, torcia, grotta, stele, braciere, vaso, inventario 9
+  strumenti, arco sul bersaglio, oggetto osservabile, trasporto pietra,
+  piastra→cancello→obiettivo, reset enigma, pietre/tronco, caduta→checkpoint,
+  completamento missione.
+- `tests/gut/test_systems.gd` (8 nuovi test Gut + 5 esistenti = 13): InputMap,
+  punteggi/livelli, premi unici, strumenti/puzzle, catalogo strumenti con
+  icone/modelli, dati oggetti, missione capotribù, salvataggio progressione e
+  missioni.
+- `tests/capture_playground.tscn`: 6 screenshot per QA visivo (overview,
+  villaggio/NPC, animali, player, grotta, enigma).
 - Checker di progetto e compilazione (`check_godot_project.py`,
   `check_scripts_compile.gd`), smoke `village_demo` e `gameplay_playground`,
   export APK tramite `C:\llm\pod_verifica.ps1`.

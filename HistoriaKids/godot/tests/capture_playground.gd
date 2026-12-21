@@ -35,6 +35,8 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam.make_current()
 	await _scatta_cam(Vector3(7.5, 6.5, 14.0), Vector3(-0.5, 0.5, -2.0), "/work/pg_overview.png")
+	await _scatta_cam(Vector3(0.8, 2.3, 15.4), Vector3(-1.2, 1.0, 9.8), "/work/pg_villaggio.png")
+	await _scatta_cam(Vector3(5.0, 2.0, 11.8), Vector3(9.2, 0.6, 8.0), "/work/pg_animali.png")
 
 	# 2. vista giocatore in terza persona verso il torrente e il tronco
 	Ui.show_hud()

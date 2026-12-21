@@ -1,0 +1,66 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_torrente"]
+script = ExtResource("2_qo")
+id = "supera_torrente"
+type = "checkpoint"
+target_id = "playground_sponda_nord"
+description = "Attraversa il torrente (pietre o ponte di tronco)"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_braciere"]
+script = ExtResource("2_qo")
+id = "accendi_braciere"
+type = "light"
+target_id = "braciere_grotta"
+description = "Accendi il braciere della grotta con la torcia"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_enigma"]
+script = ExtResource("2_qo")
+id = "risolvi_enigma"
+type = "solve_puzzle"
+target_id = "playground_pressione"
+description = "Metti la pietra sulla piastra e apri il cancello"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_obiettivo"]
+script = ExtResource("2_qo")
+id = "raggiungi_obiettivo"
+type = "goal"
+target_id = "playground_obiettivo"
+description = "Raggiungi la colonna luminosa oltre il cancello"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_stele"]
+script = ExtResource("2_qo")
+id = "osserva_stele"
+type = "inspect"
+target_id = "pg.stele"
+description = "Osserva la stele dipinta nella grotta (facoltativo)"
+required = 1
+optional = true
+
+[resource]
+script = ExtResource("1_qd")
+id = "prova_capotribu"
+title = "La prova del capotribu"
+description = "Il capotribu nuragico ti affida una prova di coraggio e ingegno: attraversa il torrente, accendi il braciere della grotta, risolvi l'enigma della pietra e raggiungi la colonna luminosa."
+giver_id = "capotribu"
+giver_name = "Capotribu nuragico"
+main_quest = true
+prerequisites = []
+objectives = [SubResource("obj_torrente"), SubResource("obj_braciere"), SubResource("obj_enigma"), SubResource("obj_obiettivo"), SubResource("obj_stele")]
+reward_xp = 500
+reward_tool = ""
+reward_content = "content.acqua_nuragica"
+educational_content_id = "content.acqua_nuragica"
+single_player = true
+multiplayer_shared = false

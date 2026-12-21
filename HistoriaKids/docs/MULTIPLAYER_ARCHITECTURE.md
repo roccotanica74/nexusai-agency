@@ -32,6 +32,8 @@ vertical slice single player.
 |---|---|
 | Identificativi univoci oggetti | `InteractiveObjectData.id` (es. `pg_tronco`, `pg_pietra`) |
 | Identificativi enigmi/checkpoint/contenuti | `PuzzleManager.puzzle_id`, `CheckpointComponent.checkpoint_id`, `EducationalContent.id`, tool id in `ToolCatalog` |
+| Missioni e obiettivi | `QuestData.id`, `QuestObjective.id/type/target_id`, progresso serializzabile in `GameState.quest_progress` |
+| Personaggi/NPC | `QuestNPC.npc_id`, dialoghi e missioni da risorse `.tres` |
 | Proprietà dichiarative | `InteractiveObjectData` (Resource) separata da presentazione e scena |
 | Stato serializzabile | `GameState` con campi tipizzati e `save_game()/load_game()` versione 2 |
 | Separazione logica/UI | `systems/` senza dipendenze dalla UI salvo toast/schede; player e UI separati |

@@ -7,6 +7,7 @@ extends Interactable
 const SPRITE_FIAMMA := preload("res://assets/textures/fx/fiamma.png")
 
 @export var fuel_name: String = "braciere"
+@export var objective_id: String = ""
 @export var lit: bool = false
 @export var needs_torch: bool = true
 @export var light_energy: float = 2.8
@@ -148,6 +149,8 @@ func ignite() -> void:
 	lit = true
 	enabled = false
 	_applica_stato()
+	if objective_id != "":
+		Quests.notify_event("light", objective_id)
 	if Ui != null:
 		Ui.show_toast("Fuoco acceso!")
 

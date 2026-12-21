@@ -51,15 +51,28 @@ Serve per la piastra a pressione (`required_weight=7`): qualunque corpo fisico
 di peso sufficiente funziona, quindi anche il tronco è una soluzione valida in
 linea di principio.
 
-## 3. Strumenti — Torcia operativa, catalogo per il futuro
+## 3. Strumenti e inventario — OPERATIVO (Fase 4 avanzata)
 
-- Catalogo `ToolCatalog`: Torcia (operativa), Corda, Martello, Ascia, Vaso,
-  Cesta, Tavola, Arco, Sacca (definiti come contratto, `implemented=false`).
-- Torcia: raccolta in Playground (`ToolComponent`), equipaggiata, accesa/spenta
-  con `F`, luce calda, accende il braciere della grotta (che rifiuta senza
-  torcia accesa), illumina la grotta.
-- **Prossimo**: inventario visuale, sacca, strumenti contestuali e uso su
-  oggetti (ascia/tavola/corda).
+- **9 strumenti con modelli GLB PBR e icone UI 512×512**: Torcia, Corda,
+  Martello, Ascia, Vaso, Cesta, Tavola, Arco, Sacca.
+- **Inventario visuale** (`Ui._panel_inventory`): griglia 3×3, icone, nome,
+  descrizione, stato; si apre con `I`/`Tab`, pulsante HUD **STRUMENTI** o menu
+  pausa; congela il player e mostra solo gli strumenti posseduti.
+- **Equipaggiamento**: clic su uno strumento posseduto → modello tenuto in mano
+  dal personaggio (`Visual/StrumentoEquipaggiato`), hint HUD aggiornato.
+- **Uso contestuale (`R`)**:
+  - **Torcia**: luce calda 2.8, raggio 9.5, fiamma; accende bracieri
+    (`F` accende/spegne, `R` fa lo stesso).
+  - **Vaso**: riempimento presso `WaterSourceComponent` (torrente) e
+    spegnimento di un `FlammableComponent` acceso (acqua che spegne il fuoco).
+  - **Corda**: portata di presa/spinta/trascinamento estesa da 3.2 a 5.2 m.
+  - **Arco**: raycast frontale fino a 18 m; colpisce `TargetComponent`
+    (bersaglio) e assegna 100 XP una sola volta.
+  - Martello, Ascia, Cesta, Tavola, Sacca: equipaggiabili e visibili, uso
+    contestuale dedicato **[PIANIFICATO]**.
+- Nel Playground il **banco degli strumenti** vicino allo spawn espone tutti gli
+  strumenti raccoglibili; quando si raccoglie uno strumento `ToolComponent`
+  aggiunge a `GameState.unlocked_tools`, lo equipaggia e notifica `Quests`.
 
 ## 4. Enigmi ambientali — OPERATIVO (primo puzzle)
 
@@ -101,21 +114,44 @@ Percorso:
 4. **Enigma** — pietra a (2.4, -4.6) da trasportare sulla piastra (2.2, -6.8);
    il cancello a z=-9 si apre; obiettivo a (0, -13.5) con +100 XP.
 5. **Checkpoint** `CheckpointSpondaNord` a z=-3.2.
+6. **Villaggio del Playground**: banco strumenti a (-2.9, 10.3), Capotribù a
+   (-2.4, 8.4), Pastore, Contadino, Artigiana, Pellegrino, Arciere, Tessitrice e
+   altri abitanti lungo il lato sud; bersaglio arco a (4.5, 14.6); oggetti
+   osservabili ciotola, fascio di grano, fuso e bronzetto; 4 animali tra prato e
+   sponda nord.
 
 Regole di design: il giocatore può scegliere liberamente il percorso e
 l'ordine; non ci sono frecce o dialoghi obbligatori.
 
-## 6. Quest, dialoghi, NPC, enciclopedia, progressione — stato
+## 6. Missioni, dialoghi, NPC, animali, enciclopedia — stato
 
-- **Quest Manager / dialoghi / missioni**: non implementati (Fase 6).
-- **NPC attuali**: sacerdote educativo e fabbro animato (Fase 1); nessun
-  NavigationAgent3D.
+- **Quest Manager (`Quests`, Fase 6 prima parte)**: missioni data-driven in
+  `resources/quests/*.tres` (`QuestData` + `QuestObjective`), prerequisiti,
+  obiettivi opzionali, eventi (`checkpoint`, `light`, `solve_puzzle`, `goal`,
+  `inspect`, `collect_tool`, `talk`, `target`), ricompense una sola volta,
+  stato persistente in `GameState` v3, reset.
+- **Missione attiva nel Playground — “La prova del capotribù”** (500 XP):
+  attraversa il torrente, accendi il braciere, risolvi l'enigma, raggiungi la
+  colonna luminosa; obiettivo facoltativo: osserva la stele.
+- **QuestNPC**: dialoghi brevi, scheda con obiettivi e pulsante “Accetta la
+  missione”, marcatore `!`/`?`, rotazione verso il giocatore, collisione solida,
+  supporto modelli riggati con animazioni (`idle`, `talk`) o statici.
+- **Personaggi nel Playground**: Capotribù nuragico, Pastore antico, Contadino
+  nuragico, Artigiana della ceramica, Pellegrino nuragico (riggati/animati) e
+  personaggi aggiuntivi statici della stessa serie;
+  Sacerdote e Fabbro restano nel mondo del villaggio.
+- **Animali**: pecora, muflone, cinghiale, cervo (`AnimalActor`) con
+  vagabondaggio dolce e sguardo al giocatore; interazioni missione
+  (salvataggio/segui) **[PIANIFICATO]**.
 - **Progressione locale**: XP, punteggio, livello (1 livello ogni 500 XP),
-  premi unici; **medaglie, capitoli, strumenti sbloccabili** da fare.
-- **Enciclopedia**: catalogo di 4 contenuti, pannello esistente; sblocco
-  progressivo e schede ricche (foto/modello 3D ruotabile) da completare.
-- **Salvataggio**: `GameState` v2 persiste reperti, contenuti ascoltati,
-  XP, punteggio, puzzle, strumenti, scoperte, premi.
+  premi unici; medaglie, capitoli e strumenti sbloccabili da completare.
+- **Enciclopedia**: catalogo di 4 contenuti, pannello esistente, scheda della
+  stele/cotola/grano/fuso/bronzetto aggiunte come scoperte; sblocco progressivo
+  e schede con foto/modello 3D ruotabile da completare.
+- **Salvataggio**: `GameState` v3 persiste reperti, contenuti, XP, punteggio,
+  puzzle, strumenti, scoperte, premi, missioni attive/completate e progresso
+  obiettivi.
+- **NavigationAgent3D / routine NPC**: non ancora implementati.
 
 ## 7. Criteri del primo milestone — verifica
 
@@ -131,5 +167,15 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 | Superare un ostacolo in modi diversi | Sì (torrente: pietre o tronco-ponte) |
 | Entrare in un ambiente interno | Sì (grotta attraversabile + interni Domus/Pozzo esistenti) |
 | Completare un semplice enigma | Sì (piastra→cancello→obiettivo, con reset) |
-| Testato concretamente | Sì (test_playground + test_phase1 + Gut + smoke + screenshot) |
+| Testato concretamente | Sì (test_playground + test_phase1 + Gut 13/13 + smoke + screenshot) |
 | Documentato ed estensibile | Sì (11 documenti + sistemi modulari) |
+
+## 8. Estensioni successive al primo milestone — già operative
+
+- **Inventario e strumenti** (Fase 4): 9 modelli/icone, pannello, equipaggiamento,
+  uso di Torcia/Vaso/Corda/Arco.
+- **Fauna e personaggi** (Fasi 4/6): 4 animali ambientali, 10 personaggi
+  disponibili come NPC (5 riggati/animati + 5 statici), dialoghi e missione
+  principale del Playground.
+- **Oggetti di scena/missione** (Fase 4): bersaglio, ciotola offerta, fascio di
+  grano, fuso con lana, bronzetto stilizzato, con schede e XP di scoperta.

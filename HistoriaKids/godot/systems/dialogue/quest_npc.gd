@@ -1,0 +1,228 @@
+class_name QuestNPC
+extends Interactable
+
+## NPC dialogante con eventuale missione associata (Fase 6).
+## Usa un modello GLB (riggato con animazioni o statico con ondeggiamento),
+## una collisione solida e una scheda dialogo con azione "Accetta missione".
+
+@export var npc_id: String = ""
+@export var display_name: String = "Abitante"
+@export var model_scene: PackedScene
+@export var model_scale: float = 1.0
+@export var model_base_rotation_deg: float = 0.0
+@export var quest_offer_id: String = ""
+@export_multiline var dialogue_text: String = "Ciao, piccolo esploratore!"
+@export_multiline var active_text: String = "La prova e' in corso: ecco a che punto sei."
+@export_multiline var completed_text: String = "Hai superato la prova. Il villaggio e' fiero di te!"
+@export var solid_collision: bool = true
+@export var body_height: float = 1.6
+@export var body_radius: float = 0.38
+@export var idle_animation: StringName = &"idle"
+@export var talk_animation: StringName = &"talk"
+
+var _visual: Node3D
+var _model: Node3D
+var _anim: AnimationPlayer
+var _marker: Label3D
+var _player: Node3D
+var _t: float = 0.0
+var _focused: bool = false
+
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 0
+	monitoring = true
+	prompt_text = "Parla con " + display_name
+	_assicura_forma()
+	_costruisci_visual()
+
+
+func _assicura_forma() -> void:
+	if get_node_or_null("Shape") != null:
+		return
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var s := CapsuleShape3D.new()
+	s.radius = 0.55
+	s.height = 2.0
+	cs.shape = s
+	cs.position = Vector3(0.0, 1.0, 0.0)
+	add_child(cs)
+
+
+func _costruisci_visual() -> void:
+	_visual = Node3D.new()
+	_visual.name = "Visual"
+	add_child(_visual)
+	if model_scene != null:
+		_model = model_scene.instantiate() as Node3D
+		if _model != null:
+			_model.name = "Modello"
+			_model.scale = Vector3.ONE * model_scale
+			_model.rotation_degrees.y = model_base_rotation_deg
+			_visual.add_child(_model)
+			_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if _anim != null:
+				for n in [idle_animation, talk_animation]:
+					if _anim.has_animation(n):
+						var a: Animation = _anim.get_animation(n)
+						a.loop_mode = Animation.LOOP_LINEAR
+				if _anim.has_animation(idle_animation):
+					_anim.play(idle_animation)
+	else:
+		var body := MeshInstance3D.new()
+		var cap := CapsuleMesh.new()
+		cap.radius = 0.30
+		cap.height = 1.25
+		body.mesh = cap
+		body.position = Vector3(0.0, 0.75, 0.0)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.62, 0.44, 0.26)
+		m.roughness = 0.9
+		body.material_override = m
+		_visual.add_child(body)
+
+	if solid_collision:
+		var corpo := StaticBody3D.new()
+		corpo.name = "CollisioneCorpo"
+		corpo.collision_layer = 1
+		corpo.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		cs.name = "Shape"
+		var cyl := CylinderShape3D.new()
+		cyl.radius = body_radius
+		cyl.height = body_height
+		cs.shape = cyl
+		cs.position = Vector3(0.0, body_height * 0.5, 0.0)
+		corpo.add_child(cs)
+		add_child(corpo)
+
+	var name_label := Label3D.new()
+	name_label.text = display_name
+	name_label.font_size = 46
+	name_label.outline_size = 10
+	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_label.modulate = Color(1.0, 1.0, 0.85)
+	name_label.position = Vector3(0.0, body_height + 0.55, 0.0)
+	_visual.add_child(name_label)
+
+	_marker = Label3D.new()
+	_marker.text = "!"
+	_marker.font_size = 100
+	_marker.outline_size = 16
+	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_marker.modulate = Color(1.0, 0.88, 0.30)
+	_marker.position = Vector3(0.0, body_height + 1.05, 0.0)
+	_marker.visible = false
+	_visual.add_child(_marker)
+	_aggiorna_marker()
+
+
+func _aggiorna_marker() -> void:
+	if _marker == null:
+		return
+	if quest_offer_id == "":
+		_marker.visible = false
+		return
+	if Quests.is_completed(quest_offer_id):
+		_marker.visible = false
+		_marker.text = ""
+	elif Quests.is_active(quest_offer_id):
+		_marker.visible = true
+		_marker.text = "?"
+		_marker.modulate = Color(0.75, 0.92, 1.0)
+	elif Quests.can_accept(quest_offer_id):
+		_marker.visible = true
+		_marker.text = "!"
+		_marker.modulate = Color(1.0, 0.88, 0.30)
+	else:
+		_marker.visible = false
+		_marker.text = ""
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _visual != null:
+		var amp := 0.006 if _anim != null else 0.03
+		_visual.position.y = sin(_t * 1.4) * amp
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+	if _player != null:
+		var d := _player.global_position - global_position
+		d.y = 0.0
+		if d.length() < 5.0 and d.length_squared() > 0.01:
+			var target := atan2(-d.x, -d.z)
+			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
+		else:
+			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
+	if _marker != null:
+		_marker.position.y = body_height + 1.05 + sin(_t * 2.2) * 0.06
+	# il marcatore puo' cambiare dopo eventi di missione
+	if quest_offer_id != "":
+		_aggiorna_marker()
+
+
+func set_focused(v: bool) -> void:
+	_focused = v
+
+
+func can_interact() -> bool:
+	return enabled and is_visible_in_tree()
+
+
+func get_prompt() -> String:
+	return "Parla con " + display_name
+
+
+func _riproduci_talk() -> void:
+	if _anim != null and _anim.has_animation(talk_animation):
+		_anim.play(talk_animation, 0.2)
+
+
+func interact() -> void:
+	_riproduci_talk()
+	if quest_offer_id == "":
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, dialogue_text)
+		return
+	var q := Quests.get_quest(quest_offer_id)
+	if q == null:
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, dialogue_text)
+		return
+	if Quests.is_completed(quest_offer_id):
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, completed_text)
+	elif Quests.is_active(quest_offer_id):
+		var corpo := active_text + "\n\n" + Quests.get_quest_progress_text(quest_offer_id)
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, corpo)
+	elif Quests.can_accept(quest_offer_id):
+		var righe: Array[String] = [dialogue_text, "", "Missione: " + q.title, q.description, "", "Obiettivi:"]
+		for obj in q.objectives:
+			var o := obj as QuestObjective
+			if o == null:
+				continue
+			var opt := " (facoltativo)" if o.optional else ""
+			righe.append("- " + o.description + opt)
+		righe.append("")
+		righe.append("Ricompensa: %d XP" % q.reward_xp)
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, "\n".join(righe), "Accetta la missione", Callable(self, "_accetta_missione"))
+	else:
+		if Ui != null:
+			Ui.show_dialogue_card(display_name, "Prima devi completare un'altra impresa, giovane esploratore.")
+
+
+func _accetta_missione() -> void:
+	if quest_offer_id == "":
+		return
+	if Quests.accept(quest_offer_id):
+		Quests.notify_event("talk", npc_id)
+	_aggiorna_marker()
+
+
+func _ripristina_idle() -> void:
+	if _anim != null and _anim.has_animation(idle_animation):
+		_anim.play(idle_animation, 0.25)

@@ -20,7 +20,8 @@ visitabile in `village_demo.tscn`:
 - **Ambiente esteso**: montagne al perimetro, fiumi, due ponti pedonali senza
   alberi sopra.
 - **Nuovo Gameplay Playground** (`worlds/nuragic_age/`): area di test isolata e
-  modulare, non ancora collegata al villaggio.
+  modulare, non ancora collegata al villaggio, con villaggio NPC, banco
+  strumenti, animali, bersaglio e oggetti osservabili.
 
 ## 2. Zone previste dal documento di design
 
@@ -69,10 +70,18 @@ e una ricompensa. Il Playground è il modello di riferimento per questa struttur
   braciere e stele all'interno.
 - Enigma: piastra a (2.2,-6.8), muro/cancello a z=-9, obiettivo a (0,-13.5).
 - Checkpoint: iniziale allo spawn; `CheckpointSpondaNord` a z=-3.2.
-- **Nota storica**: la grotta, la stele dipinta, la piastra a pressione e il
-  cancello sono elementi di gameplay inventati per il prototipo, non
-  caratteristiche archeologiche documentate. La scheda della stele lo dichiara
-  esplicitamente nel testo mostrato al giocatore.
+- **Angolo del villaggio** (lato sud, z 13-15): banco strumenti a (-2.9,10.3),
+  Capotribù a (-2.4,8.4), Pastore (-7.8,12.4), Contadino (7.0,13.8), Artigiana
+  (-5.0,13.8), Pellegrino (1.6,15.1), Arciere (8.8,13.6), Tessitrice
+  (-8.8,14.4), più Sacerdotessa, Suonatore e Donna offerente; oggetti
+  osservabili (ciotola, fascio di grano, fuso, bronzetto) e bersaglio a
+  (4.5,14.6).
+- **Fauna**: pecora (8.4,7.2), muflone (9.4,9.2), cinghiale (-6.8,1.6), cervo
+  (9.6,-4.9), con vagabondaggio attorno al punto di origine.
+- **Nota storica**: la grotta, la stele dipinta, la piastra a pressione, il
+  cancello, il bersaglio e gli oggetti di scena sono elementi di gameplay
+  inventati o stilizzati per il prototipo, non caratteristiche archeologiche
+  documentate. Le schede mostrate al giocatore lo dichiarano esplicitamente.
 
 ## 5. Prossimi passi di world design
 

@@ -12,6 +12,7 @@ config/features=PackedStringArray("4.8", "GL Compatibility")
 [autoload]
 
 GameState="*res://core/game_state/game_state.gd"
+Quests="*res://systems/quests/quest_manager.gd"
 Ui="*res://ui/ui.tscn"
 
 [display]

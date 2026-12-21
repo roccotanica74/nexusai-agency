@@ -27,6 +27,9 @@ var _popup_image: TextureRect
 var _popup_buttons: HBoxContainer
 var _panel_collection: PanelContainer
 var _panel_encyclopedia: PanelContainer
+var _panel_inventory: PanelContainer
+var _inventory_grid: GridContainer
+var _inv_from_pause := false
 var _detail_title: Label
 var _detail_body: RichTextLabel
 var _flags := {"up": false, "down": false, "left": false, "right": false}
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_build_popup()
 	_build_collection()
 	_build_encyclopedia()
+	_build_inventory()
 	_build_pause()
 	if _touch:
 		_build_touch()
@@ -50,6 +54,7 @@ func _ready() -> void:
 	GameState.collection_changed.connect(update_counter)
 	GameState.progression_changed.connect(update_status)
 	GameState.inventory_changed.connect(update_status)
+	GameState.inventory_changed.connect(_on_inventory_changed)
 	update_counter()
 	update_status()
 
@@ -70,6 +75,19 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast != null:
 			_toast.visible = false
+	if Input.is_action_just_pressed("inventory"):
+		if _popup != null and _popup.visible:
+			pass
+		elif _panel_collection != null and _panel_collection.visible:
+			pass
+		elif _panel_encyclopedia != null and _panel_encyclopedia.visible:
+			pass
+		elif _panel_inventory != null and _panel_inventory.visible:
+			close_inventory()
+		elif _pause != null and _pause.visible:
+			_pause_inventory()
+		elif get_tree().get_first_node_in_group("player") != null:
+			open_inventory()
 
 
 func hide_all() -> void:
@@ -81,6 +99,8 @@ func hide_all() -> void:
 		_panel_collection.visible = false
 	if _panel_encyclopedia:
 		_panel_encyclopedia.visible = false
+	if _panel_inventory:
+		_panel_inventory.visible = false
 	if _pause:
 		_pause.visible = false
 
@@ -140,6 +160,15 @@ func _build_hud() -> void:
 	_toast.visible = false
 	_hud.add_child(_toast)
 
+	var inv_btn := Button.new()
+	inv_btn.text = "STRUMENTI"
+	inv_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	inv_btn.position = Vector2(-270, 16)
+	inv_btn.custom_minimum_size = Vector2(130, 46)
+	inv_btn.focus_mode = Control.FOCUS_NONE
+	inv_btn.pressed.connect(open_inventory)
+	_hud.add_child(inv_btn)
+
 	var menu_btn := Button.new()
 	menu_btn.text = "MENU"
 	menu_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -176,6 +205,21 @@ func show_info_card(title: String, body: String) -> void:
 	_popup_body.text = body
 	_popup_image.visible = false
 	_clear_buttons()
+	_add_button("Chiudi", close_popup)
+	_popup.visible = true
+
+
+func show_dialogue_card(title: String, body: String, action_text: String = "", action_cb: Callable = Callable()) -> void:
+	_freeze(true)
+	_popup_title.text = title
+	_popup_body.text = body
+	_popup_image.visible = false
+	_clear_buttons()
+	if action_text != "" and action_cb.is_valid():
+		_add_button(action_text, func() -> void:
+			action_cb.call()
+			close_popup()
+		)
 	_add_button("Chiudi", close_popup)
 	_popup.visible = true
 
@@ -513,6 +557,167 @@ func hide_hud_only() -> void:
 		_hud.visible = false
 
 
+# ---------------------------------------------------------------- Inventario e strumenti
+
+func _build_inventory() -> void:
+	_panel_inventory = PanelContainer.new()
+	_panel_inventory.set_anchors_preset(Control.PRESET_CENTER)
+	_panel_inventory.custom_minimum_size = Vector2(860, 610)
+	_panel_inventory.position = Vector2(-430, -305)
+	_panel_inventory.add_theme_stylebox_override("panel", _style(COLOR_BG, 18))
+	add_child(_panel_inventory)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_panel_inventory.add_child(vb)
+
+	var title := Label.new()
+	title.text = "Strumenti e inventario"
+	title.add_theme_font_size_override("font_size", 30)
+	title.add_theme_color_override("font_color", COLOR_GOLD)
+	vb.add_child(title)
+
+	var subtitle := Label.new()
+	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F torcia, R usa strumento, I inventario."
+	subtitle.add_theme_font_size_override("font_size", 15)
+	subtitle.add_theme_color_override("font_color", Color(0.80, 0.84, 0.88))
+	vb.add_child(subtitle)
+
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(820, 440)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+
+	_inventory_grid = GridContainer.new()
+	_inventory_grid.name = "Griglia"
+	_inventory_grid.columns = 3
+	_inventory_grid.add_theme_constant_override("h_separation", 12)
+	_inventory_grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(_inventory_grid)
+
+	var close := Button.new()
+	close.text = "Chiudi"
+	close.custom_minimum_size = Vector2(140, 44)
+	close.pressed.connect(close_inventory)
+	vb.add_child(close)
+
+
+func _refresh_inventory() -> void:
+	if _inventory_grid == null:
+		return
+	for c in _inventory_grid.get_children():
+		c.queue_free()
+	var player := get_tree().get_first_node_in_group("player")
+	var equipaggiato := ""
+	if player != null:
+		equipaggiato = str(player.get("equipped_tool"))
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		var info: Dictionary = ToolCatalog.get_tool(id)
+		var posseduto := GameState.has_tool(id)
+		var b := Button.new()
+		b.name = "Slot_" + id
+		b.custom_minimum_size = Vector2(258, 132)
+		b.focus_mode = Control.FOCUS_NONE
+		var attivo := posseduto and id == equipaggiato
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.20, 0.17, 0.10, 0.96) if attivo else Color(0.12, 0.15, 0.19, 0.94)
+		sb.border_color = COLOR_GOLD if attivo else Color(0.35, 0.40, 0.46)
+		sb.set_border_width_all(2 if attivo else 1)
+		sb.set_corner_radius_all(12)
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, sb)
+		b.pressed.connect(_equip_from_inventory.bind(id))
+
+		var icon_path: String = str(info.get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			var tr := TextureRect.new()
+			var tex: Texture2D = load(icon_path) as Texture2D
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.position = Vector2(10, 12)
+			tr.size = Vector2(96, 96)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tr.modulate = Color(1, 1, 1, 1) if posseduto else Color(0.35, 0.35, 0.35, 0.55)
+			b.add_child(tr)
+
+		var lbl_name := Label.new()
+		lbl_name.text = str(info.get("name", id)) if posseduto else "??? (da trovare)"
+		lbl_name.add_theme_font_size_override("font_size", 20)
+		lbl_name.add_theme_color_override("font_color", COLOR_GOLD if posseduto else Color(0.6, 0.62, 0.65))
+		lbl_name.position = Vector2(114, 12)
+		lbl_name.size = Vector2(136, 28)
+		lbl_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_name)
+
+		var lbl_desc := Label.new()
+		lbl_desc.text = str(info.get("description", "")) if posseduto else "Esplora il mondo per trovarlo."
+		lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl_desc.add_theme_font_size_override("font_size", 12)
+		lbl_desc.add_theme_color_override("font_color", Color(0.80, 0.83, 0.87))
+		lbl_desc.position = Vector2(114, 42)
+		lbl_desc.size = Vector2(136, 62)
+		lbl_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_desc)
+
+		var lbl_stato := Label.new()
+		if attivo:
+			lbl_stato.text = "EQUIPAGGIATO"
+			lbl_stato.add_theme_color_override("font_color", COLOR_GOLD)
+		elif posseduto:
+			lbl_stato.text = str(info.get("use", "")) if str(info.get("use", "")) != "" else "Premi per equipaggiare"
+			lbl_stato.add_theme_color_override("font_color", Color(0.70, 0.90, 0.72))
+		else:
+			lbl_stato.text = "Non posseduto"
+			lbl_stato.add_theme_color_override("font_color", Color(0.55, 0.57, 0.60))
+		lbl_stato.add_theme_font_size_override("font_size", 12)
+		lbl_stato.position = Vector2(114, 104)
+		lbl_stato.size = Vector2(138, 22)
+		lbl_stato.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_stato)
+		_inventory_grid.add_child(b)
+
+
+func open_inventory() -> void:
+	_refresh_inventory()
+	_panel_inventory.visible = true
+	hide_hud_only()
+	_freeze(true)
+
+
+func close_inventory() -> void:
+	_panel_inventory.visible = false
+	if _inv_from_pause:
+		_inv_from_pause = false
+		open_pause()
+	elif get_tree().get_first_node_in_group("player") != null:
+		show_hud()
+		_freeze(false)
+
+
+func _pause_inventory() -> void:
+	_inv_from_pause = true
+	_pause.visible = false
+	open_inventory()
+
+
+func _equip_from_inventory(id: String) -> void:
+	if not GameState.has_tool(id):
+		show_toast("Non hai ancora: " + ToolCatalog.display_name(id))
+		return
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("equip_tool"):
+		player.call("equip_tool", id)
+		show_toast("Equipaggiato: " + ToolCatalog.display_name(id))
+	_refresh_inventory()
+
+
+func _on_inventory_changed() -> void:
+	if _panel_inventory != null and _panel_inventory.visible:
+		_refresh_inventory()
+
+
 # ---------------------------------------------------------------- Pausa
 
 func _build_pause() -> void:
@@ -535,6 +740,7 @@ func _build_pause() -> void:
 	vb.add_child(t)
 
 	_pause_button(vb, "Continua", close_pause)
+	_pause_button(vb, "Strumenti e inventario", _pause_inventory)
 	_pause_button(vb, "La mia collezione", _pause_collection)
 	_pause_button(vb, "Conosciamo i Nuragici", _pause_encyclopedia)
 	_pause_button(vb, "Salva", _pause_save)

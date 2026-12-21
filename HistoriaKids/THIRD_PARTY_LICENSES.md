@@ -214,3 +214,20 @@ Playground riusa modelli e texture gia' presenti (`Nuraghe_v01.glb`,
 `Boulder_v01.glb`, `Sasso_v01.glb`, texture `grass_ground_*`, `roccia_rosata*`,
 `fiamma.png`, shader `fiume.gdshader`) e geometrie procedurali GDScript. Il
 plugin Gut resta solo per i test ed e' escluso dall'export APK.
+
+## Aggiornamento 21/12/2026 (sera) - Strumenti, animali, personaggi, props
+
+- **Pacchetto strumenti e animali** (fornito dallo Studio in
+  `Desktop\oggetti`, `Desktop\oggetti mancanti`, `Desktop\animali`): modelli
+  procedurali PBR a colore uniforme e icone PNG RGBA 512x512; nessun servizio
+  esterno. Il catalogo originale li dichiara interpretazioni generiche, non
+  repliche archeologiche documentate.
+- **Personaggi**: 10 modelli generati con Replicate `hyper3d/rodin` Gen-2 da
+  immagini di riferimento dello Studio (`Desktop\personaggi`), poi riggati /
+  animati / ottimizzati in Blender sul pod. I diritti delle immagini di
+  riferimento restano dello Studio; i modelli derivati sono usati nel progetto
+  HistoriaKids.
+- **Props extra** (`Bersaglio_v01`, `Ciotola_offerta_v01`, `Fascio_grano_v01`,
+  `Fuso_lana_v01`, `Bronzetto_v01`): generati proceduralmente in Blender con
+  `tools/crea_oggetti_extra.py`, nessun servizio esterno.
+- Nessuna nuova libreria o dipendenza software; Gut sempre escluso dall'APK.

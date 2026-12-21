@@ -8,8 +8,9 @@ signal content_heard
 signal character_changed
 signal progression_changed
 signal inventory_changed
+signal quest_changed
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 var selected_character: String = "luca"
 var current_area: String = "village"
@@ -25,6 +26,9 @@ var completed_puzzles: Array = []
 var unlocked_tools: Array = []
 var discovered: Array = []
 var awarded: Array = []
+var active_quests: Array = []
+var completed_quests: Array = []
+var quest_progress: Dictionary = {}
 
 const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
@@ -46,9 +50,13 @@ func reset_progress() -> void:
 	unlocked_tools = []
 	discovered = []
 	awarded = []
+	active_quests = []
+	completed_quests = []
+	quest_progress = {}
 	collection_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
+	quest_changed.emit()
 
 
 func set_character(id: String) -> void:
@@ -160,6 +168,25 @@ func revoke_puzzle(puzzle_id: String, points: int = 200) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- missioni
+
+func complete_quest(quest_id: String, points: int = 500) -> bool:
+	if quest_id == "" or quest_id in completed_quests:
+		return false
+	completed_quests.append(quest_id)
+	award_once("quest." + quest_id, points)
+	quest_changed.emit()
+	return true
+
+
+func is_quest_completed(quest_id: String) -> bool:
+	return quest_id in completed_quests
+
+
+func is_quest_active(quest_id: String) -> bool:
+	return quest_id in active_quests
+
+
 # ---------------------------------------------------------------- salvataggio
 
 func save_game() -> bool:
@@ -177,6 +204,9 @@ func save_game() -> bool:
 		"unlocked_tools": unlocked_tools,
 		"discovered": discovered,
 		"awarded": awarded,
+		"active_quests": active_quests,
+		"completed_quests": completed_quests,
+		"quest_progress": quest_progress,
 	}
 	return SaveSystem.write(data)
 
@@ -207,10 +237,23 @@ func load_game() -> bool:
 	unlocked_tools = _leggi_stringhe(data.get("unlocked_tools", []))
 	discovered = _leggi_stringhe(data.get("discovered", []))
 	awarded = _leggi_stringhe(data.get("awarded", []))
+	active_quests = _leggi_stringhe(data.get("active_quests", []))
+	completed_quests = _leggi_stringhe(data.get("completed_quests", []))
+	var qp = data.get("quest_progress", {})
+	quest_progress = {}
+	if typeof(qp) == TYPE_DICTIONARY:
+		for qid in qp.keys():
+			var d = qp[qid]
+			if typeof(d) == TYPE_DICTIONARY:
+				var prog: Dictionary = {}
+				for oid in d.keys():
+					prog[str(oid)] = int(d[oid])
+				quest_progress[str(qid)] = prog
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
+	quest_changed.emit()
 	return true
 
 
@@ -230,7 +273,11 @@ func new_game(char_id: String) -> void:
 	unlocked_tools = []
 	discovered = []
 	awarded = []
+	active_quests = []
+	completed_quests = []
+	quest_progress = {}
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
+	quest_changed.emit()

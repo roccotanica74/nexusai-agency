@@ -632,3 +632,25 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 522 file; **140 script 0 rotti**; test nativo 13 gruppi PASS; screenshot player `SHOT_RESULT: 0`; **APK 178,2 MB** -> `Desktop\HistoriaKids-test-20261221-2151.apk`.
 - **Documentazione**: creati `docs/GAME_DESIGN.md`, `TECHNICAL_DESIGN.md`, `GAMEPLAY_SYSTEMS.md`, `WORLD_DESIGN.md`, `ASSET_CATALOG.md`, `HISTORICAL_ACCURACY.md`, `MULTIPLAYER_ARCHITECTURE.md`, `ROADMAP.md`, `TEST_PLAN.md`; aggiornati `PROJECT_STATUS.md`, `docs/PROCEDURA.md`, `THIRD_PARTY_LICENSES.md`, `docs/AUDIT-2026-12-21.md`.
 - **Costi**: nessun costo Replicate; **~0,11 $ Vast** per questa sessione di sviluppo/test (credito 3,25 -> 3,14 $; pod 67100405 acceso).
+---
+
+### Aggiornamento 21/12/2026 (notte) - Fase 4 avanzata + Fase 6 avviata: strumenti, animali, 10 personaggi, oggetti di scena e missione
+
+- **Strumenti e animali integrati**:
+  - 9 modelli GLB in `assets/models/oggetti/` + 9 icone 512x512 RGBA in `assets/icons/strumenti/` (Pacchetto B fornito dallo Studio).
+  - 4 modelli GLB in `assets/models/animali/` + 4 icone in `assets/icons/animali/` (pecora, muflone, cinghiale, cervo).
+- **Inventario e uso strumenti**: pannello inventario (`Ui._panel_inventory`, tasto `I`/`Tab`, pulsante HUD STRUMENTI, menu pausa) con 9 slot, icone, descrizioni, equipaggiamento visivo sul personaggio. Uso contestuale con `R`: Torcia (luce/bracieri), Vaso (si riempie a `WaterSourceComponent` nel torrente e spegne il braciere), Corda (portata presa 5.2 m), Arco (raycast sul `TargetComponent` +100 XP). Catalogo `ToolCatalog` aggiornato con icone/modelli per tutti i 9 strumenti.
+- **10 personaggi da `Desktop\personaggi`** in `assets/models/personaggi/`:
+  - Riggati (20 ossa) + animati in Blender pod (`rig_umanoide.py`, `anima_umanoide.py`) e ottimizzati 1024 px: **Capotribu_nuragico** (1.62 m, 4.13 MB), **Pastore_antico** (1.58 m, 4.34 MB), **Contadino_nuragico** (1.55 m, 4.97 MB), **Artigiana_ceramica** (1.52 m, 4.44 MB), **Pellegrino_nuragico** (1.56 m, 4.01 MB, recuperato dal run gia' completato).
+  - Statici normalizzati con `tools/prep_personaggio_glb.py` (texture 1024, ~30k tris, fronte -Z, base a terra): **Arciere_mediterraneo** (1.58 m), **Tessitrice_sarda** (1.52 m), **Sacerdotessa_nuragica** (1.55 m), **Suonatore_sardo** (1.52 m), **Donna_offerente** (1.53 m).
+  - Tutti piazzati come `QuestNPC` nel villaggio del Playground (10 NPC: 5 riggati/animati + 5 statici), con dialoghi, nomi, collisioni e sguardo al giocatore.
+- **Oggetti mancanti creati in Blender** (`tools/crea_oggetti_extra.py`, nessun costo Replicate): `assets/models/props/{Bersaglio_v01,Ciotola_offerta_v01,Fascio_grano_v01,Fuso_lana_v01,Bronzetto_v01}.glb` (436-1.708 tris, PBR a colore uniforme, anteprime controllate). Bersaglio funzionante con Arco; ciotola/grano/fuso/bronzetto osservabili con scheda e +50 XP.
+- **Fase 6 (prima parte)**: autoload **`Quests`** (`systems/quests/quest_manager.gd`, `quest_data.gd`, `quest_objective.gd`, `quest_catalog.gd`), risorsa `resources/quests/prova_capotribu.tres`, `QuestNPC` (`systems/dialogue/quest_npc.gd`), scheda dialogo con pulsante "Accetta la missione", marcatore `!`/`?`, eventi da torcia/braciere/enigma/checkpoint/stele/arco/strumenti. Missione **"La prova del capotribu"**: torrente + braciere + enigma + obiettivo (+ stele facoltativa), ricompensa 500 XP e contenuto enciclopedico. `GameState` v3 salva missioni attive/completate/progresso obiettivi.
+- **Test**:
+  - `test_phase1.tscn`: **PASS - 13 gruppi**.
+  - Gut: **Tests 13 / Passing Tests 13 / All tests passed!**
+  - `test_playground.tscn`: **`TEST_PLAYGROUND_OK`** con 25 check: 10 NPC (5 riggati+5 statici), dialogo e missione accettata, torcia, grotta, stele, braciere, vaso, inventario 9 strumenti, arco sul bersaglio (+100 XP), ciotola osservabile (+50 XP), pietra/piastra/enigma/cancello/obiettivo, reset enigma, pietre e tronco-ponte, caduta/checkpoint, missione completata (+500 XP).
+  - Smoke `village_demo` exit=0, smoke `gameplay_playground` exit=0, nessun `SCRIPT ERROR`.
+  - Screenshot Playground (6): `C:\\llm\\out\\pg\\pg_overview.png`, `pg_villaggio.png`, `pg_animali.png`, `pg_player.png`, `pg_grotta.png`, `pg_enigma.png`; anteprime personaggi in `C:\\llm\\out\\pers\\` e props in `C:\\llm\\out\\props_prev\\`.
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **610 file**; **148 script 0 rotti**; **APK 220,4 MB** -> `Desktop\\HistoriaKids-test-20261221-2322.apk`.
+- **Costi**: Replicate **10 run Rodin ~4,00 $** (5 + Pellegrino gia' in volo + 5 nuova generazione); Vast **~0,25 $** misurati durante la sessione (spesa totale -17,03 -> -17,28 $; credito 7,72 $ dopo ricarica utente; pod 67100405 acceso).

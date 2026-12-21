@@ -43,6 +43,7 @@ var grabbed_prop: InteractiveProp = null
 # Strumenti
 var equipped_tool: String = ""
 var torch_active: bool = false
+var vaso_pieno: bool = false
 
 @onready var pivot: Node3D = $CameraPivot
 @onready var spring: SpringArm3D = $CameraPivot/SpringArm3D
@@ -72,6 +73,8 @@ var _checkpoint_id := ""
 var _torch_anchor: Node3D = null
 var _torch_light: OmniLight3D = null
 var _torch_flame: MeshInstance3D = null
+var _held_tool_anchor: Node3D = null
+var _held_tool_model: Node3D = null
 
 
 func _ready() -> void:
@@ -134,6 +137,11 @@ func _crea_torcia() -> void:
 	_torch_flame.mesh = quad
 	_torch_flame.position = Vector3(0.0, 0.32, 0.0)
 	_torch_anchor.add_child(_torch_flame)
+	_held_tool_anchor = Node3D.new()
+	_held_tool_anchor.name = "StrumentoEquipaggiato"
+	_held_tool_anchor.position = Vector3(0.30, 0.55, -0.20)
+	if visual != null:
+		visual.add_child(_held_tool_anchor)
 	_applica_torcia()
 
 
@@ -442,7 +450,8 @@ func _aggiorna_oggetto_afferrato(dir: Vector3, delta: float) -> void:
 	var to_prop := grabbed_prop.global_position - global_position
 	to_prop.y = 0.0
 	var dist := to_prop.length()
-	if dist > 3.2:
+	var portata := 5.2 if equipped_tool == "corda" else 3.2
+	if dist > portata:
 		rilascia_oggetto_afferrato()
 		return
 	var axis := to_prop / maxf(dist, 0.001)
@@ -524,8 +533,52 @@ func equip_tool(tool_id: String) -> bool:
 	if not GameState.has_tool(tool_id):
 		return false
 	equipped_tool = tool_id
-	_aggiorna_stato_ui()
+	_aggiorna_modello_strumento()
+	_applica_torcia()
 	return true
+
+
+func _aggiorna_modello_strumento() -> void:
+	if _held_tool_model != null and is_instance_valid(_held_tool_model):
+		_held_tool_model.queue_free()
+		_held_tool_model = null
+	if _held_tool_anchor == null or equipped_tool == "":
+		return
+	var path: String = ToolCatalog.model_path(equipped_tool)
+	if path == "" or not ResourceLoader.exists(path):
+		return
+	var sc: PackedScene = load(path) as PackedScene
+	if sc == null:
+		return
+	var modello := sc.instantiate() as Node3D
+	if modello == null:
+		return
+	_held_tool_model = modello
+	modello.name = "ModelloStrumento"
+	modello.position = Vector3.ZERO
+	modello.scale = Vector3.ONE
+	match equipped_tool:
+		"torcia":
+			_held_tool_anchor.position = Vector3(0.30, 0.55, -0.20)
+			modello.rotation_degrees = Vector3(0.0, 0.0, -8.0)
+		"vaso":
+			_held_tool_anchor.position = Vector3(0.30, 0.46, -0.24)
+		"cesta":
+			_held_tool_anchor.position = Vector3(0.30, 0.42, -0.22)
+		"sacca":
+			_held_tool_anchor.position = Vector3(0.30, 0.50, -0.20)
+		"martello", "ascia":
+			_held_tool_anchor.position = Vector3(0.30, 0.56, -0.20)
+			modello.rotation_degrees = Vector3(0.0, 0.0, -12.0)
+		"arco":
+			_held_tool_anchor.position = Vector3(0.32, 0.35, -0.20)
+		"corda":
+			_held_tool_anchor.position = Vector3(0.30, 0.60, -0.22)
+			modello.scale = Vector3.ONE * 0.8
+		"tavola":
+			_held_tool_anchor.position = Vector3(0.34, 0.16, -0.18)
+			modello.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+	_held_tool_anchor.add_child(modello)
 
 
 func is_torch_lit() -> bool:
@@ -537,6 +590,7 @@ func set_torch_active(attivo: bool) -> void:
 		return
 	if attivo:
 		equipped_tool = "torcia"
+		_aggiorna_modello_strumento()
 	torch_active = attivo
 	_applica_torcia()
 
@@ -547,6 +601,7 @@ func toggle_torch() -> void:
 		return
 	if equipped_tool != "torcia":
 		equipped_tool = "torcia"
+		_aggiorna_modello_strumento()
 		torch_active = false
 	torch_active = not torch_active
 	_applica_torcia()
@@ -561,12 +616,94 @@ func _applica_torcia() -> void:
 	_aggiorna_stato_ui()
 
 
+func _near_water_source() -> bool:
+	if interaction_area == null:
+		return false
+	for a in interaction_area.get_overlapping_areas():
+		if a != null and a.is_in_group("water_sources"):
+			return true
+	return false
+
+
+func usa_strumento() -> void:
+	if equipped_tool == "":
+		if Ui != null:
+			Ui.show_toast("Nessuno strumento equipaggiato: premi I per l'inventario")
+		return
+	match equipped_tool:
+		"torcia":
+			toggle_torch()
+		"vaso":
+			if not vaso_pieno:
+				if _near_water_source():
+					vaso_pieno = true
+					if Ui != null:
+						Ui.show_toast("Vaso riempito d'acqua")
+				else:
+					if Ui != null:
+						Ui.show_toast("Avvicinati all'acqua per riempire il vaso")
+				_aggiorna_stato_ui()
+			else:
+				var fuoco: FlammableComponent = null
+				for t in _targets:
+					if is_instance_valid(t) and t is FlammableComponent and (t as FlammableComponent).lit:
+						fuoco = t as FlammableComponent
+						break
+				if fuoco != null:
+					fuoco.estingui()
+					vaso_pieno = false
+					if Ui != null:
+						Ui.show_toast("Acqua versata: fuoco spento!")
+				else:
+					if Ui != null:
+						Ui.show_toast("Vaso pieno: avvicinati a un fuoco acceso per spegnerlo")
+				_aggiorna_stato_ui()
+		"corda":
+			if Ui != null:
+				Ui.show_toast("Corda: presa a distanza maggiore attiva")
+		"arco":
+			var space := get_world_3d().direct_space_state
+			if space == null:
+				return
+			var da := global_position + Vector3.UP * 1.2
+			var a := _direzione_visual()
+			var q := PhysicsRayQueryParameters3D.create(da, da + a * 18.0, 1, [get_rid()])
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				if Ui != null:
+					Ui.show_toast("Arco: nessun bersaglio colpito")
+			else:
+				var col: Object = hit.get("collider") as Object
+				if col != null and col.has_method("colpito"):
+					var nuovo: bool = bool(col.call("colpito"))
+					if nuovo:
+						GameState.award_once("bersaglio.colpito", 100)
+						Quests.notify_event("target", "bersaglio")
+						if Ui != null:
+							Ui.show_toast("Bersaglio colpito! (+100 XP)")
+					else:
+						if Ui != null:
+							Ui.show_toast("Bersaglio gia' colpito")
+				else:
+					if Ui != null:
+						Ui.show_toast("Arco: nessun bersaglio colpito")
+		_:
+			var nome := ToolCatalog.display_name(equipped_tool)
+			if Ui != null:
+				Ui.show_toast(nome + ": uso contestuale non ancora disponibile per questo oggetto")
+
+
 func _aggiorna_stato_ui() -> void:
 	if Ui == null or not Ui.has_method("set_tool_hint"):
 		return
 	var parti: Array[String] = []
-	if GameState.has_tool("torcia"):
+	if equipped_tool == "torcia" and GameState.has_tool("torcia"):
 		parti.append("Torcia: " + ("accesa" if is_torch_lit() else "spenta") + " (F)")
+	elif equipped_tool != "":
+		var nome := ToolCatalog.display_name(equipped_tool)
+		if equipped_tool == "vaso":
+			nome += ": " + ("pieno" if vaso_pieno else "vuoto")
+		parti.append("Equipaggiato: " + nome + " (R)")
 	if carried_prop != null and is_instance_valid(carried_prop) and carried_prop.data != null:
 		parti.append("Trasporti: " + carried_prop.data.display_name)
 	elif grabbed_prop != null and is_instance_valid(grabbed_prop) and grabbed_prop.data != null:
@@ -740,6 +877,8 @@ func _process(delta: float) -> void:
 		lascia_oggetto()
 	if Input.is_action_just_pressed("toggle_torch"):
 		toggle_torch()
+	if Input.is_action_just_pressed("use_tool"):
+		usa_strumento()
 	if Input.is_action_just_pressed("crouch"):
 		imposta_abbassato(not abbassato)
 	# ricalcola periodicamente il bersaglio piu' vicino (gli oggetti possono

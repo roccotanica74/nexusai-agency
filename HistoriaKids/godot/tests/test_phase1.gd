@@ -247,12 +247,62 @@ func _ready() -> void:
 			"res://systems/puzzles/puzzle_manager.gd",
 			"res://systems/puzzles/object_socket.gd",
 			"res://systems/save_game/checkpoint_component.gd",
+			"res://systems/interaction/components/water_source_component.gd",
+			"res://systems/interaction/components/target_component.gd",
+			"res://components/animal/animal_actor.gd",
+			"res://assets/models/props/Bersaglio_v01.glb",
+			"res://assets/models/props/Bronzetto_v01.glb",
+			"res://assets/models/props/Ciotola_offerta_v01.glb",
+			"res://assets/models/props/Fascio_grano_v01.glb",
+			"res://assets/models/props/Fuso_lana_v01.glb",
 			"res://resources/props/tronco.tres",
 			"res://resources/props/pietra.tres",
 			"res://resources/content/playground_acqua.tres",
 			"res://worlds/nuragic_age/gameplay_playground.gd",
 			"res://worlds/nuragic_age/gameplay_playground.tscn",
-			"res://tests/test_playground.gd", "res://tests/test_playground.tscn"]:
+			"res://tests/test_playground.gd", "res://tests/test_playground.tscn",
+			"res://assets/models/oggetti/OBJ001_wooden_plank.glb",
+			"res://assets/models/oggetti/OBJ002_rope.glb",
+			"res://assets/models/oggetti/OBJ003_basket.glb",
+			"res://assets/models/oggetti/OBJ004_nuragic_vase.glb",
+			"res://assets/models/oggetti/OBJ005_hammer.glb",
+			"res://assets/models/oggetti/OBJ006_bronze_axe.glb",
+			"res://assets/models/oggetti/OBJ007_bow.glb",
+			"res://assets/models/oggetti/OBJ009_pouch.glb",
+			"res://assets/models/oggetti/OBJ010_torch.glb",
+			"res://assets/icons/strumenti/OBJ001_wooden_plank.png",
+			"res://assets/icons/strumenti/OBJ002_rope.png",
+			"res://assets/icons/strumenti/OBJ003_basket.png",
+			"res://assets/icons/strumenti/OBJ004_nuragic_vase.png",
+			"res://assets/icons/strumenti/OBJ005_hammer.png",
+			"res://assets/icons/strumenti/OBJ006_bronze_axe.png",
+			"res://assets/icons/strumenti/OBJ007_bow.png",
+			"res://assets/icons/strumenti/OBJ009_pouch.png",
+			"res://assets/icons/strumenti/OBJ010_torch.png",
+			"res://assets/models/animali/ANI001_sheep.glb",
+			"res://assets/models/animali/ANI002_mouflon.glb",
+			"res://assets/models/animali/ANI003_boar.glb",
+			"res://assets/models/animali/ANI004_deer.glb",
+			"res://assets/icons/animali/ANI001_sheep.png",
+			"res://assets/icons/animali/ANI002_mouflon.png",
+			"res://assets/icons/animali/ANI003_boar.png",
+			"res://assets/icons/animali/ANI004_deer.png",
+			"res://assets/models/personaggi/Capotribu_nuragico.glb",
+			"res://assets/models/personaggi/Pastore_antico.glb",
+			"res://assets/models/personaggi/Contadino_nuragico.glb",
+			"res://assets/models/personaggi/Artigiana_ceramica.glb",
+			"res://assets/models/personaggi/Pellegrino_nuragico.glb",
+			"res://assets/models/personaggi/Arciere_mediterraneo.glb",
+			"res://assets/models/personaggi/Tessitrice_sarda.glb",
+			"res://assets/models/personaggi/Sacerdotessa_nuragica.glb",
+			"res://assets/models/personaggi/Suonatore_sardo.glb",
+			"res://assets/models/personaggi/Donna_offerente.glb",
+			"res://systems/quests/quest_data.gd",
+			"res://systems/quests/quest_objective.gd",
+			"res://systems/quests/quest_catalog.gd",
+			"res://systems/quests/quest_manager.gd",
+			"res://systems/dialogue/quest_npc.gd",
+			"res://resources/quests/prova_capotribu.tres"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa Fase 2-3 mancante: " + risorsa)
 	for azione in InputActions.action_names():
@@ -268,6 +318,14 @@ func _ready() -> void:
 		_fails.append("punteggi progressione non coerenti")
 	if Catalog.total_content() < 4:
 		_fails.append("contenuto enciclopedico del playground non in catalogo")
+	if ToolCatalog.ids().size() != 9:
+		_fails.append("catalogo strumenti: attesi 9 strumenti, trovati %d" % ToolCatalog.ids().size())
+	for id_str in ToolCatalog.ids():
+		var tool_info: Dictionary = ToolCatalog.get_tool(str(id_str))
+		for chiave in ["icon", "model"]:
+			var p := str(tool_info.get(chiave, ""))
+			if p == "" or not ResourceLoader.exists(p):
+				_fails.append("strumento %s: %s mancante (%s)" % [str(id_str), chiave, p])
 
 	# riepilogo
 	if _fails.is_empty():
