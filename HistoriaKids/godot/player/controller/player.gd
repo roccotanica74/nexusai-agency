@@ -20,6 +20,7 @@ const CHARACTER_VISUALS: Array = [
 
 var frozen := false
 var crawling := false
+var prima_persona := false
 var yaw := 0.0
 var pitch := -0.22
 
@@ -248,7 +249,7 @@ func _aggiorna_visibilita_visual() -> void:
 	# negli spazi stretti (es. interno del pozzo) la telecamera si avvicina:
 	# nascondo il modello quando la SpringArm e' troppo vicina per non coprire la vista
 	if visual != null and spring != null:
-		visual.visible = spring.get_hit_length() > 1.05
+		visual.visible = false if prima_persona else spring.get_hit_length() > 1.05
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -259,7 +260,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
 		yaw -= event.relative.x * MOUSE_SENS
-		pitch = clamp(pitch - event.relative.y * MOUSE_SENS, -1.15, 0.55)
+		pitch = _limita_pitch(pitch - event.relative.y * MOUSE_SENS)
 		pivot.rotation.y = yaw
 		spring.rotation.x = pitch
 	elif event is InputEventScreenTouch and not frozen:
@@ -272,9 +273,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		var d: Vector2 = event.position - _look_last
 		_look_last = event.position
 		yaw -= d.x * TOUCH_SENS
-		pitch = clamp(pitch - d.y * TOUCH_SENS, -1.15, 0.55)
+		pitch = _limita_pitch(pitch - d.y * TOUCH_SENS)
 		pivot.rotation.y = yaw
 		spring.rotation.x = pitch
+
+
+func _limita_pitch(v: float) -> float:
+	if prima_persona:
+		return clampf(v, -1.15, 1.15)
+	return clampf(v, -1.15, 0.55)
 
 
 func _process(_delta: float) -> void:
@@ -291,7 +298,9 @@ func _process(_delta: float) -> void:
 		var dentro_dom := false
 		if limite_dom != null and limite_dom.has_method("contiene_player"):
 			dentro_dom = bool(limite_dom.call("contiene_player", global_position))
-		if crawling:
+		if prima_persona:
+			spring.spring_length = 0.04
+		elif crawling:
 			spring.spring_length = 1.45
 		elif dentro_dom:
 			spring.spring_length = 2.45
@@ -319,9 +328,29 @@ func imposta_strisciamento(attivo: bool) -> void:
 		visual.rotation.x = -PI / 2.0 if attivo else 0.0
 		visual.position.y = 0.34 if attivo else 0.0
 	if pivot != null:
-		pivot.position.y = 0.62 if attivo else 1.35
+		if prima_persona:
+			pivot.position.y = 0.44 if attivo else 1.52
+		else:
+			pivot.position.y = 0.62 if attivo else 1.35
 	if attivo:
 		velocity.y = 0.0
+
+
+func imposta_prima_persona(attivo: bool) -> void:
+	# dentro la camera sepolcrale: prima persona, modello nascosto, niente SpringArm
+	prima_persona = attivo
+	if pivot != null:
+		if attivo:
+			pivot.position.y = 0.44 if crawling else 1.52
+		else:
+			pivot.position.y = 0.62 if crawling else 1.35
+	if visual != null and attivo:
+		visual.visible = false
+	if spring != null:
+		spring.spring_length = 0.04 if attivo else SPRING_BASE
+	if not attivo:
+		spring.rotation.x = pitch
+		pivot.rotation.y = yaw
 
 
 func _try_interact() -> void:

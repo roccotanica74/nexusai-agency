@@ -586,3 +586,19 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Test automatici**: `FASE1_SDAIATO_ESTERNO crawling=true`; `FASE2_DENTRO_TUNNEL local=(-2.30, 0.00, 5.19) crawling=true`; `FASE3_SALA entrato=true local=(-2.30, 0.00, 2.68) crawling=false floor=true`; `FASE4_USCITA uscito=true crawling=false`. Screenshot: `C:\llm\out\int\int_sala.png`, `int_sala_2.png`, `int_sala_3.png`, `int_bacino.png`, `int_player_cam.png`, `int_est_crawl.png`, `int_tunnel_crawl.png`.
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 466 file; **115 script 0 rotti**; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot `SHOT_RESULT: 0`; **APK 178,1 MB** -> `Desktop\HistoriaKids-test-20261221-1633.apk`.
 - **Costi**: nessun costo Replicate; **~0,14 $ Vast** per questa fase (credito 4,13 -> 3,99 $; pod 67100405 acceso).
+---
+
+### Aggiornamento 21/12/2026 - Prima persona nella camera sepolcrale, simboli in rilievo e travi rosse/nere
+
+- **Prima persona nell'interno**: in `player.gd` aggiunto `prima_persona` con `imposta_prima_persona()`: entrando nel tunnel/sala il modello del giocatore viene nascosto, la SpringArm si azzera (camera all'altezza occhi 1,52 m, 0,44 m strisciando), mouse/touch ruotano liberamente la visuale e non si vedono piu' pareti esterne/pixel del gioco. Uscendo si torna automaticamente alla terza persona col modello visibile. Test: `FASE2_TUNNEL prima_persona=true visual=false`, `FASE3_SALA prima_persona=true visual=false floor=true`, `FASE4_USCITA prima_persona=false visual=true`.
+- **Simboli ad alto rilievo** (`domus_interno.gd`): nuovi motivi scolpiti con sporgenza 7-7,5 cm ispirati alle immagini fornite: spirali concentriche, segno a X con estremita' ricurve, fregio a doppio semicerchio/occhi con coppelle e fascia, distribuiti su parete sinistra, fondo, destra e parete d'ingresso.
+- **Travi del soffitto**: alternate **rosse e nere** (rosso ossido / nero carbone) su travi longitudinali e trasversali, cornice perimetrale nera; pannelli dipinti mantenuti.
+- **Screenshot in prima persona**: `C:\llm\out\fp\fp_sala.png`, `fp_soffitto.png`, `fp_parete_sx.png`, `fp_parete_dx.png`.
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 466 file; **115 script 0 rotti**; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot `SHOT_RESULT: 0`; **APK 178,1 MB** -> `Desktop\HistoriaKids-test-20261221-1721.apk`.
+- **Costi**: nessun costo Replicate; **~0,22 $ Vast** (credito 3,99 -> 3,77 $; pod 67100405 acceso).
+### Aggiornamento 21/12/2026 - Correzione soffitto della camera sepolcrale
+
+- **Soffitto rifatto** secondo la foto del tetto: rimossi i grandi pannelli dipinti; ora ci sono **travi trasversali fitte** (13 travi, passo ~0,58 m) disposte su entrambi i lati di una **trave centrale longitudinale** in pietra scura che corre dal fondo all'ingresso, con cornice perimetrale e **alternanza rosso ossido / nero carbone**. Pilastro centrale allineato sotto la trave centrale (x=0).
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 466 file; **115 script 0 rotti**; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot `SHOT_RESULT: 0`; **APK 178,1 MB** -> `Desktop\HistoriaKids-test-20261221-1736.apk`.
+  Screenshot prima persona: `C:\llm\out\fp\fp_sala.png`, `fp_soffitto.png`, `fp_parete_sx.png`, `fp_parete_dx.png`.
+- **Costi**: nessun costo Replicate; **~0,07 $ Vast** per questa correzione (credito 3,77 -> 3,70 $; pod 67100405 acceso).

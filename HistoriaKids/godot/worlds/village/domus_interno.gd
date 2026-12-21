@@ -39,6 +39,9 @@ var _mat_pietra_scura: StandardMaterial3D
 var _mat_pav: StandardMaterial3D
 var _mat_soffitto: StandardMaterial3D
 var _mat_trave: StandardMaterial3D
+var _mat_trave_rosso: StandardMaterial3D
+var _mat_trave_nero: StandardMaterial3D
+var _mat_rilievo: StandardMaterial3D
 var _mat_pannello_rosso: StandardMaterial3D
 var _mat_pannello_scuro: StandardMaterial3D
 var _mat_buio: StandardMaterial3D
@@ -64,6 +67,7 @@ func _ready() -> void:
 	_costruisci_falsa_porta_destra()
 	_costruisci_nicchia()
 	_costruisci_panca()
+	_costruisci_rilievi()
 	_costruisci_tunnel()
 	_costruisci_involucro()
 	_costruisci_luci()
@@ -78,6 +82,9 @@ func _muro_materials() -> void:
 	_mat_pav.vertex_color_use_as_albedo = true
 	_mat_soffitto = _mat(Color(0.34, 0.27, 0.21), 1.0)
 	_mat_trave = _mat(Color(0.58, 0.40, 0.24), 1.0)
+	_mat_trave_rosso = _mat(Color(0.55, 0.15, 0.09), 1.0)
+	_mat_trave_nero = _mat(Color(0.095, 0.082, 0.074), 1.0)
+	_mat_rilievo = _mat(Color(0.86, 0.67, 0.43), 1.0)
 	_mat_pannello_rosso = _mat(Color(0.52, 0.20, 0.13), 1.0)
 	_mat_pannello_scuro = _mat(Color(0.28, 0.21, 0.17), 1.0)
 	_mat_buio = StandardMaterial3D.new()
@@ -313,53 +320,47 @@ func _costruisci_muri() -> void:
 
 # ================================================================ soffitto a travi e pannelli
 func _costruisci_soffitto() -> void:
+	# soffitto a travi fitte secondo la foto del tetto:
+	# una trave centrale longitudinale (lungo Z) e tante travi trasversali vicine,
+	# alternate ROSSE e NERE, su entrambi i lati della trave centrale.
 	var st := _st()
 	_quad(st, Vector3(X0, H, Z0), Vector3(X1, H, Z0), Vector3(X1, H, Z1), Vector3(X0, H, Z1), Vector3(0, -1, 0), 0.5)
 	_aggiungi(st, "SoffittoBase", _mat_soffitto)
-	var stt := _st()
-	# travi longitudinali (lungo Z) e trasversali (lungo X)
-	for xb in [-1.78, 0.52]:
-		_box(stt, Vector3(float(xb), H - 0.11, 0.0), Vector3(0.28, 0.24, Z1 - Z0), 0.55)
-	for zb in [-2.28, -0.12, 2.06]:
-		_box(stt, Vector3(0.0, H - 0.11, float(zb)), Vector3(X1 - X0, 0.24, 0.28), 0.55)
+	var st_centrale := _st()
+	var st_rossa := _st()
+	var st_nera := _st()
+	# trave centrale in pietra/legno scuro, sporgente e continua dal fondo all'ingresso
+	_box(st_centrale, Vector3(0.0, H - 0.14, 0.0), Vector3(0.34, 0.28, Z1 - Z0 - 0.12), 0.6)
+	_box(st_centrale, Vector3(0.0, H - 0.04, Z0 + 0.38), Vector3(0.62, 0.14, 0.42), 0.6)
+	_box(st_centrale, Vector3(0.0, H - 0.04, Z1 - 0.38), Vector3(0.62, 0.14, 0.42), 0.6)
+	_aggiungi(st_centrale, "TraveCentrale", _mat_pietra_scura)
+	# travi trasversali fitte (~0,58 m), spezzate a sinistra e destra della centrale
+	var mezzi := 0.17
+	var larghezza_lato := (X1 - X0) * 0.5 - 0.12 - mezzi
+	var n_travi := 13
+	var passo := (Z1 - Z0 - 0.9) / float(n_travi - 1)
+	for i in range(n_travi):
+		var zt := Z0 + 0.45 + float(i) * passo
+		var dst := st_rossa if i % 2 == 0 else st_nera
+		var x_sx := (X0 + 0.12 + (-mezzi)) * 0.5
+		var x_dx := (mezzi + X1 - 0.12) * 0.5
+		_box(dst, Vector3(x_sx, H - 0.09, zt), Vector3(larghezza_lato, 0.18, 0.17), 0.6)
+		_box(dst, Vector3(x_dx, H - 0.09, zt), Vector3(larghezza_lato, 0.18, 0.17), 0.6)
 	# cornice perimetrale
-	_box(stt, Vector3(0.0, H - 0.10, Z0 + 0.15), Vector3(X1 - X0, 0.22, 0.3), 0.55)
-	_box(stt, Vector3(0.0, H - 0.10, Z1 - 0.15), Vector3(X1 - X0, 0.22, 0.3), 0.55)
-	_box(stt, Vector3(X0 + 0.15, H - 0.10, 0.0), Vector3(0.3, 0.22, Z1 - Z0), 0.55)
-	_box(stt, Vector3(X1 - 0.15, H - 0.10, 0.0), Vector3(0.3, 0.22, Z1 - Z0), 0.55)
-	_aggiungi(stt, "TraviSoffitto", _mat_trave)
-	# pannelli dipinti (rossi e scuri) tra le travi
-	var st_rosso := _st()
-	var st_scuro := _st()
-	var st_ocra := _st()
-	var xcelle := [[X0 + 0.3, -1.92], [-1.64, 0.38], [0.66, X1 - 0.3]]
-	var zcelle := [[Z0 + 0.3, -2.42], [-2.14, -0.26], [0.02, 1.92], [2.20, Z1 - 0.3]]
-	for ix in range(xcelle.size()):
-		for iz in range(zcelle.size()):
-			var xa: float = float(xcelle[ix][0])
-			var xb2: float = float(xcelle[ix][1])
-			var za: float = float(zcelle[iz][0])
-			var zb2: float = float(zcelle[iz][1])
-			var cx := (xa + xb2) * 0.5
-			var cz := (za + zb2) * 0.5
-			var sx2 := xb2 - xa
-			var sz2 := zb2 - za
-			var sel := (ix * 3 + iz * 2) % 5
-			if sel == 0 or (ix == 2 and iz == 2) or (ix == 1 and iz == 1):
-				_box(st_rosso, Vector3(cx, H - 0.035, cz), Vector3(sx2, 0.05, sz2), 0.45)
-			elif sel == 1 or sel == 3:
-				_box(st_ocra, Vector3(cx, H - 0.035, cz), Vector3(sx2, 0.05, sz2), 0.45)
-			else:
-				_box(st_scuro, Vector3(cx, H - 0.035, cz), Vector3(sx2, 0.05, sz2), 0.45)
-	_aggiungi(st_rosso, "PannelliRossi", _mat_pannello_rosso, false)
-	_aggiungi(st_ocra, "PannelliOcra", _mat_trave, false)
-	_aggiungi(st_scuro, "PannelliScari", _mat_pannello_scuro, false)
+	var st_cornice := _st()
+	_box(st_cornice, Vector3(0.0, H - 0.08, Z0 + 0.12), Vector3(X1 - X0, 0.16, 0.26), 0.55)
+	_box(st_cornice, Vector3(0.0, H - 0.08, Z1 - 0.12), Vector3(X1 - X0, 0.16, 0.26), 0.55)
+	_box(st_cornice, Vector3(X0 + 0.12, H - 0.08, 0.0), Vector3(0.26, 0.16, Z1 - Z0), 0.55)
+	_box(st_cornice, Vector3(X1 - 0.12, H - 0.08, 0.0), Vector3(0.26, 0.16, Z1 - Z0), 0.55)
+	_aggiungi(st_cornice, "CorniceSoffitto", _mat_trave_nero)
+	_aggiungi(st_rossa, "TraviRosse", _mat_trave_rosso)
+	_aggiungi(st_nera, "TraviNere", _mat_trave_nero)
 
 
 # ================================================================ pilastro centrale
 func _costruisci_pilastro() -> void:
 	var st := _st()
-	var px := -0.65
+	var px := 0.0
 	var pz := -0.15
 	_box(st, Vector3(px, 1.34, pz), Vector3(0.62, 2.68, 0.62), 0.6)
 	_box(st, Vector3(px, 0.09, pz), Vector3(0.86, 0.18, 0.86), 0.6)
@@ -495,6 +496,142 @@ func _costruisci_tunnel() -> void:
 	_col_box(Vector3(TUN_X, 1.0, TUN_Z1 + 0.15), Vector3(TUN_W + 0.6, 2.2, 0.3))
 
 
+# ================================================================ simboli ad alto rilievo sulle pareti
+func _rilievo_segmento(st: SurfaceTool, a: Vector3, b: Vector3, n: Vector3, larghezza: float, altezza: float) -> void:
+	var d := b - a
+	if d.length() < 0.0005:
+		return
+	var dir := d.normalized()
+	var side := dir.cross(n).normalized()
+	if side.length() < 0.001:
+		side = Vector3.RIGHT
+	var hw := larghezza * 0.5
+	var off := n * 0.006
+	var al := a - side * hw + off
+	var ar := a + side * hw + off
+	var bl := b - side * hw + off
+	var br := b + side * hw + off
+	var up := n * altezza
+	var tal := al + up
+	var tar := ar + up
+	var tbl := bl + up
+	var tbr := br + up
+	_quad(st, tal, tar, tbr, tbl, n, 0.9)
+	_quad(st, ar, br, tbr, tar, side, 0.9)
+	_quad(st, al, bl, tbl, tal, -side, 0.9)
+	_quad(st, al, ar, tar, tal, -dir, 0.9)
+	_quad(st, bl, br, tbr, tbl, dir, 0.9)
+
+
+func _polilinea_rilievo(st: SurfaceTool, punti: Array, n: Vector3, larghezza: float, altezza: float) -> void:
+	for i in range(punti.size() - 1):
+		var a: Vector3 = punti[i]
+		var b: Vector3 = punti[i + 1]
+		_rilievo_segmento(st, a, b, n, larghezza, altezza)
+
+
+func _spirale_rilievo(st: SurfaceTool, base: Vector3, uax: Vector3, n: Vector3, cu: float, cv: float, raggio: float, giri: float, larg: float = 0.085, alt: float = 0.075) -> void:
+	var passi := int(giri * 26.0)
+	var punti: Array = []
+	for k in range(passi + 1):
+		var t := float(k) / float(passi)
+		var ang := t * giri * TAU
+		var r := raggio * (0.10 + 0.90 * t)
+		punti.append(base + uax * (cu + cos(ang) * r) + Vector3.UP * (cv + sin(ang) * r))
+	_polilinea_rilievo(st, punti, n, larg, alt)
+	# borchia centrale
+	var c := base + uax * cu + Vector3.UP * cv
+	for k in range(8):
+		var a0 := TAU * float(k) / 8.0
+		var a1 := TAU * float(k + 1) / 8.0
+		var p0 := c
+		var p1 := c + uax * cos(a0) * raggio * 0.10 + Vector3.UP * sin(a0) * raggio * 0.10
+		var p2 := c + uax * cos(a1) * raggio * 0.10 + Vector3.UP * sin(a1) * raggio * 0.10
+		_rilievo_segmento(st, p0, p1, n, 0.07, alt)
+		_rilievo_segmento(st, p1, p2, n, 0.07, alt)
+
+
+func _segno_x_rilievo(st: SurfaceTool, base: Vector3, uax: Vector3, n: Vector3, cu: float, cv: float, w: float, h: float, larg: float = 0.09, alt: float = 0.075) -> void:
+	# motivo a "X" con estremita' ricurve, come nella foto dei simboli rupestri
+	for verso in [-1.0, 1.0]:
+		var sg: float = verso
+		var punti: Array = []
+		for k in range(15):
+			var t := float(k) / 14.0
+			var u := lerpf(-w * 0.5, w * 0.5, t)
+			var v := lerpf(h * 0.5, -h * 0.5, t) + sg * 0.10 * h * sin(t * PI)
+			# leggera curvatura verso l'alto alle estremita'
+			v += 0.06 * h * pow(absf(t - 0.5) * 2.0, 2.0)
+			punti.append(base + uax * (cu + u * sg) + Vector3.UP * (cv + v))
+		_polilinea_rilievo(st, punti, n, larg, alt)
+		# archetti terminali
+		for est in [-1.0, 1.0]:
+			var se: float = est
+			var arc: Array = []
+			var cxu := cu + se * w * 0.5 * sg
+			var cvv := cv + se * h * 0.5
+			for k in range(7):
+				var a := deg_to_rad(-70.0 + 140.0 * float(k) / 6.0)
+				arc.append(base + uax * (cxu + cos(a) * w * 0.12 * sg) + Vector3.UP * (cvv + sin(a) * h * 0.10))
+			_polilinea_rilievo(st, arc, n, larg * 0.75, alt * 0.9)
+
+
+func _fregio_occhi_rilievo(st: SurfaceTool, base: Vector3, uax: Vector3, n: Vector3, cu: float, cv: float, larghezza: float, altezza: float) -> void:
+	# motivo a doppia spirale/occhi semisferici affiancati con fascia inferiore
+	for lato in [-1.0, 1.0]:
+		var sg: float = lato
+		var cxu := cu + sg * larghezza * 0.24
+		for gi in range(3):
+			var rr := larghezza * 0.21 * (1.0 - float(gi) * 0.27)
+			var arco: Array = []
+			for k in range(25):
+				var a := PI * float(k) / 24.0
+				arco.append(base + uax * (cxu + cos(a) * rr) + Vector3.UP * (cv + sin(a) * rr * (altezza / larghezza) * 1.7))
+			_polilinea_rilievo(st, arco, n, 0.075, 0.07)
+		# coppella centrale
+		var cc := base + uax * cxu + Vector3.UP * (cv + altezza * 0.10)
+		for k in range(9):
+			var a0 := TAU * float(k) / 8.0
+			var a1 := TAU * float(k + 1) / 8.0
+			var p0 := cc + uax * cos(a0) * larghezza * 0.055 + Vector3.UP * sin(a0) * larghezza * 0.055
+			var p1 := cc + uax * cos(a1) * larghezza * 0.055 + Vector3.UP * sin(a1) * larghezza * 0.055
+			_rilievo_segmento(st, p0, p1, n, 0.07, 0.07)
+	# fascia orizzontale sotto i due motivi
+	_rilievo_segmento(st, base + uax * (cu - larghezza * 0.55) + Vector3.UP * (cv - altezza * 0.08), base + uax * (cu + larghezza * 0.55) + Vector3.UP * (cv - altezza * 0.08), n, 0.085, 0.07)
+
+
+func _costruisci_rilievi() -> void:
+	var st := _st()
+	# parete sinistra (normale +X): segno a X e doppia spirale
+	var bl := Vector3(X0 + 0.008, 0.0, 0.0)
+	var ul := Vector3(0.0, 0.0, 1.0)
+	var nl := Vector3(1.0, 0.0, 0.0)
+	_segno_x_rilievo(st, bl, ul, nl, -3.15, 1.62, 0.82, 0.86)
+	_spirale_rilievo(st, bl, ul, nl, -2.05, 1.62, 0.38, 2.6)
+	_spirale_rilievo(st, bl, ul, nl, -1.15, 1.62, 0.38, 2.6)
+	_fregio_occhi_rilievo(st, bl, ul, nl, 1.30, 2.05, 2.0, 0.78)
+	# parete di fondo (normale +Z): spirale e segno a X a destra della stele
+	var bb := Vector3(0.0, 0.0, Z0 + 0.008)
+	var ub := Vector3(1.0, 0.0, 0.0)
+	var nb := Vector3(0.0, 0.0, 1.0)
+	_spirale_rilievo(st, bb, ub, nb, 0.72, 1.62, 0.37, 2.6)
+	_segno_x_rilievo(st, bb, ub, nb, 2.15, 1.62, 0.82, 0.86)
+	# parete destra (normale -X): fregio a doppio semicerchio verso il fondo
+	var bd := Vector3(X1 - 0.008, 0.0, 0.0)
+	var ud := Vector3(0.0, 0.0, 1.0)
+	var nd := Vector3(-1.0, 0.0, 0.0)
+	_fregio_occhi_rilievo(st, bd, ud, nd, -2.55, 1.92, 2.1, 0.80)
+	_spirale_rilievo(st, bd, ud, nd, -1.15, 1.62, 0.36, 2.4)
+	# parete antistante (normale -Z): doppia spirale a destra del tunnel
+	var bf := Vector3(0.0, 0.0, Z1 - 0.008)
+	var uf := Vector3(1.0, 0.0, 0.0)
+	var nf := Vector3(0.0, 0.0, -1.0)
+	_spirale_rilievo(st, bf, uf, nf, 0.15, 1.72, 0.40, 2.7)
+	_spirale_rilievo(st, bf, uf, nf, 1.15, 1.72, 0.40, 2.7)
+	_segno_x_rilievo(st, bf, uf, nf, 2.35, 1.70, 0.80, 0.86)
+	_aggiungi(st, "SimboliAltoRilievo", _mat_rilievo)
+
+
 # ================================================================ guscio esterno (blocca la luce solare)
 func _costruisci_involucro() -> void:
 	var st := _st()
@@ -605,6 +742,7 @@ func _entra_nel_tunnel() -> void:
 	_player.velocity = Vector3.ZERO
 	_orienta_player(Vector2(0.0, -1.0))
 	_player.call("imposta_strisciamento", true)
+	_player.call("imposta_prima_persona", true)
 
 
 func _esci_fuori() -> void:
@@ -614,6 +752,7 @@ func _esci_fuori() -> void:
 	_player.global_position = Vector3(esterno_x, esterno_y + 0.08, esterno_z) + front * 1.15
 	_player.velocity = Vector3.ZERO
 	_orienta_player(Vector2(esterno_fx, esterno_fz))
+	_player.call("imposta_prima_persona", false)
 	_player.call("imposta_strisciamento", true)
 
 
