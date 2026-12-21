@@ -114,9 +114,15 @@ func notify_event(type: String, target_id: String = "", amount: int = 1) -> void
 				continue
 			var cur := int(prog.get(o.id, 0))
 			if cur < o.required:
-				prog[o.id] = mini(cur + amount, o.required)
+				var nuovo := mini(cur + amount, o.required)
+				prog[o.id] = nuovo
 				changed = true
 				quest_progressed.emit(id, o.id)
+				if Ui != null:
+					if nuovo >= o.required:
+						Ui.show_toast("Obiettivo completato: " + o.description)
+					else:
+						Ui.show_toast("Progresso missione %s: %d/%d" % [q.title, nuovo, o.required])
 		if changed:
 			evaluate(id)
 
@@ -149,9 +155,13 @@ func _complete(id: String) -> bool:
 		if GameState.add_tool(q.reward_tool) and Ui != null:
 			Ui.show_toast("Strumento sbloccato: " + ToolCatalog.display_name(q.reward_tool))
 	if q.reward_content != "":
-		GameState.discover_content(q.reward_content)
-		if Ui != null:
+		var nuova_scheda := GameState.discover_content(q.reward_content)
+		if nuova_scheda and Ui != null:
 			Ui.show_toast("Nuova scheda enciclopedica sbloccata")
+	if q.main_quest:
+		if GameState.unlock_chapter("capitolo_1", ProgressionRules.points_for("capitolo")):
+			if Ui != null:
+				Ui.show_toast("Capitolo completato: Il torrente e il nuraghe (+%d XP)" % ProgressionRules.points_for("capitolo"))
 	GameState.quest_changed.emit()
 	if Ui != null:
 		Ui.show_toast("Missione completata: " + q.title + " (+%d XP)" % q.reward_xp)

@@ -302,7 +302,17 @@ func _ready() -> void:
 			"res://systems/quests/quest_catalog.gd",
 			"res://systems/quests/quest_manager.gd",
 			"res://systems/dialogue/quest_npc.gd",
-			"res://resources/quests/prova_capotribu.tres"]:
+			"res://systems/progression/medal_catalog.gd",
+			"res://systems/interaction/components/resource_node_component.gd",
+			"res://systems/interaction/components/repairable_component.gd",
+			"res://systems/puzzles/plank_bridge_slot.gd",
+			"res://resources/quests/prova_capotribu.tres",
+			"res://resources/quests/pastore_recinto.tres",
+			"res://resources/quests/contadino_raccolto.tres",
+			"res://resources/quests/artigiana_forno.tres",
+			"res://resources/quests/arciere_bersaglio.tres",
+			"res://resources/quests/tessitrice_fuso.tres",
+			"res://resources/quests/sacerdotessa_offerta.tres"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa Fase 2-3 mancante: " + risorsa)
 	for azione in InputActions.action_names():

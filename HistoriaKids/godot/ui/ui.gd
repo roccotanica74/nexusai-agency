@@ -32,8 +32,10 @@ var _inventory_grid: GridContainer
 var _inv_from_pause := false
 var _detail_title: Label
 var _detail_body: RichTextLabel
+var _enc_list: VBoxContainer
 var _flags := {"up": false, "down": false, "left": false, "right": false}
 var _pause: PanelContainer
+var _progress_label: Label
 var _coll_from_pause := false
 var _enc_from_pause := false
 var _toast_timer := 0.0
@@ -55,6 +57,7 @@ func _ready() -> void:
 	GameState.progression_changed.connect(update_status)
 	GameState.inventory_changed.connect(update_status)
 	GameState.inventory_changed.connect(_on_inventory_changed)
+	GameState.quest_changed.connect(update_status)
 	update_counter()
 	update_status()
 
@@ -191,7 +194,44 @@ func update_status() -> void:
 	var testo := "Livello %d · XP %d" % [GameState.get_level(), GameState.xp]
 	if _tool_hint != "":
 		testo += "\n" + _tool_hint
+	var ris: Array[String] = []
+	for rid in ["legna", "grano"]:
+		var q := GameState.get_resource(rid)
+		if q > 0:
+			ris.append("%s x%d" % [str(rid).capitalize(), q])
+	if not ris.is_empty():
+		testo += "\nRisorse: " + " · ".join(ris)
 	_status.text = testo
+	_aggiorna_progressi_pausa()
+	if _panel_encyclopedia != null and _panel_encyclopedia.visible:
+		_refresh_enc_topics()
+
+
+func _aggiorna_progressi_pausa() -> void:
+	if _progress_label == null:
+		return
+	var righe: Array[String] = []
+	righe.append("Livello %d · XP %d · Medaglie %d/%d · Capitoli %d" % [
+		GameState.get_level(), GameState.xp, GameState.medals.size(),
+		MedalCatalog.total(), GameState.chapters.size()])
+	var ris: Array[String] = []
+	for rid in ["legna", "grano"]:
+		var q := GameState.get_resource(rid)
+		if q > 0:
+			ris.append("%s x%d" % [str(rid).capitalize(), q])
+	if not ris.is_empty():
+		righe.append("Risorse: " + " · ".join(ris))
+	righe.append("Missioni attive:")
+	if GameState.active_quests.is_empty():
+		righe.append("- Nessuna missione attiva")
+	else:
+		for qid_v in GameState.active_quests:
+			var qid := str(qid_v)
+			var q := Quests.get_quest(qid)
+			if q != null:
+				righe.append("• " + q.title)
+				righe.append(Quests.get_quest_progress_text(qid))
+	_progress_label.text = "\n".join(righe)
 
 
 func set_tool_hint(text: String) -> void:
@@ -492,17 +532,10 @@ func _build_encyclopedia() -> void:
 	row.add_theme_constant_override("separation", 14)
 	vb.add_child(row)
 
-	var list := VBoxContainer.new()
-	list.name = "Topics"
-	list.custom_minimum_size = Vector2(280, 400)
-	row.add_child(list)
-	for content in Catalog.CONTENT:
-		var b := Button.new()
-		b.text = content.title
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(260, 42)
-		b.pressed.connect(_show_topic.bind(content))
-		list.add_child(b)
+	_enc_list = VBoxContainer.new()
+	_enc_list.name = "Topics"
+	_enc_list.custom_minimum_size = Vector2(280, 400)
+	row.add_child(_enc_list)
 
 	var right := VBoxContainer.new()
 	right.custom_minimum_size = Vector2(540, 400)
@@ -524,11 +557,39 @@ func _build_encyclopedia() -> void:
 	vb.add_child(close)
 
 
+func _refresh_enc_topics() -> void:
+	if _enc_list == null:
+		return
+	for c in _enc_list.get_children():
+		c.queue_free()
+	for content_v in Catalog.CONTENT:
+		var content := content_v as EducationalContent
+		if content == null:
+			continue
+		var unlocked := GameState.is_content_unlocked(content.id)
+		var b := Button.new()
+		b.text = content.title if unlocked else "??? (da scoprire)"
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(260, 42)
+		b.disabled = not unlocked
+		b.pressed.connect(_show_topic.bind(content))
+		_enc_list.add_child(b)
+
+
 func open_encyclopedia() -> void:
 	_panel_encyclopedia.visible = true
 	hide_hud_only()
-	if Catalog.CONTENT.size() > 0:
-		_show_topic(Catalog.CONTENT[0])
+	_refresh_enc_topics()
+	var scelta: EducationalContent = null
+	for content_v in Catalog.CONTENT:
+		var content := content_v as EducationalContent
+		if content != null and GameState.is_content_unlocked(content.id):
+			scelta = content
+			break
+	if scelta == null and Catalog.CONTENT.size() > 0:
+		scelta = Catalog.CONTENT[0] as EducationalContent
+	if scelta != null:
+		_show_topic(scelta)
 
 
 func close_encyclopedia() -> void:
@@ -541,6 +602,10 @@ func close_encyclopedia() -> void:
 
 
 func _show_topic(content: EducationalContent) -> void:
+	if not GameState.is_content_unlocked(content.id):
+		_detail_title.text = "Scheda non ancora sbloccata"
+		_detail_body.text = "Esplora il mondo, osserva gli oggetti e completa le missioni per sbloccare questa scheda dell'enciclopedia."
+		return
 	_detail_title.text = content.title
 	var t := content.description
 	if content.subtitles != "":
@@ -723,14 +788,14 @@ func _on_inventory_changed() -> void:
 func _build_pause() -> void:
 	_pause = PanelContainer.new()
 	_pause.set_anchors_preset(Control.PRESET_CENTER)
-	_pause.position = Vector2(-200, -190)
-	_pause.custom_minimum_size = Vector2(400, 380)
+	_pause.position = Vector2(-230, -330)
+	_pause.custom_minimum_size = Vector2(460, 660)
 	_pause.add_theme_stylebox_override("panel", _style(COLOR_BG, 18))
 	_pause.visible = false
 	add_child(_pause)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 10)
 	_pause.add_child(vb)
 
 	var t := Label.new()
@@ -738,6 +803,14 @@ func _build_pause() -> void:
 	t.add_theme_font_size_override("font_size", 28)
 	t.add_theme_color_override("font_color", COLOR_GOLD)
 	vb.add_child(t)
+
+	_progress_label = Label.new()
+	_progress_label.name = "Progressi"
+	_progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_progress_label.custom_minimum_size = Vector2(420, 0)
+	_progress_label.add_theme_font_size_override("font_size", 13)
+	_progress_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))
+	vb.add_child(_progress_label)
 
 	_pause_button(vb, "Continua", close_pause)
 	_pause_button(vb, "Strumenti e inventario", _pause_inventory)
@@ -757,6 +830,7 @@ func _pause_button(parent: VBoxContainer, text: String, cb: Callable) -> void:
 
 
 func open_pause() -> void:
+	_aggiorna_progressi_pausa()
 	_pause.visible = true
 	hide_hud_only()
 	_freeze(true)

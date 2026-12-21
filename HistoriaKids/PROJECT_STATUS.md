@@ -654,3 +654,30 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - Screenshot Playground (6): `C:\\llm\\out\\pg\\pg_overview.png`, `pg_villaggio.png`, `pg_animali.png`, `pg_player.png`, `pg_grotta.png`, `pg_enigma.png`; anteprime personaggi in `C:\\llm\\out\\pers\\` e props in `C:\\llm\\out\\props_prev\\`.
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **610 file**; **148 script 0 rotti**; **APK 220,4 MB** -> `Desktop\\HistoriaKids-test-20261221-2322.apk`.
 - **Costi**: Replicate **10 run Rodin ~4,00 $** (5 + Pellegrino gia' in volo + 5 nuova generazione); Vast **~0,25 $** misurati durante la sessione (spesa totale -17,03 -> -17,28 $; credito 7,72 $ dopo ricarica utente; pod 67100405 acceso).
+---
+
+### Aggiornamento 21/12/2026 (notte) - Fase 4-6B completata: usi di tutti i 9 strumenti, 6 missioni secondarie, medaglie, capitolo 1 ed enciclopedia progressiva
+
+- **Strumenti (Fase 4 - tutti e 9 operativi con R)**:
+  - **Martello**: `RepairableComponent` staccionata rotta del recinto (3 colpi, +100 XP, notifica `repair`);
+  - **Ascia**: `ResourceNodeComponent` ceppo di legna (3 legna);
+  - **Cesta**: covone di grano (2 grano);
+  - **Tavola**: `PlankBridgeSlot` a (4.8,-1.0) crea un ponte calpestabile sul torrente (+100 XP, terzo percorso alternativo verificato con attraversamento);
+  - **Sacca**: apre/chiude l'inventario; Torcia/Vaso/Corda/Arco gia' operativi.
+- **Risorse**: `GameState.resources` (`legna`, `grano`) persistite e mostrate in HUD/pausa.
+- **Missioni secondarie (Fase 6B)**: 6 risorse `.tres` + `QuestCatalog` aggiornato:
+  Pastore *Il recinto degli animali* (staccionata + pecora), Contadino *Il raccolto* (2 grano), Artigiana *Legna per il forno* (3 legna), Arciere *L'occhio dell'arciere* (2 colpi al bersaglio), Tessitrice *Lana e fuso* (osserva fuso), Sacerdotessa *L'offerta al santuario* (ciotola, bronzetto facoltativo); 250 XP ciascuna. Animali con `animal_id` e notifica `meet_animal`; dialoghi/accettazione verificati via NPC; toast di progresso obiettivi.
+- **Progressione/Enciclopedia (Fase 7)**:
+  - `MedalCatalog`: 6 medaglie (Primo enigma, Occhio dell'arciere, Esploratore, Collezionista, Aiutante del villaggio, Capitolo 1);
+  - **Capitolo 1** sbloccato dalla missione principale (+1000 XP);
+  - **Enciclopedia progressiva**: schede non scoperte bloccate ("??? da scoprire"), `content.acqua_nuragica` sbloccata da stele/missione;
+  - **Pannello pausa** con livello/XP, medaglie, capitoli, risorse e missioni attive con obiettivi;
+  - `GameState` v4 e `SaveSystem` con risorse/medaglie/capitoli/missioni.
+- **Test**:
+  - `test_phase1.tscn`: **PASS - 13 gruppi**;
+  - Gut: **15/15 test superati** (nuovi test su missioni secondarie, risorse, medaglie, capitoli, enciclopedia e salvataggio v4);
+  - `test_playground.tscn`: **`TEST_PLAYGROUND_OK`** con tutti i check 6B (martello, pecora/pastore, ascia, cesta, arco 2 colpi, fuso/bronzetto, tavola/ponte attraversato a z=-3.9, sacca, missioni secondarie completate, enciclopedia, medaglie 5/6, capitolo 1 e missione principale +1500 XP);
+  - smoke `village_demo` exit=0, smoke `gameplay_playground` exit=0, nessun `SCRIPT ERROR`;
+  - screenshot Playground (6) aggiornati in `C:\llm\out\pg\`.
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **624 file**; **152 script 0 rotti**; Gut verde; test nativo PASS; `SHOT_RESULT: 0`; **APK 220,5 MB** -> `Desktop\HistoriaKids-test-20261221-2344.apk`.
+- **Costi**: nessun costo Replicate; Vast **~0,09 $** misurati in questo blocco (spesa totale -17,28 -> -17,37 $; credito 7,63 $; pod 67100405 acceso).

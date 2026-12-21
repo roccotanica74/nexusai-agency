@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_ciotola"]
+script = ExtResource("2_qo")
+id = "osserva_ciotola"
+type = "inspect"
+target_id = "pg.ciotola"
+description = "Osserva la ciotola di offerta vicino alla sacerdotessa"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_bronzetto"]
+script = ExtResource("2_qo")
+id = "osserva_bronzetto"
+type = "inspect"
+target_id = "pg.bronzetto"
+description = "Trova e osserva il bronzetto nella grotta (facoltativo)"
+required = 1
+optional = true
+
+[resource]
+script = ExtResource("1_qd")
+id = "sacerdotessa_offerta"
+title = "L'offerta al santuario"
+description = "La sacerdotessa ti invita a conoscere gli oggetti delle offerte: osserva la ciotola e, se vuoi, il bronzetto nella grotta."
+giver_id = "sacerdotessa"
+giver_name = "Sacerdotessa nuragica"
+main_quest = false
+prerequisites = []
+objectives = [SubResource("obj_ciotola"), SubResource("obj_bronzetto")]
+reward_xp = 250
+reward_tool = ""
+reward_content = ""
+educational_content_id = ""
+single_player = true
+multiplayer_shared = false

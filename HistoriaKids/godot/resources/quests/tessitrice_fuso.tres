@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_fuso"]
+script = ExtResource("2_qo")
+id = "osserva_fuso"
+type = "inspect"
+target_id = "pg.fuso"
+description = "Osserva il fuso con il gomitolo di lana sul prato"
+required = 1
+optional = false
+
+[resource]
+script = ExtResource("1_qd")
+id = "tessitrice_fuso"
+title = "Lana e fuso"
+description = "La tessitrice ti mostra come si fila la lana: osserva il fuso con il gomitolo vicino a lei."
+giver_id = "tessitrice"
+giver_name = "Tessitrice sarda"
+main_quest = false
+prerequisites = []
+objectives = [SubResource("obj_fuso")]
+reward_xp = 250
+reward_tool = ""
+reward_content = ""
+educational_content_id = ""
+single_player = true
+multiplayer_shared = false

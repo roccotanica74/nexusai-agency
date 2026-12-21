@@ -6,6 +6,8 @@ extends Node3D
 ## sguardo verso il giocatore quando e' vicino. I modelli sono senza rig:
 ## le animazioni idle/walk/flee complete richiedono armatura in Blender.
 
+@export var animal_id: String = ""
+@export var meet_radius: float = 2.4
 @export var model_scene: PackedScene
 @export var model_rotation_y_deg: float = 90.0
 @export var model_scale: float = 1.0
@@ -20,6 +22,7 @@ var _phase: float = 0.0
 var _heading: float = 0.0
 var _player: Node3D = null
 var _is_moving: bool = false
+var _meet_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -48,6 +51,10 @@ func _physics_process(delta: float) -> void:
 	if _player != null:
 		var d := _player.global_position - global_position
 		d.y = 0.0
+		_meet_timer -= delta
+		if animal_id != "" and _meet_timer <= 0.0 and d.length() <= meet_radius:
+			_meet_timer = 0.6
+			Quests.notify_event("meet_animal", animal_id)
 		if d.length() < look_distance:
 			_is_moving = false
 			if d.length_squared() > 0.01:

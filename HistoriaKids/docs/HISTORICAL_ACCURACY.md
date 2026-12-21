@@ -45,8 +45,9 @@ Nel Gameplay Playground sono esplicitamente **invenzioni di game design**:
 - la piastra a pressione, il cancello e il meccanismo di apertura;
 - il ponte di tronco e il tronco galleggiante come enigma;
 - il segnale luminoso dell'obiettivo e il sistema di XP;
-- il bersaglio per l'arco, la missione "La prova del capotribù", i dialoghi e
-  le battute dei personaggi;
+- il bersaglio per l'arco, la missione "La prova del capotribù", le 6 missioni
+  secondarie (staccionata, raccolto, legna, tiro con l'arco, fuso, offerta),
+  i dialoghi e le battute dei personaggi;
 - gli oggetti di scena procedurali (ciotola di offerta, fascio di grano, fuso
   con lana, bronzetto stilizzato): le relative schede dichiarano che sono
   ricostruzioni stilizzate e non repliche di reperti specifici.

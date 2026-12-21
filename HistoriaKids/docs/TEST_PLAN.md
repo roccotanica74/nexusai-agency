@@ -68,19 +68,24 @@ Verifica reale su scena giocata, con fisica e input:
     fino a z<-2.5.
 15. Caduta voluta nel torrente: recupero automatico al checkpoint senza perdita
     di XP.
-16. Missione `prova_capotribu` completata (+500 XP), contenuto enciclopedico
-    sbloccato, dialogo finale del capotribù.
+16. Attività 6B: Martello (staccionata), pecora/pastore, Ascia (legna),
+    Cesta (grano), secondo colpo Arco, Fuso/Bronzetto, Tavola (ponte a x=4.8
+    attraversato), Sacca (apre/chiude inventario), enciclopedia progressiva,
+    medaglie 5/6, capitolo 1.
+17. Missione `prova_capotribu` completata (+500 XP), capitolo 1 (+1000 XP),
+    contenuto enciclopedico sbloccato, dialogo finale del capotribù.
 
 Output atteso: `TEST_PLAYGROUND_OK`, exit code 0.
 
-### `tests/gut/test_core.gd` (5 test) + `tests/gut/test_systems.gd` (8 test)
+### `tests/gut/test_core.gd` (5 test) + `tests/gut/test_systems.gd` (10 test)
 
 Catalogo, raccolta anti-duplicati, salvataggio/ripristino, contenuti con testo,
 collectible con area; InputMap, punteggi/livelli, premi unici, strumenti/puzzle
-+ revoca, catalogo 9 strumenti con icone/modelli esistenti, dati dichiarativi
-tronco/pietra, missione `prova_capotribu` (accettazione, obiettivi, ricompensa,
-contenuto sbloccato), salvataggio progressione/missioni v3.
-Output atteso: `Tests 13 / Passing Tests 13 / All tests passed!`.
++ revoca, catalogo 9 strumenti con icone/modelli tutti implementati, dati
+dichiarativi tronco/pietra, missione `prova_capotribu` (+1500 XP con capitolo,
+medaglie), logica delle 6 missioni secondarie, risorse/medaglie/capitoli e
+sblocco enciclopedia, salvataggio progressione/missioni/risorse v4.
+Output atteso: `Tests 15 / Passing Tests 15 / All tests passed!`.
 
 ### Screenshot e smoke
 

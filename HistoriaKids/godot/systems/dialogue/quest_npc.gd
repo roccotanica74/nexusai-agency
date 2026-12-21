@@ -12,8 +12,8 @@ extends Interactable
 @export var model_base_rotation_deg: float = 0.0
 @export var quest_offer_id: String = ""
 @export_multiline var dialogue_text: String = "Ciao, piccolo esploratore!"
-@export_multiline var active_text: String = "La prova e' in corso: ecco a che punto sei."
-@export_multiline var completed_text: String = "Hai superato la prova. Il villaggio e' fiero di te!"
+@export_multiline var active_text: String = "La missione e' in corso: ecco a che punto sei."
+@export_multiline var completed_text: String = "Grazie per il tuo aiuto, giovane esploratore!"
 @export var solid_collision: bool = true
 @export var body_height: float = 1.6
 @export var body_radius: float = 0.38

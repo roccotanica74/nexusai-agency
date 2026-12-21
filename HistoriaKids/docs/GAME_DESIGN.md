@@ -70,18 +70,21 @@ nessun loot box, nessuna penalizzazione per l'assenza.
 - **Inventario e strumenti**: 9 strumenti con modelli GLB e icone UI
   (torcia, corda, martello, ascia, vaso, cesta, tavola, arco, sacca),
   pannello inventario (`I` / pulsante STRUMENTI / menu pausa), equipaggiamento
-  visuale sul personaggio. Uso contestuale operativo per **Torcia** (luce e
-  accensione bracieri), **Vaso** (riempimento al torrente e spegnimento del
-  fuoco), **Corda** (portata di presa aumentata) e **Arco** (bersaglio con XP).
+  visuale sul personaggio. Uso contestuale operativo con `R` per **tutti**:
+  Torcia (luce/bracieri), Vaso (acqua/spegne il fuoco), Corda (portata presa),
+  Arco (bersaglio), Martello (ripara staccionata), Ascia (legna), Cesta (grano),
+  Tavola (ponte sul torrente), Sacca (apre l'inventario).
 - **Enigma ambientale** con piastra a pressione, cancello, reset e stato
   persistente.
 - **Animali ambientali**: pecora, muflone, cinghiale e cervo nel Playground,
   con vagabondaggio dolce e reazione al giocatore.
-- **NPC e missioni (prima parte Fase 6)**: 4 personaggi riggati e animati
-  (Capotribù, Pastore, Contadino, Artigiana della ceramica) e altri personaggi
-  statici, dialoghi con scheda, Quest Manager data-driven con missione
-  *La prova del capotribù* (obiettivi, progresso, ricompensa 500 XP, stato
-  persistente).
+- **NPC e missioni (Fase 6 avanzata)**: 10 personaggi (5 riggati/animati,
+  5 statici), dialoghi con scheda, Quest Manager data-driven con missione
+  principale *La prova del capotribù* (+500 XP e capitolo +1000 XP) e 6
+  missioni secondarie da 250 XP (Pastore, Contadino, Artigiana, Arciere,
+  Tessitrice, Sacerdotessa), animali che reagiscono all'avvicinamento,
+  progressione con 6 medaglie, pannello pausa con missioni/risorse e
+  enciclopedia progressiva.
 - **Oggetti di scena e missione** procedurali: bersaglio per l'arco, ciotola
   di offerta, fascio di grano, fuso con lana, bronzetto stilizzato.
 - **Gameplay Playground** completo dei requisiti del primo milestone e arricchito:

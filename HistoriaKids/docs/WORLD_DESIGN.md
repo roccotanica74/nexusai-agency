@@ -77,7 +77,12 @@ e una ricompensa. Il Playground è il modello di riferimento per questa struttur
   osservabili (ciotola, fascio di grano, fuso, bronzetto) e bersaglio a
   (4.5,14.6).
 - **Fauna**: pecora (8.4,7.2), muflone (9.4,9.2), cinghiale (-6.8,1.6), cervo
-  (9.6,-4.9), con vagabondaggio attorno al punto di origine.
+  (9.6,-4.9), con vagabondaggio attorno al punto di origine e notifica quando
+  il giocatore si avvicina.
+- **Attività 6B**: ceppo di legna (Ascia) a (-4.2,12.4), covone di grano
+  (Cesta) a (8.2,12.6), staccionata rotta (Martello) a (7.6,9.8), punto per il
+  ponte di Tavola sul torrente a (4.8,-1.0); 6 missioni secondarie affidate
+  dagli NPC del villaggio.
 - **Nota storica**: la grotta, la stele dipinta, la piastra a pressione, il
   cancello, il bersaglio e gli oggetti di scena sono elementi di gameplay
   inventati o stilizzati per il prototipo, non caratteristiche archeologiche

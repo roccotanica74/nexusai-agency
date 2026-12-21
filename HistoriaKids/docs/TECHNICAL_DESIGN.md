@@ -78,8 +78,16 @@ sarà popolata nelle fasi successive; il codice storico in `worlds/village/` non
 ## 3. Autoload e input
 
 - `GameState` (`core/game_state/game_state.gd`): stato globale, progressione,
-  missioni (`active_quests`, `completed_quests`, `quest_progress`) e
-  **registrazione InputMap** (`InputActions.ensure()` in `_ready()`).
+  missioni (`active_quests`, `completed_quests`, `quest_progress`), risorse
+  (`resources`), `medals`, `chapters` e **registrazione InputMap**
+  (`InputActions.ensure()` in `_ready()`).
+- `MedalCatalog` (`systems/progression/medal_catalog.gd`): 6 medaglie valutate
+  dallo stato (enigma, arciere, esploratore, collezionista, aiutante,
+  capitolo 1); `unlock_medal` notifica la UI.
+- `ResourceNodeComponent` (Ascia/Cesta), `RepairableComponent` (Martello),
+  `PlankBridgeSlot` (Tavola): componenti per gli usi contestuali degli
+  strumenti; `AnimalActor` notifica `meet_animal` quando il giocatore si
+  avvicina.
 - `Quests` (`systems/quests/quest_manager.gd`): Quest Manager data-driven con
   risorse `QuestData`/`QuestObjective` (`resources/quests/prova_capotribu.tres`),
   eventi (`notify_event`), ricompense, prerequisiti, stato persistente.
@@ -202,9 +210,9 @@ barriere invisibili dei fiumi).
   `add_xp`, `add_tool`, `complete_puzzle`, `revoke_puzzle`, `discover_content`.
   I progressi locali sono separati da futuri punteggi online verificati.
 - `SaveSystem`: JSON in `user://historiakids_save.json`, scrittura atomica con
-  file `.tmp` + rename (fallback diretto), `SAVE_VERSION=3`; i salvataggi
-  precedenti vengono letti con valori di default per i nuovi campi (missioni e
-  progressi inclusi).
+  file `.tmp` + rename (fallback diretto), `SAVE_VERSION=4`; i salvataggi
+  precedenti vengono letti con valori di default per i nuovi campi (missioni,
+  risorse, medaglie, capitoli inclusi).
 - `QuestManager` (`Quests`): `accept`, `can_accept`, `notify_event(type,
   target_id)`, `evaluate`, `get_progress`, `get_quest_progress_text`,
   `reset_all`; eventi emessi da `ToolComponent`, `FlammableComponent`,
@@ -230,10 +238,11 @@ barriere invisibili dei fiumi).
   strumenti, arco sul bersaglio, oggetto osservabile, trasporto pietra,
   piastra→cancello→obiettivo, reset enigma, pietre/tronco, caduta→checkpoint,
   completamento missione.
-- `tests/gut/test_systems.gd` (8 nuovi test Gut + 5 esistenti = 13): InputMap,
+- `tests/gut/test_systems.gd` (10 nuovi test Gut + 5 esistenti = 15): InputMap,
   punteggi/livelli, premi unici, strumenti/puzzle, catalogo strumenti con
-  icone/modelli, dati oggetti, missione capotribù, salvataggio progressione e
-  missioni.
+  icone/modelli, dati oggetti, missione capotribù (incl. capitolo/medaglie),
+  logica 6 missioni secondarie, risorse/medaglie/capitoli/enciclopedia,
+  salvataggio progressione e missioni.
 - `tests/capture_playground.tscn`: 6 screenshot per QA visivo (overview,
   villaggio/NPC, animali, player, grotta, enigma).
 - Checker di progetto e compilazione (`check_godot_project.py`,

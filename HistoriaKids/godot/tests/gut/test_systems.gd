@@ -72,10 +72,9 @@ func test_catalogo_strumenti_con_icone_e_modelli() -> void:
 		assert_ne(str(info.get("name", "")), "", "nome mancante: " + id)
 		assert_true(ResourceLoader.exists(ToolCatalog.icon_path(id)), "icona mancante: " + id)
 		assert_true(ResourceLoader.exists(ToolCatalog.model_path(id)), "modello mancante: " + id)
-	assert_true(bool(ToolCatalog.get_tool("torcia").get("implemented", false)), "torcia non operativa")
-	assert_true(bool(ToolCatalog.get_tool("vaso").get("implemented", false)), "vaso non operativo")
-	assert_true(bool(ToolCatalog.get_tool("corda").get("implemented", false)), "corda non operativa")
-	assert_true(bool(ToolCatalog.get_tool("arco").get("implemented", false)), "arco non operativo")
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		assert_true(bool(ToolCatalog.get_tool(id).get("implemented", false)), "strumento non operativo: " + id)
 
 
 func test_missione_prova_capotribu() -> void:
@@ -93,9 +92,65 @@ func test_missione_prova_capotribu() -> void:
 	assert_true(GameState.is_quest_completed("prova_capotribu"), "missione non completata")
 	assert_false(Quests.is_active("prova_capotribu"), "missione ancora attiva")
 	assert_eq(Quests.get_progress("prova_capotribu", "raggiungi_obiettivo"), 1)
-	assert_eq(GameState.xp, 500, "ricompensa XP missione errata")
+	assert_eq(GameState.xp, 1500, "ricompensa XP missione+capitolo errata")
 	assert_true("content.acqua_nuragica" in GameState.discovered, "contenuto missione non sbloccato")
+	assert_true("capitolo_1" in GameState.chapters, "capitolo non sbloccato")
+	assert_true("capitolo_1" in GameState.medals, "medaglia capitolo non sbloccata")
+	assert_true("esploratore" in GameState.medals, "medaglia esploratore non sbloccata")
 	assert_false(Quests.accept("prova_capotribu"), "missione completata riaccettata")
+
+
+func test_missioni_secondarie_logica() -> void:
+	GameState.new_game("luca")
+	for qid in ["pastore_recinto", "contadino_raccolto", "artigiana_forno", "arciere_bersaglio", "tessitrice_fuso", "sacerdotessa_offerta"]:
+		assert_not_null(Quests.get_quest(qid), "missione mancante: " + qid)
+		assert_true(Quests.accept(qid), "accettazione fallita: " + qid)
+	assert_eq(GameState.active_quests.size(), 6, "missioni secondarie attive")
+	Quests.notify_event("repair", "staccionata")
+	Quests.notify_event("meet_animal", "pecora")
+	assert_true(GameState.is_quest_completed("pastore_recinto"), "quest pastore non completata")
+	Quests.notify_event("gather", "grano")
+	assert_true(Quests.is_active("contadino_raccolto"), "quest contadino completata troppo presto")
+	Quests.notify_event("gather", "grano")
+	assert_true(GameState.is_quest_completed("contadino_raccolto"), "quest contadino non completata")
+	for i in 3:
+		Quests.notify_event("gather", "legna")
+	assert_true(GameState.is_quest_completed("artigiana_forno"), "quest artigiana non completata")
+	Quests.notify_event("target", "bersaglio")
+	assert_true(Quests.is_active("arciere_bersaglio"), "quest arciere completata con 1 colpo")
+	Quests.notify_event("target", "bersaglio")
+	assert_true(GameState.is_quest_completed("arciere_bersaglio"), "quest arciere non completata")
+	Quests.notify_event("inspect", "pg.fuso")
+	assert_true(GameState.is_quest_completed("tessitrice_fuso"), "quest tessitrice non completata")
+	Quests.notify_event("inspect", "pg.ciotola")
+	assert_true(GameState.is_quest_completed("sacerdotessa_offerta"), "quest sacerdotessa non completata")
+	assert_eq(GameState.xp, 250 * 6, "XP missioni secondarie errate")
+	assert_true("aiutante_villaggio" in GameState.medals, "medaglia aiutante non sbloccata")
+	assert_true("primo_enigma" not in GameState.medals, "medaglia enigma non dovuta")
+	# enigma sblocca medaglia
+	GameState.complete_puzzle("p_test", 200)
+	assert_true("primo_enigma" in GameState.medals, "medaglia enigma non sbloccata")
+
+
+func test_risorse_medaglie_capitoli_e_enciclopedia() -> void:
+	GameState.new_game("luca")
+	assert_false(GameState.is_content_unlocked("content.acqua_nuragica"), "contenuto nuovo gia' sbloccato")
+	assert_true(GameState.is_content_unlocked("content.nuraghe"), "contenuto base non sbloccato")
+	assert_eq(GameState.add_resource("legna", 2), 2)
+	assert_eq(GameState.add_resource("legna", 1), 3)
+	assert_eq(GameState.get_resource("legna"), 3)
+	assert_true(GameState.unlock_chapter("capitolo_1", 1000), "capitolo non sbloccato")
+	assert_eq(GameState.xp, 1000, "XP capitolo errato")
+	assert_true("capitolo_1" in GameState.chapters, "capitolo non registrato")
+	GameState.discover_content("content.acqua_nuragica")
+	assert_true(GameState.is_content_unlocked("content.acqua_nuragica"), "contenuto non sbloccato dopo scoperta")
+	assert_true(GameState.save_game(), "salvataggio")
+	GameState.new_game("luca")
+	assert_true(GameState.load_game(), "caricamento")
+	assert_eq(GameState.get_resource("legna"), 3, "risorse non ripristinate")
+	assert_true("capitolo_1" in GameState.chapters, "capitolo non ripristinato")
+	assert_true("capitolo_1" in GameState.medals, "medaglia capitolo non ripristinata")
+	assert_true(GameState.is_content_unlocked("content.acqua_nuragica"), "contenuto non ripristinato")
 
 
 func test_salvataggio_progressione() -> void:

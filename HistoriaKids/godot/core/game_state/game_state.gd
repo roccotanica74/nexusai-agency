@@ -9,8 +9,11 @@ signal character_changed
 signal progression_changed
 signal inventory_changed
 signal quest_changed
+signal medal_unlocked(medal_id: String)
+signal chapter_unlocked(chapter_id: String)
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
+const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
 
 var selected_character: String = "luca"
 var current_area: String = "village"
@@ -29,6 +32,9 @@ var awarded: Array = []
 var active_quests: Array = []
 var completed_quests: Array = []
 var quest_progress: Dictionary = {}
+var resources: Dictionary = {}
+var medals: Array = []
+var chapters: Array = []
 
 const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
@@ -53,6 +59,9 @@ func reset_progress() -> void:
 	active_quests = []
 	completed_quests = []
 	quest_progress = {}
+	resources = {}
+	medals = []
+	chapters = []
 	collection_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
@@ -69,6 +78,7 @@ func collect(item_id: String) -> bool:
 		return false
 	collected.append(item_id)
 	collection_changed.emit()
+	MedalCatalog.evaluate()
 	return true
 
 
@@ -106,6 +116,7 @@ func award_once(key: String, points: int) -> bool:
 	xp += maxi(points, 0)
 	score += maxi(points, 0)
 	progression_changed.emit()
+	MedalCatalog.evaluate()
 	return true
 
 
@@ -113,6 +124,7 @@ func add_xp(points: int) -> int:
 	xp += maxi(points, 0)
 	score += maxi(points, 0)
 	progression_changed.emit()
+	MedalCatalog.evaluate()
 	return xp
 
 
@@ -125,7 +137,14 @@ func discover_content(content_id: String) -> bool:
 		return false
 	discovered.append(content_id)
 	progression_changed.emit()
+	MedalCatalog.evaluate()
 	return true
+
+
+func is_content_unlocked(content_id: String) -> bool:
+	if content_id in DEFAULT_UNLOCKED_CONTENT:
+		return true
+	return content_id in discovered or content_id in heard
 
 
 func add_tool(tool_id: String) -> bool:
@@ -134,6 +153,7 @@ func add_tool(tool_id: String) -> bool:
 	unlocked_tools.append(tool_id)
 	inventory_changed.emit()
 	progression_changed.emit()
+	MedalCatalog.evaluate()
 	return true
 
 
@@ -148,6 +168,7 @@ func complete_puzzle(puzzle_id: String, points: int = 200) -> bool:
 		return false
 	completed_puzzles.append(puzzle_id)
 	award_once("puzzle." + puzzle_id, points)
+	MedalCatalog.evaluate()
 	return true
 
 
@@ -176,6 +197,42 @@ func complete_quest(quest_id: String, points: int = 500) -> bool:
 	completed_quests.append(quest_id)
 	award_once("quest." + quest_id, points)
 	quest_changed.emit()
+	MedalCatalog.evaluate()
+	return true
+
+
+func add_resource(resource_id: String, amount: int = 1) -> int:
+	if resource_id == "" or amount <= 0:
+		return get_resource(resource_id)
+	var nuovo := get_resource(resource_id) + amount
+	resources[resource_id] = nuovo
+	inventory_changed.emit()
+	progression_changed.emit()
+	return nuovo
+
+
+func get_resource(resource_id: String) -> int:
+	return int(resources.get(resource_id, 0))
+
+
+func unlock_medal(medal_id: String) -> bool:
+	if medal_id == "" or medal_id in medals:
+		return false
+	medals.append(medal_id)
+	progression_changed.emit()
+	medal_unlocked.emit(medal_id)
+	return true
+
+
+func unlock_chapter(chapter_id: String, points: int = 1000) -> bool:
+	if chapter_id == "" or chapter_id in chapters:
+		return false
+	chapters.append(chapter_id)
+	if points > 0:
+		award_once("chapter." + chapter_id, points)
+	progression_changed.emit()
+	chapter_unlocked.emit(chapter_id)
+	MedalCatalog.evaluate()
 	return true
 
 
@@ -207,6 +264,9 @@ func save_game() -> bool:
 		"active_quests": active_quests,
 		"completed_quests": completed_quests,
 		"quest_progress": quest_progress,
+		"resources": resources,
+		"medals": medals,
+		"chapters": chapters,
 	}
 	return SaveSystem.write(data)
 
@@ -249,6 +309,13 @@ func load_game() -> bool:
 				for oid in d.keys():
 					prog[str(oid)] = int(d[oid])
 				quest_progress[str(qid)] = prog
+	resources = {}
+	var rsrc = data.get("resources", {})
+	if typeof(rsrc) == TYPE_DICTIONARY:
+		for rid in rsrc.keys():
+			resources[str(rid)] = int(rsrc[rid])
+	medals = _leggi_stringhe(data.get("medals", []))
+	chapters = _leggi_stringhe(data.get("chapters", []))
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()
@@ -276,6 +343,9 @@ func new_game(char_id: String) -> void:
 	active_quests = []
 	completed_quests = []
 	quest_progress = {}
+	resources = {}
+	medals = []
+	chapters = []
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()

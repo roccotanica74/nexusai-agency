@@ -102,6 +102,7 @@ func _ready() -> void:
 	_costruisci_animali()
 	_costruisci_personaggi()
 	_costruisci_oggetti_extra()
+	_costruisci_attivita_6b()
 	_costruisci_enigma()
 	_costruisci_obiettivo()
 	_costruisci_checkpoint()
@@ -511,6 +512,7 @@ func _costruisci_animali() -> void:
 	for nome in ANIMALS.keys():
 		var a := AnimalActor.new()
 		a.name = "Animale_" + str(nome)
+		a.animal_id = str(nome).to_lower()
 		a.model_scene = ANIMALS[nome]
 		a.position = posizioni[nome]
 		a.wander_radius = float(raggi.get(nome, 1.2))
@@ -539,7 +541,10 @@ func _costruisci_personaggi() -> void:
 	pastore.display_name = "Pastore antico"
 	pastore.model_scene = PERSONAGGI["Pastore"]
 	pastore.body_height = 1.58
-	pastore.dialogue_text = "Le mie pecore e i mufloni pascolano vicino al torrente. Avvicinati con calma: gli animali ti guarderanno curiosi."
+	pastore.quest_offer_id = "pastore_recinto"
+	pastore.dialogue_text = "La staccionata del mio recinto si e' rotta e le pecore sono curiose. Mi aiuti a ripararla con il martello e a salutarle?"
+	pastore.active_text = "La staccionata e le mie pecore ti aspettano."
+	pastore.completed_text = "Il recinto e' di nuovo sicuro e le pecore ti hanno preso in simpatia. Grazie!"
 	pastore.position = Vector3(-7.8, 0.0, 12.4)
 	add_child(pastore)
 
@@ -549,7 +554,10 @@ func _costruisci_personaggi() -> void:
 	contadino.display_name = "Contadino nuragico"
 	contadino.model_scene = PERSONAGGI["Contadino"]
 	contadino.body_height = 1.55
-	contadino.dialogue_text = "La zappa e il grano sono il pane del villaggio. Con l'acqua del torrente crescono le spighe."
+	contadino.quest_offer_id = "contadino_raccolto"
+	contadino.dialogue_text = "Il grano e' maturo e devo finire il raccolto. Prendi la Cesta dal banco e raccogli due fasci dal covone vicino a me."
+	contadino.active_text = "Il covone di grano aspetta la tua cesta."
+	contadino.completed_text = "Grazie! Con il tuo raccolto il villaggio avra' pane per tutti."
 	contadino.position = Vector3(7.0, 0.0, 13.8)
 	add_child(contadino)
 
@@ -559,7 +567,10 @@ func _costruisci_personaggi() -> void:
 	artigiana.display_name = "Artigiana della ceramica"
 	artigiana.model_scene = PERSONAGGI["Artigiana"]
 	artigiana.body_height = 1.52
-	artigiana.dialogue_text = "Modello l'argilla e la cuocio nel forno: i vasi servono per l'acqua, il grano e le offerte."
+	artigiana.quest_offer_id = "artigiana_forno"
+	artigiana.dialogue_text = "Modello l'argilla e la cuocio nel forno: mi serve legna per il fuoco! Prendi l'Ascia e taglia tre legna dal ceppo vicino al banco."
+	artigiana.active_text = "Il ceppo di legna e' vicino al banco degli strumenti."
+	artigiana.completed_text = "Con questa legna il forno scottera' e i vasi saranno perfetti. Grazie!"
 	artigiana.position = Vector3(-5.0, 0.0, 13.8)
 	add_child(artigiana)
 
@@ -579,7 +590,10 @@ func _costruisci_personaggi() -> void:
 	arciere.display_name = "Arciere mediterraneo"
 	arciere.model_scene = PERSONAGGI["Arciere"]
 	arciere.body_height = 1.58
-	arciere.dialogue_text = "Prendi l'arco dal banco degli strumenti e allenati sul bersaglio vicino al muro: mira e scocca con R."
+	arciere.quest_offer_id = "arciere_bersaglio"
+	arciere.dialogue_text = "Prendi l'arco dal banco degli strumenti e allenati sul bersaglio vicino al muro: colpiscilo due volte con R."
+	arciere.active_text = "Il bersaglio e' a ovest di qui: mira con il personaggio e scocca con R."
+	arciere.completed_text = "Bel tiro! Hai l'occhio dell'arciere, giovane esploratore."
 	arciere.position = Vector3(8.8, 0.0, 13.6)
 	add_child(arciere)
 
@@ -589,7 +603,10 @@ func _costruisci_personaggi() -> void:
 	tessitrice.display_name = "Tessitrice sarda"
 	tessitrice.model_scene = PERSONAGGI["Tessitrice"]
 	tessitrice.body_height = 1.52
-	tessitrice.dialogue_text = "Filo la lana con il fuso e tesso coperte per le notti fredde. Il fuso e il gomitolo sono sul prato vicino a me."
+	tessitrice.quest_offer_id = "tessitrice_fuso"
+	tessitrice.dialogue_text = "Filo la lana con il fuso e tesso coperte per le notti fredde. Osserva il fuso con il gomitolo sul prato vicino a me."
+	tessitrice.active_text = "Il fuso con la lana e' sul prato, poco a nord di me."
+	tessitrice.completed_text = "Hai visto come si fila la lana! Con il fuso nascono coperte e vestiti."
 	tessitrice.position = Vector3(-8.8, 0.0, 14.4)
 	add_child(tessitrice)
 
@@ -599,7 +616,10 @@ func _costruisci_personaggi() -> void:
 	sacerdotessa.display_name = "Sacerdotessa nuragica"
 	sacerdotessa.model_scene = PERSONAGGI["Sacerdotessa"]
 	sacerdotessa.body_height = 1.55
-	sacerdotessa.dialogue_text = "Le offerte e i bronzetti accompagnano i riti del villaggio. La ciotola vicino a me ricorda i doni portati al santuario."
+	sacerdotessa.quest_offer_id = "sacerdotessa_offerta"
+	sacerdotessa.dialogue_text = "Le offerte e i bronzetti accompagnano i riti del villaggio. Osserva la ciotola vicino a me e cerca il bronzetto nella grotta."
+	sacerdotessa.active_text = "La ciotola e' qui vicino; il bronzetto riposa nella grotta a ovest."
+	sacerdotessa.completed_text = "Gli oggetti delle offerte raccontano la fede del villaggio. Grazie per averli osservati con cura."
 	sacerdotessa.position = Vector3(5.2, 0.0, 13.1)
 	add_child(sacerdotessa)
 
@@ -682,6 +702,96 @@ func _aggiungi_oggetto_osservabile(nome: String, scena: PackedScene, pos: Vector
 	insp.reward_xp = xp
 	insp.position = Vector3(0.0, 0.35, 0.0)
 	radice.add_child(insp)
+
+
+func _costruisci_attivita_6b() -> void:
+	# Ceppo di legna (Ascia) vicino al banco/artigiana
+	var ceppo := Node3D.new()
+	ceppo.name = "CeppoLegna"
+	ceppo.position = Vector3(-4.2, 0.0, 12.4)
+	add_child(ceppo)
+	var stump := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.30
+	cyl.bottom_radius = 0.36
+	cyl.height = 0.46
+	stump.mesh = cyl
+	stump.material_override = _mat_legno
+	stump.position = Vector3(0.0, 0.23, 0.0)
+	ceppo.add_child(stump)
+	var ramo := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.75, 0.10, 0.12)
+	ramo.mesh = bm
+	ramo.material_override = _mat_legno
+	ramo.position = Vector3(0.35, 0.10, 0.12)
+	ramo.rotation_degrees.y = 25.0
+	ceppo.add_child(ramo)
+	var nodo_legna := ResourceNodeComponent.new()
+	nodo_legna.name = "NodoLegna"
+	nodo_legna.resource_id = "legna"
+	nodo_legna.display_name = "Legna"
+	nodo_legna.required_tool = "ascia"
+	nodo_legna.amount = 1
+	nodo_legna.uses_total = 3
+	nodo_legna.position = Vector3(0.0, 0.3, 0.0)
+	ceppo.add_child(nodo_legna)
+
+	# Covone di grano (Cesta) vicino al contadino
+	var covone := Node3D.new()
+	covone.name = "CovoneGrano"
+	covone.position = Vector3(8.2, 0.0, 12.6)
+	add_child(covone)
+	var modello_g := PROPS_EXTRA["FascioGrano"].instantiate() as Node3D
+	if modello_g != null:
+		modello_g.scale = Vector3.ONE * 1.35
+		modello_g.position = Vector3(0.0, 0.55, 0.0)
+		modello_g.rotation_degrees.z = 90.0
+		covone.add_child(modello_g)
+	var base_cov := MeshInstance3D.new()
+	var bc := CylinderMesh.new()
+	bc.top_radius = 0.34
+	bc.bottom_radius = 0.38
+	bc.height = 0.16
+	base_cov.mesh = bc
+	base_cov.material_override = _mat_colore(Color(0.78, 0.66, 0.38))
+	base_cov.position = Vector3(0.0, 0.08, 0.0)
+	covone.add_child(base_cov)
+	var nodo_grano := ResourceNodeComponent.new()
+	nodo_grano.name = "NodoGrano"
+	nodo_grano.resource_id = "grano"
+	nodo_grano.display_name = "Grano"
+	nodo_grano.required_tool = "cesta"
+	nodo_grano.amount = 1
+	nodo_grano.uses_total = 2
+	nodo_grano.position = Vector3(0.0, 0.3, 0.0)
+	covone.add_child(nodo_grano)
+
+	# Staccionata rotta del recinto (Martello)
+	var staccionata := RepairableComponent.new()
+	staccionata.name = "StaccionataRotta"
+	staccionata.repair_id = "staccionata"
+	staccionata.display_name = "Staccionata del recinto"
+	staccionata.required_tool = "martello"
+	staccionata.hits_required = 3
+	staccionata.reward_xp = 100
+	staccionata.position = Vector3(7.6, 0.0, 9.8)
+	staccionata.rotation_degrees.y = 25.0
+	add_child(staccionata)
+
+	# Punto per posare la Tavola come ponte sul torrente (terzo percorso)
+	var slot := PlankBridgeSlot.new()
+	slot.name = "SlotTavola"
+	slot.plank_scene = preload("res://assets/models/oggetti/OBJ001_wooden_plank.glb")
+	slot.position = Vector3(4.8, 0.0, -1.0)
+	var cs_slot := CollisionShape3D.new()
+	cs_slot.name = "Shape"
+	var bs_slot := BoxShape3D.new()
+	bs_slot.size = Vector3(1.4, 1.2, 2.6)
+	cs_slot.shape = bs_slot
+	cs_slot.position = Vector3(0.0, 0.5, 0.0)
+	slot.add_child(cs_slot)
+	add_child(slot)
 
 
 # ---------------------------------------------------------------- enigma: piastra, cancello, puzzle manager

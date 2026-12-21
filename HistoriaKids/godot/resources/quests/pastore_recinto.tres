@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_recinto"]
+script = ExtResource("2_qo")
+id = "ripara_recinto"
+type = "repair"
+target_id = "staccionata"
+description = "Ripara la staccionata rotta con il Martello (R)"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_pecora"]
+script = ExtResource("2_qo")
+id = "saluta_pecora"
+type = "meet_animal"
+target_id = "pecora"
+description = "Avvicinati alla pecora del prato"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_muflone"]
+script = ExtResource("2_qo")
+id = "saluta_muflone"
+type = "meet_animal"
+target_id = "muflone"
+description = "Avvicinati anche al muflone (facoltativo)"
+required = 1
+optional = true
+
+[resource]
+script = ExtResource("1_qd")
+id = "pastore_recinto"
+title = "Il recinto degli animali"
+description = "Il pastore ti chiede di aggiustare la staccionata del recinto con il martello e di fare amicizia con le sue pecore."
+giver_id = "pastore"
+giver_name = "Pastore antico"
+main_quest = false
+prerequisites = []
+objectives = [SubResource("obj_recinto"), SubResource("obj_pecora"), SubResource("obj_muflone")]
+reward_xp = 250
+reward_tool = ""
+reward_content = ""
+educational_content_id = ""
+single_player = true
+multiplayer_shared = false

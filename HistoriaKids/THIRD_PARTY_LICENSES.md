@@ -231,3 +231,8 @@ plugin Gut resta solo per i test ed e' escluso dall'export APK.
   `Fuso_lana_v01`, `Bronzetto_v01`): generati proceduralmente in Blender con
   `tools/crea_oggetti_extra.py`, nessun servizio esterno.
 - Nessuna nuova libreria o dipendenza software; Gut sempre escluso dall'APK.
+## Aggiornamento 21/12/2026 (notte) - Fase 4-6B
+
+Nessun nuovo asset esterno o dipendenza: aggiunti solo script GDScript, risorse
+missione `.tres` e geometrie procedurali (staccionata, ceppo, covone, ponte di
+tavola) che riusano modelli gia' presenti. Gut sempre escluso dall'APK.

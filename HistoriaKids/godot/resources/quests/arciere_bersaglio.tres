@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_bersaglio"]
+script = ExtResource("2_qo")
+id = "colpisci_bersaglio"
+type = "target"
+target_id = "bersaglio"
+description = "Colpisci il bersaglio 2 volte con l'Arco (R)"
+required = 2
+optional = false
+
+[resource]
+script = ExtResource("1_qd")
+id = "arciere_bersaglio"
+title = "L'occhio dell'arciere"
+description = "L'arciere vuole vedere la tua precisione: equipaggia l'Arco e colpisci il bersaglio vicino al muro due volte."
+giver_id = "arciere"
+giver_name = "Arciere mediterraneo"
+main_quest = false
+prerequisites = []
+objectives = [SubResource("obj_bersaglio")]
+reward_xp = 250
+reward_tool = ""
+reward_content = ""
+educational_content_id = ""
+single_player = true
+multiplayer_shared = false

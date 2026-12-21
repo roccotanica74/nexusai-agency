@@ -1,9 +1,9 @@
 # ASSET_CATALOG — Inventario reale degli asset
 
-Verifica al 21/12/2026 (sera): **64 modelli GLB** (36 storico + 9 strumenti +
+Verifica al 21/12/2026 (notte): **64 modelli GLB** (36 storico + 9 strumenti +
 4 animali + 10 personaggi + 5 props), 17 texture ambiente + 13 icone UI PNG,
-63 script GDScript di gioco (esclusi `addons/gut`), 12 scene di gioco
-(escluse quelle di test/Gut), 13 risorse `.tres`.
+67 script GDScript di gioco (esclusi `addons/gut`), 12 scene di gioco
+(escluse quelle di test/Gut), 19 risorse `.tres` (incluse 7 missioni).
 
 ## 1. Modelli 3D presenti (`HistoriaKids/godot/assets/models/`)
 
@@ -155,7 +155,9 @@ Costruiti in codice (nessun file esterno nuovo):
 - Contenuti: `content/{nuraghe,bronzetti,vita,playground_acqua}.tres`.
 - NPC: `npcs/sacerdote.tres`.
 - Oggetti fisici dichiarativi: `props/{tronco,pietra}.tres`.
-- Missioni: `quests/prova_capotribu.tres` (1 QuestData + 5 QuestObjective).
+- Missioni: `quests/prova_capotribu.tres` (principale) + 6 secondarie
+  (`pastore_recinto`, `contadino_raccolto`, `artigiana_forno`,
+  `arciere_bersaglio`, `tessitrice_fuso`, `sacerdotessa_offerta`).
 
 ## 6. Provenienza e licenze
 

@@ -38,6 +38,7 @@ func _ready() -> void:
 	await _test_trasporto_enigma_obiettivo()
 	await _test_percorsi_torrente()
 	await _test_caduta_checkpoint()
+	await _test_attivita_6b()
 	await _test_quest_completata()
 	_finisci()
 
@@ -86,7 +87,8 @@ func _test_scena_e_input() -> void:
 		"NPC_Capotribu", "NPC_Pastore", "NPC_Contadino", "NPC_Artigiana",
 		"NPC_Pellegrino", "NPC_Arciere", "NPC_Tessitrice", "NPC_Sacerdotessa",
 		"NPC_Suonatore", "NPC_DonnaOfferente",
-		"Bersaglio", "CiotolaOfferta", "FascioGrano", "FusoLana", "Bronzetto"]
+		"Bersaglio", "CiotolaOfferta", "FascioGrano", "FusoLana", "Bronzetto",
+		"CeppoLegna", "CovoneGrano", "StaccionataRotta", "SlotTavola"]
 	for n in nomi:
 		if _pg.get_node_or_null(n) == null:
 			_fail("nodo mancante nel playground: " + n)
@@ -273,7 +275,7 @@ func _test_personaggi_quest() -> void:
 		_fail("capotribu: dialogo non chiuso dopo l'accettazione")
 	if bool(_player.get("frozen")):
 		_fail("capotribu: player ancora congelato dopo il dialogo")
-	# dialogo semplice con il pastore
+	# dialogo con il pastore e accettazione della missione secondaria
 	var pastore := _pg.get_node_or_null("NPC_Pastore") as QuestNPC
 	if pastore != null:
 		_posa(Vector3(-7.8, 0.1, 11.2), PI)
@@ -285,9 +287,24 @@ func _test_personaggi_quest() -> void:
 		await _processa(2)
 		if popup == null or not popup.visible:
 			_fail("pastore: dialogo non mostrato")
-		Ui.close_popup()
-		await _processa(2)
-	_ok("personaggi: 10 NPC (5 riggati/animati + 5 statici), dialogo e missione accettata")
+		else:
+			var bottoni_p := Ui.get("_popup_buttons") as HBoxContainer
+			var accettata := false
+			if bottoni_p != null and bottoni_p.get_child_count() > 0:
+				var bp := bottoni_p.get_child(0) as Button
+				if bp != null and bp.text.to_lower().contains("accetta"):
+					bp.emit_signal("pressed")
+					accettata = true
+			if not accettata:
+				_fail("pastore: pulsante accetta missione mancante")
+			await _processa(3)
+			if not Quests.is_active("pastore_recinto"):
+				_fail("pastore: missione secondaria non accettata")
+	# accetta le altre missioni secondarie (i dialoghi sono gia' testati con capo e pastore)
+	for qid in ["contadino_raccolto", "artigiana_forno", "arciere_bersaglio", "tessitrice_fuso", "sacerdotessa_offerta"]:
+		if not Quests.accept(qid):
+			_fail("missione secondaria non accettata: " + qid)
+	_ok("personaggi: 10 NPC, dialoghi e 7 missioni accettate (1 principale + 6 secondarie)")
 
 
 func _test_quest_completata() -> void:
@@ -295,10 +312,14 @@ func _test_quest_completata() -> void:
 		_fail("missione: non completata dopo torrente/braciere/enigma/obiettivo (attiva=%s)" % str(GameState.active_quests))
 	if Quests.is_active("prova_capotribu"):
 		_fail("missione: ancora attiva dopo il completamento")
-	if GameState.xp < 500:
-		_fail("missione: ricompensa XP mancante (xp=%d)" % GameState.xp)
+	if GameState.xp < 1500:
+		_fail("missione: ricompensa XP + capitolo mancante (xp=%d)" % GameState.xp)
 	if not ("content.acqua_nuragica" in GameState.discovered):
 		_fail("missione: contenuto enciclopedico non sbloccato")
+	if not ("capitolo_1" in GameState.chapters):
+		_fail("missione: capitolo 1 non sbloccato")
+	if not ("capitolo_1" in GameState.medals):
+		_fail("missione: medaglia capitolo 1 non sbloccata")
 	var capo := _pg.get_node_or_null("NPC_Capotribu") as QuestNPC
 	if capo != null:
 		_posa(Vector3(-2.4, 0.1, 7.4), PI)
@@ -312,7 +333,165 @@ func _test_quest_completata() -> void:
 		Ui.close_popup()
 		await _processa(2)
 	if GameState.is_quest_completed("prova_capotribu"):
-		_ok("missione 'La prova del capotribu' completata (+500 XP) e dialogo finale")
+		_ok("missione 'La prova del capotribu' completata (+500 XP), capitolo 1 (+1000 XP) e dialogo finale")
+
+
+func _test_attivita_6b() -> void:
+	# --- Martello: ripara la staccionata rotta ---
+	var staccionata := _pg.get_node_or_null("StaccionataRotta") as RepairableComponent
+	if staccionata == null:
+		_fail("6B: staccionata rotta mancante")
+	else:
+		_player.call("equip_tool", "martello")
+		_posa(Vector3(7.6, 0.1, 8.8), 0.0)
+		await _fisica(16)
+		await _processa(12)
+		for i in range(3):
+			_player.call("usa_strumento")
+			await _processa(2)
+		if not staccionata.repaired:
+			_fail("martello: la staccionata non e' stata riparata")
+		else:
+			_ok("martello: staccionata riparata in 3 colpi")
+	# --- Animale: avvicinati alla pecora (missione pastore) ---
+	_posa(Vector3(8.4, 0.1, 7.2), 0.0)
+	await _fisica(50)
+	await _processa(6)
+	if not GameState.is_quest_completed("pastore_recinto"):
+		_fail("missione pastore: non completata dopo staccionata + pecora (attiva=%s)" % str(GameState.active_quests))
+	else:
+		_ok("missione pastore completata: staccionata + pecora (+250 XP)")
+
+	# --- Ascia: taglia la legna dal ceppo (missione artigiana) ---
+	_player.call("equip_tool", "ascia")
+	_posa(Vector3(-4.2, 0.1, 11.3), 0.0)
+	await _fisica(16)
+	await _processa(12)
+	for i in range(3):
+		_player.call("usa_strumento")
+		await _processa(2)
+	if GameState.get_resource("legna") < 3:
+		_fail("ascia: legna insufficiente (%d)" % GameState.get_resource("legna"))
+	if not GameState.is_quest_completed("artigiana_forno"):
+		_fail("missione artigiana: non completata dopo 3 legna")
+	else:
+		_ok("ascia: 3 legna raccolte, missione artigiana completata (+250 XP)")
+
+	# --- Cesta: raccoglie il grano dal covone (missione contadino) ---
+	_player.call("equip_tool", "cesta")
+	_posa(Vector3(8.2, 0.1, 11.6), 0.0)
+	await _fisica(16)
+	await _processa(12)
+	for i in range(2):
+		_player.call("usa_strumento")
+		await _processa(2)
+	if GameState.get_resource("grano") < 2:
+		_fail("cesta: grano insufficiente (%d)" % GameState.get_resource("grano"))
+	if not GameState.is_quest_completed("contadino_raccolto"):
+		_fail("missione contadino: non completata dopo 2 grano")
+	else:
+		_ok("cesta: 2 grano raccolti, missione contadino completata (+250 XP)")
+
+	# --- Arco: secondo colpo al bersaglio (missione arciere) ---
+	_player.call("equip_tool", "arco")
+	_posa(Vector3(4.5, 0.1, 12.2), PI)
+	await _fisica(12)
+	_player.call("usa_strumento")
+	await _processa(3)
+	if not GameState.is_quest_completed("arciere_bersaglio"):
+		_fail("missione arciere: non completata dopo il secondo colpo")
+	else:
+		_ok("arco: secondo colpo a segno, missione arciere completata (+250 XP)")
+
+	# --- Fuso e ciotola/bronzetto: missioni tessitrice e sacerdotessa ---
+	var fuso := _pg.get_node_or_null("FusoLana/Osservabile") as InspectableComponent
+	if fuso != null:
+		fuso.interact()
+		await _processa(2)
+		Ui.close_popup()
+		await _processa(2)
+	if not GameState.is_quest_completed("tessitrice_fuso"):
+		_fail("missione tessitrice: non completata dopo il fuso")
+	var bronzetto := _pg.get_node_or_null("Bronzetto/Osservabile") as InspectableComponent
+	if bronzetto != null:
+		bronzetto.interact()
+		await _processa(2)
+		Ui.close_popup()
+		await _processa(2)
+	if not GameState.is_quest_completed("sacerdotessa_offerta"):
+		_fail("missione sacerdotessa: non completata dopo ciotola+bronzetto")
+	if GameState.is_quest_completed("tessitrice_fuso") and GameState.is_quest_completed("sacerdotessa_offerta"):
+		_ok("missioni tessitrice e sacerdotessa completate (+250 XP ciascuna)")
+
+	# --- Tavola: posa il ponte sul torrente e attraversa ---
+	var slot := _pg.get_node_or_null("SlotTavola") as PlankBridgeSlot
+	if slot == null:
+		_fail("tavola: slot del ponte mancante")
+	else:
+		_player.call("equip_tool", "tavola")
+		_posa(Vector3(4.8, 0.1, 0.9), 0.0)
+		await _fisica(16)
+		await _processa(8)
+		_player.call("usa_strumento")
+		await _fisica(6)
+		if not slot.is_placed():
+			_fail("tavola: ponte non posizionato")
+		else:
+			_posa(Vector3(4.8, 0.1, 0.8), 0.0)
+			await _fisica(8)
+			Input.action_press("move_forward")
+			await _fisica(72)
+			Input.action_release("move_forward")
+			await _fisica(4)
+			if _player.global_position.z > -2.4 or _player.global_position.y < -0.2:
+				_fail("tavola: attraversamento del ponte non riuscito (pos=%s)" % str(_player.global_position))
+			else:
+				_ok("tavola: ponte posizionato e attraversato a x=4.8 z=%.1f" % _player.global_position.z)
+
+	# --- Sacca: apre l'inventario ---
+	_player.call("equip_tool", "sacca")
+	await _processa(2)
+	_player.call("usa_strumento")
+	await _processa(3)
+	var inv := Ui.get("_panel_inventory") as PanelContainer
+	if inv == null or not inv.visible:
+		_fail("sacca: l'uso non apre l'inventario")
+	else:
+		Ui.close_inventory()
+		await _processa(3)
+		if inv.visible or bool(_player.get("frozen")):
+			_fail("sacca: inventario non chiuso correttamente")
+		else:
+			_ok("sacca: apre e chiude l'inventario")
+
+	# --- Verifiche globali 6B: missioni, enciclopedia, medaglie ---
+	var attesi_secondari := ["pastore_recinto", "contadino_raccolto", "artigiana_forno", "arciere_bersaglio", "tessitrice_fuso", "sacerdotessa_offerta"]
+	for qid in attesi_secondari:
+		if not GameState.is_quest_completed(qid):
+			_fail("6B: missione secondaria non completata: " + qid)
+	if not GameState.is_content_unlocked("content.acqua_nuragica"):
+		_fail("6B: enciclopedia non sbloccata dopo la scoperta")
+	Ui.open_encyclopedia()
+	await _processa(2)
+	var elenco := Ui.get("_enc_list") as VBoxContainer
+	if elenco == null or elenco.get_child_count() < 4:
+		_fail("6B: elenco enciclopedia incompleto")
+	else:
+		var trovata := false
+		for c in elenco.get_children():
+			if c is Button and (c as Button).text.contains("acqua"):
+				if (c as Button).disabled:
+					_fail("6B: scheda acqua ancora bloccata in enciclopedia")
+				else:
+					trovata = true
+		if not trovata:
+			_fail("6B: scheda acqua non trovata in enciclopedia")
+	Ui.close_encyclopedia()
+	await _processa(2)
+	for medaglia in ["primo_enigma", "arciere", "esploratore", "aiutante_villaggio", "capitolo_1"]:
+		if not (medaglia in GameState.medals):
+			_fail("6B: medaglia mancante: " + medaglia)
+	_ok("6B: enciclopedia progressiva, medaglie %d/%d, capitoli %d" % [GameState.medals.size(), MedalCatalog.total(), GameState.chapters.size()])
 
 
 func _test_torcia_grotta_stele() -> void:

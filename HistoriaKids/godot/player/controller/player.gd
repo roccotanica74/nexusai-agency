@@ -661,6 +661,33 @@ func usa_strumento() -> void:
 		"corda":
 			if Ui != null:
 				Ui.show_toast("Corda: presa a distanza maggiore attiva")
+		"sacca":
+			if Ui != null:
+				Ui.open_inventory()
+		"tavola":
+			var trovato := false
+			if interaction_area != null:
+				for a in interaction_area.get_overlapping_areas():
+					if a != null and a.is_in_group("plank_slots") and a.has_method("posiziona"):
+						if bool(a.call("posiziona", self)):
+							trovato = true
+						break
+			if not trovato and Ui != null:
+				Ui.show_toast("Avvicinati a un punto adatto del torrente per posare la tavola")
+		"martello", "ascia", "cesta":
+			var comp: Interactable = null
+			var best_d := 9999.0
+			for t in _targets:
+				if is_instance_valid(t) and t is Interactable and t.has_method("usa_strumento"):
+					var d := global_position.distance_to((t as Node3D).global_position)
+					if d < best_d:
+						best_d = d
+						comp = t as Interactable
+			if comp != null:
+				comp.call("usa_strumento", equipped_tool)
+			elif Ui != null:
+				var nome := ToolCatalog.display_name(equipped_tool)
+				Ui.show_toast(nome + ": avvicinati all'oggetto adatto")
 		"arco":
 			var space := get_world_3d().direct_space_state
 			if space == null:
@@ -677,13 +704,16 @@ func usa_strumento() -> void:
 				if col != null and col.has_method("colpito"):
 					var nuovo: bool = bool(col.call("colpito"))
 					if nuovo:
-						GameState.award_once("bersaglio.colpito", 100)
+						var prima_volta := GameState.award_once("bersaglio.colpito", 100)
 						Quests.notify_event("target", "bersaglio")
 						if Ui != null:
-							Ui.show_toast("Bersaglio colpito! (+100 XP)")
+							if prima_volta:
+								Ui.show_toast("Bersaglio colpito! (+100 XP)")
+							else:
+								Ui.show_toast("Bersaglio colpito!")
 					else:
 						if Ui != null:
-							Ui.show_toast("Bersaglio gia' colpito")
+							Ui.show_toast("Bersaglio gia' colpito di recente")
 				else:
 					if Ui != null:
 						Ui.show_toast("Arco: nessun bersaglio colpito")

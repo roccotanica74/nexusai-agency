@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
+[ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_grano"]
+script = ExtResource("2_qo")
+id = "raccogli_grano"
+type = "gather"
+target_id = "grano"
+description = "Raccogli 2 fasci di grano dal covone con la Cesta (R)"
+required = 2
+optional = false
+
+[resource]
+script = ExtResource("1_qd")
+id = "contadino_raccolto"
+title = "Il raccolto"
+description = "Il contadino ha bisogno di aiuto per raccogliere il grano: prendi la Cesta dal banco e usa R vicino al covone."
+giver_id = "contadino"
+giver_name = "Contadino nuragico"
+main_quest = false
+prerequisites = []
+objectives = [SubResource("obj_grano")]
+reward_xp = 250
+reward_tool = ""
+reward_content = ""
+educational_content_id = ""
+single_player = true
+multiplayer_shared = false
