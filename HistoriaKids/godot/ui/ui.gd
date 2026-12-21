@@ -16,6 +16,8 @@ var _touch := false
 var _hud: Control
 var _prompt: Label
 var _counter: Label
+var _status: Label
+var _tool_hint := ""
 var _toast: Label
 var _popup: PanelContainer
 var _popup_title: Label
@@ -46,7 +48,10 @@ func _ready() -> void:
 		_build_touch()
 	hide_all()
 	GameState.collection_changed.connect(update_counter)
+	GameState.progression_changed.connect(update_status)
+	GameState.inventory_changed.connect(update_status)
 	update_counter()
+	update_status()
 
 
 func _process(delta: float) -> void:
@@ -106,6 +111,12 @@ func _build_hud() -> void:
 	_counter.add_theme_color_override("font_color", COLOR_GOLD)
 	vb.add_child(_counter)
 
+	_status = Label.new()
+	_status.text = "Livello 1 · XP 0"
+	_status.add_theme_font_size_override("font_size", 15)
+	_status.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
+	vb.add_child(_status)
+
 	_prompt = Label.new()
 	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.position = Vector2(-180, -150)
@@ -143,6 +154,30 @@ func update_counter() -> void:
 	if _counter == null:
 		return
 	_counter.text = "Reperti: %d / %d" % [GameState.collected.size(), Catalog.total_collectibles()]
+
+
+func update_status() -> void:
+	if _status == null:
+		return
+	var testo := "Livello %d · XP %d" % [GameState.get_level(), GameState.xp]
+	if _tool_hint != "":
+		testo += "\n" + _tool_hint
+	_status.text = testo
+
+
+func set_tool_hint(text: String) -> void:
+	_tool_hint = text
+	update_status()
+
+
+func show_info_card(title: String, body: String) -> void:
+	_freeze(true)
+	_popup_title.text = title
+	_popup_body.text = body
+	_popup_image.visible = false
+	_clear_buttons()
+	_add_button("Chiudi", close_popup)
+	_popup.visible = true
 
 
 func set_prompt(text: String) -> void:

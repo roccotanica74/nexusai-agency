@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="InteractiveObjectData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction/data/interactive_object_data.gd" id="1_iod"]
+
+[resource]
+script = ExtResource("1_iod")
+id = "pg_tronco"
+display_name = "Tronco"
+material_type = "legno"
+weight = 14.0
+carryable = false
+pushable = true
+pullable = true
+floating = true
+flammable = true
+climbable = false
+inspectable = false
+interaction_radius = 1.3
+description = "Tronco pesante: si spinge e si tira, galleggia sull'acqua e puo' diventare un ponte."

@@ -204,3 +204,13 @@ Foto paesaggistiche fornite dall'utente (archivio personale sardegna turistica),
 | `godot/assets/textures/landscape/montagna_crinale_in.png` | `insta omodeo2.png` (archivio personale, Lago Omodeo) |
 
 Le immagini sono usate solo come sfondo paesaggistico nel progetto educativo; watermark e didascalie originali sono stati rimossi nel ritaglio.
+
+---
+
+## Aggiornamento 21/12/2026 - Primo milestone Fase 2-3
+
+Nessun nuovo asset esterno, libreria o dipendenza introdotta: il Gameplay
+Playground riusa modelli e texture gia' presenti (`Nuraghe_v01.glb`,
+`Boulder_v01.glb`, `Sasso_v01.glb`, texture `grass_ground_*`, `roccia_rosata*`,
+`fiamma.png`, shader `fiume.gdshader`) e geometrie procedurali GDScript. Il
+plugin Gut resta solo per i test ed e' escluso dall'export APK.

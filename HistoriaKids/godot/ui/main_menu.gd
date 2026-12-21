@@ -47,13 +47,14 @@ func _build() -> void:
 	_button("Inizia l'avventura", _show_character_select)
 	var cont := _button("Continua l'avventura", _continue_game)
 	cont.disabled = not GameState.has_save()
+	_button("Gameplay Playground (prototipo)", _start_playground)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Impostazioni", _show_settings)
 	_button("Esci", func() -> void: get_tree().quit())
 
 	var note := Label.new()
-	note.text = "Prototipo Fase 1 - area: villaggio nuragico"
+	note.text = "Prototipo Fase 2-3 - area: villaggio nuragico + Gameplay Playground"
 	note.add_theme_font_size_override("font_size", 15)
 	note.add_theme_color_override("font_color", Color(0.55, 0.60, 0.65))
 	note.position = Vector2(84, 690)
@@ -204,3 +205,8 @@ func _start_new_game(char_id: String) -> void:
 func _continue_game() -> void:
 	if GameState.load_game():
 		get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+
+
+func _start_playground() -> void:
+	GameState.current_area = "playground"
+	get_tree().change_scene_to_file("res://worlds/nuragic_age/gameplay_playground.tscn")

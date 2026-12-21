@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="EducationalContent" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://education/content/educational_content.gd" id="1_ec"]
+
+[resource]
+script = ExtResource("1_ec")
+id = "content.acqua_nuragica"
+title = "L'acqua e la vita nuragica"
+category = "ambiente"
+description = "Nella Sardegna nuragica l'acqua era un bene prezioso: torrenti, sorgenti e pozzi sacri erano punti di riferimento per il villaggio. I nuraghi sorgevano spesso vicino a corsi d'acqua e fonti, e i pozzi sacri come Santa Cristina e Su Tempiesu mostrano quanto fosse importante il rapporto con l'acqua. Nel gioco il torrente e il ponte di tronco sono un enigma narrativo inventato per imparare divertendosi."
+subtitles = "Acqua, sorgenti e pozzi sacri: un elemento centrale del paesaggio nuragico."
+source_references = "Soprintendenza Archeologia Belle Arti e Paesaggio; Museo Archeologico Nazionale di Cagliari"
+historical_period = "Età del Bronzo (XVIII-X secolo a.C.)"
+area_id = "playground"

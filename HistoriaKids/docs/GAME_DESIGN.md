@@ -1,0 +1,133 @@
+# GAME_DESIGN — HistoriaKids: I Piccoli Esploratori del Tempo
+
+> Documento di game design allineato allo stato reale del progetto al 21/12/2026.
+> Le parti marcate **[PIANIFICATO]** non sono ancora implementate e non vanno
+> presentate come funzionalità esistenti. Progetto: *Il segreto dei Nuraghi*,
+> primo episodio della serie *I Piccoli Esploratori del Tempo*.
+
+## 1. Visione
+
+**Genere**: Historical Online Adventure in terza persona.
+**Pubblico**: bambini 7-10 anni, interessante anche per ragazzi e adulti.
+**Piattaforme attuali**: Android (APK di verifica), Web (preset presente),
+Windows (da aggiungere ai preset). Renderer: **GL Compatibility** di Godot 4.8.
+
+Il gioco non è un museo virtuale: la storia si impara **esplorando, agendo e
+risolvendo problemi**. Il mondo nuragico è un luogo di avventura con regole
+sistemiche semplici e riutilizzabili:
+
+- il legno galleggia e può diventare un ponte;
+- le pietre pesanti attivano meccanismi e si possono trasportare;
+- il fuoco (torcia) illumina e accende bracieri;
+- il peso, l'acqua e i dislivelli cambiano le possibilità di movimento.
+
+Nessun combattimento violento obbligatorio, nessuna monetizzazione manipolativa,
+nessun loot box, nessuna penalizzazione per l'assenza.
+
+## 2. Principi guida
+
+1. **Esplorazione guidata dalla curiosità**: landmark visivi (nuraghi, torri,
+   grotte, fiumi, ponti, luci) invece di frecce continue.
+2. **Un problema, molte soluzioni**: nel Gameplay Playground il torrente si
+   supera con le pietre di passaggio oppure spingendo il tronco fino a farne un
+   ponte; la piastra a pressione accetta qualsiasi oggetto fisico abbastanza
+   pesante (pietra o tronco).
+3. **Gameplay moltiplicativo**: un solo componente `InteractiveProp` guidato da
+   risorse `InteractiveObjectData` descrive tronco, pietra e oggetti futuri.
+4. **Il paesaggio è gameplay**: dislivelli, rampa, gradino, torrente, grotta
+   attraversabile, rocce e barriere.
+5. **Apprendimento attraverso l'azione**: la grotta contiene una stele
+   osservabile che apre una scheda; il braciere richiede la torcia.
+6. **Fallire senza punizione**: caduta nel torrente → ritorno immediato
+   all'ultimo checkpoint, nessuna perdita di progressi.
+
+## 3. Loop di gioco
+
+1. Osservare il paesaggio e scegliere un punto di interesse.
+2. Muoversi (camminata, corsa, salto, passo su piccoli ostacoli, accovacciamento).
+3. Interagire con oggetti fisici (raccogliere, trasportare, spingere, tirare).
+4. Usare strumenti (nel prototipo: Torcia) per sbloccare luci e interazioni.
+5. Risolvere un enigma ambientale (piastra a pressione → cancello → obiettivo).
+6. Scoprire contenuti educativi e guadagnare XP locale.
+7. **[PIANIFICATO]** missioni, dialoghi, enciclopedia progressiva, capitoli e
+   vertical slice *Il mistero del nuraghe*.
+
+## 4. Stato attuale del prototipo
+
+### Implementato e verificato
+
+- Villaggio nuragico, nuraghi (Santu Antine, Losa, monotorre, Nuraghe 12),
+  capanne, capanna visitabile, laboratorio del bronzista, pozzo interno Santa
+  Cristina, pozzo Su Tempiesu, tombe dei giganti, 3 Domus de Janas con interni
+  visitabili (prima e seconda tomba), sentiero, spiaggia, mare, lagune,
+  fenicotteri, vegetazione, cielo dinamico e ciclo giorno/notte.
+- **PlayerController** con camminata, corsa, salto (coyote time + buffer),
+  piccolo scalino automatico, accovacciamento, telecamera terza persona con
+  SpringArm e collisioni, crawling/prima persona negli interni.
+- **Sistema di interazione universale** con componenti riusabili e proprietà
+  dichiarative.
+- **Trasporto, spinta, trascinamento, galleggiamento**.
+- **Torcia** equipaggiabile con luce e accensione braciere.
+- **Enigma ambientale** con piastra a pressione, cancello, reset e stato
+  persistente.
+- **Gameplay Playground** completo dei requisiti del primo milestone:
+  terreno pianeggiante, rocce, rampa, piattaforma, gradino, torrente, tronco
+  spostabile, pietra trasportabile, torcia, grotta attraversabile, piastra a
+  pressione, obiettivo con due percorsi alternativi.
+
+### Parzialmente implementato / predisposto
+
+- `ClimbableComponent`: dati e gruppo esposti, arrampicata non ancora collegata
+  al controller.
+- Enciclopedia: pannello esistente con 4 contenuti; lo sblocco progressivo e le
+  schede complete con foto/modello 3D ruotabile sono **[PIANIFICATO]**.
+- Progressione: XP e livelli locali funzionanti con punteggi centralizzati;
+  medaglie, strumenti sbloccabili e capitoli sono **[PIANIFICATO]**.
+
+### Non ancora implementato
+
+- Inventario visuale completo, strumenti Corda/Martello/Ascia/Vaso/Cesta/Tavola/
+  Arco/Sacca (definiti solo nel catalogo come contratto futuro).
+- Quest Manager, dialoghi strutturati, NPC con NavigationAgent3D, missioni.
+- Vertical slice *Il mistero del nuraghe* (15-20 minuti).
+- Backend Nakama, PostgreSQL, Docker, Social Hub, multiplayer cooperativo.
+
+## 5. Vertical slice futura: *Il mistero del nuraghe*
+
+Sequenza narrativa prevista (per ora solo progettata):
+
+1. Luca o Sofia arrivano nel villaggio e incontrano il capotribù.
+2. Ricevono una missione e individuano un nuraghe in lontananza.
+3. Attraversano un percorso roccioso.
+4. Superano un torrente con soluzioni alternative.
+5. Entrano nel nuraghe e usano una torcia per esplorare camera e nicchie.
+6. Risolvono un enigma ambientale, recuperano un oggetto di missione.
+7. Tornano al villaggio: XP, ricompensa e scheda enciclopedica.
+
+Il Gameplay Playground attuale è la base tecnica di questa slice: contiene già
+il torrente a soluzioni multiple, la torcia, la grotta, l'enigma e l'obiettivo.
+
+## 6. Identità e riferimenti
+
+I principi di **multiplicative/systemic gameplay, environmental puzzles,
+triangle design, player agency ed environmental storytelling** sono studiati
+come riferimenti di design (GDC 2017, *Breaking Conventions with The Legend of
+Zelda: Breath of the Wild*) senza copiare personaggi, asset, interfacce o
+contenuti proprietari. Il futuro Social Hub prende da Roblox l'idea di spazio
+sociale condiviso, non il modello grafico.
+
+## 7. Controlli attuali
+
+| Azione | Tastiera | Gamepad | Touch |
+|---|---|---|---|
+| Muoversi | WASD / frecce | stick sinistro | D-pad a schermo |
+| Correre | Shift | RB | — |
+| Saltare | Spazio | A | pulsante SALTA |
+| Interagire / raccogliere / afferrare | E | X | pulsante PARLA/INTERAGISCI |
+| Accovacciarsi (toggle) | Ctrl / C | B | — |
+| Lasciare l'oggetto | G / Q (oppure E senza bersaglio) | Y | — |
+| Torcia accesa/spenta | F | LB | — |
+| Ruotare telecamera | mouse | — | trascinamento schermo |
+
+Le azioni sono registrate in `InputMap` da `core/input/input_actions.gd`
+(`physical_keycode` per compatibilità con layout non QWERTY).

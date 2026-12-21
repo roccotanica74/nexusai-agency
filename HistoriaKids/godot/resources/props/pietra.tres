@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="InteractiveObjectData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/interaction/data/interactive_object_data.gd" id="1_iod"]
+
+[resource]
+script = ExtResource("1_iod")
+id = "pg_pietra"
+display_name = "Pietra"
+material_type = "pietra"
+weight = 8.0
+carryable = true
+pushable = false
+pullable = false
+floating = false
+flammable = false
+climbable = false
+inspectable = false
+interaction_radius = 0.9
+description = "Pietra trasportabile: il suo peso puo' attivare una piastra a pressione."

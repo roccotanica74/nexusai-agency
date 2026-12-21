@@ -13,6 +13,7 @@ const CONTENT := [
 	preload("res://resources/content/nuraghe.tres"),
 	preload("res://resources/content/bronzetti.tres"),
 	preload("res://resources/content/vita.tres"),
+	preload("res://resources/content/playground_acqua.tres"),
 ]
 
 const AREAS := ["village", "monuments", "coast"]

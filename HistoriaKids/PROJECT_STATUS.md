@@ -611,3 +611,24 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Test automatici**: `FASE1_SDAIATO crawling=true`, `FASE2_TUNNEL prima_persona=true visual=false`, `FASE3_SALA local=(-2.47,0,2.60) crawling=false prima_persona=true visual=false floor=true`, `FASE3B_SECONDA_CELLA local=(6.55,0,0.70) floor=true`, `FASE4_USCITA uscito=true crawling=false prima_persona=false visual=true`. Screenshot: `C:\llm\out\int1\int1_sala.png`, `int1_soffitto.png`, `int1_spirali.png`, `int1_porta_dx.png`, `int1_est_crawl.png`.
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 468 file; **116 script 0 rotti**; Gut verde; test nativo **PASS - 12 gruppi**; smoke exit=0; screenshot `SHOT_RESULT: 0`; **APK 178,1 MB** -> `Desktop\HistoriaKids-test-20261221-1903.apk`.
 - **Costi**: nessun costo Replicate; **~0,39 $ Vast** per questa fase (credito 3,70 -> 3,31 $; pod 67100405 acceso).
+---
+
+### Aggiornamento 21/12/2026 - Fase 1-3 "HISTORICAL ONLINE ADVENTURE": audit, movimento/interazione, Gameplay Playground
+
+- **Audit**: `docs/AUDIT-2026-12-21.md` (31 script di gioco, 9 scene, 36 GLB, 17 texture prima di questo milestone); tag Git `checkpoint-pre-historia-online-adventure-2026-12-21` su `07a31a8`.
+- **Nuovi sistemi modulari** (nessun file esistente spostato):
+  - `core/input/input_actions.gd`: InputMap runtime con tastiera (`physical_keycode`) + gamepad per movimento, corsa, salto, interazione, accovacciamento, rilascio oggetto, torcia.
+  - `systems/interaction/`: `InteractiveObjectData`, `InteractiveProp`, `PropInteractable`, componenti `Carryable`, `Pushable`, `Pullable`, `Floating`, `Flammable`, `Tool`, `Inspectable`, `Climbable` (predisposto); risorse dichiarative `resources/props/tronco.tres` e `pietra.tres`.
+  - `systems/puzzles/`: `WeightTrigger`, `PressurePlate`, `DoorController`, `PuzzleManager` (reset + stato persistente), `ObjectSocket`.
+  - `systems/progression/progression_rules.gd` (punteggi centralizzati e livelli), `systems/inventory/tool_catalog.gd`, `systems/save_game/checkpoint_component.gd`; `GameState` v2 con XP/punteggio/puzzle/strumenti/scoperte/premi unici e salvataggio atomico.
+- **PlayerController potenziato**: corsa, salto con coyote time + jump buffer, superamento gradini fino a 0.32 m, accovacciamento con blocco sotto soffitto, trasporto davanti al personaggio, spinta/trascinamento, torcia con luce/fiamma, checkpoint e recupero caduta; preservati crawling/prima persona/interni Domus e Pozzo (verifica ingresso `DomusInternoInizio` e `DomusInterno` OK).
+- **Gameplay Playground** (`worlds/nuragic_age/gameplay_playground.tscn/.gd`): terreno, rocce GLB, rampa+piattaforma a 1.2 m, gradino 0.28 m, torrente con shader, **due percorsi alternativi** (3 pietre di passaggio a x=-4.5 oppure tronco spinto/trascinato e agganciato come ponte dall'`ObjectSocket`), torcia raccoglibile, grotta attraversabile con braciere infiammabile e stele osservabile (scheda + `content.acqua_nuragica` + 50 XP), pietra trasportabile, piastra a pressione -> cancello scorrevole -> obiettivo (+200 XP enigma, +100 XP obiettivo), checkpoint, recupero caduta in acqua, nuraghe lontano come landmark. Nuova voce menu "Gameplay Playground (prototipo)". HUD con Livello/XP e hint strumento/trasporto.
+- **Test**:
+  - `test_playground.tscn`: `TEST_PLAYGROUND_OK` (camminata 3.60 m/s, corsa 6.50 m/s, salto max 0.89 m, accovacciamento 0.96->1.60, gradino max y=0.30, rampa max y=1.20, torcia, grotta, stele, braciere, pietra, piastra->cancello->obiettivo, reset enigma, pietre x=-4.5, tronco agganciato a (0,0.02,-1.00) e attraversato, caduta->checkpoint).
+  - `test_phase1.tscn`: `PASS - 13 gruppi`.
+  - Gut: `Tests 11 / Passing Tests 11 / All tests passed!`.
+  - Smoke `village_demo` exit=0, smoke `gameplay_playground` exit=0, nessun `SCRIPT ERROR`.
+  - Screenshot Playground: `C:\llm\out\pg\pg_overview.png`, `pg_player.png`, `pg_grotta.png`, `pg_enigma.png`.
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su 522 file; **140 script 0 rotti**; test nativo 13 gruppi PASS; screenshot player `SHOT_RESULT: 0`; **APK 178,2 MB** -> `Desktop\HistoriaKids-test-20261221-2151.apk`.
+- **Documentazione**: creati `docs/GAME_DESIGN.md`, `TECHNICAL_DESIGN.md`, `GAMEPLAY_SYSTEMS.md`, `WORLD_DESIGN.md`, `ASSET_CATALOG.md`, `HISTORICAL_ACCURACY.md`, `MULTIPLAYER_ARCHITECTURE.md`, `ROADMAP.md`, `TEST_PLAN.md`; aggiornati `PROJECT_STATUS.md`, `docs/PROCEDURA.md`, `THIRD_PARTY_LICENSES.md`, `docs/AUDIT-2026-12-21.md`.
+- **Costi**: nessun costo Replicate; **~0,11 $ Vast** per questa sessione di sviluppo/test (credito 3,25 -> 3,14 $; pod 67100405 acceso).

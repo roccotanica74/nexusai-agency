@@ -1,0 +1,87 @@
+# WORLD_DESIGN — Mondo nuragico e zone
+
+## 1. Stato del mondo esistente
+
+Il mondo attuale è costruito proceduralmente in `worlds/village/` ed è
+visitabile in `village_demo.tscn`:
+
+- **Villaggio nuragico centrale** con capanne, capanna delle riunioni, laboratorio
+  del bronzista (capanna visitabile con fabbro animato), sacerdote educativo,
+  falò, cielo dinamico con ciclo giorno/notte, uccelli/aquile.
+- **Nuraghi**: monotorre (`Nuraghe_v01`, `Nuraghe2_v01`, `Nuraghe12_v01`),
+  complessi `SantuAntine_v01` e `Losa_v01`.
+- **Luoghi di culto**: `PozzoSantaCristina_v01` con interno visitabile
+  (scala, tholos, vasca, acqua animata) e `PozzoTempiesu_v01`.
+- **Monumenti funerari**: `TombaGiganti_v01`, `TombaGiganti2_v01`, tre Domus de
+  Janas (`DomusNuragica`, `DomusDelleFate`, `DomusNecropoli`) con due interni
+  visitabili (prima e seconda tomba) e ingresso/uscita strisciando.
+- **Monte Pulchiana** con sentiero visitabile, domus, vegetazione fitta.
+- **Area costiera**: spiaggia, mare, scogliere, lagune, fenicotteri.
+- **Ambiente esteso**: montagne al perimetro, fiumi, due ponti pedonali senza
+  alberi sopra.
+- **Nuovo Gameplay Playground** (`worlds/nuragic_age/`): area di test isolata e
+  modulare, non ancora collegata al villaggio.
+
+## 2. Zone previste dal documento di design
+
+| Zona | Contenuto previsto | Stato |
+|---|---|---|
+| 01 Villaggio nuragico centrale | Hub sociale, capotribù, missioni, Bacheca | Base 3D presente; quest/NPC/social **[PIANIFICATO]** |
+| 02 Area agricola e pastorale | Campi, greggi, pastore, animali dispersi | **[PIANIFICATO]** |
+| 03 Bosco e paesaggio naturale | Sentieri, orientamento, risorse legno | Bosco/sentiero esistenti; missioni **[PIANIFICATO]** |
+| 04 Nuraghe monotorre | Esplorazione interna camera a tholos, torcia | Esterno presente; interno giocabile **[PIANIFICATO]** |
+| 05 Complessi nuragici | Santu Antine / Losa come luoghi distinti | Esterni presenti |
+| 06 Area religiosa e sorgenti | Pozzi sacri Santa Cristina e Su Tempiesu | Santa Cristina esterno + interno; Su Tempiesu esterno |
+| 07 Monumenti funerari | Tombe dei giganti, Domus de Janas | Esterni + 2 interni visitabili |
+| 08 Area costiera | Spiaggia, mare, lagune, animali | Presente |
+| 09 Ambienti prenuragici | Viaggio nel tempo, abitazioni prenuragiche | **[PIANIFICATO]** (nessun GLB dedicato) |
+
+Ogni zona, a regime, dovrà avere: punto di interesse principale, percorsi
+alternativi, oggetti interattivi, una missione/obiettivo, una scoperta educativa
+e una ricompensa. Il Playground è il modello di riferimento per questa struttura.
+
+## 3. Principi di level design
+
+- **Triangle design**: landmark visibili da lontano (nuraghe, torre, luce
+  dell'obiettivo, fumo/braciere) per orientare senza frecce.
+- **Percorsi alternativi leggibili**: nel Playground il torrente è un taglio
+  netto nel terreno; a ovest le pietre chiare, al centro il tronco, a est la
+  rampa come varietà verticale.
+- **Zona aperta + zona compressa**: prato aperto → sponda stretta del torrente →
+  corridoio del cancello → area obiettivo; grotta come ambiente chiuso da
+  illuminare.
+- **Dislivelli come gameplay**: rampa e piattaforma, gradino basso, banchine
+  del torrente, buco nel letto del fiume.
+- **Feedback ambientale**: piastra che cambia colore, cancello che scorre,
+  braciere che si accende, colonna luminosa dell'obiettivo, HUD con XP.
+
+## 4. Playground: scheda tecnica
+
+- File scena: `res://worlds/nuragic_age/gameplay_playground.tscn`.
+- Costruzione: `_ready()` di `gameplay_playground.gd`; ambiente con cielo
+  procedurale, sole direzionale con ombre, nebbia leggera.
+- Terreno: tre solidi scatolari (sponda sud, sponda nord, letto torrente) con
+  texture erba/roccia esistenti; muri perimetrali alti 2.4 m.
+- Acqua: `PlaneMesh` 2.4×32 con `worlds/village/fiume.gdshader`, quota -0.42.
+- Rocce: 6 GLB esistenti (`Boulder_v01`, `Sasso_v01`) con collider cilindrico.
+- Nuraghe lontano: `Nuraghe_v01.glb` oltre il muro nord, solo visivo.
+- Grotta: volume interno 4×4×2.8 m, porta 1.2×2.05 m, tetto e muri spessi;
+  braciere e stele all'interno.
+- Enigma: piastra a (2.2,-6.8), muro/cancello a z=-9, obiettivo a (0,-13.5).
+- Checkpoint: iniziale allo spawn; `CheckpointSpondaNord` a z=-3.2.
+- **Nota storica**: la grotta, la stele dipinta, la piastra a pressione e il
+  cancello sono elementi di gameplay inventati per il prototipo, non
+  caratteristiche archeologiche documentate. La scheda della stele lo dichiara
+  esplicitamente nel testo mostrato al giocatore.
+
+## 5. Prossimi passi di world design
+
+1. Collegare il Playground al villaggio come area raggiungibile (portale o
+   sentiero) e aggiungere un obiettivo narrativo del capotribù.
+2. Costruire il **nuraghe monotorre visitabile** (interno a tholos) riusando i
+   sistemi di illuminazione, interazione e checkpoint.
+3. Trasformare il torrente del Playground in un ostacolo del mondo principale
+   (zona 03/04) con gli stessi componenti.
+4. Definire le zone 02, 05, 09 con almeno una missione e una scoperta ciascuna.
+5. Aggiungere animali selvatici non violenti (avvistamento, salvataggio) e
+   eventi meteorologici.

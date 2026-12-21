@@ -225,9 +225,53 @@ func _ready() -> void:
 					_fails.append("fabbro: animazioni work/idle mancanti")
 		nodo.queue_free()
 
+	# 13. sistemi Fase 2-3 (input, interazione, enigmi, progressione, Playground)
+	for risorsa in [
+			"res://core/input/input_actions.gd",
+			"res://systems/progression/progression_rules.gd",
+			"res://systems/inventory/tool_catalog.gd",
+			"res://systems/interaction/data/interactive_object_data.gd",
+			"res://systems/interaction/interactive_prop.gd",
+			"res://systems/interaction/prop_interactable.gd",
+			"res://systems/interaction/components/carryable_component.gd",
+			"res://systems/interaction/components/pushable_component.gd",
+			"res://systems/interaction/components/pullable_component.gd",
+			"res://systems/interaction/components/floating_component.gd",
+			"res://systems/interaction/components/flammable_component.gd",
+			"res://systems/interaction/components/tool_component.gd",
+			"res://systems/interaction/components/inspectable_component.gd",
+			"res://systems/interaction/components/climbable_component.gd",
+			"res://systems/puzzles/weight_trigger.gd",
+			"res://systems/puzzles/pressure_plate.gd",
+			"res://systems/puzzles/door_controller.gd",
+			"res://systems/puzzles/puzzle_manager.gd",
+			"res://systems/puzzles/object_socket.gd",
+			"res://systems/save_game/checkpoint_component.gd",
+			"res://resources/props/tronco.tres",
+			"res://resources/props/pietra.tres",
+			"res://resources/content/playground_acqua.tres",
+			"res://worlds/nuragic_age/gameplay_playground.gd",
+			"res://worlds/nuragic_age/gameplay_playground.tscn",
+			"res://tests/test_playground.gd", "res://tests/test_playground.tscn"]:
+		if not ResourceLoader.exists(risorsa):
+			_fails.append("risorsa Fase 2-3 mancante: " + risorsa)
+	for azione in InputActions.action_names():
+		if not InputMap.has_action(str(azione)):
+			_fails.append("InputMap: azione mancante " + str(azione))
+	var dati_tronco: InteractiveObjectData = load("res://resources/props/tronco.tres") as InteractiveObjectData
+	if dati_tronco == null or not dati_tronco.pushable or not dati_tronco.pullable or not dati_tronco.floating or dati_tronco.carryable:
+		_fails.append("dati tronco non coerenti (spingibile/trascinabile/galleggiante)")
+	var dati_pietra: InteractiveObjectData = load("res://resources/props/pietra.tres") as InteractiveObjectData
+	if dati_pietra == null or not dati_pietra.carryable or dati_pietra.weight <= 0.0:
+		_fails.append("dati pietra non coerenti (trasportabile con peso)")
+	if ProgressionRules.points_for("enigma") != 200 or ProgressionRules.points_for("principale") != 500:
+		_fails.append("punteggi progressione non coerenti")
+	if Catalog.total_content() < 4:
+		_fails.append("contenuto enciclopedico del playground non in catalogo")
+
 	# riepilogo
 	if _fails.is_empty():
-		print("TEST_RESULT: PASS - 12 gruppi di verifica superati")
+		print("TEST_RESULT: PASS - 13 gruppi di verifica superati")
 		get_tree().quit(0)
 	else:
 		for f in _fails:

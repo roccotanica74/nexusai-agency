@@ -257,3 +257,4 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 | 21/12/2026 | Prima persona nella Domus + simboli alto rilievo + travi rosse/nere + verifica/APK | nessun costo Replicate + ~0,22 $ Vast (credito 3,99 -> 3,77 $; pod 67100405 acceso) |
 | 21/12/2026 | Correzione soffitto camera sepolcrale (travi fitte rosse/nere + trave centrale) + verifica/APK | nessun costo Replicate + ~0,07 $ Vast (credito 3,77 -> 3,70 $; pod 67100405 acceso) |
 | 21/12/2026 | Interno prima tomba (Tomba nuragica) con tunnel, prima persona, spirali rosse, seconda cella + verifica/APK | nessun costo Replicate + ~0,39 $ Vast (credito 3,70 -> 3,31 $; pod 67100405 acceso) |
+| 21/12/2026 | Audit Fase 1 + Fase 2-3: InputMap, controller potenziato, sistema interazione/fisica, enigmi, progressione, Gameplay Playground + test/APK | nessun costo Replicate + ~0,11 $ Vast (credito 3,25 -> 3,14 $; pod 67100405 acceso) |

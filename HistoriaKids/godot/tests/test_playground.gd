@@ -1,0 +1,460 @@
+extends Node
+
+## Test funzionale end-to-end del Gameplay Playground (Fase 2-3).
+## Eseguibile con: godot --headless --path . res://tests/test_playground.tscn
+
+var _fails: Array[String] = []
+var _pg: Node3D
+var _player: CharacterBody3D
+var _ui_popup_checked := false
+
+
+func _ready() -> void:
+	SaveSystem.erase()
+	GameState.new_game("luca")
+	InputActions.ensure()
+	await get_tree().process_frame
+	Ui.hide_all()
+
+	var sc: PackedScene = load("res://worlds/nuragic_age/gameplay_playground.tscn") as PackedScene
+	if sc == null:
+		_fail("scena playground non caricata")
+		_finisci()
+		return
+	_pg = sc.instantiate() as Node3D
+	add_child(_pg)
+	await _processa(6)
+	await _fisica(12)
+	_player = get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if _player == null:
+		_fail("player non trovato nel playground")
+		_finisci()
+		return
+
+	await _test_scena_e_input()
+	await _test_movimento_e_camera()
+	await _test_torcia_grotta_stele()
+	await _test_trasporto_enigma_obiettivo()
+	await _test_percorsi_torrente()
+	await _test_caduta_checkpoint()
+	_finisci()
+
+
+func _fail(msg: String) -> void:
+	_fails.append(msg)
+	print("PG_FAIL: ", msg)
+
+
+func _ok(msg: String) -> void:
+	print("PG_OK: ", msg)
+
+
+func _fisica(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+
+func _processa(n: int) -> void:
+	for i in range(n):
+		await get_tree().process_frame
+
+
+func _posa(pos: Vector3, yaw: float = 0.0) -> void:
+	_player.global_position = pos
+	_player.velocity = Vector3.ZERO
+	_player.set("yaw", yaw)
+	var piv := _player.get_node("CameraPivot") as Node3D
+	if piv != null:
+		piv.rotation.y = yaw
+	var vis := _player.get_node("Visual") as Node3D
+	if vis != null:
+		vis.rotation.y = yaw
+	_player.set("pitch", -0.1)
+
+
+func _test_scena_e_input() -> void:
+	for azione in InputActions.action_names():
+		if not InputMap.has_action(str(azione)):
+			_fail("InputMap: azione mancante " + str(azione))
+	var nomi := ["Tronco", "Pietra", "Pressione", "Cancello", "Enigma", "Torcia", "Grotta/Braciere",
+		"Grotta/Stele", "Obiettivo", "PonteTronco", "Rampa", "Piattaforma", "RocciaGradino",
+		"CheckpointSpondaNord", "Grotta", "AcquaTorrente"]
+	for n in nomi:
+		if _pg.get_node_or_null(n) == null:
+			_fail("nodo mancante nel playground: " + n)
+	if _pg.call("is_inside_interior", Vector3(-7.5, 0.5, 6.5)) != true:
+		_fail("is_inside_interior non riconosce la grotta")
+	# Luca e Sofia
+	var model_luca: Node = _player.get("_model")
+	if model_luca == null:
+		_fail("modello Luca non istanziato")
+	var tree: AnimationTree = _player.get("_tree") as AnimationTree
+	if tree == null or not tree.active:
+		_fail("AnimationTree non attivo")
+	GameState.set_character("sofia")
+	await _processa(2)
+	var model_sofia: Node = _player.get("_model")
+	if model_sofia == null or not (model_sofia as Node3D).scene_file_path.contains("Sofia"):
+		_fail("cambio personaggio a Sofia non riuscito")
+	GameState.set_character("luca")
+	await _processa(2)
+	# camera
+	var spring := _player.get_node_or_null("CameraPivot/SpringArm3D") as SpringArm3D
+	var cam := _player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
+	if spring == null or cam == null:
+		_fail("telecamera terza persona (SpringArm/Camera3D) assente")
+	else:
+		if not cam.current:
+			_fail("Camera3D del giocatore non e' quella corrente")
+		# rotazione camera via trascinamento (funziona anche senza mouse capture headless)
+		var yaw0 := float(_player.get("yaw"))
+		var tp := InputEventScreenTouch.new()
+		tp.index = 0
+		tp.pressed = true
+		tp.position = Vector2(900.0, 400.0)
+		_player.call("_unhandled_input", tp)
+		var dr := InputEventScreenDrag.new()
+		dr.index = 0
+		dr.position = Vector2(1000.0, 380.0)
+		_player.call("_unhandled_input", dr)
+		var tr := InputEventScreenTouch.new()
+		tr.index = 0
+		tr.pressed = false
+		tr.position = Vector2(1000.0, 380.0)
+		_player.call("_unhandled_input", tr)
+		if is_equal_approx(yaw0, float(_player.get("yaw"))):
+			_fail("rotazione telecamera non applicata")
+		_player.set("yaw", 0.0)
+		_player.set("pitch", -0.1)
+		(piv_of(_player)).rotation.y = 0.0
+		spring.rotation.x = -0.1
+	_ok("scena, nodi, InputMap, Luca/Sofia, camera")
+
+
+func piv_of(p: Node) -> Node3D:
+	return p.get_node("CameraPivot") as Node3D
+
+
+func _test_movimento_e_camera() -> void:
+	# camminata
+	_posa(Vector3(0.0, 0.1, 12.0), 0.0)
+	await _fisica(10)
+	var z0 := _player.global_position.z
+	Input.action_press("move_forward")
+	await _fisica(30)
+	var vel_walk := Vector2(_player.velocity.x, _player.velocity.z).length()
+	var dz_walk := z0 - _player.global_position.z
+	Input.action_release("move_forward")
+	if dz_walk < 0.8:
+		_fail("camminata: spostamento insufficiente (%.2f m)" % dz_walk)
+	if vel_walk < 2.8 or vel_walk > 4.4:
+		_fail("camminata: velocita' inattesa (%.2f)" % vel_walk)
+	_ok("camminata: %.2f m, velocita' %.2f m/s" % [dz_walk, vel_walk])
+
+	# corsa
+	_posa(Vector3(0.0, 0.1, 12.0), 0.0)
+	await _fisica(8)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _fisica(30)
+	var vel_run := Vector2(_player.velocity.x, _player.velocity.z).length()
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	if vel_run < vel_walk + 1.5:
+		_fail("corsa: velocita' non superiore alla camminata (%.2f vs %.2f)" % [vel_run, vel_walk])
+	_ok("corsa: velocita' %.2f m/s" % vel_run)
+
+	# salto
+	_posa(Vector3(0.0, 0.1, 12.0), 0.0)
+	await _fisica(10)
+	_player.call("richiedi_salto")
+	await _fisica(4)
+	var vy_iniziale := _player.velocity.y
+	var max_y := _player.global_position.y
+	for i in range(50):
+		await get_tree().physics_frame
+		max_y = maxf(max_y, _player.global_position.y)
+	if vy_iniziale <= 0.5:
+		_fail("salto: velocita' verticale non applicata (%.2f)" % vy_iniziale)
+	if max_y < 0.45:
+		_fail("salto: altezza insufficiente (%.2f)" % max_y)
+	await _fisica(20)
+	if not _player.is_on_floor():
+		_fail("salto: il giocatore non e' tornato a terra")
+	_ok("salto: vy=%.2f, quota max=%.2f" % [vy_iniziale, max_y])
+
+	# accovacciamento
+	if not bool(_player.call("imposta_abbassato", true)):
+		_fail("accovacciamento: rifiutato su terreno libero")
+	var cap := (_player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
+	if cap.height > 1.05:
+		_fail("accovacciamento: capsula non abbassata (%.2f)" % cap.height)
+	_player.call("imposta_abbassato", false)
+	if cap.height < 1.5:
+		_fail("accovacciamento: capsula non ripristinata (%.2f)" % cap.height)
+	_ok("accovacciamento: capsula 0.96 -> 1.60")
+
+	# gradino basso (step-up)
+	_posa(Vector3(3.6, 0.1, 12.1), 0.0)
+	await _fisica(10)
+	Input.action_press("move_forward")
+	var max_step := _player.global_position.y
+	for i in range(38):
+		await get_tree().physics_frame
+		max_step = maxf(max_step, _player.global_position.y)
+	Input.action_release("move_forward")
+	if max_step < 0.20:
+		_fail("gradino: il giocatore non supera l'ostacolo di 0.28 m (max y=%.2f)" % max_step)
+	else:
+		_ok("gradino 0.28 m superato: max y=%.2f" % max_step)
+
+	# rampa
+	_posa(Vector3(5.8, 0.1, 10.5), 0.0)
+	await _fisica(10)
+	Input.action_press("move_forward")
+	var max_ramp := _player.global_position.y
+	for i in range(46):
+		await get_tree().physics_frame
+		max_ramp = maxf(max_ramp, _player.global_position.y)
+	Input.action_release("move_forward")
+	if max_ramp < 0.55:
+		_fail("rampa: salita non riuscita (max y=%.2f)" % max_ramp)
+	_ok("rampa percorsa: max y=%.2f" % max_ramp)
+
+
+func _test_torcia_grotta_stele() -> void:
+	# raccolta torcia
+	var torcia := _pg.get_node_or_null("Torcia")
+	if torcia == null:
+		return
+	_posa(Vector3(1.8, 0.1, 9.4), PI)
+	await _fisica(10)
+	if _player.get("_current") != torcia:
+		_fail("torcia: area di interazione non rilevata (current=%s)" % str(_player.get("_current")))
+	_player.call("_try_interact")
+	await _processa(2)
+	if not GameState.has_tool("torcia"):
+		_fail("torcia: strumento non aggiunto all'inventario")
+	if str(_player.get("equipped_tool")) != "torcia":
+		_fail("torcia: strumento non equipaggiato")
+	_player.call("set_torch_active", true)
+	if not bool(_player.call("is_torch_lit")):
+		_fail("torcia: attivazione fallita")
+	var luce_t := _player.get("_torch_light") as OmniLight3D
+	if luce_t == null or not luce_t.visible:
+		_fail("torcia: luce non visibile")
+	_ok("torcia raccolta, equipaggiata e accesa")
+
+	# ingresso nella grotta attraversabile
+	_posa(Vector3(-4.6, 0.1, 6.5), PI * 0.5)
+	await _fisica(8)
+	Input.action_press("move_forward")
+	await _fisica(42)
+	Input.action_release("move_forward")
+	await _fisica(4)
+	if not bool(_pg.call("is_inside_interior", _player.global_position)):
+		_fail("grotta: ingresso non attraversabile (pos=%s)" % str(_player.global_position))
+	_ok("grotta attraversata: pos=%s" % str(_player.global_position.snapped(Vector3(0.01, 0.01, 0.01))))
+
+	# stele osservabile -> scheda + scoperta
+	var stele := _pg.get_node_or_null("Grotta/Stele")
+	_posa(Vector3(-8.6, 0.1, 6.2), PI * 0.5)
+	await _fisica(16)
+	await _processa(12)
+	if _player.get("_current") != stele:
+		_fail("stele: area di interazione non rilevata (current=%s)" % str(_player.get("_current")))
+	var xp_prima: int = GameState.xp
+	_player.call("_try_interact")
+	await _processa(2)
+	var popup := Ui.get("_popup") as PanelContainer
+	if popup == null or not popup.visible:
+		_fail("stele: scheda informativa non mostrata")
+	if not GameState.has_heard("pg.stele"):
+		_fail("stele: scoperta non registrata")
+	if not ("content.acqua_nuragica" in GameState.discovered):
+		_fail("stele: contenuto enciclopedico non sbloccato")
+	if GameState.xp < xp_prima + 50:
+		_fail("stele: XP di scoperta non assegnati")
+	Ui.close_popup()
+	await _processa(2)
+	if GameState.has_heard("pg.stele"):
+		_ok("stele osservata: scheda, enciclopedia e +50 XP")
+
+	# braciere: serve torcia accesa
+	var braciere := _pg.get_node_or_null("Grotta/Braciere") as FlammableComponent
+	_posa(Vector3(-7.6, 0.1, 7.4), PI * 0.5)
+	await _fisica(16)
+	await _processa(12)
+	if braciere == null:
+		_fail("braciere mancante")
+		return
+	if _player.get("_current") != braciere:
+		_fail("braciere: area di interazione non rilevata (current=%s)" % str(_player.get("_current")))
+	_player.call("set_torch_active", false)
+	_player.call("_try_interact")
+	if braciere.lit:
+		_fail("braciere: si e' acceso senza torcia")
+	_player.call("set_torch_active", true)
+	await _fisica(2)
+	_player.call("_try_interact")
+	if not braciere.lit:
+		_fail("braciere: non si e' acceso con la torcia")
+	else:
+		var luce_b := braciere.get("_luce") as OmniLight3D
+		if luce_b == null or not luce_b.visible:
+			_fail("braciere: luce non visibile dopo l'accensione")
+	_ok("braciere: rifiutato senza torcia, acceso con torcia")
+
+
+func _test_trasporto_enigma_obiettivo() -> void:
+	var pietra := _pg.call("get_pietra") as InteractiveProp
+	var piastra := _pg.get_node("Pressione") as PressurePlate
+	var cancello := _pg.get_node("Cancello") as DoorController
+	var enigma := _pg.get_node("Enigma") as PuzzleManager
+	if pietra == null or piastra == null or cancello == null or enigma == null:
+		_fail("componenti enigma/trasporto mancanti")
+		return
+
+	# raccolta pietra con E (target dell'InteractionArea)
+	_posa(Vector3(2.4, 0.1, -3.95), 0.0)
+	await _fisica(12)
+	var pi := pietra.get_prop_interactable()
+	if pi == null or _player.get("_current") != pi:
+		_fail("pietra: target di interazione non rilevato (current=%s)" % str(_player.get("_current")))
+	_player.call("_try_interact")
+	await _processa(2)
+	if _player.get("carried_prop") != pietra or not pietra.is_carried():
+		_fail("pietra: raccolta/trasporto non riuscito")
+	_ok("pietra raccolta e trasportata")
+
+	# lascia la pietra sulla piastra a pressione
+	_posa(Vector3(2.2, 0.1, -6.14), 0.0)
+	await _fisica(16)
+	_player.call("lascia_oggetto")
+	await _fisica(90)
+	if _player.get("carried_prop") != null or pietra.is_carried():
+		_fail("pietra: non rilasciata")
+	if not piastra.active:
+		_fail("piastra: non attivata dalla pietra (peso=%.1f)" % piastra.total_weight)
+	if not enigma.solved:
+		_fail("enigma: non risolto dalla piastra")
+	await _fisica(80)
+	if not cancello.is_open() or not cancello.is_fully_open():
+		_fail("cancello: non aperto dopo la soluzione (progress=%.2f)" % cancello.get_progress())
+	if not GameState.is_puzzle_solved("playground_pressione"):
+		_fail("enigma: stato non salvato in GameState")
+	if GameState.xp < 200:
+		_fail("enigma: XP non assegnati (xp=%d)" % GameState.xp)
+	_ok("piastra -> enigma risolto -> cancello aperto (+200 XP)")
+
+	# reset e nuova valutazione
+	enigma.reset_puzzle()
+	if enigma.solved or cancello.is_fully_open():
+		_fail("enigma: reset non applicato")
+	await _fisica(12)
+	await _processa(5)
+	if not enigma.solved:
+		_fail("enigma: dopo il reset la piastra premuta non riapre il cancello")
+	await _fisica(80)
+	if not cancello.is_open():
+		_fail("cancello: non riaperto dopo reset/valutazione")
+	_ok("enigma: reset e ri-soluzione verificati")
+
+	# attraversa il cancello aperto fino all'obiettivo
+	_posa(Vector3(0.0, 0.1, -8.0), 0.0)
+	await _fisica(10)
+	Input.action_press("move_forward")
+	await _fisica(95)
+	Input.action_release("move_forward")
+	await _fisica(4)
+	if _player.global_position.z > -10.5:
+		_fail("cancello: passaggio bloccato (z=%.2f)" % _player.global_position.z)
+	if not bool(_pg.get("goal_reached")):
+		_fail("obiettivo: non raggiunto dopo il cancello (pos=%s)" % str(_player.global_position))
+	if GameState.xp < 300:
+		_fail("obiettivo: XP non assegnati (xp=%d)" % GameState.xp)
+	_ok("cancello attraversato e obiettivo raggiunto (+100 XP)")
+
+
+func _test_percorsi_torrente() -> void:
+	# percorso 1: pietre di passaggio (senza ponte)
+	_posa(Vector3(-4.5, 0.1, 1.0), 0.0)
+	await _fisica(10)
+	Input.action_press("move_forward")
+	await _fisica(72)
+	Input.action_release("move_forward")
+	await _fisica(4)
+	if _player.global_position.z > -2.4:
+		_fail("pietre: attraversamento non riuscito (pos=%s)" % str(_player.global_position))
+	if str(_player.call("get_checkpoint_id")) != "playground_sponda_nord":
+		_fail("checkpoint sponda nord non attivato (%s)" % str(_player.call("get_checkpoint_id")))
+	_ok("percorso alternativo 1 (pietre): sponda nord raggiunta a x=%.1f z=%.1f" % [_player.global_position.x, _player.global_position.z])
+
+	# percorso 2: spingi il tronco nel torrente, diventa ponte e attraversa
+	var tronco := _pg.call("get_tronco") as InteractiveProp
+	var socket := _pg.call("get_socket") as ObjectSocket
+	if tronco == null or socket == null:
+		_fail("tronco/socket mancanti")
+		return
+	_posa(Vector3(0.0, 0.1, 4.6), 0.0)
+	await _fisica(14)
+	var ti := tronco.get_prop_interactable()
+	if ti == null or _player.get("_current") != ti:
+		_fail("tronco: target di interazione non rilevato (current=%s)" % str(_player.get("_current")))
+	_player.call("_try_interact")
+	await _fisica(3)
+	if _player.get("grabbed_prop") != tronco:
+		_fail("tronco: presa per spinta/trascinamento non riuscita")
+	Input.action_press("move_forward")
+	for i in range(200):
+		await get_tree().physics_frame
+		if socket.has_object():
+			break
+	Input.action_release("move_forward")
+	await _fisica(6)
+	if not socket.has_object():
+		_fail("ponte di tronco: il tronco non si e' agganciato nel torrente (pos=%s)" % str(tronco.global_position))
+	else:
+		if not tronco.is_locked():
+			_fail("ponte di tronco: oggetto non bloccato nel socket")
+		if tronco.global_position.distance_to(Vector3(0.0, 0.02, -1.0)) > 0.25:
+			_fail("ponte di tronco: posizione errata %s" % str(tronco.global_position))
+		if _player.get("grabbed_prop") != null:
+			_fail("ponte di tronco: presa non rilasciata dopo l'aggancio")
+	_ok("tronco spinto/trascinato e agganciato come ponte in %s" % str(tronco.global_position.snapped(Vector3(0.01, 0.01, 0.01))))
+
+	# attraversa il ponte di tronco
+	_posa(Vector3(0.0, 0.1, 0.9), 0.0)
+	await _fisica(8)
+	Input.action_press("move_forward")
+	await _fisica(78)
+	Input.action_release("move_forward")
+	await _fisica(4)
+	if _player.global_position.z > -2.5 or _player.global_position.y < -0.2:
+		_fail("ponte di tronco: attraversamento non riuscito (pos=%s)" % str(_player.global_position))
+	_ok("percorso alternativo 2 (ponte di tronco): sponda nord raggiunta a z=%.1f" % _player.global_position.z)
+
+
+func _test_caduta_checkpoint() -> void:
+	var pos_checkpoint := _player.global_position
+	# caduta voluta nel torrente lontano dalle pietre
+	_posa(Vector3(-8.0, -0.95, -1.0), 0.0)
+	await _fisica(18)
+	if _player.global_position.y < -0.2:
+		_fail("caduta: il recupero al checkpoint non e' scattato (pos=%s)" % str(_player.global_position))
+	if _player.global_position.z > -1.5:
+		_fail("caduta: il giocatore non e' tornato sulla sponda nord (pos=%s)" % str(_player.global_position))
+	if _player.global_position.distance_to(Vector3(0.0, 0.14, -3.2)) > 4.5:
+		_fail("caduta: respawn lontano dal checkpoint (pos=%s, rif=%s)" % [str(_player.global_position), str(pos_checkpoint)])
+	_ok("caduta nel torrente: recupero automatico al checkpoint senza penalita' (pos=%s)" % str(_player.global_position.snapped(Vector3(0.01, 0.01, 0.01))))
+
+
+func _finisci() -> void:
+	if _fails.is_empty():
+		print("TEST_PLAYGROUND_OK")
+		get_tree().quit(0)
+	else:
+		for f in _fails:
+			print("TEST_FAIL: ", f)
+		print("TEST_PLAYGROUND_FAIL (%d)" % _fails.size())
+		get_tree().quit(1)

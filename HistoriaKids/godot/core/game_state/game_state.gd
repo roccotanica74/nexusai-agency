@@ -1,12 +1,15 @@
 extends Node
 
-## Stato globale del gioco: personaggio, area, progressi, impostazioni.
+## Stato globale del gioco: personaggio, area, progressi, impostazioni,
+## progressione locale, strumenti e stato degli enigmi.
 
 signal collection_changed
 signal content_heard
 signal character_changed
+signal progression_changed
+signal inventory_changed
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 
 var selected_character: String = "luca"
 var current_area: String = "village"
@@ -15,7 +18,19 @@ var collected: Array = []
 var heard: Array = []
 var settings: Dictionary = {"music": 0.8, "sfx": 0.8, "touch_controls": true}
 
+# Progressione locale (separata dai futuri punteggi online verificati dal server)
+var xp: int = 0
+var score: int = 0
+var completed_puzzles: Array = []
+var unlocked_tools: Array = []
+var discovered: Array = []
+var awarded: Array = []
+
 const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
+
+
+func _ready() -> void:
+	InputActions.ensure()
 
 
 func reset_progress() -> void:
@@ -25,7 +40,15 @@ func reset_progress() -> void:
 	collected = []
 	heard = []
 	settings = {"music": 0.8, "sfx": 0.8, "touch_controls": true}
+	xp = 0
+	score = 0
+	completed_puzzles = []
+	unlocked_tools = []
+	discovered = []
+	awarded = []
 	collection_changed.emit()
+	progression_changed.emit()
+	inventory_changed.emit()
 
 
 func set_character(id: String) -> void:
@@ -61,10 +84,83 @@ func collected_count(area_id: String = "") -> int:
 		return collected.size()
 	var n := 0
 	for id in collected:
-		if id.begins_with(area_id + "."):
+		if str(id).begins_with(area_id + "."):
 			n += 1
 	return n
 
+
+# ---------------------------------------------------------------- progressione locale
+
+func award_once(key: String, points: int) -> bool:
+	if key == "" or key in awarded:
+		return false
+	awarded.append(key)
+	xp += maxi(points, 0)
+	score += maxi(points, 0)
+	progression_changed.emit()
+	return true
+
+
+func add_xp(points: int) -> int:
+	xp += maxi(points, 0)
+	score += maxi(points, 0)
+	progression_changed.emit()
+	return xp
+
+
+func get_level() -> int:
+	return ProgressionRules.level_for_xp(xp)
+
+
+func discover_content(content_id: String) -> bool:
+	if content_id == "" or content_id in discovered:
+		return false
+	discovered.append(content_id)
+	progression_changed.emit()
+	return true
+
+
+func add_tool(tool_id: String) -> bool:
+	if tool_id == "" or tool_id in unlocked_tools:
+		return false
+	unlocked_tools.append(tool_id)
+	inventory_changed.emit()
+	progression_changed.emit()
+	return true
+
+
+func has_tool(tool_id: String) -> bool:
+	return tool_id in unlocked_tools
+
+
+# ---------------------------------------------------------------- enigmi
+
+func complete_puzzle(puzzle_id: String, points: int = 200) -> bool:
+	if puzzle_id == "" or puzzle_id in completed_puzzles:
+		return false
+	completed_puzzles.append(puzzle_id)
+	award_once("puzzle." + puzzle_id, points)
+	return true
+
+
+func is_puzzle_solved(puzzle_id: String) -> bool:
+	return puzzle_id in completed_puzzles
+
+
+func revoke_puzzle(puzzle_id: String, points: int = 200) -> bool:
+	if puzzle_id == "" or not (puzzle_id in completed_puzzles):
+		return false
+	completed_puzzles.erase(puzzle_id)
+	var key := "puzzle." + puzzle_id
+	if key in awarded:
+		awarded.erase(key)
+		xp = maxi(xp - points, 0)
+		score = maxi(score - points, 0)
+	progression_changed.emit()
+	return true
+
+
+# ---------------------------------------------------------------- salvataggio
 
 func save_game() -> bool:
 	var data := {
@@ -75,8 +171,22 @@ func save_game() -> bool:
 		"collected": collected,
 		"heard": heard,
 		"settings": settings,
+		"xp": xp,
+		"score": score,
+		"completed_puzzles": completed_puzzles,
+		"unlocked_tools": unlocked_tools,
+		"discovered": discovered,
+		"awarded": awarded,
 	}
 	return SaveSystem.write(data)
+
+
+func _leggi_stringhe(value) -> Array:
+	var out: Array = []
+	if typeof(value) == TYPE_ARRAY:
+		for v in value:
+			out.append(str(v))
+	return out
 
 
 func load_game() -> bool:
@@ -86,26 +196,27 @@ func load_game() -> bool:
 	selected_character = str(data.get("character", "luca"))
 	current_area = str(data.get("area", "village"))
 	last_checkpoint = str(data.get("checkpoint", "start"))
-	var c = data.get("collected", [])
-	collected = []
-	if typeof(c) == TYPE_ARRAY:
-		for v in c:
-			collected.append(str(v))
-	var h = data.get("heard", [])
-	heard = []
-	if typeof(h) == TYPE_ARRAY:
-		for v in h:
-			heard.append(str(v))
+	collected = _leggi_stringhe(data.get("collected", []))
+	heard = _leggi_stringhe(data.get("heard", []))
 	var s = data.get("settings", {})
 	if typeof(s) == TYPE_DICTIONARY:
 		settings = s
+	xp = int(data.get("xp", 0))
+	score = int(data.get("score", xp))
+	completed_puzzles = _leggi_stringhe(data.get("completed_puzzles", []))
+	unlocked_tools = _leggi_stringhe(data.get("unlocked_tools", []))
+	discovered = _leggi_stringhe(data.get("discovered", []))
+	awarded = _leggi_stringhe(data.get("awarded", []))
 	collection_changed.emit()
 	character_changed.emit()
+	progression_changed.emit()
+	inventory_changed.emit()
 	return true
 
 
 func has_save() -> bool:
 	return SaveSystem.exists()
+
 
 func new_game(char_id: String) -> void:
 	selected_character = char_id
@@ -113,5 +224,13 @@ func new_game(char_id: String) -> void:
 	last_checkpoint = "start"
 	collected = []
 	heard = []
+	xp = 0
+	score = 0
+	completed_puzzles = []
+	unlocked_tools = []
+	discovered = []
+	awarded = []
 	collection_changed.emit()
 	character_changed.emit()
+	progression_changed.emit()
+	inventory_changed.emit()

@@ -2,12 +2,22 @@ class_name PlayerController
 extends CharacterBody3D
 
 ## Controller in terza persona con telecamera su SpringArm3D.
+## Movimento: camminata, corsa, salto con coyote time/buffer, piccolo scalino,
+## accovacciamento, trasporto, spinta/trascinamento, torcia.
 ## Il modello del personaggio arriva da CharacterVisualData (GLB riggato + animazioni).
 
 const SPEED := 3.6
 const RUN_SPEED := 6.5
+const CROUCH_SPEED := 1.8
+const CRAWL_SPEED := 1.25
+const CARRY_SPEED_FACTOR := 0.8
+const PUSH_SPEED := 2.2
 const JUMP_FORCE := 5.2
 const GRAVITY := 16.0
+const JUMP_BUFFER := 0.14
+const COYOTE_TIME := 0.12
+const STEP_HEIGHT := 0.32
+const FALL_THRESHOLD := -60.0
 const SPRING_BASE := 4.2
 const MOUSE_SENS := 0.0024
 const TOUCH_SENS := 0.0045
@@ -18,11 +28,21 @@ const CHARACTER_VISUALS: Array = [
 	preload("res://resources/characters/sofia_visual.tres"),
 ]
 
+const SPRITE_FIAMMA := preload("res://assets/textures/fx/fiamma.png")
+
 var frozen := false
 var crawling := false
 var prima_persona := false
+var abbassato := false
 var yaw := 0.0
 var pitch := -0.22
+
+# Interazione fisica
+var carried_prop: InteractiveProp = null
+var grabbed_prop: InteractiveProp = null
+# Strumenti
+var equipped_tool: String = ""
+var torch_active: bool = false
 
 @onready var pivot: Node3D = $CameraPivot
 @onready var spring: SpringArm3D = $CameraPivot/SpringArm3D
@@ -43,22 +63,78 @@ var _touch_mode := false
 var _look_index := -1
 var _look_last := Vector2.ZERO
 
+var _coyote := 0.0
+var _jump_buffer := 0.0
+var _respawn_position := Vector3.ZERO
+var _respawn_yaw := 0.0
+var _ha_checkpoint := false
+var _checkpoint_id := ""
+var _torch_anchor: Node3D = null
+var _torch_light: OmniLight3D = null
+var _torch_flame: MeshInstance3D = null
+
 
 func _ready() -> void:
+	InputActions.ensure()
 	add_to_group("player")
 	floor_max_angle = deg_to_rad(50.0)
-	# layer 1 = terreno/muri/personaggi, layer 2 = barriere invisibili dei fiumi
+	floor_snap_length = 0.35
+	floor_stop_on_slope = true
+	# layer 1 = terreno/muri/personaggi/oggetti, layer 2 = barriere invisibili dei fiumi
 	collision_mask = 3
 	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	GameState.character_changed.connect(_apply_character)
+	GameState.inventory_changed.connect(_aggiorna_stato_ui)
 	_apply_character()
 	interaction_area.area_entered.connect(_on_area_entered)
 	interaction_area.area_exited.connect(_on_area_exited)
 	pivot.rotation.y = yaw
 	spring.rotation.x = pitch
 	spring.add_excluded_object(self)
-	if not _touch_mode:
+	_crea_torcia()
+	_respawn_position = global_position
+	_respawn_yaw = yaw
+	_ha_checkpoint = true
+	call_deferred("_aggiorna_stato_ui")
+	if not _touch_mode and not OS.has_feature("headless"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _crea_torcia() -> void:
+	_torch_anchor = Node3D.new()
+	_torch_anchor.name = "Torcia"
+	_torch_anchor.position = Vector3(0.32, 1.35, -0.35)
+	add_child(_torch_anchor)
+
+	_torch_light = OmniLight3D.new()
+	_torch_light.name = "LuceTorcia"
+	_torch_light.light_color = Color(1.0, 0.72, 0.38)
+	_torch_light.light_energy = 2.8
+	_torch_light.omni_range = 9.5
+	_torch_light.omni_attenuation = 1.15
+	_torch_light.shadow_enabled = false
+	_torch_light.position = Vector3(0.0, 0.18, -0.15)
+	add_child(_torch_light)
+	_torch_light.reparent(_torch_anchor, false)
+
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = SPRITE_FIAMMA
+	mat.albedo_color = Color(1.0, 0.92, 0.72, 1.0)
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_torch_flame = MeshInstance3D.new()
+	_torch_flame.name = "FiammaTorcia"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.22, 0.34)
+	quad.material = mat
+	_torch_flame.mesh = quad
+	_torch_flame.position = Vector3(0.0, 0.32, 0.0)
+	_torch_anchor.add_child(_torch_flame)
+	_applica_torcia()
 
 
 func _find_visual(id: String) -> CharacterVisualData:
@@ -129,8 +205,8 @@ func _configura_animazioni() -> void:
 
 
 func _costruisci_albero() -> void:
-	# AnimationTree con state machine piatta (skill godot-animation, pattern 2):
-	# gli stati sono i nomi delle animazioni del GLB, le transizioni hanno crossfade.
+	# AnimationTree con state machine piatta: gli stati sono i nomi delle
+	# animazioni del GLB, le transizioni hanno crossfade.
 	var nomi: Array[StringName] = [
 		_visual_data.anim_idle, _visual_data.anim_walk, _visual_data.anim_run,
 		_visual_data.anim_jump, _visual_data.anim_talk, _visual_data.anim_pickup,
@@ -183,6 +259,10 @@ func _velocita_stato(nome: StringName) -> float:
 	return 1.0
 
 
+func _is_sprinting() -> bool:
+	return Input.is_action_pressed("sprint") or Ui.run_held
+
+
 func _update_animation(delta: float = 0.0) -> void:
 	if _tree == null or _visual_data == null:
 		return
@@ -197,9 +277,23 @@ func _update_animation(delta: float = 0.0) -> void:
 	else:
 		var sp := Vector2(velocity.x, velocity.z).length()
 		if sp > 0.2:
-			voluto = _visual_data.anim_run if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else _visual_data.anim_walk
+			voluto = _visual_data.anim_run if (_is_sprinting() and not crawling and not abbassato and carried_prop == null) else _visual_data.anim_walk
 	_anim.speed_scale = _velocita_stato(voluto)
 	_go_state(voluto)
+
+
+# ---------------------------------------------------------------- input movimento
+
+func _leggi_input_movimento() -> Vector2:
+	var input: Vector2 = Ui.move_vector
+	var kb: Vector2 = Input.get_vector("move_left", "move_right", "move_forward", "move_back", InputActions.DEADZONE)
+	if kb.length() > 0.12:
+		input = kb
+	elif input.length() < 0.12:
+		input = Vector2.ZERO
+	if input.length() > 1.0:
+		input = input.normalized()
+	return input
 
 
 func _physics_process(delta: float) -> void:
@@ -210,53 +304,405 @@ func _physics_process(delta: float) -> void:
 		_update_animation(delta)
 		return
 
+	_check_fall()
+
+	# timer salto
+	if is_on_floor():
+		_coyote = COYOTE_TIME
+	else:
+		_coyote = maxf(_coyote - delta, 0.0)
+	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	if Input.is_action_just_pressed("jump") or Ui.consume_jump():
+		_jump_buffer = JUMP_BUFFER
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 
-	var input: Vector2 = Ui.move_vector
-	if input.length() < 0.12:
-		input = Vector2.ZERO
-		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-			input.y -= 1.0
-		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-			input.y += 1.0
-		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-			input.x -= 1.0
-		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-			input.x += 1.0
-		if input.length() > 0.0:
-			input = input.normalized()
-
+	var input: Vector2 = _leggi_input_movimento()
 	var dir := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, pivot.rotation.y)
-	var speed := 1.25 if crawling else (RUN_SPEED if (Input.is_key_pressed(KEY_SHIFT) or Ui.run_held) else SPEED)
+	if dir.length() > 0.01:
+		dir = dir.normalized()
+
+	var speed := SPEED
+	if crawling:
+		speed = CRAWL_SPEED
+	elif abbassato:
+		speed = CROUCH_SPEED
+	elif grabbed_prop != null:
+		speed = PUSH_SPEED
+	elif carried_prop != null:
+		speed = RUN_SPEED * CARRY_SPEED_FACTOR if _is_sprinting() else SPEED * CARRY_SPEED_FACTOR
+	elif _is_sprinting():
+		speed = RUN_SPEED
+
 	velocity.x = dir.x * speed
 	velocity.z = dir.z * speed
 
-	if not crawling and is_on_floor() and (Input.is_key_pressed(KEY_SPACE) or Ui.consume_jump()):
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not crawling and not abbassato and grabbed_prop == null:
 		velocity.y = JUMP_FORCE
+		_jump_buffer = 0.0
+		_coyote = 0.0
 
 	move_and_slide()
+
+	# superamento di piccoli ostacoli (gradini fino a STEP_HEIGHT)
+	if dir.length() > 0.1 and is_on_floor() and velocity.y <= 0.1 and (is_on_wall() or get_slide_collision_count() > 0):
+		_prova_salire_gradino(dir)
 
 	if dir.length() > 0.01:
 		var target := atan2(-dir.x, -dir.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target, 8.0 * delta)
+		if not prima_persona:
+			pass
 
+	_aggiorna_trasporto(delta)
+	_aggiorna_oggetto_afferrato(dir, delta)
+
+	if prima_persona:
+		pass
 	_aggiorna_visibilita_visual()
 	_update_animation(delta)
 
 
+func _prova_salire_gradino(dir: Vector3) -> bool:
+	if not is_on_floor():
+		return false
+	var hdir := Vector3(dir.x, 0.0, dir.z)
+	if hdir.length_squared() < 0.0001:
+		return false
+	hdir = hdir.normalized()
+	# arretra di poco dal muro perche' test_move verso l'alto non deve
+	# strisciare contro la faccia verticale dell'ostacolo
+	var start := global_transform.translated(-hdir * 0.05)
+	var salita := Vector3.UP * (STEP_HEIGHT + 0.03)
+	if test_move(start, salita):
+		return false
+	var t_up := start.translated(salita)
+	var space := get_world_3d().direct_space_state
+	if space == null:
+		return false
+	# prova alcune distanze in avanti: il bordo dell'ostacolo puo' essere
+	# piu' o meno lontano dal punto di contatto della capsula
+	for dist in [0.15, 0.25, 0.35, 0.45, 0.55]:
+		var avanzamento := hdir * float(dist)
+		if test_move(t_up, avanzamento):
+			break
+		var t_fwd := t_up.translated(avanzamento)
+		var q := PhysicsRayQueryParameters3D.create(
+			t_fwd.origin + Vector3.UP * 0.55,
+			t_fwd.origin - Vector3.UP * 0.35,
+			collision_mask,
+			[get_rid()]
+		)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var hp: Vector3 = hit.get("position", Vector3.ZERO)
+		var dy := hp.y - global_position.y
+		if dy <= 0.04 or dy > STEP_HEIGHT + 0.04:
+			continue
+		global_position = Vector3(hp.x, hp.y + 0.02, hp.z)
+		velocity.y = 0.0
+		return true
+	return false
+
+
+# ---------------------------------------------------------------- trasporto / spinta
+
+func _direzione_visual() -> Vector3:
+	var a := visual.rotation.y if visual != null else 0.0
+	return Vector3(-sin(a), 0.0, -cos(a))
+
+
+func _aggiorna_trasporto(delta: float) -> void:
+	if carried_prop == null:
+		return
+	if not is_instance_valid(carried_prop):
+		carried_prop = null
+		_aggiorna_stato_ui()
+		return
+	var fwd := _direzione_visual()
+	var target := global_position + Vector3.UP * 1.05 + fwd * 0.78
+	carried_prop.global_position = carried_prop.global_position.lerp(target, clampf(18.0 * delta, 0.0, 1.0))
+	carried_prop.linear_velocity = Vector3.ZERO
+	carried_prop.angular_velocity = Vector3.ZERO
+
+
+func _aggiorna_oggetto_afferrato(dir: Vector3, delta: float) -> void:
+	if grabbed_prop == null:
+		return
+	if not is_instance_valid(grabbed_prop):
+		grabbed_prop = null
+		_aggiorna_stato_ui()
+		return
+	if grabbed_prop.is_locked() or grabbed_prop.is_carried():
+		grabbed_prop = null
+		_aggiorna_stato_ui()
+		return
+	var to_prop := grabbed_prop.global_position - global_position
+	to_prop.y = 0.0
+	var dist := to_prop.length()
+	if dist > 3.2:
+		rilascia_oggetto_afferrato()
+		return
+	var axis := to_prop / maxf(dist, 0.001)
+	var amount := dir.dot(axis)
+	var dati := grabbed_prop.data
+	if dati == null:
+		rilascia_oggetto_afferrato()
+		return
+	if amount > 0.05 and dati.pushable:
+		grabbed_prop.linear_velocity.x = axis.x * PUSH_SPEED * minf(amount, 1.0)
+		grabbed_prop.linear_velocity.z = axis.z * PUSH_SPEED * minf(amount, 1.0)
+	elif amount < -0.05 and dati.pullable:
+		grabbed_prop.linear_velocity.x = axis.x * PUSH_SPEED * amount
+		grabbed_prop.linear_velocity.z = axis.z * PUSH_SPEED * amount
+	else:
+		grabbed_prop.linear_velocity.x = move_toward(grabbed_prop.linear_velocity.x, 0.0, 9.0 * delta)
+		grabbed_prop.linear_velocity.z = move_toward(grabbed_prop.linear_velocity.z, 0.0, 9.0 * delta)
+
+
+func raccogli_oggetto(prop: InteractiveProp) -> bool:
+	if prop == null or carried_prop != null or grabbed_prop != null:
+		return false
+	if not prop.raccogli(self):
+		return false
+	carried_prop = prop
+	if _current == prop.get_prop_interactable():
+		_current = null
+		Ui.clear_prompt()
+	if _visual_data != null:
+		_pickup_timer = _visual_data.pickup_duration
+	Ui.show_toast("Trasporti: " + prop.data.display_name + " (E o G per lasciare)")
+	_aggiorna_stato_ui()
+	return true
+
+
+func lascia_oggetto() -> void:
+	if carried_prop == null:
+		return
+	if not is_instance_valid(carried_prop):
+		carried_prop = null
+		_aggiorna_stato_ui()
+		return
+	var prop := carried_prop
+	carried_prop = null
+	var fwd := _direzione_visual()
+	var drop_pos := global_position + Vector3.UP * 0.55 + fwd * 0.66
+	prop.lascia(self, drop_pos)
+	Ui.show_toast("Hai lasciato: " + prop.data.display_name)
+	_aggiorna_stato_ui()
+
+
+func afferra_oggetto(prop: InteractiveProp) -> bool:
+	if prop == null or carried_prop != null:
+		return false
+	if grabbed_prop == prop:
+		rilascia_oggetto_afferrato()
+		return false
+	if grabbed_prop != null:
+		rilascia_oggetto_afferrato()
+	if not prop.can_push_or_pull():
+		return false
+	grabbed_prop = prop
+	prop.imposta_afferrato(true)
+	Ui.show_toast("Spingi/tira: " + prop.data.display_name + " (E per rilasciare)")
+	_aggiorna_stato_ui()
+	return true
+
+
+func rilascia_oggetto_afferrato() -> void:
+	if grabbed_prop != null and is_instance_valid(grabbed_prop):
+		grabbed_prop.imposta_afferrato(false)
+	grabbed_prop = null
+	_aggiorna_stato_ui()
+
+
+# ---------------------------------------------------------------- torcia / strumenti
+
+func equip_tool(tool_id: String) -> bool:
+	if not GameState.has_tool(tool_id):
+		return false
+	equipped_tool = tool_id
+	_aggiorna_stato_ui()
+	return true
+
+
+func is_torch_lit() -> bool:
+	return equipped_tool == "torcia" and torch_active
+
+
+func set_torch_active(attivo: bool) -> void:
+	if attivo and not GameState.has_tool("torcia"):
+		return
+	if attivo:
+		equipped_tool = "torcia"
+	torch_active = attivo
+	_applica_torcia()
+
+
+func toggle_torch() -> void:
+	if not GameState.has_tool("torcia"):
+		Ui.show_toast("Non hai ancora una torcia")
+		return
+	if equipped_tool != "torcia":
+		equipped_tool = "torcia"
+		torch_active = false
+	torch_active = not torch_active
+	_applica_torcia()
+
+
+func _applica_torcia() -> void:
+	var acceso := is_torch_lit()
+	if _torch_light != null:
+		_torch_light.visible = acceso
+	if _torch_flame != null:
+		_torch_flame.visible = acceso
+	_aggiorna_stato_ui()
+
+
+func _aggiorna_stato_ui() -> void:
+	if Ui == null or not Ui.has_method("set_tool_hint"):
+		return
+	var parti: Array[String] = []
+	if GameState.has_tool("torcia"):
+		parti.append("Torcia: " + ("accesa" if is_torch_lit() else "spenta") + " (F)")
+	if carried_prop != null and is_instance_valid(carried_prop) and carried_prop.data != null:
+		parti.append("Trasporti: " + carried_prop.data.display_name)
+	elif grabbed_prop != null and is_instance_valid(grabbed_prop) and grabbed_prop.data != null:
+		parti.append("Spingi/tira: " + grabbed_prop.data.display_name)
+	Ui.set_tool_hint(" · ".join(parti))
+
+
+# ---------------------------------------------------------------- checkpoint / cadute
+
+func imposta_checkpoint(pos: Vector3, yaw_cp: float = 0.0) -> void:
+	_respawn_position = pos
+	_respawn_yaw = yaw_cp
+	_ha_checkpoint = true
+
+
+func segna_checkpoint_id(id: String) -> void:
+	_checkpoint_id = id
+	GameState.last_checkpoint = id
+
+
+func get_checkpoint_id() -> String:
+	return _checkpoint_id
+
+
+func richiedi_salto() -> void:
+	_jump_buffer = JUMP_BUFFER
+
+
+func respawn_at_checkpoint() -> void:
+	if not _ha_checkpoint:
+		return
+	if grabbed_prop != null:
+		rilascia_oggetto_afferrato()
+	if carried_prop != null:
+		lascia_oggetto()
+	global_position = _respawn_position
+	velocity = Vector3.ZERO
+	yaw = _respawn_yaw
+	if pivot != null:
+		pivot.rotation.y = yaw
+	if spring != null:
+		spring.rotation.x = pitch
+	if visual != null:
+		visual.rotation.y = yaw
+
+
+func _check_fall() -> void:
+	if _ha_checkpoint and global_position.y < FALL_THRESHOLD:
+		respawn_at_checkpoint()
+		if Ui != null:
+			Ui.show_toast("Sei tornato al checkpoint")
+
+
+# ---------------------------------------------------------------- stati corporali
+
+func _aggiorna_collisione_e_camera() -> void:
+	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if col != null and col.shape is CapsuleShape3D:
+		var cap := col.shape as CapsuleShape3D
+		if crawling:
+			cap.height = 0.76
+		elif abbassato:
+			cap.height = 0.96
+		else:
+			cap.height = 1.6
+		col.position.y = cap.height * 0.5
+	if visual != null:
+		visual.rotation.x = -PI / 2.0 if crawling else 0.0
+		visual.position.y = 0.34 if crawling else 0.0
+		visual.scale = Vector3.ONE
+		if abbassato and not crawling:
+			visual.scale = Vector3(1.0, 0.78, 1.0)
+	if pivot != null:
+		if prima_persona:
+			pivot.position.y = 0.44 if crawling else (1.05 if abbassato else 1.52)
+		else:
+			pivot.position.y = 0.62 if crawling else (0.95 if abbassato else 1.35)
+
+
+func imposta_strisciamento(attivo: bool) -> void:
+	# modalita' strisciamento: capsula abbassata, modello sdraiato a terra, camera bassa
+	if crawling == attivo:
+		return
+	crawling = attivo
+	if attivo:
+		abbassato = false
+		velocity.y = 0.0
+	_aggiorna_collisione_e_camera()
+	if attivo and carried_prop != null:
+		lascia_oggetto()
+	if attivo and grabbed_prop != null:
+		rilascia_oggetto_afferrato()
+
+
+func imposta_abbassato(attivo: bool) -> bool:
+	if crawling:
+		return false
+	if abbassato == attivo:
+		return true
+	if not attivo and _bloccato_sopra():
+		Ui.show_toast("Spazio insufficiente per rialzarsi")
+		return false
+	abbassato = attivo
+	_aggiorna_collisione_e_camera()
+	return true
+
+
+func _bloccato_sopra() -> bool:
+	return test_move(global_transform, Vector3.UP * 0.62)
+
+
+func imposta_prima_persona(attivo: bool) -> void:
+	# dentro la camera sepolcrale: prima persona, modello nascosto, niente SpringArm
+	prima_persona = attivo
+	if visual != null and attivo:
+		visual.visible = false
+	if spring != null:
+		spring.spring_length = 0.04 if attivo else SPRING_BASE
+	_aggiorna_collisione_e_camera()
+	if not attivo:
+		spring.rotation.x = pitch
+		pivot.rotation.y = yaw
+
+
+# ---------------------------------------------------------------- camera / input
+
 func _aggiorna_visibilita_visual() -> void:
-	# negli spazi stretti (es. interno del pozzo) la telecamera si avvicina:
-	# nascondo il modello quando la SpringArm e' troppo vicina per non coprire la vista
+	# negli spazi stretti la telecamera si avvicina: nascondo il modello quando
+	# la SpringArm e' troppo vicina per non coprire la vista
 	if visual != null and spring != null:
 		visual.visible = false if prima_persona else spring.get_hit_length() > 1.05
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_E:
-			_try_interact()
-		elif event.keycode == KEY_ESCAPE:
+		if event.keycode == KEY_ESCAPE:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
 		yaw -= event.relative.x * MOUSE_SENS
@@ -284,9 +730,24 @@ func _limita_pitch(v: float) -> float:
 	return clampf(v, -1.15, 0.55)
 
 
-func _process(_delta: float) -> void:
-	if Ui.consume_interact():
+var _target_timer := 0.0
+
+
+func _process(delta: float) -> void:
+	if Ui.consume_interact() or Input.is_action_just_pressed("interact"):
 		_try_interact()
+	if Input.is_action_just_pressed("drop_item"):
+		lascia_oggetto()
+	if Input.is_action_just_pressed("toggle_torch"):
+		toggle_torch()
+	if Input.is_action_just_pressed("crouch"):
+		imposta_abbassato(not abbassato)
+	# ricalcola periodicamente il bersaglio piu' vicino (gli oggetti possono
+	# essere vicini tra loro e il giocatore si sposta senza uscire dall'area)
+	_target_timer -= delta
+	if _target_timer <= 0.0:
+		_target_timer = 0.12
+		_refresh_target()
 	# interno del pozzo / domus: SpringArm piu' corta; e' la collisione con le pareti
 	# a tenere la telecamera dentro, senza forzare lo sguardo.
 	if spring != null:
@@ -311,53 +772,15 @@ func _process(_delta: float) -> void:
 			spring.spring_length = SPRING_BASE
 
 
-func imposta_strisciamento(attivo: bool) -> void:
-	# modalita' strisciamento: capsula abbassata, modello sdraiato a terra, camera bassa
-	if crawling == attivo:
-		return
-	crawling = attivo
-	var col := get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if col != null and col.shape is CapsuleShape3D:
-		var cap := col.shape as CapsuleShape3D
-		if attivo:
-			cap.height = 0.76
-			col.position.y = 0.38
-		else:
-			cap.height = 1.6
-			col.position.y = 0.8
-	if visual != null:
-		visual.rotation.x = -PI / 2.0 if attivo else 0.0
-		visual.position.y = 0.34 if attivo else 0.0
-	if pivot != null:
-		if prima_persona:
-			pivot.position.y = 0.44 if attivo else 1.52
-		else:
-			pivot.position.y = 0.62 if attivo else 1.35
-	if attivo:
-		velocity.y = 0.0
-
-
-func imposta_prima_persona(attivo: bool) -> void:
-	# dentro la camera sepolcrale: prima persona, modello nascosto, niente SpringArm
-	prima_persona = attivo
-	if pivot != null:
-		if attivo:
-			pivot.position.y = 0.44 if crawling else 1.52
-		else:
-			pivot.position.y = 0.62 if crawling else 1.35
-	if visual != null and attivo:
-		visual.visible = false
-	if spring != null:
-		spring.spring_length = 0.04 if attivo else SPRING_BASE
-	if not attivo:
-		spring.rotation.x = pitch
-		pivot.rotation.y = yaw
-
+# ---------------------------------------------------------------- interazione
 
 func _try_interact() -> void:
-	if _current == null or frozen:
+	if frozen:
 		return
-	if not _current.can_interact():
+	if carried_prop != null and (_current == null or not _current.can_interact()):
+		lascia_oggetto()
+		return
+	if _current == null or not _current.can_interact():
 		return
 	var era_reperto: bool = _current is Collectible
 	_current.interact()
@@ -390,11 +813,16 @@ func _refresh_target() -> void:
 		var it := t as Interactable
 		if it == null or not it.can_interact():
 			continue
+		if carried_prop != null and it is PropInteractable:
+			# mentre trasportiamo qualcosa, E serve a posarlo
+			continue
 		var d := global_position.distance_to(it.global_position)
 		if d < best_d:
 			best_d = d
 			best = it
 	if best == _current:
+		if _current != null:
+			Ui.set_prompt(_current.get_prompt())
 		return
 	if _current is EducationalNPC:
 		(_current as EducationalNPC).set_focused(false)
