@@ -514,11 +514,29 @@ func _costruisci_ponti() -> void:
 
 
 # ================================================================ vegetazione sulle rive
+func _vicino_ponte(pos: Vector2, margine: float = 2.4) -> bool:
+	# vero se il punto cade sopra un ponte o sulla sua rampa/accesso:
+	# niente alberi, cespugli o massi in mezzo ai ponti di legno
+	for info in _ponti_info:
+		var c: Vector2 = info["centro"]
+		var n: Vector2 = info["normale"]
+		var t: Vector2 = info["tangente"]
+		var w: float = float(info["w"])
+		var d := pos - c
+		var lungo := absf(d.dot(n))
+		var perp := absf(d.dot(t))
+		if perp <= 4.0 + margine and lungo <= w + 18.0 + margine:
+			return true
+	return false
+
+
 func _piazza_modello(scena: PackedScene, x: float, z: float, scala: float, yaw: float, billboard: bool = false, y: float = 0.0) -> void:
 	# lascia libere la zona del Monte Pulchiana visitabile e la fascia costiera
 	if Vector2(x, z).distance_to(MONTE_CENTRO_XZ) < MONTE_RAGGIO_BASE + 6.0:
 		return
 	if z < -172.0:
+		return
+	if _vicino_ponte(Vector2(x, z), 2.4):
 		return
 	var n := scena.instantiate() as Node3D
 	n.position = Vector3(x, y, z)

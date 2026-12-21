@@ -1,4 +1,4 @@
-# THIRD_PARTY_LICENSES
+﻿# THIRD_PARTY_LICENSES
 
 Registro delle componenti di terze parti valutate e utilizzate.
 Ultimo aggiornamento: 13/12/2026.
@@ -22,34 +22,34 @@ verificato che l'APK non contenga file dell'addon.
 
 ## Repository analizzati (non installati)
 
-| Repository | Commit | Licenza | Compatibilità | Decisione |
+| Repository | Commit | Licenza | CompatibilitÃ  | Decisione |
 |---|---|---|---|---|
-| `Jeh3no/Godot-Third-Person-Controller` | `380d949` | MIT | GDScript, Godot 4, nessun vincolo di renderer | **Non integrato**: il controller nativo già implementato copre camminata/corsa/salto/terza persona. Sostituirlo violerebbe "non sovrascrivere il codice funzionante" |
-| `gdquest-demos/godot-4-3d-third-person-controller` | — (non clonato, 398 MB) | **MIT per il codice, CC-BY-NC-SA per gli asset** | Godot 4 | **Rifiutato**: gli asset sono **non commerciali**, incompatibili con un gioco pubblicabile. Il codice non aggiunge nulla al nostro |
-| `SummerEngine/template-3d-open-world-explore-tps` | — (non clonato) | "Other" (non standard) | Richiede **Summer Engine**, non Godot standard | **Rifiutato**: incompatibile con Godot e licenza non chiara |
-| `nathanhoad/godot_dialogue_manager` | — | MIT | Godot 4 | **Non integrato**: le spiegazioni sono lineari, una UI nativa è più semplice (come indicato nelle istruzioni) |
-| `CodingQuests/godot-save-system` | `bbc37a0` | MIT | Godot 4, import senza errori | **Non integrato**: il nostro salvataggio JSON è più corto e già testato |
-| `godotengine/godot-demo-projects` | — | MIT | Godot 4 | **Riferimento**: non clonato (436 MB), consultato come documentazione |
-| `TokisanGames/Terrain3D` | v1.1.0 | MIT | GDExtension: Android/desktop sì, **web no** (verificato: dlink non inizializza) | **Fase 2**, non installato ora |
-| `Zylann/godot_heightmap_plugin` | — | "Other" (custom) | GDScript, progetto datato | **Non selezionato**: alternativa a Terrain3D ma meno mantenuta |
+| `Jeh3no/Godot-Third-Person-Controller` | `380d949` | MIT | GDScript, Godot 4, nessun vincolo di renderer | **Non integrato**: il controller nativo giÃ  implementato copre camminata/corsa/salto/terza persona. Sostituirlo violerebbe "non sovrascrivere il codice funzionante" |
+| `gdquest-demos/godot-4-3d-third-person-controller` | â€” (non clonato, 398 MB) | **MIT per il codice, CC-BY-NC-SA per gli asset** | Godot 4 | **Rifiutato**: gli asset sono **non commerciali**, incompatibili con un gioco pubblicabile. Il codice non aggiunge nulla al nostro |
+| `SummerEngine/template-3d-open-world-explore-tps` | â€” (non clonato) | "Other" (non standard) | Richiede **Summer Engine**, non Godot standard | **Rifiutato**: incompatibile con Godot e licenza non chiara |
+| `nathanhoad/godot_dialogue_manager` | â€” | MIT | Godot 4 | **Non integrato**: le spiegazioni sono lineari, una UI nativa Ã¨ piÃ¹ semplice (come indicato nelle istruzioni) |
+| `CodingQuests/godot-save-system` | `bbc37a0` | MIT | Godot 4, import senza errori | **Non integrato**: il nostro salvataggio JSON Ã¨ piÃ¹ corto e giÃ  testato |
+| `godotengine/godot-demo-projects` | â€” | MIT | Godot 4 | **Riferimento**: non clonato (436 MB), consultato come documentazione |
+| `TokisanGames/Terrain3D` | v1.1.0 | MIT | GDExtension: Android/desktop sÃ¬, **web no** (verificato: dlink non inizializza) | **Fase 2**, non installato ora |
+| `Zylann/godot_heightmap_plugin` | â€” | "Other" (custom) | GDScript, progetto datato | **Non selezionato**: alternativa a Terrain3D ma meno mantenuta |
 | `HungryProton/scatter` | `7198cc0` | MIT | GDScript, import senza errori | **Fase 2** (vegetazione), non installato ora |
 | `fstxz/scene_tools` | `03800bf` | MIT | plugin editor-only | **Non necessario** in questa fase |
 | `ramokz/phantom-camera` | `83f3b1a` | MIT | GDScript, Godot 4 | **Fase 2** (telecamere cinematiche); la camera nativa basta per il prototipo |
-| `paulriordanfb/stylized-water` | — | **nessun file di licenza** | dichiara GL Compatibility (Godot 4.6+) | **Rifiutato**: licenza assente, non utilizzabile |
+| `paulriordanfb/stylized-water` | â€” | **nessun file di licenza** | dichiara GL Compatibility (Godot 4.6+) | **Rifiutato**: licenza assente, non utilizzabile |
 
-## Pipeline di produzione 3D (immagine → modello)
+## Pipeline di produzione 3D (immagine â†’ modello)
 
-Non è una dipendenza del gioco: è uno **strumento di produzione** eseguito su un
+Non Ã¨ una dipendenza del gioco: Ã¨ uno **strumento di produzione** eseguito su un
 pod GPU a noleggio. Nessun file di questi componenti viene distribuito con il gioco.
 
 | Componente | Versione / commit | Licenza | Ruolo | Note |
 |---|---|---|---|---|
-| **microsoft/TRELLIS.2-4B** (pesi) | 22 file, 16 GB, `microsoft/TRELLIS.2-4B` | **MIT** (tag `license:mit` su HF) | generatore immagine → mesh texturizzata | uso commerciale consentito; gli output non hanno obblighi di attribuzione |
-| **ComfyUI** | `master` al 13/12/2026, `vastai/base-image:cuda-12.9.2-auto` | **GPL-3.0** (solo applicazione) | interfaccia/runner del modello | eseguito **solo sul pod**, non distribuito: la GPL non si estende agli asset prodotti né al gioco |
-| **ComfyUI-Trellis2** (wrapper) | `custom_nodes/ComfyUI-Trellis2` | **MIT** | nodi ComfyUI per TRELLIS.2 | **patch locale** obbligatoria a `image_feature_extractor.py` (vedi RUNBOOK §4.6) |
-| **DINOv3 ViT-L/16** (feature extractor) | `facebook/dinov3-vitl16-pretrain-lvd1689m` (repo ufficiale, *gated*: accesso approvato e accettato il 13/12/2026), `model.safetensors` 1.212.559.808 byte | **DINOv3 License** (Meta, 19/08/2025) | estrazione feature immagine | consente uso **commerciale**; vieta usi militari/sanzionati e reverse engineering; **nessun obbligo sugli output**. Il token HF è usato solo sul pod e non finisce nel repository |
+| **microsoft/TRELLIS.2-4B** (pesi) | 22 file, 16 GB, `microsoft/TRELLIS.2-4B` | **MIT** (tag `license:mit` su HF) | generatore immagine â†’ mesh texturizzata | uso commerciale consentito; gli output non hanno obblighi di attribuzione |
+| **ComfyUI** | `master` al 13/12/2026, `vastai/base-image:cuda-12.9.2-auto` | **GPL-3.0** (solo applicazione) | interfaccia/runner del modello | eseguito **solo sul pod**, non distribuito: la GPL non si estende agli asset prodotti nÃ© al gioco |
+| **ComfyUI-Trellis2** (wrapper) | `custom_nodes/ComfyUI-Trellis2` | **MIT** | nodi ComfyUI per TRELLIS.2 | **patch locale** obbligatoria a `image_feature_extractor.py` (vedi RUNBOOK Â§4.6) |
+| **DINOv3 ViT-L/16** (feature extractor) | `facebook/dinov3-vitl16-pretrain-lvd1689m` (repo ufficiale, *gated*: accesso approvato e accettato il 13/12/2026), `model.safetensors` 1.212.559.808 byte | **DINOv3 License** (Meta, 19/08/2025) | estrazione feature immagine | consente uso **commerciale**; vieta usi militari/sanzionati e reverse engineering; **nessun obbligo sugli output**. Il token HF Ã¨ usato solo sul pod e non finisce nel repository |
 | **PyTorch** | 2.9.1+cu128 | BSD-3-Clause | runtime del modello | non distribuito |
-| **spconv-cu126** | ultima su PyPI | Apache-2.0 | convoluzioni sparse (backend GPU) | necessario perché le wheel `flex_gemm` fornite sono compilate **solo per sm_90** |
+| **spconv-cu126** | ultima su PyPI | Apache-2.0 | convoluzioni sparse (backend GPU) | necessario perchÃ© le wheel `flex_gemm` fornite sono compilate **solo per sm_90** |
 | **trimesh, plyfile, zstandard, easydict** | ultime | MIT / MIT / BSD-3 / MIT | I/O mesh e config | non distribuiti |
 
 ### Asset ambientali di terze parti (15/12/2026)
@@ -65,11 +65,11 @@ nessun obbligo di attribuzione; attribuzione comunque riportata qui):
 | `namaqualand_boulder_04` | modello | `godot/assets/models/env/Boulder_v01.glb` (6.030 tris) e `Sasso_v01.glb` (402 tris) | massi grandi e pietre piccole |
 | `fern_02` | modello | `godot/assets/models/env/Felce_v01.glb` | felci |
 | `flower_empodium` | modello | `godot/assets/models/env/Fiore_v01.glb` | fiori |
-| `island_tree_02` | modello | `godot/assets/models/env/Leccio_v01.glb` (1.072.212 → 14.070 tris) | lecci (quercia sempreverde mediterranea): 2 vicino al Nuraghe 2 + 3 sparsi |
-| `weed_plant_02` | modello | `godot/assets/models/env/Cespuglio_v01.glb` (11.116 → 5.025 tris) | cespugli della macchia |
-| `shrub_03` | modello | `godot/assets/models/env/Arbusto_v01.glb` (8.287 → 7.034 tris) | arbusti |
+| `island_tree_02` | modello | `godot/assets/models/env/Leccio_v01.glb` (1.072.212 â†’ 14.070 tris) | lecci (quercia sempreverde mediterranea): 2 vicino al Nuraghe 2 + 3 sparsi |
+| `weed_plant_02` | modello | `godot/assets/models/env/Cespuglio_v01.glb` (11.116 â†’ 5.025 tris) | cespugli della macchia |
+| `shrub_03` | modello | `godot/assets/models/env/Arbusto_v01.glb` (8.287 â†’ 7.034 tris) | arbusti |
 
-Preparazione: `tools/pulizia_asset.py`. L'erba bassa e alta è generata in codice (tre MultiMesh
+Preparazione: `tools/pulizia_asset.py`. L'erba bassa e alta Ã¨ generata in codice (tre MultiMesh
 in `village_demo.gd`: ErbaBassa, ErbaAlta, ErbaAlta2).
 **Rimosso** `quiver_tree_02` (pianta del deserto namibiano, impropria per la Sardegna) il 15/12/2026.
 
@@ -79,7 +79,7 @@ in `village_demo.gd`: ErbaBassa, ErbaAlta, ErbaAlta2).
 |---|---|---|---|
 | **Replicate** (replicate.com) | servizio commerciale a consumo | esecuzione remota dei modelli 3D | si pagano i secondi di GPU; nessuna installazione locale |
 | **Hyper3D Rodin Gen-2** (hyper3d/rodin) | termini del fornitore, **da verificare per uso commerciale** | immagine -> GLB con PBR, topologia a quad, opzione T-pose | output prodotti sulle nostre reference; prima della pubblicazione va letta la licenza Hyper3D |
-| **Tencent Hunyuan 3D 3.1 / 3.6** (tencent/hunyuan-3d-*) | termini Tencent, **da verificare** | alternativa con controllo del numero di poligoni e PBR | usato solo se Rodin non basta |
+| **Tencent Hunyuan 3D 3.1 / 3.6** (tencent/hunyuan-3d-*) | termini Tencent, **da verificare** | alternativa con controllo del numero di poligoni e PBR | usato il 21/12/2026 per la Domus de Janas nella roccia mediterranea-2 (dopo che Rodin non ha replicato l'intera facciata) |
 
 ### Licenza degli asset generati
 
@@ -88,23 +88,23 @@ in `village_demo.gd`: ErbaBassa, ErbaAlta, ErbaAlta2).
 - Restano soggetti alla licenza dell'**immagine di riferimento** in ingresso:
   le reference approvate arrivano dallo Studio di produzione HistoriaKids.
 - **Verifica dovuta prima della pubblicazione**: i pesi sono addestrati su dataset
-  pubblici; come per ogni modello generativo non c'è garanzia di non-riconoscibilità
+  pubblici; come per ogni modello generativo non c'Ã¨ garanzia di non-riconoscibilitÃ 
   di opere protette. Per un gioco commerciale conviene un controllo visivo finale
   sugli asset (nessuna somiglianza con personaggi/IP esistenti).
 
 ## Policy sull'uso di AI
 
-- Nei README esaminati (Gut, GDQuest, Summer Engine, stylized-water) **non è
+- Nei README esaminati (Gut, GDQuest, Summer Engine, stylized-water) **non Ã¨
   presente alcuna clausola specifica** sull'uso di AI generativa.
 - Per i repository non esaminati in dettaglio la verifica resta da fare **prima**
   di una eventuale integrazione.
 - Nota: gli asset del prototipo sono **geometrie generate proceduralmente** in
-  GDScript (capsule, cilindri, coni): nessun asset di terzi è incluso nel gioco.
+  GDScript (capsule, cilindri, coni): nessun asset di terzi Ã¨ incluso nel gioco.
 
 ## Dipendenze
 
 Il progetto non ha dipendenze esterne obbligatorie oltre a Godot.
-Gut è l'unica dipendenza aggiunta e serve solo in sviluppo/test.
+Gut Ã¨ l'unica dipendenza aggiunta e serve solo in sviluppo/test.
 
 ## Come riprodurre la verifica
 
@@ -135,9 +135,9 @@ attorno alle due nuove zone nuragiche.
 
 | File | Fonte | Lavorazione |
 |---|---|---|
-| `godot/assets/models/capanna_visitabile/Muro_v01.glb` | Rodin (Replicate) da `Muretto Circolare in Pietra a Secco-1.png` | rimodellato in Blender: Ø 7,0 m, h 2,4 m, spessore 0,6 m, ingresso 1,2 m |
-| `godot/assets/models/capanna_visitabile/Tetto_v01.glb` | Rodin (Replicate) da `Tetto conico di paglia intrecciata-2.png` (texture) | cono chiuso Ø 7,4 m h 2,4 m + 12 travi, 2 anelli, tappo |
-| `godot/assets/models/capanna_visitabile/Pavimento_v01.glb` | Rodin (Replicate) da `Arena circolare in pietra e terra-3.png` | scala a Ø 5,8 m, ribassato |
+| `godot/assets/models/capanna_visitabile/Muro_v01.glb` | Rodin (Replicate) da `Muretto Circolare in Pietra a Secco-1.png` | rimodellato in Blender: Ã˜ 7,0 m, h 2,4 m, spessore 0,6 m, ingresso 1,2 m |
+| `godot/assets/models/capanna_visitabile/Tetto_v01.glb` | Rodin (Replicate) da `Tetto conico di paglia intrecciata-2.png` (texture) | cono chiuso Ã˜ 7,4 m h 2,4 m + 12 travi, 2 anelli, tappo |
+| `godot/assets/models/capanna_visitabile/Pavimento_v01.glb` | Rodin (Replicate) da `Arena circolare in pietra e terra-3.png` | scala a Ã˜ 5,8 m, ribassato |
 | `godot/assets/models/capanna_visitabile/Arredi_v01.glb` | Rodin (Replicate) da `Fucina nuragica nella capanna di pietra.png` | scala 1,85, cesto appoggiato a terra, base a 0 |
 
 Le immagini di riferimento sono state fornite dallo Studio HistoriaKids.

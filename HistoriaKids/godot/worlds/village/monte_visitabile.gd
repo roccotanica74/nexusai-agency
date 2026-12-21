@@ -9,7 +9,9 @@ const TERRENO_SHADER := preload("res://worlds/village/monte_terreno.gdshader")
 const TEX_TERRA := preload("res://assets/textures/ground/dirt_path.png")
 const TEX_ERBA := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const TEX_ROCCIA := preload("res://assets/textures/spiaggia/roccia_rosata.jpg")
-const DOMUS := preload("res://worlds/village/domus_de_janas.gd")
+const DOMUS_NURAGICA := preload("res://assets/models/domus/DomusNuragica.glb")
+const DOMUS_FATE := preload("res://assets/models/domus/DomusDelleFate.glb")
+const DOMUS_NECROPOLI := preload("res://assets/models/domus/DomusNecropoli.glb")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
 const ENV_CESPUGLIO := preload("res://assets/models/env/Cespuglio_v01.glb")
@@ -38,6 +40,7 @@ var _mat_terreno: ShaderMaterial
 var _mat_roccia: ShaderMaterial
 var _fisica: StaticBody3D
 var _mat_sentiero: StandardMaterial3D
+var _mat_tappo: StandardMaterial3D
 var _piazzole: Array = []
 var _domus_zone: Array = []
 var _rocce_pos: Array = []
@@ -63,6 +66,9 @@ func _ready() -> void:
 	_mat_sentiero.roughness = 1.0
 	_mat_sentiero.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat_sentiero.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_tappo = StandardMaterial3D.new()
+	_mat_tappo.albedo_color = Color(0.035, 0.028, 0.022)
+	_mat_tappo.roughness = 1.0
 	_fisica = StaticBody3D.new()
 	_fisica.name = "CollisioneMonte"
 	_fisica.collision_layer = 1
@@ -164,14 +170,12 @@ func _costruisci_piazzole_domus() -> void:
 	_piazzole = []
 	_domus_zone = []
 	domus_specs = []
-	# posizioni lungo il sentiero (t = frazione del percorso; a velocita' 3,6 m/s
-	# 20 s corrispondono a circa 72 m, 40 s a circa 144 m)
+	# modelli 3D fedeli alle immagini (preparati in Blender: base a terra, fronte +Z)
+	# posizioni lungo il sentiero: inizio, ~20 s (72 m), ~40 s (144 m) a 3,6 m/s
 	var defs: Array = [
-		{"tipo": "inizio", "t": 0.0, "offset": 7.2, "dy": 0.0, "piazza": false, "fuori": true, "zona": 7.4, "p0": 5.0, "p1": 8.0},
-		{"tipo": "basso", "t": 0.058, "offset": 6.4, "dy": 0.0, "piazza": true, "fuori": false, "zona": 7.0, "p0": 5.2, "p1": 8.4},
-		{"tipo": "venti", "t": 0.118, "offset": 6.3, "dy": 0.0, "piazza": true, "fuori": false, "zona": 6.6, "p0": 5.2, "p1": 8.4},
-		{"tipo": "quaranta", "t": 0.250, "offset": 6.5, "dy": 0.0, "piazza": true, "fuori": false, "zona": 7.4, "p0": 5.4, "p1": 8.6},
-		{"tipo": "alto", "t": 0.680, "offset": 6.8, "dy": 0.6, "piazza": true, "fuori": false, "zona": 5.2, "p0": 4.8, "p1": 8.0},
+		{"tipo": "inizio", "t": 0.0, "modello": DOMUS_NURAGICA, "dim": Vector3(8.086, 4.2, 1.966), "dy": 0.0, "piazza": false, "fuori": true, "zona": 5.3, "r0": 6.0, "r1": 9.0, "tappo": true},
+		{"tipo": "fate", "t": 0.118, "modello": DOMUS_FATE, "dim": Vector3(8.577, 2.5, 3.825), "dy": 0.0, "piazza": true, "fuori": false, "zona": 5.8, "r0": 6.4, "r1": 9.8, "tappo": false},
+		{"tipo": "necropoli", "t": 0.250, "modello": DOMUS_NECROPOLI, "dim": Vector3(8.327, 3.0, 8.563), "dy": 0.0, "piazza": true, "fuori": false, "zona": 6.6, "r0": 7.2, "r1": 10.8, "tappo": false},
 	]
 	for d in defs:
 		var t: float = float(d["t"])
@@ -191,8 +195,10 @@ func _costruisci_piazzole_domus() -> void:
 			tz /= tl
 		var nin := Vector2(tz, -tx)
 		var punto := Vector2(float(p["x"]), float(p["z"]))
-		var off: float = float(d["offset"])
 		var fuori: bool = bool(d["fuori"])
+		var dim: Vector3 = d["dim"]
+		# distanza della facciata dal centro del sentiero: 4,9 m, piu' meta' profondita'
+		var off: float = 4.9 + dim.z * 0.5
 		var centro := punto + nin * off
 		if fuori:
 			centro = punto - nin * off
@@ -204,12 +210,14 @@ func _costruisci_piazzole_domus() -> void:
 		var base_y: float = float(p["h"]) + float(d["dy"])
 		if fuori:
 			base_y = 0.0
-		var spec := {"tipo": String(d["tipo"]), "x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw, "front": front}
+		var spec := {
+			"tipo": String(d["tipo"]), "x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw, "front": front,
+			"modello": d["modello"], "dim": dim, "tappo": bool(d["tappo"]),
+		}
 		domus_specs.append(spec)
-		var corpo_c := centro - front * 2.4
-		_domus_zone.append({"x": corpo_c.x, "z": corpo_c.y, "r": float(d["zona"])})
+		_domus_zone.append({"x": centro.x, "z": centro.y, "r": float(d["zona"])})
 		if bool(d["piazza"]):
-			_piazzole.append({"x": corpo_c.x, "z": corpo_c.y, "h": base_y, "r0": float(d["p0"]), "r1": float(d["p1"])})
+			_piazzole.append({"x": centro.x, "z": centro.y, "h": base_y, "r0": float(d["r0"]), "r1": float(d["r1"])})
 
 
 func _costruisci_domus() -> void:
@@ -219,11 +227,42 @@ func _costruisci_domus() -> void:
 		var z: float = float(s["z"])
 		var y: float = float(s["y"])
 		var yaw: float = float(s["yaw"])
-		DOMUS.costruisci(self, Vector3(x, y - 0.02, z), yaw, tipo)
+		var dim: Vector3 = s["dim"]
+		var radice := Node3D.new()
+		radice.name = "Domus_" + tipo
+		radice.position = Vector3(x, y - 0.04, z)
+		radice.rotation.y = yaw
+		add_child(radice)
+		var scena: PackedScene = s["modello"]
+		var modello := scena.instantiate() as Node3D
+		modello.name = "Modello"
+		radice.add_child(modello)
+		# collisione scatolare che segue l'ingombro del monumento
+		var corpo := StaticBody3D.new()
+		corpo.name = "CollisioneDomus"
+		corpo.collision_layer = 1
+		corpo.collision_mask = 0
+		radice.add_child(corpo)
+		var forma := BoxShape3D.new()
+		forma.size = Vector3(dim.x * 0.82, dim.y * 0.92, dim.z * 0.86)
+		var col := CollisionShape3D.new()
+		col.shape = forma
+		col.position = Vector3(0.0, forma.size.y * 0.5, -dim.z * 0.05)
+		corpo.add_child(col)
+		# fondo scuro interno per le aperture passanti (Tomba nuragica cava)
+		if bool(s["tappo"]):
+			var bm := BoxMesh.new()
+			bm.size = Vector3(dim.x * 0.62, dim.y * 0.66, 0.08)
+			var mi := MeshInstance3D.new()
+			mi.name = "FondoScuro"
+			mi.mesh = bm
+			mi.material_override = _mat_tappo
+			# dietro la facciata incassata (le aperture passanti mostrano il fondo scuro)
+			mi.position = Vector3(0.0, dim.y * 0.33, -(dim.z * 0.5) - 0.10)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			radice.add_child(mi)
 		if village != null:
-			village.call("_occupa", Vector3(x, 0.0, z), 6.0)
-			var f: Vector2 = s["front"]
-			village.call("_occupa", Vector3(x - f.x * 2.4, 0.0, z - f.y * 2.4), 6.4)
+			village.call("_occupa", Vector3(x, 0.0, z), maxf(dim.x * 0.5, dim.z * 0.5) + 1.3)
 
 
 # ---------------------------------------------------------------- altezza
@@ -654,12 +693,18 @@ func _costruisci_vegetazione() -> void:
 				continue
 			_piazza_modello(scena, p.x, p.y, rng.randf_range(smin, smax), 0.0, true, yq)
 			posati += 1
-	# alberi attorno alla domus all'inizio (come nella foto, chiome sopra la roccia)
+	# alberi attorno alla domus all'inizio (come nella foto, chiome sopra la roccia),
+	# lontani dal ponte est e dal sentiero che porta al trailhead
 	if not domus_inizio.is_empty():
 		var ox: float = float(domus_inizio["x"])
 		var oz: float = float(domus_inizio["z"])
 		var f: Vector2 = domus_inizio["front"]
 		var rr := Vector2(-f.y, f.x)
+		var ponti_amb: Array = []
+		if village != null:
+			var amb := village.get_node_or_null("AmbienteEsteso")
+			if amb != null and amb.has_method("punti_ponti"):
+				ponti_amb = amb.call("punti_ponti")
 		for q in [
 			[ox + rr.x * 7.6 + f.x * 1.0, oz + rr.y * 7.6 + f.y * 1.0, ENV_QUERCIA, 1.55],
 			[ox - rr.x * 7.8 - f.x * 1.2, oz - rr.y * 7.8 - f.y * 1.2, ENV_QUERCIA, 1.35],
@@ -668,9 +713,25 @@ func _costruisci_vegetazione() -> void:
 		]:
 			var tx: float = float(q[0])
 			var tz: float = float(q[1])
-			if Vector2(tx, tz).distance_to(CENTRO) > RAGGIO + 2.0 and Vector2(tx, tz).distance_to(Vector2(ox, oz)) > 5.5:
-				var scena2: PackedScene = q[2]
-				_piazza_modello(scena2, tx, tz, float(q[3]), 0.0, true, 0.0)
+			var pt := Vector2(tx, tz)
+			if pt.distance_to(CENTRO) <= RAGGIO + 2.0 or pt.distance_to(Vector2(ox, oz)) <= 5.5:
+				continue
+			if pt.distance_to(trailhead) < 12.0:
+				continue
+			var vicino_ponte := false
+			for info in ponti_amb:
+				var pc: Vector2 = info["centro"]
+				var pn: Vector2 = info["normale"]
+				var ptg: Vector2 = info["tangente"]
+				var pw: float = float(info["w"])
+				var dd := pt - pc
+				if absf(dd.dot(ptg)) <= 6.5 and absf(dd.dot(pn)) <= pw + 21.0:
+					vicino_ponte = true
+					break
+			if vicino_ponte:
+				continue
+			var scena2: PackedScene = q[2]
+			_piazza_modello(scena2, tx, tz, float(q[3]), 0.0, true, 0.0)
 
 	# --- cespugli, arbusti, felci e fiori 3D esistenti, fitti vicino al sentiero
 	var tipi_sotto: Array = [

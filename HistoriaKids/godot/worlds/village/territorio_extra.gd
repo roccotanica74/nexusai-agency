@@ -22,6 +22,7 @@ var village: Node = null
 var _rng := RandomNumberGenerator.new()
 var _mat_sentiero: StandardMaterial3D
 var _mat_legno: StandardMaterial3D
+var _ponti: Array = []
 
 
 func _ready() -> void:
@@ -49,6 +50,7 @@ func _ready() -> void:
 		p_out0 = ponti[0]["fine"]
 		p_in1 = ponti[1]["inizio"]
 		p_out1 = ponti[1]["fine"]
+	_ponti = ponti.duplicate()
 
 	# --- sentieri (prima della spiaggia per far evitare le piante lungo il cammino)
 	var ctrl_spiaggia_a: Array = [
@@ -107,6 +109,20 @@ func _occupa_punti(punti: Array, raggio: float) -> void:
 	for p in punti:
 		var v: Vector2 = p
 		village.call("_occupa", Vector3(v.x, 0.0, v.y), raggio)
+
+
+func _vicino_ponti(pos: Vector2, margine: float = 2.0) -> bool:
+	for info in _ponti:
+		var c: Vector2 = info["centro"]
+		var n: Vector2 = info["normale"]
+		var t: Vector2 = info["tangente"]
+		var w: float = float(info["w"])
+		var d := pos - c
+		var lungo := absf(d.dot(n))
+		var perp := absf(d.dot(t))
+		if perp <= 5.0 + margine and lungo <= w + 18.0 + margine:
+			return true
+	return false
 
 
 func _catmull(ctrl: Array, passo: float) -> Array:
@@ -247,6 +263,8 @@ func _foresta_lungo(punti: Array, prefisso: String, z_min: float, fitto: bool) -
 					continue
 				if Vector2(tx, tz).distance_to(MONTE_CENTRO) < 84.0:
 					continue
+				if _vicino_ponti(Vector2(tx, tz), 2.0):
+					continue
 				if not _libero(tx, tz, 1.0):
 					continue
 				var sc := _rng.randf_range(1.0, 1.85)
@@ -265,7 +283,7 @@ func _foresta_lungo(punti: Array, prefisso: String, z_min: float, fitto: bool) -
 				var off2 := _rng.randf_range(2.6, 5.5)
 				var bx := pos.x + nor.x * sg * off2 + _rng.randf_range(-0.8, 0.8)
 				var bz := pos.y + nor.y * sg * off2 + _rng.randf_range(-0.8, 0.8)
-				if bz >= z_min and Vector2(bx, bz).distance_to(MONTE_CENTRO) >= 84.0 and _libero(bx, bz, 0.5):
+				if bz >= z_min and Vector2(bx, bz).distance_to(MONTE_CENTRO) >= 84.0 and not _vicino_ponti(Vector2(bx, bz), 1.0) and _libero(bx, bz, 0.5):
 					var s2 := _rng.randf_range(0.85, 1.45)
 					var r := _rng.randi_range(0, 2)
 					var mod2: PackedScene = ENV_CESPUGLIO if r == 0 else (ENV_ARBUSTO if r == 1 else ENV_FELCE)
