@@ -27,6 +27,7 @@ var _marker: Label3D
 var _player: Node3D
 var _t: float = 0.0
 var _focused: bool = false
+var _audio: InteractionAudioComponent = null
 
 
 func _ready() -> void:
@@ -36,6 +37,16 @@ func _ready() -> void:
 	prompt_text = "Parla con " + display_name
 	_assicura_forma()
 	_costruisci_visual()
+	_audio = get_node_or_null("AudioInterazione") as InteractionAudioComponent
+	if _audio == null:
+		_audio = InteractionAudioComponent.new()
+		_audio.name = "AudioInterazione"
+		_audio.sound_id = "npc_talk"
+		_audio.bus = "Voice"
+		_audio.priority = 2
+		_audio.cooldown = 0.6
+		_audio.volume_db = -2.0
+		add_child(_audio)
 
 
 func _assicura_forma() -> void:
@@ -181,6 +192,8 @@ func _riproduci_talk() -> void:
 
 
 func interact() -> void:
+	if _audio != null:
+		_audio.play("npc_talk")
 	_riproduci_talk()
 	if quest_offer_id == "":
 		if Ui != null:

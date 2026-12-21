@@ -26,7 +26,10 @@ func set_open(v: bool, instant: bool = false) -> void:
 	if not _inizializzato:
 		_chiuso_pos = position
 		_inizializzato = true
+	var cambiato := aperto != v
 	aperto = v
+	if cambiato and not instant:
+		AudioManager.play_sfx_3d("door_creak" if v else "door_close", global_position, "SFX", 2, 0.04, -2.0)
 	if instant:
 		_progress = 1.0 if v else 0.0
 		position = _chiuso_pos + open_offset * _progress

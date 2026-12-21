@@ -41,6 +41,11 @@ func _ready() -> void:
 			_visual.add_child(modello)
 	if wander_radius <= 0.01:
 		move_speed = 0.0
+	if animal_id != "" and get_node_or_null("AudioAnimale") == null:
+		var aac := AnimalAudioComponent.new()
+		aac.name = "AudioAnimale"
+		aac.animal_id = animal_id
+		add_child(aac)
 
 
 func _physics_process(delta: float) -> void:

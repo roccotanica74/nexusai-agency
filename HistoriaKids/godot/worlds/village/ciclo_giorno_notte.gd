@@ -154,6 +154,15 @@ func _aggiorna_tutto(delta: float) -> void:
 	var p := fmod(_tempo, CICLO)
 	if p < 0.0:
 		p += CICLO
+	# orario per la musica dinamica: 0..300s giorno (6-18), 120s tramonto (18-20), 300s notte (20-6)
+	var ora_audio := 10.0
+	if p < DURATA_GIORNO:
+		ora_audio = lerpf(6.0, 18.0, p / DURATA_GIORNO)
+	elif p < DURATA_GIORNO + DURATA_TRAMONTO:
+		ora_audio = lerpf(18.0, 20.0, (p - DURATA_GIORNO) / DURATA_TRAMONTO)
+	else:
+		ora_audio = fposmod(20.0 + 10.0 * (p - DURATA_GIORNO - DURATA_TRAMONTO) / DURATA_NOTTE, 24.0)
+	AudioManager.set_time_of_day(ora_audio)
 	var giorno := 0.0
 	var notte := 0.0
 	var tramonto := 0.0

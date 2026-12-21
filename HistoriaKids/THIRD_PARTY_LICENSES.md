@@ -236,3 +236,17 @@ plugin Gut resta solo per i test ed e' escluso dall'export APK.
 Nessun nuovo asset esterno o dipendenza: aggiunti solo script GDScript, risorse
 missione `.tres` e geometrie procedurali (staccionata, ceppo, covone, ponte di
 tavola) che riusano modelli gia' presenti. Gut sempre escluso dall'APK.
+
+## Aggiornamento 22/12/2026 - Sistema audio
+
+- **Kenney CC0** (Kenney.nl, CC0 1.0 Universal, attribuzione non richiesta):
+  - *Interface Sounds* — https://kenney.nl/assets/interface-sounds
+  - *Impact Sounds* — https://kenney.nl/assets/impact-sounds
+  - *RPG Audio* — https://kenney.nl/assets/rpg-audio
+  - Testi licenza originali salvati in `godot/assets/audio/licenses/`.
+- **Audio originali HistoriaKids** generati proceduralmente con
+  `tools/genera_audio.py` (musica, ambienti, versi animali, SFX fuoco/acqua/arco):
+  nessun campione esterno, rilasciati come progetto/CC0.
+- Nessun audio estratto da videogiochi commerciali, nessuna nuova libreria o
+  dipendenza software. Dettaglio per file in `AUDIO_LICENSES.csv`.
+- Godot resta l'unico motore; Gut sempre escluso dall'APK.

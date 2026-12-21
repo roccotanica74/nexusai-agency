@@ -70,6 +70,7 @@ func _button(text: String, cb: Callable) -> Button:
 	b.custom_minimum_size = Vector2(340, 56)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 22)
+	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	_root.add_child(b)
 	return b
@@ -104,7 +105,10 @@ func _build_character_panel() -> void:
 	var back := Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(140, 44)
-	back.pressed.connect(func() -> void: _char_panel.visible = false)
+	back.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_back", -4.0)
+		_char_panel.visible = false
+	)
 	vb.add_child(back)
 
 
@@ -120,6 +124,7 @@ func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: Strin
 	sb.corner_radius_bottom_left = 16
 	sb.corner_radius_bottom_right = 16
 	b.add_theme_stylebox_override("normal", sb)
+	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_confirm", -3.0))
 	b.pressed.connect(_start_new_game.bind(id))
 	parent.add_child(b)
 
@@ -127,29 +132,38 @@ func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: Strin
 func _build_settings_panel() -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_settings_panel.position = Vector2(-260, -160)
-	_settings_panel.custom_minimum_size = Vector2(520, 320)
+	_settings_panel.position = Vector2(-280, -290)
+	_settings_panel.custom_minimum_size = Vector2(560, 580)
 	_settings_panel.add_theme_stylebox_override("panel", _style())
 	_settings_panel.visible = false
 	add_child(_settings_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 14)
+	vb.add_theme_constant_override("separation", 9)
 	_settings_panel.add_child(vb)
 
 	var t := Label.new()
-	t.text = "Impostazioni"
+	t.text = "Impostazioni audio"
 	t.add_theme_font_size_override("font_size", 26)
 	t.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
 	vb.add_child(t)
 
+	vb.add_child(_slider_row("Volume generale", "master"))
 	vb.add_child(_slider_row("Musica", "music"))
+	vb.add_child(_slider_row("Ambienti", "ambience"))
 	vb.add_child(_slider_row("Effetti", "sfx"))
+	vb.add_child(_slider_row("Passi", "footsteps"))
+	vb.add_child(_slider_row("Animali", "animals"))
+	vb.add_child(_slider_row("Interfaccia", "ui"))
+	vb.add_child(_slider_row("Voci", "voice"))
 
 	var back := Button.new()
 	back.text = "Chiudi"
 	back.custom_minimum_size = Vector2(140, 44)
-	back.pressed.connect(func() -> void: _settings_panel.visible = false)
+	back.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_close", -4.0)
+		_settings_panel.visible = false
+	)
 	vb.add_child(back)
 
 
@@ -167,8 +181,7 @@ func _slider_row(label_txt: String, key: String) -> HBoxContainer:
 	s.value = float(GameState.settings.get(key, 0.8))
 	s.custom_minimum_size = Vector2(280, 0)
 	s.value_changed.connect(func(v: float) -> void:
-		GameState.settings[key] = v
-		GameState.save_game()
+		AudioManager.set_volume(key, v)
 	)
 	row.add_child(s)
 	return row

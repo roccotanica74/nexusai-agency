@@ -20,6 +20,18 @@ gli obiettivi.
 | 11 | Social Hub condiviso: 20 giocatori/istanza, presenza, comunicazione protetta, gruppi | **Pianificata** |
 | 12 | Multiplayer cooperativo 2-4, sincronizzazione fisica, riconnessione, validazione server, test di carico | **Pianificata** |
 
+## Sistema audio (trasversale) — **Completato**
+
+- `AudioManager` autoload, 8 bus, `MusicManager` crossfade (esplorazione,
+  villaggio, mistero, pericolo, nessuna, ricompensa), `AmbienceManager`
+  (prato/torrente/grotta), `FootstepManager` (erba/pietra/legno/terra),
+  `AnimalAudioComponent`, `InteractionAudioComponent`, audio 3D con priorità e
+  limite (16 voci), riverbero interni, 8 slider salvati.
+- 94 file OGG (~2 MB): Kenney CC0 + audio originali generati; licenze in
+  `AUDIO_LICENSES.csv`, documentazione in `docs/AUDIO_SYSTEM.md`.
+- Verifica: 23/23 test Gut, `test_phase1` 13 gruppi, `test_playground` OK,
+  bus check 8/8 bus, APK 222,2 MB.
+
 ## Primo milestone — esito
 
 Tutti i criteri di accettazione risultano soddisfatti e verificati con test

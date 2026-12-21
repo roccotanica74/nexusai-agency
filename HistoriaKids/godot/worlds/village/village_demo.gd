@@ -166,6 +166,9 @@ func _ready() -> void:
 	Ui.show_hud()
 	Ui.show_toast("Benvenuto nel villaggio nuragico")
 	GameState.save_game()
+	AudioManager.set_zone("villaggio")
+	AudioManager.set_ambience("prato")
+	AudioManager.set_interno(false)
 
 
 # ---------------------------------------------------------------- occupazione

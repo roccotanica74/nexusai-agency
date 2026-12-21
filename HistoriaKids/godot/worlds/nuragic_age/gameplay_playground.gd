@@ -85,6 +85,8 @@ var _mat_legno: StandardMaterial3D
 var _mat_acqua: ShaderMaterial
 var _materiali_cache: Dictionary = {}
 var _caduta_cooldown := 0.0
+var _audio_timer := 0.0
+var _audio_bersaglio: InteractionAudioComponent = null
 var _tronco: InteractiveProp
 var _pietra: InteractiveProp
 var _socket: ObjectSocket
@@ -92,6 +94,7 @@ var _socket: ObjectSocket
 
 func _ready() -> void:
 	GameState.current_area = "playground"
+	add_to_group("interno_ambienti")
 	_materiali()
 	_costruisci_ambiente()
 	_costruisci_terreno()
@@ -201,6 +204,12 @@ func _solid_box(nome: String, centro: Vector3, size: Vector3, mat: Material, rot
 	body.rotation_degrees = rot_deg
 	body.collision_layer = 1
 	body.collision_mask = 0
+	if mat == _mat_erba:
+		body.set_meta("superficie_audio", "erba")
+	elif mat == _mat_legno:
+		body.set_meta("superficie_audio", "legno")
+	else:
+		body.set_meta("superficie_audio", "pietra")
 	var mi := MeshInstance3D.new()
 	mi.name = "Mesh"
 	var bm := BoxMesh.new()
@@ -371,8 +380,8 @@ func _costruisci_grotta() -> void:
 	_solid_box("GrottaIngressoAlto", Vector3(-5.5, 1.4, 8.0), Vector3(0.4, 2.8, 1.8), muro_scuro, Vector3.ZERO, grotta)
 	_solid_box("GrottaArchitrave", Vector3(-5.5, 2.425, 6.5), Vector3(0.4, 0.75, 1.2), muro_scuro, Vector3.ZERO, grotta)
 	_solid_box("GrottaTetto", Vector3(-7.5, 3.0, 6.5), Vector3(4.8, 0.4, 4.8), muro_scuro, Vector3.ZERO, grotta)
-	# pavimento interno più scuro (solo visivo)
-	_visual_box("GrottaPavimento", Vector3(-7.5, 0.012, 6.5), Vector3(4.0, 0.02, 4.0), _mat_colore(Color(0.27, 0.24, 0.21)), Vector3.ZERO, grotta)
+	# pavimento interno più scuro e calpestabile (superficie pietra per i passi)
+	_solid_box("GrottaPavimento", Vector3(-7.5, 0.01, 6.5), Vector3(4.0, 0.02, 4.0), _mat_colore(Color(0.27, 0.24, 0.21)), Vector3.ZERO, grotta)
 
 	# braciere infiammabile con piedistallo
 	_solid_box("PiedistalloBraciere", Vector3(-8.4, 0.37, 7.4), Vector3(0.55, 0.74, 0.55), _mat_pietra_scura, Vector3.ZERO, grotta)
@@ -415,6 +424,7 @@ func _costruisci_torce_e_oggetti() -> void:
 	_tronco.name = "Tronco"
 	_tronco.data = PROP_TRONCO
 	_tronco.position = LOG_START
+	_tronco.set_meta("superficie_audio", "legno")
 	_tronco.collision_layer = 1
 	_tronco.collision_mask = 1
 	_tronco.mass = 14.0
@@ -660,6 +670,15 @@ func _costruisci_oggetti_extra() -> void:
 	cs_b.shape = bs_b
 	cs_b.position = Vector3(0.0, 1.32, 0.0)
 	bersaglio.add_child(cs_b)
+	_audio_bersaglio = InteractionAudioComponent.new()
+	_audio_bersaglio.name = "AudioBersaglio"
+	_audio_bersaglio.sound_id = "target_hit"
+	_audio_bersaglio.bus = "SFX"
+	_audio_bersaglio.priority = 2
+	_audio_bersaglio.cooldown = 0.1
+	_audio_bersaglio.volume_db = -1.0
+	bersaglio.add_child(_audio_bersaglio)
+	bersaglio.target_hit.connect(_on_bersaglio_colpito)
 	add_child(bersaglio)
 
 	# oggetti di scena / missione osservabili
@@ -892,6 +911,11 @@ func _costruisci_obiettivo() -> void:
 	add_child(luce)
 
 
+func _on_bersaglio_colpito() -> void:
+	if _audio_bersaglio != null:
+		_audio_bersaglio.play("target_hit")
+
+
 func _on_obiettivo_body_entered(body: Node) -> void:
 	if goal_reached:
 		return
@@ -943,17 +967,46 @@ func _physics_process(delta: float) -> void:
 		_caduta_cooldown -= delta
 	if _player == null or not is_instance_valid(_player):
 		return
+	_aggiorna_audio_ambiente(delta)
 	if _caduta_cooldown > 0.0:
 		return
 	var p := _player.global_position
 	if p.y < -0.75 and p.y > -4.0 and p.z > STREAM_Z_NORTH - 0.15 and p.z < STREAM_Z_SOUTH + 0.15 and absf(p.x) < 13.0:
 		_caduta_cooldown = 0.7
+		AudioManager.flash_pericolo(1.8)
 		if _player.has_method("respawn_at_checkpoint"):
 			_player.call("respawn_at_checkpoint")
 		Ui.show_toast("Sei caduto nel torrente! Riprova dal checkpoint.")
 
 
+func _aggiorna_audio_ambiente(delta: float) -> void:
+	_audio_timer -= delta
+	if _audio_timer > 0.0:
+		return
+	_audio_timer = 0.3
+	var p := _player.global_position
+	if is_inside_interior(p):
+		AudioManager.set_interno(true)
+		AudioManager.set_ambience("grotta")
+		return
+	AudioManager.set_interno(false)
+	var zona := "playground"
+	if p.z > 11.0:
+		zona = "villaggio"
+	elif p.z < -2.2:
+		zona = "mistero"
+	AudioManager.set_zone(zona)
+	if absf(p.z + 1.0) < 4.2 and p.y > -0.7:
+		AudioManager.set_ambience("torrente")
+	else:
+		AudioManager.set_ambience("prato")
+
+
 # ---------------------------------------------------------------- API per test / documentazione
+
+func contiene_player(pos_globale: Vector3) -> bool:
+	return is_inside_interior(pos_globale)
+
 
 func is_inside_interior(pos_globale: Vector3) -> bool:
 	return pos_globale.x >= CAVE_X0 and pos_globale.x <= CAVE_X1 and pos_globale.z >= CAVE_Z0 and pos_globale.z <= CAVE_Z1 and pos_globale.y >= -0.2 and pos_globale.y <= CAVE_H + 0.4

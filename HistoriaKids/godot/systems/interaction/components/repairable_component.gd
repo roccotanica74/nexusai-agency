@@ -121,10 +121,12 @@ func usa_strumento(tool_id: String) -> bool:
 			Ui.show_toast(display_name + ": gia' riparata")
 		return false
 	if tool_id != required_tool:
+		AudioManager.play_ui("ui_error", -4.0)
 		if Ui != null:
 			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool))
 		return false
 	hits_done += 1
+	AudioManager.play_sfx_3d("hammer_hit", global_position, "SFX", 2, 0.06, -1.0)
 	if hits_done >= hits_required:
 		repaired = true
 		_update_visual()
@@ -132,6 +134,7 @@ func usa_strumento(tool_id: String) -> bool:
 		_update_prompt()
 		GameState.award_once("repair." + repair_id, reward_xp)
 		Quests.notify_event("repair", repair_id)
+		AudioManager.play_sfx_3d("repair_done", global_position, "SFX", 3, 0.04, -1.0)
 		if Ui != null:
 			Ui.show_toast(display_name + " riparata! (+%d XP)" % reward_xp)
 		repaired_now.emit()

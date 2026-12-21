@@ -96,6 +96,7 @@ func interact() -> void:
 	if data == null:
 		return
 	if GameState.collect(data.id):
+		AudioManager.play_sfx("item_pickup", -1.0)
 		Ui.show_item_card(data)
 		GameState.save_game()
 	enabled = false

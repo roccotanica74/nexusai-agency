@@ -149,6 +149,7 @@ func ignite() -> void:
 	lit = true
 	enabled = false
 	_applica_stato()
+	AudioManager.play_sfx_3d("torch_ignite", global_position, "SFX", 2, 0.05, -2.0)
 	if objective_id != "":
 		Quests.notify_event("light", objective_id)
 	if Ui != null:
@@ -156,6 +157,9 @@ func ignite() -> void:
 
 
 func estingui() -> void:
+	if not lit:
+		return
 	lit = false
 	enabled = true
 	_applica_stato()
+	AudioManager.play_sfx_3d("fire_out", global_position, "SFX", 2, 0.05, -2.0)

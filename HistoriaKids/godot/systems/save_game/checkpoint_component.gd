@@ -45,6 +45,7 @@ func _on_body_entered(body: Node) -> void:
 		body.call("imposta_checkpoint", punto, respawn_yaw)
 	if body.has_method("segna_checkpoint_id"):
 		body.call("segna_checkpoint_id", checkpoint_id)
+	AudioManager.play_checkpoint()
 	if Ui != null:
 		Ui.show_toast("Checkpoint raggiunto")
 	Quests.notify_event("checkpoint", checkpoint_id)

@@ -1,0 +1,497 @@
+extends Node
+
+## AudioManager globale (Autoload).
+## Gestisce bus, impostazioni, pool di voci simultanee con priorita', audio 3D,
+## riverbero per ambienti interni e coordina MusicManager, AmbienceManager e
+## FootstepManager. Tutti i suoni sono OGG Vorbis (compatibili Web/Android).
+
+const BUS_NAMES := ["Master", "Music", "Ambience", "SFX", "Animals", "Footsteps", "UI", "Voice"]
+const BUS_SETTINGS := {
+	"master": "Master",
+	"music": "Music",
+	"ambience": "Ambience",
+	"sfx": "SFX",
+	"animals": "Animals",
+	"footsteps": "Footsteps",
+	"ui": "UI",
+	"voice": "Voice",
+}
+const DEFAULT_VOLUMES := {
+	"master": 0.9,
+	"music": 0.8,
+	"ambience": 0.75,
+	"sfx": 0.85,
+	"animals": 0.75,
+	"footsteps": 0.75,
+	"ui": 0.8,
+	"voice": 0.85,
+}
+
+const MAX_UI_PLAYERS := 6
+const MAX_SFX_PLAYERS := 8
+const MAX_3D_VOICES := 16
+
+var music: MusicManager
+var ambience: AmbienceManager
+var footsteps: FootstepManager
+
+var _streams: Dictionary = {}
+var _ui_players: Array[AudioStreamPlayer] = []
+var _sfx_players: Array[AudioStreamPlayer] = []
+var _voices_3d: Array[Dictionary] = []
+var _ui_index := 0
+var _sfx_index := 0
+var _last_variant: Dictionary = {}
+var _reverb_effects: Array[AudioEffectReverb] = []
+var _reverb_buses: Array[int] = []
+
+var _zona: String = "playground"
+var _ora: float = 10.0
+var _interno: bool = false
+var _pericolo_timer: float = 0.0
+
+var ui_played := 0
+var sfx_played := 0
+var sfx_3d_played := 0
+var sfx_3d_skipped := 0
+
+
+func _ready() -> void:
+	_ensure_buses()
+	_setup_reverb()
+	_setup_pools()
+	music = MusicManager.new()
+	music.name = "MusicManager"
+	add_child(music)
+	ambience = AmbienceManager.new()
+	ambience.name = "AmbienceManager"
+	add_child(ambience)
+	footsteps = FootstepManager.new()
+	footsteps.name = "FootstepManager"
+	add_child(footsteps)
+	if GameState != null and not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+	apply_settings()
+	_apply_reverb()
+	_aggiorna_musica()
+	ambience.set_ambiente("prato", 1.0)
+
+
+func _process(delta: float) -> void:
+	if _pericolo_timer > 0.0:
+		_pericolo_timer = maxf(_pericolo_timer - delta, 0.0)
+		if _pericolo_timer <= 0.0:
+			_aggiorna_musica()
+	for v in _voices_3d:
+		if bool(v.get("busy", false)):
+			var p := v.get("node") as AudioStreamPlayer3D
+			if p != null and not p.playing:
+				v["busy"] = false
+
+
+# ---------------------------------------------------------------- bus e impostazioni
+
+func _ensure_buses() -> void:
+	for nome in BUS_NAMES:
+		if AudioServer.get_bus_index(nome) == -1:
+			AudioServer.add_bus()
+			var idx := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, nome)
+			AudioServer.set_bus_send(idx, "Master")
+
+
+func _setup_reverb() -> void:
+	_reverb_effects.clear()
+	_reverb_buses.clear()
+	for nome in ["SFX", "Footsteps", "Ambience"]:
+		var idx := AudioServer.get_bus_index(nome)
+		if idx < 0:
+			continue
+		var trovato: AudioEffectReverb = null
+		for i in range(AudioServer.get_bus_effect_count(idx)):
+			var eff := AudioServer.get_bus_effect(idx, i)
+			if eff is AudioEffectReverb:
+				trovato = eff as AudioEffectReverb
+				break
+		if trovato == null:
+			trovato = AudioEffectReverb.new()
+			AudioServer.add_bus_effect(idx, trovato)
+		_reverb_effects.append(trovato)
+		_reverb_buses.append(idx)
+
+
+func _apply_reverb() -> void:
+	for eff in _reverb_effects:
+		if eff == null:
+			continue
+		if _interno:
+			eff.room_size = 0.55
+			eff.damping = 0.45
+			eff.wet = 0.30
+			eff.dry = 0.95
+			eff.spread = 1.0
+			eff.hipass = 0.12
+			eff.predelay_msec = 24.0
+			eff.predelay_feedback = 0.0
+		else:
+			eff.room_size = 0.35
+			eff.damping = 0.5
+			eff.wet = 0.0
+			eff.dry = 1.0
+			eff.predelay_msec = 15.0
+
+
+func is_interno() -> bool:
+	return _interno
+
+
+func get_reverb_wet() -> float:
+	for eff in _reverb_effects:
+		if eff != null:
+			return eff.wet
+	return 0.0
+
+
+func apply_settings() -> void:
+	if GameState == null:
+		return
+	for chiave in BUS_SETTINGS.keys():
+		var bus_name := str(BUS_SETTINGS[chiave])
+		var idx := AudioServer.get_bus_index(bus_name)
+		if idx < 0:
+			continue
+		var value := float(GameState.settings.get(chiave, DEFAULT_VOLUMES.get(chiave, 0.8)))
+		value = clampf(value, 0.0, 1.0)
+		AudioServer.set_bus_mute(idx, value <= 0.001)
+		if value > 0.001:
+			AudioServer.set_bus_volume_linear(idx, value * value)
+
+
+func set_volume(key: String, value: float) -> void:
+	if not BUS_SETTINGS.has(key):
+		return
+	var v := clampf(value, 0.0, 1.0)
+	if GameState != null:
+		GameState.settings[key] = v
+	apply_settings()
+	if GameState != null:
+		GameState.save_game()
+
+
+func _on_settings_changed() -> void:
+	apply_settings()
+
+
+func get_bus_volume_linear(key: String) -> float:
+	if not BUS_SETTINGS.has(key):
+		return 0.0
+	var idx := AudioServer.get_bus_index(str(BUS_SETTINGS[key]))
+	if idx < 0:
+		return 0.0
+	return db_to_linear(AudioServer.get_bus_volume_db(idx))
+
+
+func is_bus_muted(key: String) -> bool:
+	if not BUS_SETTINGS.has(key):
+		return true
+	var idx := AudioServer.get_bus_index(str(BUS_SETTINGS[key]))
+	return idx < 0 or AudioServer.is_bus_mute(idx)
+
+
+# ---------------------------------------------------------------- pool
+
+func _setup_pools() -> void:
+	for i in range(MAX_UI_PLAYERS):
+		var p := AudioStreamPlayer.new()
+		p.name = "VoiceUI%d" % i
+		p.bus = &"UI"
+		p.max_polyphony = 1
+		add_child(p)
+		_ui_players.append(p)
+	for i in range(MAX_SFX_PLAYERS):
+		var p := AudioStreamPlayer.new()
+		p.name = "VoiceSFX%d" % i
+		p.bus = &"SFX"
+		p.max_polyphony = 1
+		add_child(p)
+		_sfx_players.append(p)
+	for i in range(MAX_3D_VOICES):
+		var p3 := AudioStreamPlayer3D.new()
+		p3.name = "Voice3D%d" % i
+		p3.bus = &"SFX"
+		p3.max_distance = 26.0
+		p3.unit_size = 4.0
+		p3.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		p3.max_polyphony = 1
+		add_child(p3)
+		_voices_3d.append({"node": p3, "busy": false, "priority": 0, "started": 0.0, "sound_id": ""})
+
+
+func _stream_da_path(path: String) -> AudioStream:
+	if _streams.has(path):
+		return _streams[path] as AudioStream
+	if not ResourceLoader.exists(path):
+		return null
+	var s: AudioStream = load(path) as AudioStream
+	if s != null:
+		_streams[path] = s
+	return s
+
+
+func _scegli_stream(id: String) -> AudioStream:
+	var paths: Array = AudioBank.paths(id)
+	if paths.is_empty():
+		return null
+	var scelta := 0
+	if paths.size() > 1:
+		var last := int(_last_variant.get(id, -1))
+		for tentativi in range(4):
+			scelta = randi() % paths.size()
+			if scelta != last:
+				break
+		_last_variant[id] = scelta
+	return _stream_da_path(str(paths[scelta]))
+
+
+# ---------------------------------------------------------------- riproduzione 2D / UI
+
+func play_ui(id: String, volume_db: float = 0.0, pitch_jitter: float = 0.02) -> bool:
+	var stream := _scegli_stream(id)
+	if stream == null or _ui_players.is_empty():
+		return false
+	var p: AudioStreamPlayer = null
+	for i in range(_ui_players.size()):
+		var candidato := _ui_players[(_ui_index + i) % _ui_players.size()]
+		if not candidato.playing:
+			p = candidato
+			_ui_index = (_ui_index + i + 1) % _ui_players.size()
+			break
+	if p == null:
+		p = _ui_players[_ui_index]
+		_ui_index = (_ui_index + 1) % _ui_players.size()
+	p.stop()
+	p.stream = stream
+	p.bus = &"UI"
+	p.volume_db = clampf(volume_db + randf_range(-0.8, 0.8), -24.0, 3.0)
+	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	p.play()
+	ui_played += 1
+	return true
+
+
+func play_sfx(id: String, volume_db: float = 0.0, pitch_jitter: float = 0.04) -> bool:
+	var stream := _scegli_stream(id)
+	if stream == null or _sfx_players.is_empty():
+		return false
+	var p: AudioStreamPlayer = null
+	for i in range(_sfx_players.size()):
+		var candidato := _sfx_players[(_sfx_index + i) % _sfx_players.size()]
+		if not candidato.playing:
+			p = candidato
+			_sfx_index = (_sfx_index + i + 1) % _sfx_players.size()
+			break
+	if p == null:
+		p = _sfx_players[_sfx_index]
+		_sfx_index = (_sfx_index + 1) % _sfx_players.size()
+	p.stop()
+	p.stream = stream
+	p.bus = &"SFX"
+	p.volume_db = clampf(volume_db + randf_range(-1.5, 1.5), -24.0, 3.0)
+	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	p.play()
+	sfx_played += 1
+	return true
+
+
+# ---------------------------------------------------------------- riproduzione 3D con priorita'
+
+func play_sfx_3d(id: String, pos: Vector3, bus: String = "SFX", priority: int = 2, pitch_jitter: float = 0.06, volume_db: float = 0.0) -> bool:
+	var stream := _scegli_stream(id)
+	if stream == null or _voices_3d.is_empty():
+		return false
+	var scelta: Dictionary = {}
+	for v in _voices_3d:
+		var p := v.get("node") as AudioStreamPlayer3D
+		if p != null and not bool(v.get("busy", false)) and not p.playing:
+			scelta = v
+			break
+	if scelta.is_empty():
+		var peggiore: Dictionary = {}
+		var min_prior := 999
+		for v in _voices_3d:
+			var pr := int(v.get("priority", 0))
+			if pr < min_prior:
+				min_prior = pr
+				peggiore = v
+		if peggiore.is_empty():
+			sfx_3d_skipped += 1
+			return false
+		if priority < min_prior:
+			sfx_3d_skipped += 1
+			return false
+		scelta = peggiore
+		var pv := scelta.get("node") as AudioStreamPlayer3D
+		if pv != null:
+			pv.stop()
+	var node := scelta.get("node") as AudioStreamPlayer3D
+	if node == null:
+		return false
+	node.stop()
+	node.stream = stream
+	node.bus = StringName(bus)
+	node.global_position = pos
+	node.volume_db = clampf(volume_db + randf_range(-1.5, 1.5), -30.0, 3.0)
+	node.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
+	node.play()
+	scelta["busy"] = true
+	scelta["priority"] = priority
+	scelta["started"] = float(Time.get_ticks_msec()) / 1000.0
+	scelta["sound_id"] = id
+	sfx_3d_played += 1
+	return true
+
+
+func get_active_3d_voices() -> int:
+	var n := 0
+	for v in _voices_3d:
+		var p := v.get("node") as AudioStreamPlayer3D
+		if bool(v.get("busy", false)) and p != null and p.playing:
+			n += 1
+	return n
+
+
+func get_max_3d_voices() -> int:
+	return _voices_3d.size()
+
+
+func reset_test_counters() -> void:
+	ui_played = 0
+	sfx_played = 0
+	sfx_3d_played = 0
+	sfx_3d_skipped = 0
+	for v in _voices_3d:
+		var p := v.get("node") as AudioStreamPlayer3D
+		if p != null:
+			p.stop()
+		v["busy"] = false
+		v["priority"] = 0
+	for p in _ui_players:
+		p.stop()
+	for p in _sfx_players:
+		p.stop()
+
+
+# ---------------------------------------------------------------- musica / ambiente / passi
+
+func set_zone(zona: String) -> void:
+	if _zona == zona:
+		return
+	_zona = zona
+	_aggiorna_musica()
+
+
+func get_zone() -> String:
+	return _zona
+
+
+func set_time_of_day(ora: float) -> void:
+	var nuova := fposmod(ora, 24.0)
+	if absf(nuova - _ora) < 0.01:
+		return
+	_ora = nuova
+	_aggiorna_musica()
+
+
+func get_time_of_day() -> float:
+	return _ora
+
+
+func set_interno(attivo: bool) -> void:
+	if _interno == attivo:
+		return
+	_interno = attivo
+	_apply_reverb()
+	_aggiorna_musica()
+
+
+func set_ambience(id: String, fade: float = 2.5) -> void:
+	if ambience != null:
+		ambience.set_ambiente(id, fade)
+
+
+func flash_pericolo(durata: float = 1.6) -> void:
+	_pericolo_timer = maxf(_pericolo_timer, durata)
+	_aggiorna_musica()
+
+
+func _calcola_stato_musica() -> String:
+	if _pericolo_timer > 0.0:
+		return "pericolo"
+	if _interno:
+		return "nessuna"
+	var giorno := _ora >= 6.0 and _ora < 20.0
+	match _zona:
+		"villaggio":
+			return "villaggio" if giorno else "mistero"
+		"foresta", "costa", "playground", "esplorazione":
+			return "esplorazione" if giorno else "mistero"
+		"nuraghe", "mistero":
+			return "mistero"
+		"silenzio":
+			return "nessuna"
+		_:
+			return "esplorazione" if giorno else "mistero"
+
+
+func _aggiorna_musica() -> void:
+	if music == null:
+		return
+	var stato := _calcola_stato_musica()
+	if music.get_state() != stato:
+		music.set_state(stato, 1.5 if _interno else 2.2)
+
+
+func get_desired_music_state() -> String:
+	return _calcola_stato_musica()
+
+
+func play_music_stinger(state: String = "ricompensa") -> void:
+	if music != null:
+		music.play_stinger(state)
+
+
+func play_footstep(surface: String = "erba", running: bool = false, extra_db: float = 0.0) -> bool:
+	if footsteps == null:
+		return false
+	return footsteps.play_footstep(surface, running, extra_db)
+
+
+# ---------------------------------------------------------------- utilita' di gioco
+
+func play_checkpoint() -> void:
+	var ok := play_sfx("checkpoint", -2.0)
+	if not ok:
+		play_ui("ui_confirm2")
+
+
+func _exit_tree() -> void:
+	if music != null:
+		music.stop_all()
+	if ambience != null:
+		ambience.stop_all()
+	if footsteps != null:
+		footsteps.stop_all()
+	for p in _ui_players:
+		if p != null:
+			p.stop()
+			p.stream = null
+	for p in _sfx_players:
+		if p != null:
+			p.stop()
+			p.stream = null
+	for v in _voices_3d:
+		var p3 := v.get("node") as AudioStreamPlayer3D
+		if p3 != null:
+			p3.stop()
+			p3.stream = null
+	_streams.clear()

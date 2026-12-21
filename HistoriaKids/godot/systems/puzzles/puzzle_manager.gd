@@ -51,6 +51,7 @@ func _risolvi() -> void:
 		return
 	GameState.complete_puzzle(puzzle_id, reward_xp)
 	_set_solved(true, false)
+	AudioManager.play_sfx("puzzle_solved", -1.0)
 	if Ui != null:
 		Ui.show_toast("Enigma risolto: " + title + " (+%d XP)" % reward_xp)
 	Quests.notify_event("solve_puzzle", puzzle_id)

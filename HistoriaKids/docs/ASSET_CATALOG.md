@@ -1,9 +1,10 @@
 # ASSET_CATALOG — Inventario reale degli asset
 
-Verifica al 21/12/2026 (notte): **64 modelli GLB** (36 storico + 9 strumenti +
-4 animali + 10 personaggi + 5 props), 17 texture ambiente + 13 icone UI PNG,
-67 script GDScript di gioco (esclusi `addons/gut`), 12 scene di gioco
-(escluse quelle di test/Gut), 19 risorse `.tres` (incluse 7 missioni).
+Verifica al 22/12/2026: **64 modelli GLB** (36 storico + 9 strumenti + 4
+animali + 10 personaggi + 5 props), 17 texture ambiente + 13 icone UI PNG,
+**94 file audio OGG** (~1,86 MB) in `assets/audio/`, 75 script GDScript di gioco
+(esclusi `addons/gut`), 12 scene di gioco (escluse quelle di test/Gut),
+19 risorse `.tres` (incluse 7 missioni) + `default_bus_layout.tres`.
 
 ## 1. Modelli 3D presenti (`HistoriaKids/godot/assets/models/`)
 
@@ -108,6 +109,21 @@ selezione; le altre immagini restano riferimenti non convertiti).
 
 Materiali PBR a colore uniforme, nessuna texture. Dichiarati come ricostruzioni
 stilizzate, non repliche di reperti documentati.
+
+### Audio (`assets/audio/`)
+
+| Cartella | File | Contenuto |
+|---|---:|---|
+| `ui/` | 16 | click, open/close, conferme, errore, back, select, pluck, bong, toggle, pagine/libri (Kenney CC0) |
+| `sfx/` | 41 | 36 Kenney CC0 (colpi legno/pietra, ascia, tessuti, oggetti, porte, piastre) + 5 sintetizzati (fuoco, acqua, arco) |
+| `footsteps/` | 21 | erba (5), pietra/concrete (5), legno (5), terra (6) — Kenney CC0 |
+| `music/` | 5 | esplorazione, villaggio, mistero, pericolo, ricompensa (sintetizzati) |
+| `ambience/` | 3 | prato, torrente, grotta (sintetizzati) |
+| `animals/` | 8 | 2 versi per pecora, muflone, cinghiale, cervo (sintetizzati) |
+| `licenses/` | 4 | testi licenza originali Kenney CC0 |
+
+Licenze per singolo file in `HistoriaKids/AUDIO_LICENSES.csv`; sistema in
+`docs/AUDIO_SYSTEM.md`.
 
 ### Icone UI (`assets/icons/`)
 - `strumenti/`: 9 PNG 512×512 RGBA trasparenti (uno per strumento).

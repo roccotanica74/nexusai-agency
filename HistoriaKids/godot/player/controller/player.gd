@@ -75,6 +75,10 @@ var _torch_light: OmniLight3D = null
 var _torch_flame: MeshInstance3D = null
 var _held_tool_anchor: Node3D = null
 var _held_tool_model: Node3D = null
+var _step_accum := 0.0
+var _superficie_audio := "erba"
+var _era_a_terra := true
+var _audio_interno := false
 
 
 func _ready() -> void:
@@ -308,6 +312,7 @@ func _physics_process(delta: float) -> void:
 	if frozen:
 		velocity = Vector3.ZERO
 		move_and_slide()
+		_era_a_terra = is_on_floor()
 		_aggiorna_visibilita_visual()
 		_update_animation(delta)
 		return
@@ -365,11 +370,59 @@ func _physics_process(delta: float) -> void:
 
 	_aggiorna_trasporto(delta)
 	_aggiorna_oggetto_afferrato(dir, delta)
+	_aggiorna_passi(delta, dir, speed)
 
 	if prima_persona:
 		pass
 	_aggiorna_visibilita_visual()
 	_update_animation(delta)
+
+
+func _aggiorna_passi(delta: float, dir: Vector3, speed: float) -> void:
+	if crawling:
+		_era_a_terra = is_on_floor()
+		return
+	var a_terra := is_on_floor()
+	if a_terra:
+		_superficie_audio = _rileggi_superficie_audio()
+	if a_terra and not _era_a_terra:
+		AudioManager.play_footstep(_superficie_audio, false, 3.0)
+		_step_accum = 0.0
+	if a_terra and dir.length() > 0.1 and speed > 0.5:
+		_step_accum += speed * delta
+		var running := _is_sprinting() and not abbassato and carried_prop == null and grabbed_prop == null
+		var passo := 2.0 if running else 1.55
+		if abbassato:
+			passo = 1.15
+		if _step_accum >= passo:
+			_step_accum = 0.0
+			AudioManager.play_footstep(_superficie_audio, running, -3.0 if abbassato else 0.0)
+	else:
+		_step_accum = 0.0
+	_era_a_terra = a_terra
+
+
+func _rileggi_superficie_audio() -> String:
+	for i in range(get_slide_collision_count()):
+		var c := get_slide_collision(i)
+		if c != null and c.get_normal().y > 0.4:
+			var col = c.get_collider()
+			if col is Node and (col as Node).has_meta("superficie_audio"):
+				return str((col as Node).get_meta("superficie_audio"))
+	var space := get_world_3d().direct_space_state
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			global_position + Vector3.UP * 0.4,
+			global_position - Vector3.UP * 0.4,
+			1,
+			[get_rid()]
+		)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var col2 = hit.get("collider")
+			if col2 is Node and (col2 as Node).has_meta("superficie_audio"):
+				return str((col2 as Node).get_meta("superficie_audio"))
+	return "erba"
 
 
 func _prova_salire_gradino(dir: Vector3) -> bool:
@@ -482,6 +535,7 @@ func raccogli_oggetto(prop: InteractiveProp) -> bool:
 		Ui.clear_prompt()
 	if _visual_data != null:
 		_pickup_timer = _visual_data.pickup_duration
+	AudioManager.play_sfx("item_pickup", -2.0)
 	Ui.show_toast("Trasporti: " + prop.data.display_name + " (E o G per lasciare)")
 	_aggiorna_stato_ui()
 	return true
@@ -499,6 +553,7 @@ func lascia_oggetto() -> void:
 	var fwd := _direzione_visual()
 	var drop_pos := global_position + Vector3.UP * 0.55 + fwd * 0.66
 	prop.lascia(self, drop_pos)
+	AudioManager.play_sfx("item_drop", -3.0)
 	Ui.show_toast("Hai lasciato: " + prop.data.display_name)
 	_aggiorna_stato_ui()
 
@@ -532,9 +587,12 @@ func rilascia_oggetto_afferrato() -> void:
 func equip_tool(tool_id: String) -> bool:
 	if not GameState.has_tool(tool_id):
 		return false
+	var cambiato := equipped_tool != tool_id
 	equipped_tool = tool_id
 	_aggiorna_modello_strumento()
 	_applica_torcia()
+	if cambiato:
+		AudioManager.play_sfx("item_equip", -4.0)
 	return true
 
 
@@ -588,11 +646,16 @@ func is_torch_lit() -> bool:
 func set_torch_active(attivo: bool) -> void:
 	if attivo and not GameState.has_tool("torcia"):
 		return
+	var prima := is_torch_lit()
 	if attivo:
 		equipped_tool = "torcia"
 		_aggiorna_modello_strumento()
 	torch_active = attivo
 	_applica_torcia()
+	if attivo and not prima:
+		AudioManager.play_sfx("torch_ignite", -3.0)
+	elif not attivo and prima:
+		AudioManager.play_sfx("fire_out", -4.0)
 
 
 func toggle_torch() -> void:
@@ -605,6 +668,10 @@ func toggle_torch() -> void:
 		torch_active = false
 	torch_active = not torch_active
 	_applica_torcia()
+	if torch_active:
+		AudioManager.play_sfx("torch_ignite", -3.0)
+	else:
+		AudioManager.play_sfx("fire_out", -4.0)
 
 
 func _applica_torcia() -> void:
@@ -637,9 +704,11 @@ func usa_strumento() -> void:
 			if not vaso_pieno:
 				if _near_water_source():
 					vaso_pieno = true
+					AudioManager.play_sfx("water_fill", -1.0)
 					if Ui != null:
 						Ui.show_toast("Vaso riempito d'acqua")
 				else:
+					AudioManager.play_ui("ui_error", -4.0)
 					if Ui != null:
 						Ui.show_toast("Avvicinati all'acqua per riempire il vaso")
 				_aggiorna_stato_ui()
@@ -652,6 +721,7 @@ func usa_strumento() -> void:
 				if fuoco != null:
 					fuoco.estingui()
 					vaso_pieno = false
+					AudioManager.play_sfx("water_pour", -1.0)
 					if Ui != null:
 						Ui.show_toast("Acqua versata: fuoco spento!")
 				else:
@@ -689,6 +759,7 @@ func usa_strumento() -> void:
 				var nome := ToolCatalog.display_name(equipped_tool)
 				Ui.show_toast(nome + ": avvicinati all'oggetto adatto")
 		"arco":
+			AudioManager.play_sfx("bow_shot", -1.0)
 			var space := get_world_3d().direct_space_state
 			if space == null:
 				return
@@ -929,6 +1000,17 @@ func _process(delta: float) -> void:
 			if limite_dom.has_method("contiene_player") and bool(limite_dom.call("contiene_player", global_position)):
 				dentro_dom = true
 				break
+		var dentro_ambiente := dentro or dentro_dom
+		if not dentro_ambiente:
+			for amb in get_tree().get_nodes_in_group("interno_ambienti"):
+				if amb.has_method("contiene_player") and bool(amb.call("contiene_player", global_position)):
+					dentro_ambiente = true
+					break
+		if dentro_ambiente != _audio_interno:
+			_audio_interno = dentro_ambiente
+			AudioManager.set_interno(dentro_ambiente)
+			if get_tree().get_first_node_in_group("interno_ambienti") == null:
+				AudioManager.set_ambience("grotta" if dentro_ambiente else "prato")
 		if prima_persona:
 			spring.spring_length = 0.04
 		elif crawling:

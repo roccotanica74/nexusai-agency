@@ -112,6 +112,7 @@ func interact() -> void:
 			_visual.visible = false
 		if p != null and p.has_method("equip_tool"):
 			p.call("equip_tool", tool_id)
+		AudioManager.play_sfx("item_pickup", -1.0)
 		Quests.notify_event("collect_tool", tool_id)
 		if Ui != null:
 			var chiave := ""

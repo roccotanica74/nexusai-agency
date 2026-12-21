@@ -681,3 +681,21 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - screenshot Playground (6) aggiornati in `C:\llm\out\pg\`.
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **624 file**; **152 script 0 rotti**; Gut verde; test nativo PASS; `SHOT_RESULT: 0`; **APK 220,5 MB** -> `Desktop\HistoriaKids-test-20261221-2344.apk`.
 - **Costi**: nessun costo Replicate; Vast **~0,09 $** misurati in questo blocco (spesa totale -17,28 -> -17,37 $; credito 7,63 $; pod 67100405 acceso).
+---
+
+### Aggiornamento 22/12/2026 - Sistema audio completo (musiche dinamiche, ambienti, passi, audio 3D, UI/missioni, riverbero, impostazioni)
+
+- **Asset audio**: 94 file OGG Vorbis (~1,86 MB) in `assets/audio/`: 16 UI e 36 SFX e 21 passi da Kenney CC0 (Interface Sounds, Impact Sounds, RPG Audio; licenze originali in `assets/audio/licenses/`) + 5 SFX, 5 musiche, 3 ambienti e 8 versi animali originali sintetizzati con `tools/genera_audio.py` (numpy + ffmpeg). Creato `AUDIO_LICENSES.csv` (94 righe: nome, autore, URL, licenza, attribuzione, data 2026-12-22). Nessun audio da videogiochi commerciali.
+- **Sistema**: `AudioManager` autoload (`systems/audio/audio_manager.gd`) + `default_bus_layout.tres` con 8 bus (Master, Music, Ambience, SFX, Animals, Footsteps, UI, Voice); `MusicManager` (crossfade esplorazione/villaggio/mistero/pericolo/nessuna/ricompensa e stinger), `AmbienceManager` (prato/torrente/grotta), `FootstepManager` (erba/pietra/legno/terra), `AnimalAudioComponent`, `InteractionAudioComponent`; pool UI 6 / SFX 8 / 3D 16 con priorita' e furto voce, variazioni pitch/volume, riverbero interni su SFX/Footsteps/Ambience, impostazioni con 8 slider salvate in `GameState.settings` e riapplicate dopo load.
+- **Agganci**: UI/menu/inventario/enciclopedia/pausa, pickup/equip/drop, torcia, vaso, corda, arco+bersaglio, martello/staccionata, ascia/legna, cesta/grano, tavola/ponte, sacca, braciere, cancello, checkpoint, QuestNPC (bus Voice), animali, missioni/progressi/ricompense/medaglie/capitolo, zona/orario/interni del Playground e ciclo giorno/notte del villaggio.
+- **Documentazione**: `docs/AUDIO_SYSTEM.md` (architettura, bus, musica dinamica, ambienti, passi, priorita'/limiti, riverbero, Web/memoria, verifiche); aggiornati `GAME_DESIGN.md`, `TECHNICAL_DESIGN.md`, `ROADMAP.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `THIRD_PARTY_LICENSES.md`.
+- **Verifiche**:
+  - `check_audio_buses.gd`: `buses in layout: Master, Music, Ambience, SFX, Animals, Footsteps, UI, Voice; unknown bus references: 0`;
+  - Gut: **Tests 23 / Passing Tests 23 / All tests passed!** (8 nuovi test audio in `tests/gut/test_audio.gd`);
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground`: **`TEST_PLAYGROUND_OK`**;
+  - smoke village_demo exit=0; smoke playground exit=0; nessun SCRIPT ERROR (resta il warning noto headless `resources still in use at exit` per OGG in riproduzione al quit, exit code 0);
+  - livelli generati con ffmpeg volumedetect: picchi tra -1,7 e -6,4 dBFS, nessun clipping;
+  - Web: `audio/general/default_playback_type.web = 1` (Stream) verificato nelle impostazioni di progetto, OGG Vorbis.
+- **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **735 file**; **160 script 0 rotti**; **APK 222,2 MB** -> `Desktop\HistoriaKids-test-20261222-0027.apk`.
+- **Costi**: nessun costo Replicate; Vast **~0,19 $** misurati in questo blocco (spesa totale -17,37 -> -17,56 $; credito 7,44 $; pod 67100405 acceso).

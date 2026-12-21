@@ -11,16 +11,22 @@ signal inventory_changed
 signal quest_changed
 signal medal_unlocked(medal_id: String)
 signal chapter_unlocked(chapter_id: String)
+signal settings_changed
 
 const SAVE_VERSION := 4
 const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
+const DEFAULT_SETTINGS := {
+	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
+	"animals": 0.75, "footsteps": 0.75, "ui": 0.8, "voice": 0.85,
+	"touch_controls": true,
+}
 
 var selected_character: String = "luca"
 var current_area: String = "village"
 var last_checkpoint: String = "start"
 var collected: Array = []
 var heard: Array = []
-var settings: Dictionary = {"music": 0.8, "sfx": 0.8, "touch_controls": true}
+var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 
 # Progressione locale (separata dai futuri punteggi online verificati dal server)
 var xp: int = 0
@@ -49,7 +55,7 @@ func reset_progress() -> void:
 	last_checkpoint = "start"
 	collected = []
 	heard = []
-	settings = {"music": 0.8, "sfx": 0.8, "touch_controls": true}
+	settings = DEFAULT_SETTINGS.duplicate(true)
 	xp = 0
 	score = 0
 	completed_puzzles = []
@@ -66,6 +72,7 @@ func reset_progress() -> void:
 	progression_changed.emit()
 	inventory_changed.emit()
 	quest_changed.emit()
+	settings_changed.emit()
 
 
 func set_character(id: String) -> void:
@@ -288,9 +295,11 @@ func load_game() -> bool:
 	last_checkpoint = str(data.get("checkpoint", "start"))
 	collected = _leggi_stringhe(data.get("collected", []))
 	heard = _leggi_stringhe(data.get("heard", []))
+	settings = DEFAULT_SETTINGS.duplicate(true)
 	var s = data.get("settings", {})
 	if typeof(s) == TYPE_DICTIONARY:
-		settings = s
+		for k in s.keys():
+			settings[str(k)] = s[k]
 	xp = int(data.get("xp", 0))
 	score = int(data.get("score", xp))
 	completed_puzzles = _leggi_stringhe(data.get("completed_puzzles", []))
@@ -321,6 +330,7 @@ func load_game() -> bool:
 	progression_changed.emit()
 	inventory_changed.emit()
 	quest_changed.emit()
+	settings_changed.emit()
 	return true
 
 

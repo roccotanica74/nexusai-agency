@@ -82,11 +82,18 @@ func usa_strumento(tool_id: String) -> bool:
 			Ui.show_toast(display_name + ": esaurito")
 		return false
 	if tool_id != required_tool:
+		AudioManager.play_ui("ui_error", -4.0)
 		if Ui != null:
 			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool))
 		return false
 	uses_left -= 1
 	_t = 1.0
+	if required_tool == "ascia":
+		AudioManager.play_sfx_3d("axe_chop", global_position, "SFX", 2, 0.08, -1.0)
+	elif required_tool == "cesta":
+		AudioManager.play_sfx_3d("basket_gather", global_position, "SFX", 2, 0.06, -1.0)
+	else:
+		AudioManager.play_sfx_3d("harvest", global_position, "SFX", 2, 0.06, -1.0)
 	if harvest_animation and _visual_node != null:
 		_visual_node.scale = _base_scale
 	var totale := GameState.add_resource(resource_id, amount)

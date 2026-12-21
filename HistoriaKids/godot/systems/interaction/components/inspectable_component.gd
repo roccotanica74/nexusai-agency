@@ -32,6 +32,7 @@ func _assicura_forma() -> void:
 
 
 func interact() -> void:
+	AudioManager.play_sfx("book", -4.0)
 	if Ui != null and Ui.has_method("show_info_card"):
 		Ui.show_info_card(title, description)
 	if inspect_id != "":

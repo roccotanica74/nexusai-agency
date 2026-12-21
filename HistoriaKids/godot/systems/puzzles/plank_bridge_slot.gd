@@ -20,6 +20,7 @@ func _ready() -> void:
 	collision_mask = 0
 	monitoring = true
 	add_to_group("plank_slots")
+	set_meta("superficie_audio", "legno")
 
 
 func is_placed() -> bool:
@@ -58,6 +59,8 @@ func posiziona(player: Node = null) -> bool:
 			modello.scale = Vector3(bridge_size.z / 1.5, 1.8, bridge_size.x / 0.268)
 			modello.position = Vector3(0.0, 0.0, 0.0)
 			_ponte.add_child(modello)
+	_ponte.set_meta("superficie_audio", "legno")
+	AudioManager.play_sfx_3d("plank_place", global_position, "SFX", 3, 0.04, 0.0)
 	GameState.award_once("tavola.ponte", reward_xp)
 	Quests.notify_event("bridge", "tavola")
 	if Ui != null:

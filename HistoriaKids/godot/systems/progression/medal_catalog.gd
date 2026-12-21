@@ -43,6 +43,7 @@ static func _tenta(id: String) -> void:
 	if id in GameState.medals:
 		return
 	if GameState.unlock_medal(id):
+		AudioManager.play_sfx("medal", -2.0)
 		if Ui != null:
 			var info: Dictionary = get_medal(id)
 			Ui.show_toast("Medaglia sbloccata: " + str(info.get("name", id)))

@@ -87,6 +87,11 @@ nessun loot box, nessuna penalizzazione per l'assenza.
   enciclopedia progressiva.
 - **Oggetti di scena e missione** procedurali: bersaglio per l'arco, ciotola
   di offerta, fascio di grano, fuso con lana, bronzetto stilizzato.
+- **Sistema audio**: 94 file OGG (~2 MB) con bus dedicati, musica dinamica
+  (esplorazione, villaggio, mistero, pericolo, ricompensa, silenzio), ambienti
+  naturali, passi per superficie, versi animali 3D, suoni UI/missioni/strumenti,
+  riverbero negli interni, priorità e limiti di voci, impostazioni audio
+  salvate (8 slider). Dettagli in `docs/AUDIO_SYSTEM.md` e `AUDIO_LICENSES.csv`.
 - **Gameplay Playground** completo dei requisiti del primo milestone e arricchito:
   terreno pianeggiante, rocce, rampa, piattaforma, gradino, torrente, tronco
   spostabile, pietra trasportabile, torcia, grotta attraversabile, piastra a

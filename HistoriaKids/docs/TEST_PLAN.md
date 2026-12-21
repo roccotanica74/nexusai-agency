@@ -87,6 +87,16 @@ medaglie), logica delle 6 missioni secondarie, risorse/medaglie/capitoli e
 sblocco enciclopedia, salvataggio progressione/missioni/risorse v4.
 Output atteso: `Tests 15 / Passing Tests 15 / All tests passed!`.
 
+### `tests/gut/test_audio.gd` (8 test)
+
+Bus audio e riverbero interni, esistenza di tutti i file audio, volumi slider
+con muto a 0 e salvataggio/ripristino, musica dinamica per zona/orario/stato
+(esplorazione, villaggio, mistero, pericolo, nessuna, stinger ricompensa),
+ambienti e passi per superficie, priorità/limite delle 16 voci 3D,
+`AnimalAudioComponent` e `InteractionAudioComponent`, suoni UI e missioni.
+Verifica layout con `godot --headless --path . --script check_audio_buses.gd`.
+Output Gut complessivo: `Tests 23 / Passing Tests 23 / All tests passed!`.
+
 ### Screenshot e smoke
 
 - `capture_player.tscn` (pipeline APK): `SHOT_RESULT: 0`, modello Luca presente.

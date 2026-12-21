@@ -66,6 +66,10 @@ res://
   assets/models/props/              # bersaglio, ciotola, grano, fuso, bronzetto
   assets/icons/strumenti/           # 9 icone 512x512 RGBA
   assets/icons/animali/             # 4 icone 512x512 RGBA
+  assets/audio/{ui,sfx,footsteps,music,ambience,animals,licenses}/
+  default_bus_layout.tres           # Master, Music, Ambience, SFX, Animals, Footsteps, UI, Voice
+  systems/audio/                    # audio_manager, music_manager, ambience_manager, footstep_manager, audio_bank
+  components/audio/                 # animal_audio_component, interaction_audio_component
   ui/                               # main_menu.gd, ui.gd (autoload Ui)
   tests/                            # test_phase1, test_playground, capture, gut/
 ```
@@ -91,6 +95,14 @@ sarà popolata nelle fasi successive; il codice storico in `worlds/village/` non
 - `Quests` (`systems/quests/quest_manager.gd`): Quest Manager data-driven con
   risorse `QuestData`/`QuestObjective` (`resources/quests/prova_capotribu.tres`),
   eventi (`notify_event`), ricompense, prerequisiti, stato persistente.
+- `AudioManager` (`systems/audio/audio_manager.gd`): autoload audio con 8 bus
+  (`default_bus_layout.tres`), pool UI/SFX/3D con priorità e limiti, riverbero
+  interni, impostazioni audio; coordina `MusicManager`, `AmbienceManager`,
+  `FootstepManager` e il registro `AudioBank`. Dettagli in `AUDIO_SYSTEM.md`.
+- Componenti audio: `AnimalAudioComponent` (versi animali 3D) e
+  `InteractionAudioComponent` (suoni oggetti/NPC 3D); `PlayerController` gestisce
+  passi per superficie e audio di strumenti/torcia; `Ui` e `QuestNPC`/`Quests`
+  instradano suoni UI/missioni.
 - `Ui` (`ui/ui.tscn`, `ui/ui.gd`): HUD, prompt, schede, collezione, enciclopedia,
   pausa, touch, **pannello inventario/strumenti** (9 slot con icone, equipaggia),
   **scheda dialogo** (`show_dialogue_card`) e livello/XP/hint strumento.
@@ -238,11 +250,13 @@ barriere invisibili dei fiumi).
   strumenti, arco sul bersaglio, oggetto osservabile, trasporto pietra,
   piastra→cancello→obiettivo, reset enigma, pietre/tronco, caduta→checkpoint,
   completamento missione.
-- `tests/gut/test_systems.gd` (10 nuovi test Gut + 5 esistenti = 15): InputMap,
-  punteggi/livelli, premi unici, strumenti/puzzle, catalogo strumenti con
-  icone/modelli, dati oggetti, missione capotribù (incl. capitolo/medaglie),
-  logica 6 missioni secondarie, risorse/medaglie/capitoli/enciclopedia,
-  salvataggio progressione e missioni.
+- `tests/gut/test_systems.gd` (10) + `tests/gut/test_audio.gd` (8) + `test_core.gd` (5) = **23 test Gut**:
+  InputMap, punteggi/livelli, premi unici, strumenti/puzzle, catalogo strumenti,
+  dati oggetti, missione capotribù (capitolo/medaglie), 6 missioni secondarie,
+  risorse/medaglie/capitoli/enciclopedia, salvataggio; per l'audio: bus e
+  riverbero, catalogo file, volumi/salvataggio, musica dinamica/silenzio/
+  pericolo/stinger, ambienti/passi, audio 3D priorità/limite, componenti
+  animale/interazione, suoni UI/missioni.
 - `tests/capture_playground.tscn`: 6 screenshot per QA visivo (overview,
   villaggio/NPC, animali, player, grotta, enigma).
 - Checker di progetto e compilazione (`check_godot_project.py`,

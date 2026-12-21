@@ -63,6 +63,7 @@ func accept(id: String) -> bool:
 		GameState.quest_progress[id] = prog
 	GameState.quest_changed.emit()
 	quest_accepted.emit(id)
+	AudioManager.play_sfx("quest_accept", -2.0)
 	if Ui != null:
 		Ui.show_toast("Missione accettata: " + q.title)
 	return true
@@ -118,6 +119,7 @@ func notify_event(type: String, target_id: String = "", amount: int = 1) -> void
 				prog[o.id] = nuovo
 				changed = true
 				quest_progressed.emit(id, o.id)
+				AudioManager.play_sfx("quest_progress", -4.0)
 				if Ui != null:
 					if nuovo >= o.required:
 						Ui.show_toast("Obiettivo completato: " + o.description)
@@ -160,9 +162,12 @@ func _complete(id: String) -> bool:
 			Ui.show_toast("Nuova scheda enciclopedica sbloccata")
 	if q.main_quest:
 		if GameState.unlock_chapter("capitolo_1", ProgressionRules.points_for("capitolo")):
+			AudioManager.play_sfx("chapter", -2.0)
 			if Ui != null:
 				Ui.show_toast("Capitolo completato: Il torrente e il nuraghe (+%d XP)" % ProgressionRules.points_for("capitolo"))
 	GameState.quest_changed.emit()
+	AudioManager.play_sfx("quest_complete", -1.0)
+	AudioManager.play_music_stinger("ricompensa")
 	if Ui != null:
 		Ui.show_toast("Missione completata: " + q.title + " (+%d XP)" % q.reward_xp)
 	quest_completed.emit(id)

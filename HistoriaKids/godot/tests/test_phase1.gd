@@ -312,7 +312,27 @@ func _ready() -> void:
 			"res://resources/quests/artigiana_forno.tres",
 			"res://resources/quests/arciere_bersaglio.tres",
 			"res://resources/quests/tessitrice_fuso.tres",
-			"res://resources/quests/sacerdotessa_offerta.tres"]:
+			"res://resources/quests/sacerdotessa_offerta.tres",
+			"res://systems/audio/audio_bank.gd",
+			"res://systems/audio/audio_manager.gd",
+			"res://systems/audio/music_manager.gd",
+			"res://systems/audio/ambience_manager.gd",
+			"res://systems/audio/footstep_manager.gd",
+			"res://components/audio/animal_audio_component.gd",
+			"res://components/audio/interaction_audio_component.gd",
+			"res://default_bus_layout.tres",
+			"res://assets/audio/music/mus_esplorazione.ogg",
+			"res://assets/audio/music/mus_villaggio.ogg",
+			"res://assets/audio/music/mus_mistero.ogg",
+			"res://assets/audio/music/mus_pericolo.ogg",
+			"res://assets/audio/music/mus_ricompensa.ogg",
+			"res://assets/audio/ambience/amb_prato.ogg",
+			"res://assets/audio/ambience/amb_torrente.ogg",
+			"res://assets/audio/ambience/amb_grotta.ogg",
+			"res://assets/audio/ui/click_001.ogg",
+			"res://assets/audio/sfx/chop.ogg",
+			"res://assets/audio/footsteps/footstep_grass_000.ogg",
+			"res://assets/audio/animals/animal_pecora_0.ogg"]:
 		if not ResourceLoader.exists(risorsa):
 			_fails.append("risorsa Fase 2-3 mancante: " + risorsa)
 	for azione in InputActions.action_names():
@@ -336,6 +356,14 @@ func _ready() -> void:
 			var p := str(tool_info.get(chiave, ""))
 			if p == "" or not ResourceLoader.exists(p):
 				_fails.append("strumento %s: %s mancante (%s)" % [str(id_str), chiave, p])
+	# Audio: bus, catalogo e file
+	for b in ["Master", "Music", "Ambience", "SFX", "Animals", "Footsteps", "UI", "Voice"]:
+		if AudioServer.get_bus_index(b) == -1:
+			_fails.append("audio bus mancante: " + b)
+	for suono_id in AudioBank.all_ids():
+		for p_audio in AudioBank.paths(str(suono_id)):
+			if not ResourceLoader.exists(str(p_audio)):
+				_fails.append("file audio mancante per %s: %s" % [str(suono_id), str(p_audio)])
 
 	# riepilogo
 	if _fails.is_empty():

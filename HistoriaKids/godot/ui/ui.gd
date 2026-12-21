@@ -169,7 +169,10 @@ func _build_hud() -> void:
 	inv_btn.position = Vector2(-270, 16)
 	inv_btn.custom_minimum_size = Vector2(130, 46)
 	inv_btn.focus_mode = Control.FOCUS_NONE
-	inv_btn.pressed.connect(open_inventory)
+	inv_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		open_inventory()
+	)
 	_hud.add_child(inv_btn)
 
 	var menu_btn := Button.new()
@@ -178,7 +181,10 @@ func _build_hud() -> void:
 	menu_btn.position = Vector2(-130, 16)
 	menu_btn.custom_minimum_size = Vector2(110, 46)
 	menu_btn.focus_mode = Control.FOCUS_NONE
-	menu_btn.pressed.connect(open_pause)
+	menu_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		open_pause()
+	)
 	_hud.add_child(menu_btn)
 
 
@@ -240,6 +246,7 @@ func set_tool_hint(text: String) -> void:
 
 
 func show_info_card(title: String, body: String) -> void:
+	AudioManager.play_ui("ui_book_open", -3.0)
 	_freeze(true)
 	_popup_title.text = title
 	_popup_body.text = body
@@ -250,6 +257,7 @@ func show_info_card(title: String, body: String) -> void:
 
 
 func show_dialogue_card(title: String, body: String, action_text: String = "", action_cb: Callable = Callable()) -> void:
+	AudioManager.play_ui("ui_page", -4.0)
 	_freeze(true)
 	_popup_title.text = title
 	_popup_body.text = body
@@ -332,6 +340,7 @@ func _build_popup() -> void:
 
 
 func show_education(content: EducationalContent, npc: EducationalNPCData = null) -> void:
+	AudioManager.play_ui("ui_book_open", -3.0)
 	_freeze(true)
 	_popup_title.text = content.title
 	var text := content.description
@@ -358,6 +367,7 @@ func show_education(content: EducationalContent, npc: EducationalNPCData = null)
 
 
 func show_item_card(data: CollectibleData) -> void:
+	AudioManager.play_ui("ui_pluck", -2.0)
 	_freeze(true)
 	_popup_title.text = "Nuovo reperto: " + data.display_name
 	var text := data.description
@@ -384,6 +394,8 @@ func show_item_card(data: CollectibleData) -> void:
 
 
 func close_popup() -> void:
+	if _popup != null and _popup.visible:
+		AudioManager.play_ui("ui_close", -5.0)
 	_popup.visible = false
 	if _popup_audio.playing:
 		_popup_audio.stop()
@@ -400,6 +412,7 @@ func _add_button(text: String, cb: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(140, 44)
+	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	_popup_buttons.add_child(b)
 
@@ -453,6 +466,7 @@ func _build_collection() -> void:
 
 
 func open_collection() -> void:
+	AudioManager.play_ui("ui_open", -4.0)
 	var list := _panel_collection.find_child("List", true, false) as VBoxContainer
 	if list == null:
 		push_error("collezione: lista non trovata")
@@ -489,6 +503,7 @@ func open_collection() -> void:
 
 
 func close_collection() -> void:
+	AudioManager.play_ui("ui_close", -4.0)
 	_panel_collection.visible = false
 	if _coll_from_pause:
 		_coll_from_pause = false
@@ -577,6 +592,7 @@ func _refresh_enc_topics() -> void:
 
 
 func open_encyclopedia() -> void:
+	AudioManager.play_ui("ui_book_open", -4.0)
 	_panel_encyclopedia.visible = true
 	hide_hud_only()
 	_refresh_enc_topics()
@@ -593,6 +609,7 @@ func open_encyclopedia() -> void:
 
 
 func close_encyclopedia() -> void:
+	AudioManager.play_ui("ui_book_close", -4.0)
 	_panel_encyclopedia.visible = false
 	if _enc_from_pause:
 		_enc_from_pause = false
@@ -602,6 +619,7 @@ func close_encyclopedia() -> void:
 
 
 func _show_topic(content: EducationalContent) -> void:
+	AudioManager.play_ui("ui_page", -6.0)
 	if not GameState.is_content_unlocked(content.id):
 		_detail_title.text = "Scheda non ancora sbloccata"
 		_detail_body.text = "Esplora il mondo, osserva gli oggetti e completa le missioni per sbloccare questa scheda dell'enciclopedia."
@@ -745,6 +763,7 @@ func _refresh_inventory() -> void:
 
 
 func open_inventory() -> void:
+	AudioManager.play_ui("ui_open", -4.0)
 	_refresh_inventory()
 	_panel_inventory.visible = true
 	hide_hud_only()
@@ -752,6 +771,7 @@ func open_inventory() -> void:
 
 
 func close_inventory() -> void:
+	AudioManager.play_ui("ui_close", -4.0)
 	_panel_inventory.visible = false
 	if _inv_from_pause:
 		_inv_from_pause = false
@@ -769,8 +789,10 @@ func _pause_inventory() -> void:
 
 func _equip_from_inventory(id: String) -> void:
 	if not GameState.has_tool(id):
+		AudioManager.play_ui("ui_error", -4.0)
 		show_toast("Non hai ancora: " + ToolCatalog.display_name(id))
 		return
+	AudioManager.play_ui("ui_select", -3.0)
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("equip_tool"):
 		player.call("equip_tool", id)
@@ -825,11 +847,13 @@ func _pause_button(parent: VBoxContainer, text: String, cb: Callable) -> void:
 	b.text = text
 	b.custom_minimum_size = Vector2(340, 48)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	parent.add_child(b)
 
 
 func open_pause() -> void:
+	AudioManager.play_ui("ui_open", -4.0)
 	_aggiorna_progressi_pausa()
 	_pause.visible = true
 	hide_hud_only()
@@ -837,6 +861,7 @@ func open_pause() -> void:
 
 
 func close_pause() -> void:
+	AudioManager.play_ui("ui_close", -4.0)
 	_pause.visible = false
 	show_hud()
 	_freeze(false)
