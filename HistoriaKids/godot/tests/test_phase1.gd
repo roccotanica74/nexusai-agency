@@ -171,6 +171,7 @@ func _ready() -> void:
 			"res://worlds/village/monte_visitabile.gd", "res://worlds/village/territorio_extra.gd",
 			"res://assets/models/domus/DomusNuragica.glb", "res://assets/models/domus/DomusDelleFate.glb",
 			"res://assets/models/domus/DomusNecropoli.glb", "res://worlds/village/domus_interno.gd",
+			"res://worlds/village/domus_interno_1.gd",
 			"res://worlds/village/mare.gdshader", "res://worlds/village/laguna.gdshader",
 			"res://worlds/village/monte_terreno.gdshader", "res://worlds/village/fenicottero.gdshader",
 			"res://assets/textures/spiaggia/sabbia.jpg", "res://assets/textures/spiaggia/sabbia_normal.jpg",

@@ -294,10 +294,11 @@ func _process(_delta: float) -> void:
 		var dentro := false
 		if limite != null and limite.has_method("contiene_player"):
 			dentro = bool(limite.call("contiene_player", global_position))
-		var limite_dom := get_tree().get_first_node_in_group("limite_camera_domus")
 		var dentro_dom := false
-		if limite_dom != null and limite_dom.has_method("contiene_player"):
-			dentro_dom = bool(limite_dom.call("contiene_player", global_position))
+		for limite_dom in get_tree().get_nodes_in_group("limite_camera_domus"):
+			if limite_dom.has_method("contiene_player") and bool(limite_dom.call("contiene_player", global_position)):
+				dentro_dom = true
+				break
 		if prima_persona:
 			spring.spring_length = 0.04
 		elif crawling:

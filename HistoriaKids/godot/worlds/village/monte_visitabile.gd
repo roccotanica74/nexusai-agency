@@ -13,6 +13,7 @@ const DOMUS_NURAGICA := preload("res://assets/models/domus/DomusNuragica.glb")
 const DOMUS_FATE := preload("res://assets/models/domus/DomusDelleFate.glb")
 const DOMUS_NECROPOLI := preload("res://assets/models/domus/DomusNecropoli.glb")
 const DOMUS_INTERNO := preload("res://worlds/village/domus_interno.gd")
+const DOMUS_INTERNO_1 := preload("res://worlds/village/domus_interno_1.gd")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
 const ENV_CESPUGLIO := preload("res://assets/models/env/Cespuglio_v01.glb")
@@ -340,12 +341,18 @@ func _costruisci_domus() -> void:
 			village.call("_occupa", Vector3(x, 0.0, z), maxf(dim.x * 0.5, dim.z * 0.5) + 1.3)
 		# ambiente interno visitabile nella seconda tomba (Tomba delle Fate):
 		# si entra strisciando dal portello rettangolare a destra della facciata
-		if tipo == "fate":
+		if tipo == "fate" or tipo == "inizio":
 			var fdir: Vector2 = s["front"]
 			var rr_lat := Vector2(fdir.y, -fdir.x)
-			var door_w := Vector2(x, z) + rr_lat * 1.30 + fdir * (dim.z * 0.5)
-			var interno := DOMUS_INTERNO.new() as Node3D
-			interno.name = "DomusInterno"
+			var lx_porta := 1.30 if tipo == "fate" else 2.75
+			var door_w := Vector2(x, z) + rr_lat * lx_porta + fdir * (dim.z * 0.5)
+			var interno: Node3D
+			if tipo == "fate":
+				interno = DOMUS_INTERNO.new() as Node3D
+				interno.name = "DomusInterno"
+			else:
+				interno = DOMUS_INTERNO_1.new() as Node3D
+				interno.name = "DomusInternoInizio"
 			interno.set("esterno_x", door_w.x)
 			interno.set("esterno_z", door_w.y)
 			interno.set("esterno_y", y)

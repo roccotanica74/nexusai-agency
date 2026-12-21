@@ -256,3 +256,4 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 | 21/12/2026 | Interno camera sepolcrale seconda Domus + ingresso/uscita strisciando + verifica/APK | nessun costo Replicate + ~0,14 $ Vast (credito 4,13 -> 3,99 $; pod 67100405 acceso) |
 | 21/12/2026 | Prima persona nella Domus + simboli alto rilievo + travi rosse/nere + verifica/APK | nessun costo Replicate + ~0,22 $ Vast (credito 3,99 -> 3,77 $; pod 67100405 acceso) |
 | 21/12/2026 | Correzione soffitto camera sepolcrale (travi fitte rosse/nere + trave centrale) + verifica/APK | nessun costo Replicate + ~0,07 $ Vast (credito 3,77 -> 3,70 $; pod 67100405 acceso) |
+| 21/12/2026 | Interno prima tomba (Tomba nuragica) con tunnel, prima persona, spirali rosse, seconda cella + verifica/APK | nessun costo Replicate + ~0,39 $ Vast (credito 3,70 -> 3,31 $; pod 67100405 acceso) |

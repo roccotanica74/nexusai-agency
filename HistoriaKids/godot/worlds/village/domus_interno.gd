@@ -711,6 +711,9 @@ func _process(delta: float) -> void:
 		var signed := dx * front.x + dz * front.y
 		var laterale := absf(dx * (-front.y) + dz * front.x)
 		var dist := sqrt(dx * dx + dz * dz)
+		# questo interno gestisce il giocatore solo se e' vicino alla propria tomba
+		if absf(signed) > 4.5 or laterale > 4.5 or absf(pp.y - esterno_y) > 3.0:
+			return
 		if not crawling:
 			if _cooldown <= 0.0 and laterale < 1.1 and signed > -0.2 and signed < 1.45 and absf(pp.y - esterno_y) < 0.8:
 				_player.call("imposta_strisciamento", true)
