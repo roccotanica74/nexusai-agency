@@ -2,12 +2,14 @@ extends Node3D
 
 ## Monte Pulchiana visitabile: cupola di granito rosato percorribile a piedi,
 ## sentiero a tornanti scavato nel terreno fino alla vetta, rocce, pareti rocciose,
-## cespugli e macchia mediterranea. Il terreno ha collisione trimesh.
+## Domus de Janas lungo il percorso, bosco di pini/querce/ulivi, macchia,
+## erba alta e bassa e fiori. Il terreno ha collisione trimesh.
 
 const TERRENO_SHADER := preload("res://worlds/village/monte_terreno.gdshader")
 const TEX_TERRA := preload("res://assets/textures/ground/dirt_path.png")
 const TEX_ERBA := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const TEX_ROCCIA := preload("res://assets/textures/spiaggia/roccia_rosata.jpg")
+const DOMUS := preload("res://worlds/village/domus_de_janas.gd")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
 const ENV_CESPUGLIO := preload("res://assets/models/env/Cespuglio_v01.glb")
@@ -28,6 +30,7 @@ const GIRI := 1.35
 var village: Node = null
 var trailhead := Vector2.ZERO
 var sentiero_xz: Array = []
+var domus_specs: Array = []
 
 var _rng := RandomNumberGenerator.new()
 var _sentiero: Array = []   # {x,z,h,t}
@@ -35,6 +38,12 @@ var _mat_terreno: ShaderMaterial
 var _mat_roccia: ShaderMaterial
 var _fisica: StaticBody3D
 var _mat_sentiero: StandardMaterial3D
+var _piazzole: Array = []
+var _domus_zone: Array = []
+var _rocce_pos: Array = []
+var _griglia_y: Array = []
+var _terreno_ns := 120
+var _terreno_nr := 36
 
 
 func _ready() -> void:
@@ -60,8 +69,10 @@ func _ready() -> void:
 	_fisica.collision_mask = 0
 	add_child(_fisica)
 	_costruisci_sentiero_dati()
+	_costruisci_piazzole_domus()
 	_costruisci_terreno()
 	_costruisci_sentiero_visivo()
+	_costruisci_domus()
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
 	if village != null:
@@ -77,6 +88,7 @@ func _h_sentiero(t: float) -> float:
 
 func _costruisci_sentiero_dati() -> void:
 	_sentiero = []
+	sentiero_xz = []
 	for i in range(PUNTI_SENTIERO + 1):
 		var t := float(i) / float(PUNTI_SENTIERO)
 		var ang := ANG_START + TAU * GIRI * t
@@ -101,6 +113,120 @@ func _dist_sentiero(x: float, z: float) -> float:
 	return sqrt(migliore)
 
 
+func _candidato_vicino_sentiero(rng: RandomNumberGenerator, raggio_min: float, raggio_max: float) -> Vector2:
+	var i := rng.randi_range(1, PUNTI_SENTIERO - 1)
+	var p: Dictionary = _sentiero[i]
+	var prev: Dictionary = _sentiero[maxi(0, i - 1)]
+	var nxt: Dictionary = _sentiero[mini(PUNTI_SENTIERO, i + 1)]
+	var tx: float = float(nxt["x"]) - float(prev["x"])
+	var tz: float = float(nxt["z"]) - float(prev["z"])
+	var l := sqrt(tx * tx + tz * tz)
+	if l < 0.0001:
+		return Vector2(float(p["x"]), float(p["z"]))
+	tx /= l
+	tz /= l
+	# normale interna (verso il centro del monte) come nel codice del sentiero
+	var nx := tz
+	var nz := -tx
+	var lato := 1.0 if rng.randf() < 0.5 else -1.0
+	var d := rng.randf_range(raggio_min, raggio_max) * lato
+	return Vector2(float(p["x"]) + nx * d, float(p["z"]) + nz * d)
+
+
+func _candidato_casuale(rng: RandomNumberGenerator, u_min: float, u_max: float) -> Vector2:
+	var ang := rng.randf_range(0.0, TAU)
+	var u := sqrt(rng.randf_range(u_min * u_min, u_max * u_max))
+	return Vector2(CENTRO.x + sin(ang) * RAGGIO * u, CENTRO.y + cos(ang) * RAGGIO * u)
+
+
+func _in_domus(x: float, z: float, margine: float) -> bool:
+	for dz in _domus_zone:
+		var dx := x - float(dz["x"])
+		var dz2 := z - float(dz["z"])
+		var rr := float(dz["r"]) + margine
+		if dx * dx + dz2 * dz2 < rr * rr:
+			return true
+	return false
+
+
+func _in_roccia(x: float, z: float, margine: float) -> bool:
+	for rp in _rocce_pos:
+		var dx := x - float(rp["x"])
+		var dz := z - float(rp["z"])
+		var rr := float(rp["r"]) + margine
+		if dx * dx + dz * dz < rr * rr:
+			return true
+	return false
+
+
+# ---------------------------------------------------------------- piazzole e Domus de Janas
+func _costruisci_piazzole_domus() -> void:
+	_piazzole = []
+	_domus_zone = []
+	domus_specs = []
+	# posizioni lungo il sentiero (t = frazione del percorso; a velocita' 3,6 m/s
+	# 20 s corrispondono a circa 72 m, 40 s a circa 144 m)
+	var defs: Array = [
+		{"tipo": "inizio", "t": 0.0, "offset": 7.2, "dy": 0.0, "piazza": false, "fuori": true, "zona": 7.4, "p0": 5.0, "p1": 8.0},
+		{"tipo": "basso", "t": 0.058, "offset": 6.4, "dy": 0.0, "piazza": true, "fuori": false, "zona": 7.0, "p0": 5.2, "p1": 8.4},
+		{"tipo": "venti", "t": 0.118, "offset": 6.3, "dy": 0.0, "piazza": true, "fuori": false, "zona": 6.6, "p0": 5.2, "p1": 8.4},
+		{"tipo": "quaranta", "t": 0.250, "offset": 6.5, "dy": 0.0, "piazza": true, "fuori": false, "zona": 7.4, "p0": 5.4, "p1": 8.6},
+		{"tipo": "alto", "t": 0.680, "offset": 6.8, "dy": 0.6, "piazza": true, "fuori": false, "zona": 5.2, "p0": 4.8, "p1": 8.0},
+	]
+	for d in defs:
+		var t: float = float(d["t"])
+		var idx := clampi(int(round(t * float(PUNTI_SENTIERO))), 0, PUNTI_SENTIERO)
+		var p: Dictionary = _sentiero[idx]
+		var i0 := clampi(idx - 1, 0, PUNTI_SENTIERO)
+		var i1 := clampi(idx + 1, 0, PUNTI_SENTIERO)
+		if i1 == i0:
+			i1 = mini(PUNTI_SENTIERO, i0 + 1)
+		var prev: Dictionary = _sentiero[i0]
+		var nxt: Dictionary = _sentiero[i1]
+		var tx: float = float(nxt["x"]) - float(prev["x"])
+		var tz: float = float(nxt["z"]) - float(prev["z"])
+		var tl := sqrt(tx * tx + tz * tz)
+		if tl > 0.0001:
+			tx /= tl
+			tz /= tl
+		var nin := Vector2(tz, -tx)
+		var punto := Vector2(float(p["x"]), float(p["z"]))
+		var off: float = float(d["offset"])
+		var fuori: bool = bool(d["fuori"])
+		var centro := punto + nin * off
+		if fuori:
+			centro = punto - nin * off
+		var front := (punto - centro)
+		if front.length() < 0.001:
+			front = -nin
+		front = front.normalized()
+		var yaw := atan2(front.x, front.y)
+		var base_y: float = float(p["h"]) + float(d["dy"])
+		if fuori:
+			base_y = 0.0
+		var spec := {"tipo": String(d["tipo"]), "x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw, "front": front}
+		domus_specs.append(spec)
+		var corpo_c := centro - front * 2.4
+		_domus_zone.append({"x": corpo_c.x, "z": corpo_c.y, "r": float(d["zona"])})
+		if bool(d["piazza"]):
+			_piazzole.append({"x": corpo_c.x, "z": corpo_c.y, "h": base_y, "r0": float(d["p0"]), "r1": float(d["p1"])})
+
+
+func _costruisci_domus() -> void:
+	for s in domus_specs:
+		var tipo: String = String(s["tipo"])
+		var x: float = float(s["x"])
+		var z: float = float(s["z"])
+		var y: float = float(s["y"])
+		var yaw: float = float(s["yaw"])
+		DOMUS.costruisci(self, Vector3(x, y - 0.02, z), yaw, tipo)
+		if village != null:
+			village.call("_occupa", Vector3(x, 0.0, z), 6.0)
+			var f: Vector2 = s["front"]
+			village.call("_occupa", Vector3(x - f.x * 2.4, 0.0, z - f.y * 2.4), 6.4)
+
+
+# ---------------------------------------------------------------- altezza
 func _altezza(x: float, z: float) -> float:
 	var dx := x - CENTRO.x
 	var dz := z - CENTRO.y
@@ -128,6 +254,18 @@ func _altezza(x: float, z: float) -> float:
 	var d_s := sqrt(migliore)
 	var w := 1.0 - smoothstep(4.5, 9.0, d_s)
 	h = lerpf(h, h_sent, w)
+	# piazzole pianeggianti per le Domus de Janas (senza deformare il sentiero)
+	if not _piazzole.is_empty():
+		var w_sent := 1.0 - smoothstep(3.2, 5.8, d_s)
+		for pz in _piazzole:
+			var px: float = float(pz["x"])
+			var pz2: float = float(pz["z"])
+			var r0: float = float(pz["r0"])
+			var r1: float = float(pz["r1"])
+			var dd := sqrt((x - px) * (x - px) + (z - pz2) * (z - pz2))
+			if dd < r1:
+				var wp := 1.0 - smoothstep(r0, r1, dd)
+				h = lerpf(h, float(pz["h"]), wp * (1.0 - w_sent))
 	if u > 0.985:
 		h = lerpf(h, -0.10, smoothstep(0.985, 1.0, u))
 	return h
@@ -146,13 +284,15 @@ func _normale(x: float, z: float) -> Vector3:
 
 # ---------------------------------------------------------------- mesh terreno
 func _costruisci_terreno() -> void:
-	var ns := 120
-	var nr := 36
+	var ns := _terreno_ns
+	var nr := _terreno_nr
 	var verts: Array = []
 	var norms: Array = []
 	var uvs: Array = []
+	_griglia_y = []
 	for j in range(nr + 1):
 		var rr := RAGGIO * float(j) / float(nr)
+		var riga_y: Array = []
 		for i in range(ns):
 			var ang := TAU * float(i) / float(ns)
 			var x := CENTRO.x + sin(ang) * rr
@@ -162,9 +302,11 @@ func _costruisci_terreno() -> void:
 				y = -0.12
 			if j == 0:
 				y = ALTEZZA
+			riga_y.append(y)
 			verts.append(Vector3(x, y, z))
 			norms.append(Vector3.UP if j == 0 else _normale(x, z))
 			uvs.append(Vector2(x / 10.0, z / 10.0))
+		_griglia_y.append(riga_y)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var riga := ns
@@ -200,41 +342,91 @@ func _costruisci_terreno() -> void:
 	_fisica.add_child(col)
 
 
+func _altezza_rete(x: float, z: float) -> float:
+	# altezza esatta della mesh/collisione del terreno (interpolazione lineare sui triangoli)
+	if _griglia_y.is_empty():
+		return _altezza(x, z)
+	var dx := x - CENTRO.x
+	var dz := z - CENTRO.y
+	var r := sqrt(dx * dx + dz * dz)
+	if r >= RAGGIO:
+		return -0.12
+	var ang := atan2(dx, dz)
+	if ang < 0.0:
+		ang += TAU
+	var dr := RAGGIO / float(_terreno_nr)
+	var da := TAU / float(_terreno_ns)
+	var rf := r / dr
+	var af := ang / da
+	var j0 := int(floor(rf))
+	if j0 >= _terreno_nr:
+		j0 = _terreno_nr - 1
+	var fr := rf - float(j0)
+	var fa := af - floorf(af)
+	var i0 := int(floorf(af)) % _terreno_ns
+	var i1 := (i0 + 1) % _terreno_ns
+	var row0: Array = _griglia_y[j0]
+	var row1: Array = _griglia_y[j0 + 1]
+	var ha: float = float(row0[i0])
+	var hb: float = float(row0[i1])
+	var hc: float = float(row1[i0])
+	var hd: float = float(row1[i1])
+	if j0 == 0:
+		return lerpf(ha, lerpf(hc, hd, fa), fr)
+	if fa + fr <= 1.0:
+		return ha + fa * (hb - ha) + fr * (hc - ha)
+	return hb * (1.0 - fr) + hd * (fa + fr - 1.0) + hc * (1.0 - fa)
+
+
 # ---------------------------------------------------------------- sentiero visivo
 func _costruisci_sentiero_visivo() -> void:
+	# striscia di terra battuta aderente alla mesh/collisione del terreno:
+	# i piedi del giocatore restano sempre visibili sopra il sentiero.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var semilarg := 1.15
+	var colonne := 4
+	var quota_extra := 0.026
 	for i in range(_sentiero.size() - 1):
 		var p0: Dictionary = _sentiero[i]
 		var p1: Dictionary = _sentiero[i + 1]
 		var x0: float = float(p0["x"])
 		var z0: float = float(p0["z"])
-		var h0: float = float(p0["h"]) + 0.17
 		var x1: float = float(p1["x"])
 		var z1: float = float(p1["z"])
-		var h1: float = float(p1["h"]) + 0.17
-		var t0x := x1 - x0
-		var t0z := z1 - z0
-		var ln := sqrt(t0x * t0x + t0z * t0z)
+		var tx := x1 - x0
+		var tz := z1 - z0
+		var ln := sqrt(tx * tx + tz * tz)
 		if ln < 0.0001:
 			continue
-		var nx := t0z / ln
-		var nz := -t0x / ln
-		var a := Vector3(x0 - nx * semilarg, h0, z0 - nz * semilarg)
-		var b := Vector3(x0 + nx * semilarg, h0, z0 + nz * semilarg)
-		var c := Vector3(x1 + nx * semilarg, h1, z1 + nz * semilarg)
-		var d := Vector3(x1 - nx * semilarg, h1, z1 - nz * semilarg)
+		var nx := tz / ln
+		var nz := -tx / ln
+		var spts: Array = []
+		var epts: Array = []
+		for k in range(colonne):
+			var f := float(k) / float(colonne - 1)
+			var off := (f * 2.0 - 1.0) * semilarg
+			var sx := x0 + nx * off
+			var sz := z0 + nz * off
+			var ex := x1 + nx * off
+			var ez := z1 + nz * off
+			spts.append(Vector3(sx, _altezza_rete(sx, sz) + quota_extra, sz))
+			epts.append(Vector3(ex, _altezza_rete(ex, ez) + quota_extra, ez))
 		var v0: float = float(p0["t"]) * 130.0
 		var v1: float = float(p1["t"]) * 130.0
-		var uvs := [Vector2(0.0, v0), Vector2(1.0, v0), Vector2(1.0, v1), Vector2(0.0, v1), Vector2(0.0, v0), Vector2(1.0, v1), Vector2(0.0, v1)]
-		for k in [a, b, c, a, c, d, a, d]:
-			pass
-		for tri in [[a, b, c, Vector2(0.0, v0), Vector2(1.0, v0), Vector2(1.0, v1)], [a, c, d, Vector2(0.0, v0), Vector2(1.0, v1), Vector2(0.0, v1)]]:
-			for q in range(3):
+		for k in range(colonne - 1):
+			var s0: Vector3 = spts[k]
+			var s1: Vector3 = spts[k + 1]
+			var e1: Vector3 = epts[k + 1]
+			var e0: Vector3 = epts[k]
+			var u0 := float(k) / float(colonne - 1)
+			var u1 := float(k + 1) / float(colonne - 1)
+			for tri in [[s0, Vector2(u0, v0)], [s1, Vector2(u1, v0)], [e1, Vector2(u1, v1)], [s0, Vector2(u0, v0)], [e1, Vector2(u1, v1)], [e0, Vector2(u0, v1)]]:
+				var pp: Vector3 = tri[0]
+				var uu: Vector2 = tri[1]
 				st.set_normal(Vector3.UP)
-				st.set_uv(tri[3 + q])
-				st.add_vertex(tri[q])
+				st.set_uv(uu)
+				st.add_vertex(pp)
 	var mi := MeshInstance3D.new()
 	mi.name = "SentieroMonte"
 	mi.mesh = st.commit()
@@ -311,7 +503,7 @@ func _crea_roccia_mesh(seme: int, rx: float, ry: float, rz: float) -> ArrayMesh:
 
 
 func _roccia_monte(x: float, z: float, rx: float, ry: float, rz: float, seme: int, collide: bool = true) -> void:
-	var y0 := _altezza(x, z)
+	var y0 := _altezza_rete(x, z)
 	var mi := MeshInstance3D.new()
 	mi.name = "RocciaMonte"
 	mi.mesh = _crea_roccia_mesh(seme, rx, ry, rz)
@@ -319,6 +511,8 @@ func _roccia_monte(x: float, z: float, rx: float, ry: float, rz: float, seme: in
 	mi.position = Vector3(x, y0 + ry * 0.20, z)
 	mi.rotation.y = _rng.randf_range(0.0, TAU)
 	add_child(mi)
+	if rx >= 1.0:
+		_rocce_pos.append({"x": x, "z": z, "r": maxf(rx, rz) * 0.66})
 	if collide:
 		var forma := CylinderShape3D.new()
 		forma.radius = maxf(rx, rz) * 0.58
@@ -329,8 +523,10 @@ func _roccia_monte(x: float, z: float, rx: float, ry: float, rz: float, seme: in
 		_fisica.add_child(col)
 
 
-func _piazza_modello(scena: PackedScene, x: float, z: float, scala: float, yaw: float, billboard: bool = false) -> void:
-	var y := _altezza(x, z)
+func _piazza_modello(scena: PackedScene, x: float, z: float, scala: float, yaw: float, billboard: bool = false, forza_y: float = -999.0) -> void:
+	var y := forza_y
+	if y < -900.0:
+		y = _altezza_rete(x, z)
 	if y < -0.05:
 		return
 	var n := scena.instantiate() as Node3D
@@ -366,7 +562,12 @@ func _prepara_billboard(n: Node3D) -> void:
 
 
 func _costruisci_rocce_e_piante() -> void:
-	# pareti rocciose e grossi massi sparsi sui fianchi (lontani dal sentiero)
+	_costruisci_rocce()
+	_costruisci_vegetazione()
+
+
+func _costruisci_rocce() -> void:
+	# pareti rocciose e grossi massi sparsi sui fianchi (lontani dal sentiero e dalle domus)
 	var grandi: Array = [
 		[-0.35, 0.58, 12.0, 6.2, 9.0], [0.42, 0.68, 10.0, 5.2, 8.0], [1.18, 0.54, 11.0, 5.8, 8.5],
 		[1.92, 0.70, 9.5, 5.0, 7.5], [2.62, 0.54, 12.0, 6.4, 9.0], [3.42, 0.64, 10.0, 5.2, 8.0],
@@ -384,47 +585,325 @@ func _costruisci_rocce_e_piante() -> void:
 		var rz_g: float = float(g[4])
 		if _dist_sentiero(x, z) < maxf(rx_g, rz_g) * 0.95 + 2.5:
 			continue
+		if _in_domus(x, z, maxf(rx_g, rz_g) * 0.85 + 1.8):
+			continue
 		_roccia_monte(x, z, rx_g, ry_g, rz_g, 500 + sidx, true)
 		sidx += 1
 	# massi e sassi vicino al sentiero e sui pendii
-	for i in range(70):
+	for i in range(95):
 		var ang := _rng.randf_range(0.0, TAU)
-		var u := _rng.randf_range(0.12, 0.97)
+		var u := _rng.randf_range(0.10, 0.96)
 		var x := CENTRO.x + sin(ang) * RAGGIO * u
 		var z := CENTRO.y + cos(ang) * RAGGIO * u
 		var ds := _dist_sentiero(x, z)
-		if ds < 2.2:
+		if ds < 2.3:
 			continue
-		if i % 9 == 0 and ds > 3.0:
+		if _in_domus(x, z, 1.6):
+			continue
+		if _in_roccia(x, z, 0.8):
+			continue
+		if i % 9 == 0 and ds > 3.2:
 			_roccia_monte(x, z, _rng.randf_range(1.2, 2.6), _rng.randf_range(1.0, 2.4), _rng.randf_range(1.2, 2.4), 600 + i, false)
 		else:
 			var sc := _rng.randf_range(0.3, 1.1)
 			_piazza_modello(ENV_BOULDER if i % 5 == 0 else ENV_SASSO, x, z, sc, _rng.randf_range(0.0, TAU), false)
-	# cespugli, arbusti, felci, fiori e alberi sui pendii piu' dolci
-	for i in range(150):
-		var ang := _rng.randf_range(0.0, TAU)
-		var u := _rng.randf_range(0.30, 0.93)
-		var x := CENTRO.x + sin(ang) * RAGGIO * u
-		var z := CENTRO.y + cos(ang) * RAGGIO * u
-		if _dist_sentiero(x, z) < 2.3:
-			continue
-		var nrm := _normale(x, z)
-		var pendio := 1.0 - nrm.y
-		if pendio > 0.42:
-			continue
-		var sc := _rng.randf_range(0.8, 1.5)
-		var r := _rng.randi_range(0, 5)
-		if r <= 1:
-			_piazza_modello(ENV_CESPUGLIO, x, z, sc, _rng.randf_range(0.0, TAU), false)
-		elif r == 2:
-			_piazza_modello(ENV_ARBUSTO, x, z, sc, _rng.randf_range(0.0, TAU), false)
-		elif r == 3:
-			_piazza_modello(ENV_FELCE, x, z, sc, _rng.randf_range(0.0, TAU), false)
-		elif r == 4:
-			_piazza_modello(ENV_FIORE, x, z, sc * 0.9, _rng.randf_range(0.0, TAU), false)
+
+
+# ---------------------------------------------------------------- vegetazione fitta
+func _costruisci_vegetazione() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 88421
+	var domus_inizio: Dictionary = {}
+	for s in domus_specs:
+		if String(s["tipo"]) == "inizio":
+			domus_inizio = s
+			break
+
+	# --- alberi: soprattutto molti pini, poi querce e ulivi (billboard economici)
+	var tipi_albero: Array = [
+		{"scena": ENV_PINO, "quanti": 130, "smin": 0.95, "smax": 1.8},
+		{"scena": ENV_QUERCIA, "quanti": 58, "smin": 0.9, "smax": 1.65},
+		{"scena": ENV_ULIVO, "quanti": 48, "smin": 0.85, "smax": 1.45},
+	]
+	for t in tipi_albero:
+		var scena: PackedScene = t["scena"]
+		var quanti: int = int(t["quanti"])
+		var smin: float = float(t["smin"])
+		var smax: float = float(t["smax"])
+		var posati := 0
+		var tentativi := 0
+		while posati < quanti and tentativi < quanti * 14:
+			tentativi += 1
+			var p: Vector2
+			if tentativi % 3 != 0:
+				p = _candidato_vicino_sentiero(rng, 3.4, 17.0)
+			else:
+				p = _candidato_casuale(rng, 0.10, 0.94)
+			if p.distance_to(CENTRO) < RAGGIO * 0.07 or p.distance_to(CENTRO) > RAGGIO * 0.945:
+				continue
+			if _dist_sentiero(p.x, p.y) < 2.9:
+				continue
+			if _in_domus(p.x, p.y, 2.3):
+				continue
+			if _in_roccia(p.x, p.y, 0.7):
+				continue
+			if _normale(p.x, p.y).y < 0.56:
+				continue
+			var yq := _altezza_rete(p.x, p.y)
+			if yq < 0.15:
+				continue
+			_piazza_modello(scena, p.x, p.y, rng.randf_range(smin, smax), 0.0, true, yq)
+			posati += 1
+	# alberi attorno alla domus all'inizio (come nella foto, chiome sopra la roccia)
+	if not domus_inizio.is_empty():
+		var ox: float = float(domus_inizio["x"])
+		var oz: float = float(domus_inizio["z"])
+		var f: Vector2 = domus_inizio["front"]
+		var rr := Vector2(-f.y, f.x)
+		for q in [
+			[ox + rr.x * 7.6 + f.x * 1.0, oz + rr.y * 7.6 + f.y * 1.0, ENV_QUERCIA, 1.55],
+			[ox - rr.x * 7.8 - f.x * 1.2, oz - rr.y * 7.8 - f.y * 1.2, ENV_QUERCIA, 1.35],
+			[ox - rr.x * 5.6 - f.x * 6.8, oz - rr.y * 5.6 - f.y * 6.8, ENV_ULIVO, 1.25],
+			[ox + rr.x * 6.2 - f.x * 7.2, oz + rr.y * 6.2 - f.y * 7.2, ENV_ULIVO, 1.1],
+		]:
+			var tx: float = float(q[0])
+			var tz: float = float(q[1])
+			if Vector2(tx, tz).distance_to(CENTRO) > RAGGIO + 2.0 and Vector2(tx, tz).distance_to(Vector2(ox, oz)) > 5.5:
+				var scena2: PackedScene = q[2]
+				_piazza_modello(scena2, tx, tz, float(q[3]), 0.0, true, 0.0)
+
+	# --- cespugli, arbusti, felci e fiori 3D esistenti, fitti vicino al sentiero
+	var tipi_sotto: Array = [
+		{"scena": ENV_CESPUGLIO, "quanti": 95, "smin": 0.8, "smax": 1.55, "ds": 1.75, "vico": 10.5},
+		{"scena": ENV_ARBUSTO, "quanti": 80, "smin": 0.8, "smax": 1.5, "ds": 1.8, "vico": 11.0},
+		{"scena": ENV_FELCE, "quanti": 60, "smin": 0.85, "smax": 1.55, "ds": 1.6, "vico": 9.0},
+		{"scena": ENV_FIORE, "quanti": 85, "smin": 0.8, "smax": 1.45, "ds": 1.5, "vico": 8.5},
+	]
+	for t in tipi_sotto:
+		var scena: PackedScene = t["scena"]
+		var quanti: int = int(t["quanti"])
+		var smin: float = float(t["smin"])
+		var smax: float = float(t["smax"])
+		var ds_min: float = float(t["ds"])
+		var vico: float = float(t["vico"])
+		var posati := 0
+		var tentativi := 0
+		while posati < quanti and tentativi < quanti * 16:
+			tentativi += 1
+			var p: Vector2
+			if tentativi % 4 != 0:
+				p = _candidato_vicino_sentiero(rng, 2.0, vico)
+			else:
+				p = _candidato_casuale(rng, 0.10, 0.93)
+			if p.distance_to(CENTRO) < RAGGIO * 0.08 or p.distance_to(CENTRO) > RAGGIO * 0.94:
+				continue
+			if _dist_sentiero(p.x, p.y) < ds_min:
+				continue
+			if _in_domus(p.x, p.y, 0.6):
+				continue
+			if _in_roccia(p.x, p.y, 0.25):
+				continue
+			if _normale(p.x, p.y).y < 0.52:
+				continue
+			var yq := _altezza_rete(p.x, p.y)
+			if yq < 0.15:
+				continue
+			_piazza_modello(scena, p.x, p.y, rng.randf_range(smin, smax), rng.randf_range(0.0, TAU), false, yq - 0.02)
+			posati += 1
+
+	# --- prato: erba bassa, alta e dorata in MultiMesh
+	var mat_erba := StandardMaterial3D.new()
+	mat_erba.vertex_color_use_as_albedo = true
+	mat_erba.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_erba.roughness = 1.0
+	mat_erba.normal_enabled = false
+	var mesh_bassa := _mesh_ciuffo_erba(12, 0.22, 0.46, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24))
+	var mesh_alta := _mesh_ciuffo_erba(15, 0.48, 0.98, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28))
+	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
+	_crea_erba_monte("ErbaBassaMonte", mesh_bassa, 5200, rng, 0.75, 1.7, mat_erba)
+	_crea_erba_monte("ErbaAltaMonte", mesh_alta, 2600, rng, 0.75, 1.5, mat_erba)
+	_crea_erba_monte("ErbaDorataMonte", mesh_dorata, 1500, rng, 0.75, 1.45, mat_erba)
+
+	# --- tantissimi fiori: 4 MultiMesh di mazzetti colorati
+	_crea_fiori_multi("FioriBianchi", Color(0.96, 0.94, 0.86), 260, rng)
+	_crea_fiori_multi("FioriGialli", Color(0.97, 0.82, 0.20), 250, rng)
+	_crea_fiori_multi("FioriRosa", Color(0.90, 0.48, 0.64), 230, rng)
+	_crea_fiori_multi("FioriRossi", Color(0.84, 0.24, 0.18), 180, rng)
+
+
+func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	var posizioni: Array[Transform3D] = []
+	var colori: Array[Color] = []
+	var tentativi := 0
+	while posizioni.size() < quanti and tentativi < quanti * 18:
+		tentativi += 1
+		var p: Vector2
+		if tentativi % 3 != 0:
+			p = _candidato_vicino_sentiero(rng, 1.55, 18.0)
 		else:
-			var tipi: Array = [ENV_PINO, ENV_QUERCIA, ENV_ULIVO]
-			_piazza_modello(tipi[_rng.randi_range(0, 2)], x, z, _rng.randf_range(0.9, 1.5), 0.0, true)
+			p = _candidato_casuale(rng, 0.06, 0.94)
+		if p.distance_to(CENTRO) < RAGGIO * 0.06 or p.distance_to(CENTRO) > RAGGIO * 0.955:
+			continue
+		if _dist_sentiero(p.x, p.y) < 1.5:
+			continue
+		if _in_domus(p.x, p.y, 0.35):
+			continue
+		if _in_roccia(p.x, p.y, 0.15):
+			continue
+		if _normale(p.x, p.y).y < 0.48:
+			continue
+		var yq := _altezza_rete(p.x, p.y)
+		if yq < 0.12:
+			continue
+		var s := rng.randf_range(scala_min, scala_max)
+		var b := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
+		posizioni.append(Transform3D(b, Vector3(p.x, yq - 0.01, p.y)))
+		var g := rng.randf_range(0.78, 1.16)
+		colori.append(Color(g, g, g))
+	mm.instance_count = posizioni.size()
+	for i in range(posizioni.size()):
+		mm.set_instance_transform(i, posizioni[i])
+		mm.set_instance_color(i, colori[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.name = nome
+	inst.multimesh = mm
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+
+
+func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_max: float, c_bassa: Color, c_alta: Color) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(n_fili):
+		var ang := r.randf_range(0.0, TAU)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var h := r.randf_range(h_min, h_max)
+		var w := r.randf_range(w_min, w_max)
+		var base := dir * r.randf_range(0.0, 0.07)
+		var piega := dir * r.randf_range(0.04, 0.20)
+		var a := base - side * w
+		var b := base + side * w
+		var e := base + Vector3(0.0, h, 0.0) + piega
+		st.set_normal(Vector3.UP)
+		st.set_color(c_bassa)
+		st.add_vertex(a)
+		st.set_normal(Vector3.UP)
+		st.set_color(c_bassa)
+		st.add_vertex(b)
+		st.set_normal(Vector3.UP)
+		st.set_color(c_alta)
+		st.add_vertex(e)
+	return st.commit()
+
+
+func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumberGenerator) -> void:
+	var mesh := _mesh_mazzetto_fiori(colore)
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.roughness = 0.9
+	mat.normal_enabled = false
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	var posizioni: Array[Transform3D] = []
+	var tentativi := 0
+	while posizioni.size() < quanti and tentativi < quanti * 18:
+		tentativi += 1
+		var p: Vector2
+		if tentativi % 5 != 0:
+			p = _candidato_vicino_sentiero(rng, 1.55, 12.0)
+		else:
+			p = _candidato_casuale(rng, 0.08, 0.94)
+		if p.distance_to(CENTRO) < RAGGIO * 0.06 or p.distance_to(CENTRO) > RAGGIO * 0.955:
+			continue
+		if _dist_sentiero(p.x, p.y) < 1.45:
+			continue
+		if _in_domus(p.x, p.y, 0.3):
+			continue
+		if _in_roccia(p.x, p.y, 0.15):
+			continue
+		if _normale(p.x, p.y).y < 0.5:
+			continue
+		var yq := _altezza_rete(p.x, p.y)
+		if yq < 0.12:
+			continue
+		var s := rng.randf_range(0.8, 1.35)
+		var b := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
+		posizioni.append(Transform3D(b, Vector3(p.x, yq, p.y)))
+	mm.instance_count = posizioni.size()
+	for i in range(posizioni.size()):
+		mm.set_instance_transform(i, posizioni[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.name = nome
+	inst.multimesh = mm
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+
+
+func _mesh_mazzetto_fiori(colore: Color) -> ArrayMesh:
+	# mazzetto di 3 fiorellini con stelo e petali (vertici colorati)
+	var r := RandomNumberGenerator.new()
+	r.seed = 37
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col_stelo := Color(0.22, 0.36, 0.14)
+	var col_centro := Color(0.96, 0.78, 0.20)
+	for f in range(3):
+		var base := Vector3(r.randf_range(-0.16, 0.16), 0.0, r.randf_range(-0.16, 0.16))
+		var h := r.randf_range(0.20, 0.40)
+		var cima := base + Vector3(r.randf_range(-0.06, 0.06), h, r.randf_range(-0.06, 0.06))
+		# stelo: triangolo verticale doppio
+		for ang in [0.0, PI * 0.5]:
+			var side := Vector3(cos(float(ang)), 0.0, sin(float(ang))) * 0.012
+			st.set_normal(Vector3.UP)
+			st.set_color(col_stelo)
+			st.add_vertex(base - side)
+			st.set_normal(Vector3.UP)
+			st.set_color(col_stelo)
+			st.add_vertex(base + side)
+			st.set_normal(Vector3.UP)
+			st.set_color(col_stelo)
+			st.add_vertex(cima)
+		# petali: 5 triangoli attorno al centro, leggermente inclinati
+		var raggio := r.randf_range(0.07, 0.11)
+		for k in range(5):
+			var a0 := TAU * float(k) / 5.0
+			var a1 := TAU * (float(k) + 1.0) / 5.0
+			var am := (a0 + a1) * 0.5
+			var p0 := cima
+			var p1 := cima + Vector3(cos(a0), 0.25, sin(a0)) * raggio
+			var p2 := cima + Vector3(cos(am), 0.30, sin(am)) * raggio * 1.35
+			var p3 := cima + Vector3(cos(a1), 0.25, sin(a1)) * raggio
+			for tri in [[p0, p1, p2], [p0, p2, p3]]:
+				for v in tri:
+					var pp: Vector3 = v
+					st.set_normal(Vector3.UP)
+					st.set_color(colore)
+					st.add_vertex(pp)
+		# centro fiore
+		for k in range(5):
+			var a0b := TAU * float(k) / 5.0
+			var a1b := TAU * (float(k) + 1.0) / 5.0
+			st.set_normal(Vector3.UP)
+			st.set_color(col_centro)
+			st.add_vertex(cima + Vector3(0.0, 0.012, 0.0))
+			st.set_normal(Vector3.UP)
+			st.set_color(col_centro)
+			st.add_vertex(cima + Vector3(cos(a0b), 0.22, sin(a0b)) * 0.03)
+			st.set_normal(Vector3.UP)
+			st.set_color(col_centro)
+			st.add_vertex(cima + Vector3(cos(a1b), 0.22, sin(a1b)) * 0.03)
+	return st.commit()
 
 
 func _costruisci_vetta() -> void:

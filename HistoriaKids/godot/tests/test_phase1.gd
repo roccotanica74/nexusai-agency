@@ -169,6 +169,7 @@ func _ready() -> void:
 			"res://worlds/village/falo_nuragico.gd", "res://worlds/village/ciclo_giorno_notte.gd",
 			"res://worlds/village/spiaggia.gd", "res://worlds/village/fenicotteri.gd",
 			"res://worlds/village/monte_visitabile.gd", "res://worlds/village/territorio_extra.gd",
+			"res://worlds/village/domus_de_janas.gd",
 			"res://worlds/village/mare.gdshader", "res://worlds/village/laguna.gdshader",
 			"res://worlds/village/monte_terreno.gdshader", "res://worlds/village/fenicottero.gdshader",
 			"res://assets/textures/spiaggia/sabbia.jpg", "res://assets/textures/spiaggia/sabbia_normal.jpg",

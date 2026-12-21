@@ -250,3 +250,4 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 - [ ] `PROJECT_STATUS.md` aggiornato se cambia qualcosa
 - [ ] pod distrutto, istanze residue = 0
 | 21/12/2026 | Spiaggia/mare/fenicotteri + boschi con 2 ponti + Monte Pulchiana visitabile + verifica/APK | nessun costo Replicate + ~0,33 $ Vast (credito 6,06 -> 5,73 $; pod 66993809 distrutto) |
+| 21/12/2026 | Fix piedi sentiero + vegetazione fitta + 5 Domus de Janas sul Monte Pulchiana + verifica/APK | nessun costo Replicate + ~0,29 $ Vast (credito 5,71 -> 5,42 $; pod 67100405 acceso) |
