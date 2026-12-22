@@ -672,19 +672,37 @@ func set_torch_active(attivo: bool) -> void:
 		AudioManager.play_sfx("fire_out", -4.0)
 
 
+func _near_ignition_source() -> bool:
+	if interaction_area == null:
+		return false
+	for a in interaction_area.get_overlapping_areas():
+		if a != null and is_instance_valid(a) and a.is_in_group("fonti_fuoco"):
+			return true
+	return false
+
+
 func toggle_torch() -> void:
 	if not GameState.has_tool("torcia"):
-		Ui.show_toast("Non hai ancora una torcia")
+		if Ui != null:
+			Ui.show_toast("Non hai ancora una torcia")
 		return
 	if equipped_tool != "torcia":
 		equipped_tool = "torcia"
 		_aggiorna_modello_strumento()
 		torch_active = false
-	torch_active = not torch_active
-	_applica_torcia()
-	if torch_active:
+	if not torch_active:
+		# La torcia si accende solo a un fuoco esistente (es. fuoco accanto alla domus).
+		if not _near_ignition_source():
+			if Ui != null:
+				Ui.show_toast("Serve un fuoco acceso: avvicinati al fuoco accanto alla domus")
+			AudioManager.play_ui("ui_error", -4.0)
+			return
+		torch_active = true
+		_applica_torcia()
 		AudioManager.play_sfx("torch_ignite", -3.0)
 	else:
+		torch_active = false
+		_applica_torcia()
 		AudioManager.play_sfx("fire_out", -4.0)
 
 
@@ -728,6 +746,10 @@ func svuota_vaso() -> void:
 
 func usa_strumento() -> void:
 	if equipped_tool == "":
+		if GameState.has_tool("torcia"):
+			equip_tool("torcia")
+			toggle_torch()
+			return
 		if Ui != null:
 			Ui.show_toast("Nessuno strumento equipaggiato: premi I per l'inventario")
 		return
@@ -840,7 +862,7 @@ func _aggiorna_stato_ui() -> void:
 		return
 	var parti: Array[String] = []
 	if equipped_tool == "torcia" and GameState.has_tool("torcia"):
-		parti.append("Torcia: " + ("accesa" if is_torch_lit() else "spenta") + " (F)")
+		parti.append("Torcia: " + ("accesa" if is_torch_lit() else "spenta") + " (F / AZIONE)")
 	elif equipped_tool != "":
 		var nome := ToolCatalog.display_name(equipped_tool)
 		if equipped_tool == "vaso":
@@ -850,7 +872,7 @@ func _aggiorna_stato_ui() -> void:
 				nome += ": pieno"
 			else:
 				nome += ": vuoto"
-		parti.append("Equipaggiato: " + nome + " (R)")
+		parti.append("Equipaggiato: " + nome + " (R / AZIONE)")
 	if carried_prop != null and is_instance_valid(carried_prop) and carried_prop.data != null:
 		parti.append("Trasporti: " + carried_prop.data.display_name)
 	elif grabbed_prop != null and is_instance_valid(grabbed_prop) and grabbed_prop.data != null:
@@ -1040,7 +1062,7 @@ func _process(delta: float) -> void:
 		lascia_oggetto()
 	if Input.is_action_just_pressed("toggle_torch"):
 		toggle_torch()
-	if Input.is_action_just_pressed("use_tool"):
+	if Input.is_action_just_pressed("use_tool") or Ui.consume_action():
 		usa_strumento()
 	if Input.is_action_just_pressed("crouch"):
 		imposta_abbassato(not abbassato)

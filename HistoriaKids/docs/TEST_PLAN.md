@@ -165,8 +165,14 @@ Output Gut complessivo: `Tests 23 / Passing Tests 23 / All tests passed!`.
 Comando: `godot --headless --path /work/godot res://tests/test_missione_villaggio.tscn`
 
 Verifica: tracker `FIND_HUT`, 50 s con indicatore luminoso, Capotribu seduto ->
-in piedi/dialogo, missione accettata, pulsante MANO sopra PARLA/SALTA con
-animazione mano e presa di torcia/vaso/corda/tavola, pietre/tronco/tavola sul
-torrente, grotta/braciere/stele, enigma/cancello/scorciatoia, sorgente/vaso
-FULL, scorciatoia attraversata, consegna al Capotribu, `COMPLETED` e distintivo
-Custode della sorgente. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
+in piedi/dialogo, missione accettata, pulsanti AZIONE/MANO con gerarchia e
+animazione mano, presa di torcia/vaso/corda/tavola, assenza delle vecchie
+geometrie inventate, fuoco accanto alla seconda domus (FaloNuragico acceso +
+punto accensione), torcia spenta lontano dal fuoco e accesa al fuoco con
+AZIONE, grotta = `DomusInterno` della seconda domus, Pozzo di Santa Cristina in
+vetta con sorgente nella vasca, scoperta acqua, vaso FULL, consegna al
+Capotribu, `COMPLETED` e distintivo Custode della sorgente.
+Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
+
+Verifiche UI/menu (GUT): scelta vista obbligatoria per nuova partita, Continua
+e Missione 1; pulsante AZIONE sopra MANO/PARLA/SALTA e coda azione.

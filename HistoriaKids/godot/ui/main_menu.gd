@@ -13,6 +13,9 @@ var _settings_panel: PanelContainer
 var _char_mode_label: Label
 var _mode_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
+## Flusso in attesa della scelta obbligatoria prima/terza persona:
+## "new", "continue" o "mission1".
+var _pending_flow := ""
 
 
 func _ready() -> void:
@@ -54,10 +57,10 @@ func _build() -> void:
 	_root.add_theme_constant_override("separation", 12)
 	add_child(_root)
 
-	_button("Inizia l'avventura", _show_mode_select)
-	var cont := _button("Continua l'avventura", _continue_game)
+	_button("Inizia l'avventura", _request_new_game)
+	var cont := _button("Continua l'avventura", _request_continue)
 	cont.disabled = not GameState.has_save()
-	_button("Missione 1  “La prova del Capotribù – Il mistero della sorgente perduta”", _start_missione_1, 690.0, 17)
+	_button("Missione 1  “La prova del Capotribù – Il mistero della sorgente perduta”", _request_missione_1, 690.0, 17)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Impostazioni", _show_settings)
@@ -107,7 +110,7 @@ func _build_mode_panel() -> void:
 	vb.add_child(t)
 
 	var sub := Label.new()
-	sub.text = "Scegli la vista della telecamera. Potrai cambiarla anche dalla pausa o dalle impostazioni."
+	sub.text = "Scegli la vista prima di iniziare a giocare: prima o terza persona. Potrai cambiarla anche dalla pausa o dalle impostazioni."
 	sub.add_theme_font_size_override("font_size", 16)
 	sub.add_theme_color_override("font_color", Color(0.82, 0.86, 0.90))
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -125,6 +128,7 @@ func _build_mode_panel() -> void:
 	back.custom_minimum_size = Vector2(140, 44)
 	back.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_back", -4.0)
+		_pending_flow = ""
 		_mode_panel.visible = false
 	)
 	vb.add_child(back)
@@ -374,6 +378,28 @@ func _aggiorna_etichetta_modalita() -> void:
 		_char_mode_label.text = "Vista: " + ("Prima persona" if GameState.is_first_person() else "Terza persona")
 
 
+func _request_new_game() -> void:
+	_pending_flow = "new"
+	_show_mode_select()
+
+
+func _request_continue() -> void:
+	if not GameState.has_save():
+		return
+	_pending_flow = "continue"
+	_show_mode_select()
+
+
+func _request_missione_1() -> void:
+	_pending_flow = "mission1"
+	_show_mode_select()
+
+
+func _annulla_scelta_modalita() -> void:
+	_pending_flow = ""
+	_mode_panel.visible = false
+
+
 func _show_mode_select() -> void:
 	_char_panel.visible = false
 	_settings_panel.visible = false
@@ -386,6 +412,16 @@ func _scegli_modalita(mode: String) -> void:
 	_mode_panel.visible = false
 	_aggiorna_etichetta_modalita()
 	_aggiorna_stile_vista()
+	var flusso := _pending_flow
+	_pending_flow = ""
+	if flusso == "continue":
+		if _continue_game(mode):
+			return
+		_char_panel.visible = true
+		return
+	if flusso == "mission1":
+		_start_missione_1()
+		return
 	_char_panel.visible = true
 
 
@@ -397,18 +433,27 @@ func _show_settings() -> void:
 
 
 func _start_new_game(char_id: String) -> void:
+	# La vista e' gia' stata scelta obbligatoriamente nel pannello precedente:
+	# new_game non azzera GameState.settings.
 	GameState.new_game(char_id)
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
 
 
-func _continue_game() -> void:
+func _continue_game(mode: String = "") -> bool:
 	if GameState.load_game():
+		# load_game ripristina le impostazioni salvate: riapplica la vista scelta ora.
+		if mode != "":
+			GameState.set_camera_mode(mode)
+			GameState.save_game()
 		get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+		return true
+	return false
 
 
 func _start_missione_1() -> void:
 	# La Missione 1 si svolge nel villaggio/ambiente reale, non nella scatola.
+	# La vista prima/terza persona e' gia' stata scelta nel pannello precedente.
 	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
 	GameState.new_game(personaggio)
 	Quests.start_mission_1()

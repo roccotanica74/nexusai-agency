@@ -33,50 +33,50 @@ const FASI_MAIN := {
 	"ACCEPTED": {
 		"fase": 1, "totale": 7,
 		"obiettivo": "Recupera l'equipaggiamento: torcia e vaso nuragico",
-		"hint1": "Gli oggetti sono qui nella capanna del Capotribu: cerca sul banco e vicino al fuoco.",
+		"hint1": "Gli oggetti sono qui nella capanna del Capotribu: cerca sul tavolo vicino al fuoco.",
 		"hint2": "Avvicinati agli oggetti e usa il pulsante MANO (o E) per prendere torcia e vaso.",
 	},
 	"EQUIPMENT_READY": {
 		"fase": 2, "totale": 7,
-		"obiettivo": "Trova un modo per attraversare il torrente",
-		"hint1": "Esci dalla capanna e osserva i dintorni: a ovest c'e' un torrente da attraversare.",
-		"hint2": "Sul torrente puoi provare le pietre, spostare il tronco o posare la tavola.",
+		"obiettivo": "Raggiungi la seconda domus sul Monte Pulchiana e accendi la torcia al fuoco accanto alla domus",
+		"hint1": "Esci dalla capanna e prendi il sentiero verso est: segui le indicazioni per il Monte Pulchiana.",
+		"hint2": "Lungo il sentiero del monte, la seconda domus ha un fuoco acceso accanto: avvicinati e usa AZIONE (o E) per accendere la torcia.",
 	},
 	"RIVER_CROSSED": {
 		"fase": 3, "totale": 7,
-		"obiettivo": "Segui il sentiero fino alla grotta",
-		"hint1": "Sulla sponda opposta un sentiero porta verso la grotta, tra le rocce.",
-		"hint2": "Se incontri il cinghiale puoi aspettare, aggirarlo o prendere un'altra strada.",
+		"obiettivo": "Entra nella grotta vicino alla seconda domus",
+		"hint1": "Accanto alla facciata della seconda domus c'e' il portello basso della grotta: avvicinati e striscia dentro.",
+		"hint2": "La torcia accesa ti fara' luce nella grotta; esci dallo stesso portello per riprendere il sentiero.",
 	},
 	"CAVE_REACHED": {
 		"fase": 4, "totale": 7,
-		"obiettivo": "Accendi il braciere della grotta con la torcia",
-		"hint1": "Nella grotta buia la torcia puo' aiutarti: equipaggiala dall'inventario (I).",
-		"hint2": "Accendi la torcia con F e avvicinati al braciere per accenderlo.",
+		"obiettivo": "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina",
+		"hint1": "Dal portello della grotta riprendi il sentiero a tornanti: in cima al monte si trova il Pozzo di Santa Cristina.",
+		"hint2": "Entra nel recinto del pozzo e scendi la scala di pietra fino alla camera con la vasca.",
 	},
 	"BRAZIER_LIT": {
 		"fase": 5, "totale": 7,
-		"obiettivo": "Trova un modo per liberare il passaggio",
-		"hint1": "Uscendo dalla grotta, lungo il sentiero, cerca una pietra pesante e una piastra.",
-		"hint2": "Trasporta la pietra sulla piastra a pressione: il suo peso puo' aprire il cancello.",
+		"obiettivo": "Scendi nel Pozzo di Santa Cristina fino alla vasca",
+		"hint1": "Oltrepassa il portale del pozzo e scendi i gradini di pietra fino alla camera circolare.",
+		"hint2": "La vasca d'acqua turchese e' sul fondo della camera a tholos.",
 	},
 	"PUZZLE_SOLVED": {
 		"fase": 6, "totale": 7,
-		"obiettivo": "Oltrepassa il passaggio e scopri la sorgente",
-		"hint1": "Il cancello e' aperto: segui il sentiero oltre il muro.",
-		"hint2": "La sorgente d'acqua e' davanti a te, oltre il cancello.",
+		"obiettivo": "Scopri l'acqua del Pozzo di Santa Cristina",
+		"hint1": "Avvicinati alla vasca sul fondo del pozzo.",
+		"hint2": "L'acqua del Pozzo di Santa Cristina e' davanti a te.",
 	},
 	"SPRING_DISCOVERED": {
 		"fase": 6, "totale": 7,
-		"obiettivo": "Riempi il vaso alla sorgente",
+		"obiettivo": "Riempi il vaso nuragico con l'acqua del Pozzo di Santa Cristina",
 		"hint1": "Equipaggia il vaso nuragico dall'inventario (I o STRUMENTI).",
-		"hint2": "Avvicinati alla sorgente e premi R per riempire il vaso.",
+		"hint2": "Avvicinati alla vasca del pozzo e premi AZIONE (o R) per riempire il vaso.",
 	},
 	"WATER_COLLECTED": {
 		"fase": 6, "totale": 7,
 		"obiettivo": "Torna dal Capotribu e consegna il vaso pieno",
-		"hint1": "A est si e' aperta una scorciatoia: un ponte attraversa il torrente.",
-		"hint2": "Torna al villaggio e parla con il Capotribu per consegnare l'acqua.",
+		"hint1": "Riscendi il sentiero del monte e torna alla capanna del Capotribu nel villaggio.",
+		"hint2": "Entra nella capanna: il Capotribu si alzera' e potrai consegnargli il vaso.",
 	},
 	"RETURNED_TO_CHIEF": {
 		"fase": 7, "totale": 7,
@@ -360,26 +360,25 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 			pass
 		"EQUIPMENT_READY":
 			if Ui != null:
-				Ui.show_toast("Equipaggiamento pronto: ora cerca un modo per attraversare il torrente.")
+				Ui.show_toast("Equipaggiamento pronto: raggiungi la seconda domus sul monte e accendi la torcia al fuoco accanto alla domus.")
 		"RIVER_CROSSED":
 			if Ui != null:
-				Ui.show_toast("Torrente superato! Segui il sentiero verso la grotta.")
+				Ui.show_toast("Torcia accesa! Entra nella grotta vicino alla seconda domus.")
 		"CAVE_REACHED":
 			if Ui != null:
-				Ui.show_toast("Sei nella grotta: accendi il braciere con la torcia.")
+				Ui.show_toast("Sei nella grotta: ora raggiungi il Pozzo di Santa Cristina in cima al sentiero.")
 		"BRAZIER_LIT":
-			AudioManager.play_music_stinger("scoperta")
 			if Ui != null:
-				Ui.show_reward("Scoperta: la luce del braciere rivela un passaggio!")
+				Ui.show_toast("Sei al Pozzo di Santa Cristina: scendi fino alla vasca.")
 		"PUZZLE_SOLVED":
 			if Ui != null:
-				Ui.show_toast("Il passaggio e' libero: oltre c'e' la sorgente.")
+				Ui.show_toast("Sei nella camera della vasca: avvicinati all'acqua del Pozzo di Santa Cristina.")
 		"SPRING_DISCOVERED":
 			AudioManager.play_music_stinger("scoperta")
 			var nuova_scheda := GameState.discover_content("content.acqua_nuragica")
 			var prima := GameState.award_once("playground.sorgente", 100)
 			if Ui != null:
-				var testo := "Sorgente scoperta!"
+				var testo := "Acqua del Pozzo di Santa Cristina scoperta!"
 				if prima:
 					testo += " +100 XP"
 				if nuova_scheda:
@@ -387,7 +386,7 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 				Ui.show_reward(testo)
 		"WATER_COLLECTED":
 			if Ui != null:
-				Ui.show_reward("Vaso pieno con l'acqua della sorgente! Torna dal Capotribu.")
+				Ui.show_reward("Vaso pieno con l'acqua del Pozzo di Santa Cristina! Torna dal Capotribu.")
 		"COMPLETED":
 			pass
 

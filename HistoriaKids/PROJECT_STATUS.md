@@ -777,3 +777,32 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`.
 - **Verifica completa**: import pulito; **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1447.apk`.
 - **Costi**: nessun costo Replicate; **~0,63 $ Vast** (credito 6,25 -> 5,61 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `PROCEDURA.md`.
+---
+
+### Aggiornamento 22/12/2026 - Missione 1 con elementi esistenti: seconda domus, fuoco, grotta e Pozzo di Santa Cristina
+
+- **Rimossa la missione inventata**: eliminate da `missione_1_village.gd` torrente, barriere layer 2, grotta a cubi, conca, cancello, sorgente provvisoria, scorciatoia, cinghiale e sentieri finti.
+- **Percorso reale**:
+  - capanna del Capotribu (capanna visitabile esistente, Capotribu seduto, fumo, tavolo oggetti, indicatore aiuto 50 s);
+  - sentiero del Monte Pulchiana fino alla **seconda domus** (Tomba delle Fate);
+  - **fuoco accanto alla domus**: `FaloNuragico` sempre acceso + nuovo `TorchIgnitionComponent` (gruppo `fonti_fuoco`); la torcia si accende solo vicino a un fuoco, non lontano;
+  - **grotta** = interno visitabile esistente della seconda domus (`DomusInterno`, ingresso strisciando dal portello basso);
+  - **Pozzo di Santa Cristina** spostato alla fine del sentiero del monte (vetta, `245, 64, 130`): spianata a 64 m, foro nella mesh/collisione del terreno per la scala, solaio di collisione attorno al foro, ometto spostato, esclusione rocce/vegetazione attorno al pozzo, rimosso il foro dal prato del villaggio;
+  - interno del pozzo con `WaterSourceComponent` sulla vasca (`is_spring=true`) e metodo `nella_camera_vasca()`; discesa reale a piedi lungo la scala verificata nel test;
+  - riempimento del vaso alla vasca, ritorno e consegna al Capotribu.
+- **UI/Controlli**:
+  - nuovo pulsante touch **AZIONE** sopra **MANO** (gerarchia AZIONE > MANO > PARLA > SALTA), coda `consume_action()` e uso di torcia/strumento; testi HUD aggiornati;
+  - menu: scelta obbligatoria **prima/terza persona** prima di `Inizia l'avventura`, `Continua l'avventura` e `Missione 1`; vista scelta riapplicata dopo il caricamento;
+  - torcia accendibile solo a un fuoco esistente (gruppo `fonti_fuoco`).
+- **Testi**: obiettivi, suggerimenti, messaggi di stato, dialoghi del Capotribu e `prova_capotribu.tres` aggiornati; macchina a stati ed eventi compatibili con il Playground legacy. Corretto un BOM UTF-8 nella risorsa `.tres` che causava Parse Error all'import.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (assenza geometrie inventate, seconda domus + fuoco + grotta + Pozzo in vetta, tracker/capanna/dialogo, oggetti con MANO, torcia spenta lontano dal fuoco e accesa al fuoco con AZIONE, ingresso grotta, arrivo al Pozzo, discesa reale della scala fino alla camera della vasca, scoperta acqua/scheda, vaso FULL, consegna, COMPLETED e distintivo);
+  - Gut: **5 script, 36 test, 606 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** (uid Gut) su **764 file**;
+  - `check_scripts_compile.gd`: **167 script / 0 rotti**;
+  - import pulito senza Parse Error; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`;
+  - screenshot di verifica Missione 1 in `C:\llm\out\vis\` (domus+fuoco, pozzo est/ovest/interno, sentiero): ispezionati.
+- **Verifica completa**: **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1559.apk` (248.936.964 byte).
+- **Costi**: nessun costo Replicate; **~0,25 $ Vast** (credito 5,41 -> 5,16 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

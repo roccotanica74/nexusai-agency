@@ -17,3 +17,12 @@ func _ready() -> void:
 	add_to_group("water_sources")
 	if is_spring:
 		add_to_group("spring_water")
+	# assicura la forma se il componente non ne dichiara una (es. aggiunto da codice)
+	if get_node_or_null("Shape") == null:
+		var cs := CollisionShape3D.new()
+		cs.name = "Shape"
+		var forma := CylinderShape3D.new()
+		forma.radius = 1.6
+		forma.height = 1.4
+		cs.shape = forma
+		add_child(cs)

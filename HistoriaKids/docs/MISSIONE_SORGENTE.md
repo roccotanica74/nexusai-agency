@@ -1,97 +1,103 @@
-# Missione 1 – La prova del Capotribù – Il mistero della sorgente perduta
+# Missione 1 — La prova del Capotribù — Il mistero della sorgente perduta
 
-Revisione 22/12/2026. La missione si svolge nel **paesaggio reale del villaggio**
-(`worlds/village/village_demo.tscn`), non più nella scatola del Playground.
-Conserva i sistemi esistenti (PlayerController, inventario, Quest Manager,
-interazioni, enigmi, audio, animali, NPC) e riusa la **capanna visitabile** già
-presente vicino a Santu Antine come capanna del Capotribù.
+Revisione 22/12/2026 (seconda). La missione si svolge nel **paesaggio reale del
+villaggio e del Monte Pulchiana** (`worlds/village/village_demo.tscn`) e usa
+**solo elementi già esistenti nel mondo**:
+- la **capanna visitabile** del villaggio come capanna del Capotribù;
+- la **seconda domus** sul sentiero del Monte Pulchiana (Tomba delle Fate);
+- un **fuoco accanto alla seconda domus** (stesso `FaloNuragico` del villaggio);
+- la **grotta** = camera interna visitabile della seconda domus (`DomusInterno`);
+- il **Pozzo di Santa Cristina**, spostato in cima al sentiero del monte, con la
+  sua vasca d'acqua interna (`pozzo_interno.gd`).
+
+Non esistono più torrente finto, barriere invisibili, grotta a cubi, conca,
+cancello, sorgente provvisoria, ponte-scorciatoia o cinghiale inventato.
 
 ## 1. Struttura narrativa e di gioco
 
 | Elemento | Realizzazione |
 |---|---|
-| **Problema** | Il villaggio ha sete: l'acqua buona viene da una sorgente oltre il torrente, ma il passaggio è bloccato. |
-| **Motivazione** | Il Capotribù, seduto vicino al fuoco nella sua capanna, incarica Luca o Sofia di recuperare torcia e vaso, attraversare il torrente, liberare il passaggio, riempire il vaso alla sorgente e riportarlo al villaggio. |
-| **Esplorazione** | Villaggio reale con capanne, nuraghe, Santu Antine, pozzo Santa Cristina e paesaggio esteso; capanna del Capotribù riconoscibile dal **fumo sul tetto**; sentiero naturale verso il torrente, la grotta e la sorgente. |
-| **Ostacolo** | Torrente con **tre passaggi** (pietre, tronco da spostare, tavola), trasporto della pietra, ritorno tramite scorciatoia. |
-| **Enigma** | Torcia per il braciere, vaso per l'acqua, pietra + piastra a pressione per aprire il cancello; piastra compatibile con oggetti di massa ≥ 7; recupero automatico della pietra se persa. |
-| **Scoperta** | Sorgente provvisoria con musica di scoperta, +100 XP, sblocco `content.acqua_nuragica`, stele facoltativa nella grotta; sorgente/passaggio/ponte dichiarati enigmi narrativi inventati. |
-| **Risultato** | Cancello aperto, scorciatoia calpestabile, vaso `EMPTY → FULL` solo con acqua della sorgente. |
-| **Ricompensa** | Consegna al Capotribù: +500 XP missione, +100 XP scoperta, capitolo 1 (+1000 XP), distintivo **Custode della sorgente**, banner ricompensa temporaneo. |
+| **Problema** | Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. |
+| **Motivazione** | Il Capotribù, seduto vicino al fuoco nella sua capanna, incarica Luca o Sofia di prendere torcia e vaso, salire al Pozzo, riempire il vaso e riportarlo al villaggio. |
+| **Esplorazione** | Villaggio reale, sentieri verso il Monte Pulchiana, prima e seconda domus, fuoco accanto alla seconda domus, grotta interna, sentiero a tornanti fino alla vetta con il Pozzo di Santa Cristina. |
+| **Ostacolo** | La torcia si accende solo al fuoco accanto alla seconda domus; la grotta si visita strisciando dal portello basso; la discesa nel pozzo porta alla camera a tholos con la vasca. |
+| **Enigma / scoperta** | Accendere la torcia al fuoco, entrare nella grotta, scendere nel Pozzo e scoprire l'acqua della vasca: +100 XP, scheda `content.acqua_nuragica`, banner ricompensa. |
+| **Risultato** | Vaso `EMPTY → FULL` con acqua del Pozzo (`vaso_da_sorgente=true`). |
+| **Ricompensa** | Consegna al Capotribù: +500 XP missione, capitolo 1 (+1000 XP), distintivo **Custode della sorgente**, banner ricompensa. |
 
 ## 2. Fasi e percorso
 
-1. **Menu**: il pulsante `Missione 1  “La prova del Capotribù – Il mistero della sorgente perduta”` avvia una nuova partita in `village_demo` con `GameState.missione_1_attiva = true`.
-2. **Ricerca della capanna**: all'avvio il tracker mostra solo **“Raggiungi la capanna del Capotribù”** (`Progresso: 0/7`). Dopo 18 s compare un suggerimento; dopo **50 s** arriva l'aiuto forte: testo più esplicito e **indicatore luminoso con etichetta** sulla capanna. Il giocatore parte nel villaggio, vicino alla piazza, con visuale verso ovest/nord-ovest.
-3. **Capanna del Capotribù** (stessa capanna visitabile di prima: muri, tetto, pavimento, forno con fuoco, scaffale, arredi):
-   - il Fabbro è stato sostituito dal **Capotribù seduto** vicino al fuoco (nuova animazione Blender `seduto`);
-   - dal tetto esce **fumo** visibile dall'esterno (particelle);
-   - quando il giocatore entra, il Capotribù **si alza** e apre il dialogo della missione (senza elenco soluzioni); con “Accetta la missione” lo stato passa a `ACCEPTED`;
-   - su un tavolo dedicato nella capanna ci sono **torcia, vaso nuragico, corda e tavola**: si prendono con **E** o con il nuovo **pulsante MANO**; si vede l'animazione della mano che prende e il personaggio fa l'animazione di presa.
-4. **Torrente** (a ovest della capanna, x≈-55, z 36–65): tre passaggi fisici:
-   - **pietre** (z=42), attraversabili a piedi;
-   - **tronco** (z=54) da spingere/trascinare nell'alloggiamento `PonteTronco`;
-   - **tavola** (z=60) sullo `SlotTavola`.
-   Barriere invisibili layer 2 impediscono di guadare; si aprono solo col passaggio giusto. Superando il torrente si attiva il checkpoint (`playground_sponda_nord`).
-5. **Sentiero e grotta**: sentiero naturale verso ovest, **cinghiale** lungo il percorso (non bloccante), grotta sulla sponda ovest con braciere (luce graduale, particelle, suoni, stinger `scoperta`) e stele facoltativa.
-6. **Enigma**: conca naturale chiusa da pareti rocciose con **cancello** (x=-68, z=66); fuori dalla conca ci sono **pietra** e **piastra a pressione** (x=-64, z=58.5). La pietra apre il cancello e la **scorciatoia** sul torrente (z=48), vicino alla capanna.
-7. **Sorgente**: dentro la conca (x=-68, z=75) bacino provvisorio con acqua animata, luce e `WaterSourceComponent.is_spring=true`: avvicinandosi scatta la scoperta (musica, +100 XP, scheda enciclopedica, banner); il vaso si riempie **solo qui** con stato `FULL` + `vaso_da_sorgente`.
-8. **Ritorno e consegna**: si torna alla capanna attraversando la scorciatoia; entrando il Capotribù si alza e mostra il pulsante **“Consegna il vaso”**; la missione passa a `COMPLETED`, il vaso viene svuotato, vengono assegnati XP, capitolo 1 e distintivo **Custode della sorgente**.
+1. **Menu**: il pulsante `Missione 1 — La prova del Capotribù — Il mistero della sorgente perduta` chiede **sempre prima** la scelta tra **prima persona** e **terza persona**; solo dopo la scelta avvia la missione. Anche `Continua l'avventura` passa obbligatoriamente dalla scelta vista.
+2. **Ricerca della capanna**: tracker `Raggiungi la capanna del Capotribù` (`Progresso: 0/7`), suggerimento a 18 s, aiuto forte a 50 s con indicatore luminoso/etichetta sulla capanna.
+3. **Capanna del Capotribù** (capanna visitabile esistente):
+   - il Capotribù è **seduto** vicino al fuoco (animazione Blender `seduto`), si alza all'ingresso e spiega la missione;
+   - fumo sul tetto (`FumoCapanna`), tavolo con **torcia, vaso, corda, tavola** prendibili con **MANO/E** e animazione della mano;
+   - il Capotribù non è più nella piazza e il Fabbro è stato rimosso dalla capanna.
+4. **Verso il Monte Pulchiana**: si esce dalla capanna e si segue il sentiero segnalato verso est fino al monte (sentieri e cartello `Monte Pulchiana` già esistenti).
+5. **Seconda domus — fuoco**: sulla piazzola della seconda domus c'è un **FaloNuragico sempre acceso** accanto alla facciata. Il giocatore equipaggia la torcia e la accende con il nuovo pulsante touch **AZIONE** (oppure E/MANO sul fuoco o R). Lontano da un fuoco la torcia non si accende.
+6. **Seconda domus — grotta**: il portello basso laterale porta al tunnel strisciato e alla camera sepolcrale visitabile già esistente (`domus_interno.gd`); entrare registra `raggiungi_grotta`.
+7. **Sentiero fino al Pozzo**: si riprende il sentiero a tornanti fino alla vetta; il **Pozzo di Santa Cristina** è alla fine del sentiero (`(245, 64, 130)`), con spianata in cima, foro nella collisione del terreno per la scala e interno visitabile. Entrare nel recinto/portale registra l'arrivo al Pozzo.
+8. **Discesa e scoperta**: si scende la scala di pietra fino alla camera a tholos; avvicinandosi alla vasca scatta la scoperta dell'acqua (musica, +100 XP, scheda enciclopedica, banner). La vasca contiene un `WaterSourceComponent.is_spring=true`.
+9. **Riempi il vaso**: equipaggiato il vaso, con **AZIONE** (o R) vicino alla vasca si riempie con l'acqua del Pozzo (`FULL`, `vaso_da_sorgente=true`).
+10. **Ritorno e consegna**: si riscende il sentiero fino alla capanna; il Capotribù si alza e mostra **Consegna il vaso**; missione `COMPLETED`, XP, capitolo 1 e distintivo **Custode della sorgente**.
 
 ## 3. Macchina a stati
 
 `NOT_STARTED → FIND_HUT → ACCEPTED → EQUIPMENT_READY → RIVER_CROSSED → CAVE_REACHED → BRAZIER_LIT → PUZZLE_SOLVED → SPRING_DISCOVERED → WATER_COLLECTED → RETURNED_TO_CHIEF → COMPLETED`
 
-- `FIND_HUT` è lo stato iniziale della Missione 1 (prima dell'accettazione): obiettivo capanna, suggerimenti a 18 s e aiuto forte a 50 s con segnale `mission_help_triggered`.
-- Lo stato è salvato in `GameState.quest_states["prova_capotribu"]`; salvato anche `missione_1_attiva` (salvataggio v5).
-- Gestione azioni in anticipo, obiettivi facoltativi separati (`osserva_stele`, `incontra_cinghiale`), nessuna duplicazione XP, salvataggio/caricamento di stato, vaso, braciere, enigma, scorciatoia e checkpoint.
-- Riuso completo di `QuestManager`, `QuestData`, `QuestObjective`, `QuestNPC`, `PressurePlate`, `PuzzleManager`, `DoorController`, `InteractiveProp`, `ObjectSocket`, `PlankBridgeSlot`, `FlammableComponent`, `WaterSourceComponent`, `InspectableComponent`, `ToolComponent`, `AnimalActor`.
+Gli identificativi interni degli stati e degli eventi sono mantenuti compatibili con il Playground legacy (`gameplay_playground.tscn` resta solo test, non raggiungibile dal menu). I testi visibili di obiettivi e suggerimenti sono quelli della nuova missione sul monte.
+
+Mappatura eventi nella missione:
+- `checkpoint playground_sponda_nord`: torcia accesa al fuoco della seconda domus;
+- `enter_cave grotta_playground`: ingresso nella grotta interna della seconda domus;
+- `light braciere_grotta`: arrivo al Pozzo di Santa Cristina;
+- `solve_puzzle playground_pressione`: discesa nella camera della vasca;
+- `discover sorgente`: avvicinamento alla vasca;
+- `fill_vase sorgente`: riempimento del vaso alla vasca;
+- `deliver`: consegna al Capotribù.
 
 ## 4. Interfaccia
 
 - **Tracker HUD**: nome missione, un solo obiettivo corrente, barra e `Progresso: X/7`, suggerimento facoltativo progressivo (18 s / 42 s; 18 s / 50 s per `FIND_HUT`).
-- **Pulsante MANO** sopra SALTA/PARLA (controlli touch): icona mano, accoda l'interazione di presa; overlay animato della mano che prende al centro dello schermo + animazione pickup del personaggio.
-- **Dialogo** più ampio (820×560) per leggere il testo senza tagli; banner ricompense temporaneo (4,5 s) in alto al centro.
-- Aiuto dopo 50 s: suggerimento esplicito + colonna luminosa/etichetta **“Capanna del Capotribu”** sul tetto della capanna, nascosta dopo l'accettazione.
+- **Pulsanti touch** (dall'alto verso il basso): **AZIONE** (torcia / usa strumento, sostituisce F e R su touch), **MANO** (prendi/interagisci con animazione), **PARLA**, **SALTA**, joystick semitrasparente.
+- **Tastiera**: F/R torcia e strumento, E interagisci, I inventario; il nuovo pulsante AZIONE accoda `usa_strumento()` (per la torcia equivale a F).
+- Popup dialogo 820x560, banner ricompense 4,5 s, indicatore luminoso sulla capanna dopo 50 s.
 
 ## 5. File modificati / aggiunti
 
 | File | Modifica |
 |---|---|
-| `godot/core/game_state/game_state.gd` | `missione_1_attiva` salvato/caricato; già presenti `quest_states`, `vase_state`, `vase_from_spring`. |
-| `godot/systems/quests/quest_manager.gd` | Stato `FIND_HUT`, `start_mission_1()`, segnale `mission_help_triggered`, soglia 50 s, testi aggiornati per il villaggio/capanna. |
-| `godot/systems/dialogue/quest_npc.gd` | Supporto `seated_animation`, `auto_explain_on_enter`, `explain_radius`; si alza all'ingresso, spiega, si risiede all'uscita. |
-| `godot/worlds/village/village_demo.gd` | Avvio Missione 1, spawn dedicato, capanna con Capotribù seduto, tavolo oggetti, fumo sul tetto, rimozione Fabbro e Capotribù dalla piazza. |
-| `godot/worlds/village/missione_1_village.gd` | Nuovo percorso nel paesaggio reale: torrente 3 passaggi + scorciatoia, sentieri, cinghiale, grotta, enigma, conca, sorgente, indicatore capanna. |
-| `godot/ui/main_menu.gd` | Pulsante rinominato “Missione 1 – La prova del Capotribù – Il mistero della sorgente perduta” e avvio su `village_demo`. |
-| `godot/ui/ui.gd` | Tracker per `FIND_HUT`/Missione 1, pulsante MANO, overlay mano animata, popup più grande. |
-| `godot/player/controller/player.gd` | Animazione di presa anche per `ToolComponent` e trigger overlay mano. |
-| `godot/assets/models/personaggi/Capotribu_nuragico.glb` | Nuova animazione `seduto` (8 animazioni totali). |
-| `godot/assets/icons/ui/mano.png` | Nuova icona pulsante mano. |
-| `tools/aggiungi_seduto.py` | Script Blender per aggiungere l'animazione `seduto` preservando le altre. |
-| `godot/tests/test_missione_villaggio.gd/.tscn` | Test end-to-end della Missione 1 nel villaggio. |
-| `godot/tests/gut/test_controls.gd`, `test_systems.gd`, `test_animali_personaggi.gd` | Test menu Missione 1, pulsante MANO, stato FIND_HUT/aiuto 50 s, animazione `seduto`. |
+| `godot/worlds/village/missione_1_village.gd` | Riscritto: solo elementi esistenti (seconda domus, FaloNuragico + punto accensione, DomusInterno, Pozzo in vetta), indicatore capanna. |
+| `godot/worlds/village/monte_visitabile.gd` | Pozzo in vetta: spianata a 64 m, foro nella mesh/collisione del terreno per la scala, solaio di collisione attorno al foro, ometto spostato, esclusione vegetazione/rocce attorno al pozzo. |
+| `godot/worlds/village/village_demo.gd` | Pozzo spostato dal villaggio alla vetta del monte; rimosso il foro nel prato del villaggio; nuovo ordine di costruzione; dialoghi del Capotribù aggiornati; spawn Missione 1 semplificato. |
+| `godot/worlds/village/pozzo_interno.gd` | `WaterSourceComponent` sulla vasca (`is_spring=true`) e metodo `nella_camera_vasca()`. |
+| `godot/systems/interaction/components/torch_ignition_component.gd` | Nuovo componente `fonti_fuoco` per accendere la torcia al fuoco. |
+| `godot/systems/interaction/components/water_source_component.gd` | Forma di collisione predefinita se assente. |
+| `godot/player/controller/player.gd` | Torcia accendibile solo vicino a un fuoco (`fonti_fuoco`); pulsante AZIONE via `Ui.consume_action()`; testi HUD aggiornati. |
+| `godot/ui/ui.gd` | Pulsante touch `AZIONE` sopra `MANO`; coda azione `consume_action()`. |
+| `godot/ui/main_menu.gd` | Scelta vista obbligatoria prima di iniziare, continuare o avviare la Missione 1; vista scelta riapplicata dopo il caricamento. |
+| `godot/systems/quests/quest_manager.gd` | Obiettivi, suggerimenti e messaggi della nuova missione; stessa macchina a stati compatibile col legacy. |
+| `godot/resources/quests/prova_capotribu.tres` | Descrizioni obiettivi aggiornate. |
+| `godot/tests/test_missione_villaggio.gd` | Test end-to-end aggiornato: nessuna geometria inventata, fuoco/domus/grotta/Pozzo, torcia solo al fuoco, AZIONE, vasca, consegna. |
+| `godot/tests/gut/test_controls.gd`, `test_systems.gd` | Test vista obbligatoria, pulsante AZIONE, testo obiettivo aggiornato. |
 
 ## 6. Sistemi riutilizzati
-PlayerController (movimento/camera/trasporto/torcia/vaso), inventario e ToolCatalog, Interactable/ToolComponent/InspectableComponent/FlammableComponent/WaterSourceComponent, InteractiveProp/ObjectSocket/PlankBridgeSlot/WeightTrigger/PressurePlate/PuzzleManager/DoorController, SaveSystem/CheckpointComponent, QuestManager/QuestNPC, AudioManager/MusicManager/AudioBank, AnimalActor, UI HUD/toast/pausa/inventario/enciclopedia, modelli della capanna visitabile e ambiente del villaggio.
 
-## 7. Nuovi asset necessari
-- **Nessun asset esterno nuovo**: sorgente, sentiero, conca e ponte-scorciatoia sono procedurali; fumo e icona mano generati internamente.
-- Nuova animazione `seduto` sul GLB esistente del Capotribù.
-- Resta opzionale un modello definitivo futuro di sorgente/grotta.
+PlayerController, inventario e ToolCatalog, `Interactable`, `ToolComponent`, `InspectableComponent`, `WaterSourceComponent`, `TorchIgnitionComponent`, `FaloNuragico`, `DomusInterno`, `PozzoInterno`, `QuestManager`, `QuestNPC`, `SaveSystem`, `AudioManager`, HUD/toast/pausa/inventario/enciclopedia, capanna visitabile e paesaggio del villaggio/Monte Pulchiana.
+
+## 7. Nuovi asset esterni
+- **Nessuno**: riuso del GLB `PozzoSantaCristina_v01.glb`, di `DomusDelleFate.glb`, del `FaloNuragico` procedurale e dell'icona `mano.png` già presente.
 
 ## 8. Test
-- `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** — tracker `FIND_HUT`, indicatore dopo 50 s, Capotribù seduto→in piedi/dialogo, missione accettata, pulsante MANO + animazione mano + oggetti, passaggio pietre, tronco, tavola, grotta/braciere/stele, enigma/cancello/scorciatoia, sorgente + vaso FULL, scorciatoia attraversata, consegna al Capotribù e `COMPLETED` con distintivo.
-- Gut: **35 test, 591 assert, tutti verdi**.
-- Smoke village exit=0; **APK 237,4 MB** -> `Desktop\\HistoriaKids-test-20261222-1447.apk`.
-- `test_phase1.tscn`: **PASS - 13 gruppi**; `test_playground.tscn` legacy: **`TEST_PLAYGROUND_OK`**.
-- Checker progetto, script, smoke e APK: vedi `PROJECT_STATUS.md`.
+- `test_missione_villaggio.tscn`: verifica assenza geometrie inventate, elementi esistenti (seconda domus, fuoco, grotta, Pozzo in vetta), tracker/capanna/dialogo, oggetti con MANO, torcia spenta lontano dal fuoco, accensione al fuoco con AZIONE, ingresso grotta, arrivo al Pozzo, discesa e scoperta, vaso FULL alla vasca, consegna e `COMPLETED`.
+- GUT: test vista obbligatoria, pulsante AZIONE sopra MANO, oggetti, stato e salvataggi.
+- `test_phase1.tscn` e `test_playground.tscn` legacy mantenuti compatibili.
 
 ## 9. Criteri di accettazione
-- Missione nell'ambiente reale del villaggio, nessuna scatola con 4 pareti: **sì**.
-- Nome menu richiesto: **sì**.
-- Suggerimento iniziale capanna + aiuto dopo 50 s: **sì**.
-- Capanna visitabile riusata con Capotribù seduto, si alza e spiega, fumo dal tetto: **sì**.
-- Oggetti nella capanna e pulsante MANO sopra SALTA/PARLA con mano visibile che prende: **sì**.
-- Tre percorsi sul torrente, nessun blocco per oggetto perso, nessun combattimento, completamento tramite ritorno al Capotribù: **sì**.
-- Compatibilità futura cooperativa: stato serializzabile in `GameState`.
+- Nessuna grotta o fiume inventati: **sì** (rimossi).
+- Grotta nella montagna vicino alla seconda domus: **sì** (`DomusInterno` esistente).
+- Fuoco accanto alla domus stile fuochi esistenti, dove accendere la torcia: **sì** (`FaloNuragico` + `TorchIgnitionComponent`).
+- Pozzo di Santa Cristina alla fine del sentiero del monte: **sì** (vetta, `245, 64, 130`).
+- Scelta prima/terza persona obbligatoria prima di giocare: **sì**.
+- Pulsante azione sopra MANO: **sì**.
+- Stato serializzabile, nessun combattimento/multiplayer/RPG: **sì**.

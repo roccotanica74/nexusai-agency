@@ -30,11 +30,25 @@ const ALTEZZA := 64.0
 const PUNTI_SENTIERO := 112
 const ANG_START := -2.115
 const GIRI := 1.35
+## Pozzo di Santa Cristina in cima al sentiero del monte (fine del percorso).
+const POZZO_VETTA_POS := Vector3(245.0, 64.0, 130.0)
+const POZZO_VETTA_ROT_DEG := 0.0
+## Foro nel terreno per la scala interna del pozzo (coordinate locali, +Z = porta).
+const POZZO_FORO_HALF_X := 0.95
+const POZZO_FORO_Z0 := -0.95
+const POZZO_FORO_Z1 := 4.62
+const VETTA_PIANA_R := 11.5
+const VETTA_PIANA_BLEND := 4.5
+const VETTA_ESCLUSIONE_R := 12.5
+const OMETTO_OFFSET := Vector2(6.8, -4.0)
 
 var village: Node = null
 var trailhead := Vector2.ZERO
 var sentiero_xz: Array = []
 var domus_specs: Array = []
+## Posizione/orientamento del Pozzo di Santa Cristina in vetta (letti da village_demo).
+var pozzo_vetta_pos: Vector3 = POZZO_VETTA_POS
+var pozzo_vetta_rot_deg: float = POZZO_VETTA_ROT_DEG
 
 var _rng := RandomNumberGenerator.new()
 var _sentiero: Array = []   # {x,z,h,t}
@@ -82,6 +96,7 @@ func _ready() -> void:
 	_costruisci_sentiero_dati()
 	_costruisci_piazzole_domus()
 	_costruisci_terreno()
+	_costruisci_piano_pozzo()
 	_costruisci_sentiero_visivo()
 	_costruisci_domus()
 	_costruisci_rocce_e_piante()
@@ -390,6 +405,11 @@ func _altezza(x: float, z: float) -> float:
 	var d_s := sqrt(migliore)
 	var w := 1.0 - smoothstep(4.5, 9.0, d_s)
 	h = lerpf(h, h_sent, w)
+	# spianata in cima per il Pozzo di Santa Cristina, alla fine del sentiero
+	var d_vetta := sqrt(dx * dx + dz * dz)
+	if d_vetta < VETTA_PIANA_R + VETTA_PIANA_BLEND:
+		var wv := 1.0 - smoothstep(VETTA_PIANA_R, VETTA_PIANA_R + VETTA_PIANA_BLEND, d_vetta)
+		h = lerpf(h, ALTEZZA, wv)
 	# piazzole pianeggianti per le Domus de Janas (senza deformare il sentiero)
 	if not _piazzole.is_empty():
 		var w_sent := 1.0 - smoothstep(3.2, 5.8, d_s)
@@ -457,7 +477,10 @@ func _costruisci_terreno() -> void:
 	# centro: triangoli a ventaglio dal centro ripetuto (j=0) al primo anello (j=1)
 	for i in range(ns):
 		var i1 := (i + 1) % ns
-		for k in [0, 1 * riga + i1, 1 * riga + i]:
+		var tri_c: Array = [0, 1 * riga + i1, 1 * riga + i]
+		if _tri_nel_foro_pozzo(verts[tri_c[0]], verts[tri_c[1]], verts[tri_c[2]]):
+			continue
+		for k in tri_c:
 			st.set_normal(norms[k] if k != 0 else Vector3.UP)
 			st.set_uv(uvs[k])
 			st.add_vertex(verts[k])
@@ -468,10 +491,13 @@ func _costruisci_terreno() -> void:
 			var b := j * riga + i1
 			var c := (j + 1) * riga + i
 			var d := (j + 1) * riga + i1
-			for k in [a, b, c, b, d, c]:
-				st.set_normal(norms[k])
-				st.set_uv(uvs[k])
-				st.add_vertex(verts[k])
+			for tri_k in [[a, b, c], [b, d, c]]:
+				if _tri_nel_foro_pozzo(verts[tri_k[0]], verts[tri_k[1]], verts[tri_k[2]]):
+					continue
+				for k in tri_k:
+					st.set_normal(norms[k])
+					st.set_uv(uvs[k])
+					st.add_vertex(verts[k])
 	var mesh := st.commit()
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrenoMonte"
@@ -484,6 +510,87 @@ func _costruisci_terreno() -> void:
 	var col := CollisionShape3D.new()
 	col.shape = forma
 	_fisica.add_child(col)
+
+
+func _in_area_pozzo_vetta(x: float, z: float, margine: float = 0.0) -> bool:
+	var dx := x - POZZO_VETTA_POS.x
+	var dz := z - POZZO_VETTA_POS.z
+	var r := VETTA_ESCLUSIONE_R + margine
+	return dx * dx + dz * dz < r * r
+
+
+func _tri_rett_overlap(ax: float, az: float, bx: float, bz: float, cx: float, cz: float, x0: float, z0: float, x1: float, z1: float) -> bool:
+	# SAT tra triangolo e rettangolo allineato agli assi (piano XZ)
+	var tri := [[ax, az], [bx, bz], [cx, cz]]
+	var rect := [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+	var axes := [[1.0, 0.0], [0.0, 1.0],
+		[-(bz - az), bx - ax], [-(cz - bz), cx - bx], [-(az - cz), ax - cx]]
+	for axv in axes:
+		var nx: float = float(axv[0])
+		var nz: float = float(axv[1])
+		if absf(nx) + absf(nz) < 1e-9:
+			continue
+		var tmin := 1.0e9
+		var tmax := -1.0e9
+		for p in tri:
+			var d: float = float(p[0]) * nx + float(p[1]) * nz
+			tmin = minf(tmin, d)
+			tmax = maxf(tmax, d)
+		var rmin := 1.0e9
+		var rmax := -1.0e9
+		for p in rect:
+			var d2: float = float(p[0]) * nx + float(p[1]) * nz
+			rmin = minf(rmin, d2)
+			rmax = maxf(rmax, d2)
+		if tmax < rmin or rmax < tmin:
+			return false
+	return true
+
+
+func _tri_nel_foro_pozzo(a: Vector3, b: Vector3, c: Vector3) -> bool:
+	# coordinate mondo (rotazione pozzo 0): +Z = porta, foro = scala interna
+	var x0 := POZZO_VETTA_POS.x - POZZO_FORO_HALF_X - 0.03
+	var x1 := POZZO_VETTA_POS.x + POZZO_FORO_HALF_X + 0.03
+	var z0 := POZZO_VETTA_POS.z + POZZO_FORO_Z0 - 0.03
+	var z1 := POZZO_VETTA_POS.z + POZZO_FORO_Z1 + 0.03
+	return _tri_rett_overlap(a.x, a.z, b.x, b.z, c.x, c.z, x0, z0, x1, z1)
+
+
+func _costruisci_piano_pozzo() -> void:
+	# solaio di collisione della spianata attorno al foro della scala del pozzo:
+	# lascia libero solo il vano scala (x +-1.02, z -0.89..4.64 in locali pozzo).
+	var hx := 7.0
+	var hz0 := -10.0
+	var hz1 := 10.0
+	var buco_x := 1.02
+	var buco_z0 := -0.89
+	var buco_z1 := 4.64
+	var spessori := [
+		# [x0, x1, z0, z1]
+		[-hx, -buco_x, hz0, hz1],
+		[buco_x, hx, hz0, hz1],
+		[-buco_x, buco_x, hz0, buco_z0],
+		[-buco_x, buco_x, buco_z1, hz1],
+	]
+	for r in spessori:
+		var x0: float = float(r[0])
+		var x1: float = float(r[1])
+		var z0: float = float(r[2])
+		var z1: float = float(r[3])
+		var varco := StaticBody3D.new()
+		varco.name = "PianoPozzo"
+		varco.collision_layer = 1
+		varco.collision_mask = 0
+		add_child(varco)
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(x1 - x0, 0.40, z1 - z0)
+		cs.shape = box
+		cs.position = Vector3(
+			POZZO_VETTA_POS.x + (x0 + x1) * 0.5,
+			ALTEZZA - 0.20,
+			POZZO_VETTA_POS.z + (z0 + z1) * 0.5)
+		varco.add_child(cs)
 
 
 func _altezza_rete(x: float, z: float) -> float:
@@ -731,6 +838,8 @@ func _costruisci_rocce() -> void:
 			continue
 		if _in_domus(x, z, maxf(rx_g, rz_g) * 0.85 + 1.8):
 			continue
+		if _in_area_pozzo_vetta(x, z, maxf(rx_g, rz_g) * 0.85):
+			continue
 		_roccia_monte(x, z, rx_g, ry_g, rz_g, 500 + sidx, true)
 		sidx += 1
 	# massi e sassi vicino al sentiero e sui pendii
@@ -743,6 +852,8 @@ func _costruisci_rocce() -> void:
 		if ds < 2.3:
 			continue
 		if _in_domus(x, z, 1.6):
+			continue
+		if _in_area_pozzo_vetta(x, z, 0.6):
 			continue
 		if _in_roccia(x, z, 0.8):
 			continue
@@ -784,6 +895,8 @@ func _costruisci_vegetazione() -> void:
 			else:
 				p = _candidato_casuale(rng, 0.10, 0.94)
 			if p.distance_to(CENTRO) < RAGGIO * 0.07 or p.distance_to(CENTRO) > RAGGIO * 0.945:
+				continue
+			if _in_area_pozzo_vetta(p.x, p.y):
 				continue
 			if _dist_sentiero(p.x, p.y) < 2.9:
 				continue
@@ -863,6 +976,8 @@ func _costruisci_vegetazione() -> void:
 				p = _candidato_casuale(rng, 0.10, 0.93)
 			if p.distance_to(CENTRO) < RAGGIO * 0.08 or p.distance_to(CENTRO) > RAGGIO * 0.94:
 				continue
+			if _in_area_pozzo_vetta(p.x, p.y):
+				continue
 			if _dist_sentiero(p.x, p.y) < ds_min:
 				continue
 			if _in_domus(p.x, p.y, 0.6):
@@ -913,6 +1028,8 @@ func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNum
 		else:
 			p = _candidato_casuale(rng, 0.06, 0.94)
 		if p.distance_to(CENTRO) < RAGGIO * 0.06 or p.distance_to(CENTRO) > RAGGIO * 0.955:
+			continue
+		if _in_area_pozzo_vetta(p.x, p.y):
 			continue
 		if _dist_sentiero(p.x, p.y) < 1.5:
 			continue
@@ -990,6 +1107,8 @@ func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumb
 		else:
 			p = _candidato_casuale(rng, 0.08, 0.94)
 		if p.distance_to(CENTRO) < RAGGIO * 0.06 or p.distance_to(CENTRO) > RAGGIO * 0.955:
+			continue
+		if _in_area_pozzo_vetta(p.x, p.y):
 			continue
 		if _dist_sentiero(p.x, p.y) < 1.45:
 			continue
@@ -1073,8 +1192,10 @@ func _mesh_mazzetto_fiori(colore: Color) -> ArrayMesh:
 
 
 func _costruisci_vetta() -> void:
-	# ometto di pietre sulla cima (punto di arrivo)
-	var h_c := _altezza(CENTRO.x, CENTRO.y)
+	# ometto di pietre sulla cima, accanto al Pozzo di Santa Cristina
+	var ox := CENTRO.x + OMETTO_OFFSET.x
+	var oz := CENTRO.y + OMETTO_OFFSET.y
+	var h_c := _altezza(ox, oz)
 	var corpo := StaticBody3D.new()
 	corpo.collision_layer = 1
 	corpo.collision_mask = 0
@@ -1089,14 +1210,14 @@ func _costruisci_vetta() -> void:
 		mi.name = "OmettoVetta%d" % k
 		mi.mesh = sfera
 		mi.material_override = _mat_roccia
-		mi.position = Vector3(CENTRO.x + 1.6, h_c + 0.16 + float(k) * 0.24, CENTRO.y + 1.2)
+		mi.position = Vector3(ox, h_c + 0.16 + float(k) * 0.24, oz)
 		add_child(mi)
 	var forma := CylinderShape3D.new()
 	forma.radius = 0.55
 	forma.height = 1.4
 	var col := CollisionShape3D.new()
 	col.shape = forma
-	col.position = Vector3(CENTRO.x + 1.6, h_c + 0.7, CENTRO.y + 1.2)
+	col.position = Vector3(ox, h_c + 0.7, oz)
 	corpo.add_child(col)
 	if village != null:
-		village.call("_occupa", Vector3(CENTRO.x + 1.6, 0.0, CENTRO.y + 1.2), 1.4)
+		village.call("_occupa", Vector3(ox, 0.0, oz), 1.4)

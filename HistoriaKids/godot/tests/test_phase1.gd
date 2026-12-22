@@ -238,6 +238,7 @@ func _ready() -> void:
 			"res://systems/interaction/components/pullable_component.gd",
 			"res://systems/interaction/components/floating_component.gd",
 			"res://systems/interaction/components/flammable_component.gd",
+			"res://systems/interaction/components/torch_ignition_component.gd",
 			"res://systems/interaction/components/tool_component.gd",
 			"res://systems/interaction/components/inspectable_component.gd",
 			"res://systems/interaction/components/climbable_component.gd",

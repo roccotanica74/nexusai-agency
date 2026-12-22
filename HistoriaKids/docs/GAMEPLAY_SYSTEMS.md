@@ -266,3 +266,12 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - Test dedicato `tests/test_missione_villaggio.tscn` (vedi `MISSIONE_SORGENTE.md`).
   La scena `gameplay_playground.tscn` resta solo come test legacy e non e' piu'
   raggiungibile dal menu.
+
+## Aggiornamento 22/12/2026 - Missione 1 con elementi esistenti: seconda domus, fuoco, grotta e Pozzo Santa Cristina
+
+- **Rimossi torrente, barriere, grotta a cubi, conca, cancello, sorgente provvisoria, scorciatoia e cinghiale inventati** da `missione_1_village.gd`.
+- **Percorso**: capanna del Capotribu -> sentiero del Monte Pulchiana -> **seconda domus** (Tomba delle Fate) -> **fuoco accanto alla domus** (`FaloNuragico` sempre acceso + `TorchIgnitionComponent` per accendere la torcia) -> **grotta** = interno visitabile esistente della seconda domus (`DomusInterno`) -> sentiero a tornanti fino in vetta -> **Pozzo di Santa Cristina** (`245, 64, 130`) con interno e vasca (`WaterSourceComponent.is_spring=true`) -> ritorno e consegna.
+- **Pozzo in vetta**: spianata a 64 m, foro nella mesh/collisione del terreno del monte per la scala, solaio di collisione attorno al foro, ometto spostato, esclusione di rocce/vegetazione attorno al pozzo; rimosso il foro dal prato del villaggio.
+- **Torcia**: si accende solo vicino a un fuoco (gruppo `fonti_fuoco`, es. fuoco della domus); nuovo pulsante touch **AZIONE** sopra **MANO** per torcia/strumento (al posto di F/R su touch).
+- **Menu**: scelta obbligatoria **prima/terza persona** prima di `Inizia l'avventura`, `Continua l'avventura` e `Missione 1`; la vista scelta viene riapplicata anche dopo il caricamento del salvataggio.
+- **Testi**: obiettivi, suggerimenti, dialoghi del Capotribu e risorse missione aggiornati; macchina a stati ed eventi restano compatibili col Playground legacy.

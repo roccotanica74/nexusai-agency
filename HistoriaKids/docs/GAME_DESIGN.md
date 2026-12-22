@@ -164,7 +164,15 @@ Le azioni sono registrate in `InputMap` da `core/input/input_actions.gd`
 
 La prima missione e' ambientata nel villaggio/paesaggio reale (village_demo):
 ricerca della capanna del Capotribu (con aiuto dopo 50 s), Capotribu seduto
-vicino al fuoco che si alza e spiega, fumo dal tetto, oggetti da prendere nella
-capanna con pulsante MANO animato, torrente a 3 passaggi, cinghiale, grotta,
-enigma, sorgente, scorciatoia e consegna al Capotribu. Dettagli in
+vicino al fuoco che si alza e spiega, fumo dal tetto e oggetti da prendere con
+il pulsante MANO animato.
+Dopo la revisione del 22/12/2026 la missione usa **solo elementi esistenti**:
+seconda domus sul Monte Pulchiana, fuoco accanto alla domus per accendere la
+torcia, grotta = interno visitabile della seconda domus, Pozzo di Santa Cristina
+in cima al sentiero del monte (vasca come sorgente), ritorno e consegna al
+Capotribu. Rimossi torrente, barriere, grotta a cubi, conca, cancello, sorgente
+provvisoria, scorciatoia e cinghiale inventati.
+Il menu richiede sempre la scelta prima/terza persona prima di iniziare,
+continuare o avviare la Missione 1; su touch il nuovo pulsante **AZIONE** sopra
+**MANO** sostituisce F/R per torcia e strumenti. Dettagli in
 docs/MISSIONE_SORGENTE.md.

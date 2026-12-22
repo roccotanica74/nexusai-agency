@@ -76,6 +76,7 @@ func _ready() -> void:
 	_costruisci_camera()
 	_costruisci_scala()
 	_costruisci_vasca()
+	_costruisci_fonte_acqua()
 	_costruisci_luci()
 
 
@@ -515,6 +516,31 @@ func _costruisci_vasca() -> void:
 
 	# blocco vasca (non si cammina nell'acqua)
 	_col_cil(0.0, Y_FLOOR + 0.4, CH_Z, R_POOL + 0.06, 0.8)
+
+
+func _costruisci_fonte_acqua() -> void:
+	# L'acqua della vasca e' la sorgente della missione: il vaso si riempie qui.
+	var fonte := WaterSourceComponent.new()
+	fonte.name = "AcquaVascaPozzo"
+	fonte.water_name = "Pozzo di Santa Cristina"
+	fonte.is_spring = true
+	fonte.position = Vector3(0.0, Y_FLOOR + 0.55, CH_Z)
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var forma := CylinderShape3D.new()
+	forma.radius = R_POOL_EXT + 0.15
+	forma.height = 1.4
+	cs.shape = forma
+	fonte.add_child(cs)
+	add_child(fonte)
+
+
+func nella_camera_vasca(pos_globale: Vector3) -> bool:
+	# true quando il giocatore e' sul fondo della camera a tholos, vicino alla vasca
+	var p := to_local(pos_globale)
+	if p.y > Y_FLOOR + 1.6:
+		return false
+	return Vector2(p.x, p.z - CH_Z).length() <= R_CH
 
 
 # ---------------------------------------------------------------- luci e raggio

@@ -85,15 +85,9 @@ const FABBRO_SCRIPT := preload("res://components/fabbro/fabbro.gd")
 const CAP_VIS_POS := Vector3(-44.0, 0.0, 46.0)
 const CAP_VIS_ROT := 135.0
 
-## Pozzo sacro di Santa Cristina, vicino alla capanna visitabile
+## Pozzo sacro di Santa Cristina, in cima al sentiero del Monte Pulchiana
 const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
-const POZZO_SC_POS := Vector3(-34.0, 0.0, 34.0)
-const POZZO_SC_ROT := 127.0
 const POZZO_INTERNO := preload("res://worlds/village/pozzo_interno.gd")
-# foro nel prato per la scala interna del pozzo (coordinate locali del pozzo, +Z = porta)
-const POZZO_FORO_HALF_X := 0.95
-const POZZO_FORO_Z0 := -0.95
-const POZZO_FORO_Z1 := 4.62
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
@@ -143,6 +137,9 @@ const FALO_POS := [
 var _player: Node3D
 ## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
 var _occupati: Array[Dictionary] = []
+## Posizione/orientamento del Pozzo di Santa Cristina (impostati dal Monte Pulchiana).
+var _pozzo_sc_pos := Vector3(245.0, 64.0, 130.0)
+var _pozzo_sc_rot := 0.0
 
 
 func _ready() -> void:
@@ -162,10 +159,17 @@ func _ready() -> void:
 	_build_area_remota()
 	_build_huts()
 	_build_capanna_visitabile()
+	var extra := TERRITORIO_EXTRA.new() as Node3D
+	extra.name = "TerritorioExtra"
+	extra.set("village", self)
+	add_child(extra)
+	var monte := extra.get_node_or_null("MontePulchiana")
+	if monte != null:
+		_pozzo_sc_pos = monte.get("pozzo_vetta_pos") as Vector3
+		_pozzo_sc_rot = float(monte.get("pozzo_vetta_rot_deg"))
 	_build_pozzo_santa_cristina()
-	_occupa(POZZO_SC_POS, 9.6)
-	_occupa(Vector3(-26.33, 0.0, 28.22), 2.8)
-	# Missione 1: percorso nel paesaggio reale del villaggio (nessuna scatola)
+	_occupa(_pozzo_sc_pos, 9.6)
+	# Missione 1: capanna del Capotribu, seconda domus (fuoco e grotta) e Pozzo Santa Cristina
 	if GameState.missione_1_attiva:
 		var missione := MISSIONE_1_VILLAGGIO.new() as Node3D
 		missione.name = "Missione1"
@@ -173,10 +177,6 @@ func _ready() -> void:
 		add_child(missione)
 		if Quests != null and not Quests.is_active("prova_capotribu") and not Quests.is_completed("prova_capotribu") and Quests.get_main_quest_state() != "FIND_HUT":
 			Quests.start_mission_1()
-	var extra := TERRITORIO_EXTRA.new() as Node3D
-	extra.name = "TerritorioExtra"
-	extra.set("village", self)
-	add_child(extra)
 	for p in FALO_POS:
 		_occupa(p, 2.1)
 	_build_personaggi_nuragici()
@@ -259,13 +259,6 @@ func _build_sky() -> void:
 
 
 # ---------------------------------------------------------------- terreno
-func _pozzo_world_xz(lx: float, lz: float) -> Vector2:
-	var a := deg_to_rad(POZZO_SC_ROT)
-	var c := cos(a)
-	var s := sin(a)
-	return Vector2(POZZO_SC_POS.x + lx * c + lz * s, POZZO_SC_POS.z - lx * s + lz * c)
-
-
 func _ground_tri(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2) -> void:
 	var sc := 54.0 / 240.0
 	for p in [a, b, c]:
@@ -304,39 +297,12 @@ func _build_ground() -> void:
 	m.uv1_scale = Vector3(1.0, 1.0, 1.0)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# suolo con foro rettangolare (ruotato con il pozzo) per la scala interna
-	var c1 := _pozzo_world_xz(-POZZO_FORO_HALF_X, POZZO_FORO_Z0)
-	var c2 := _pozzo_world_xz(POZZO_FORO_HALF_X, POZZO_FORO_Z0)
-	var c3 := _pozzo_world_xz(POZZO_FORO_HALF_X, POZZO_FORO_Z1)
-	var c4 := _pozzo_world_xz(-POZZO_FORO_HALF_X, POZZO_FORO_Z1)
-	var ax0 := minf(minf(c1.x, c2.x), minf(c3.x, c4.x))
-	var ax1 := maxf(maxf(c1.x, c2.x), maxf(c3.x, c4.x))
-	var az0 := minf(minf(c1.y, c2.y), minf(c3.y, c4.y))
-	var az1 := maxf(maxf(c1.y, c2.y), maxf(c3.y, c4.y))
-	var vL := c1
-	var vR := c1
-	var vB := c1
-	var vT := c1
-	for p in [c1, c2, c3, c4]:
-		var v: Vector2 = p
-		if v.x < vL.x:
-			vL = v
-		if v.x > vR.x:
-			vR = v
-		if v.y < vB.y:
-			vB = v
-		if v.y > vT.y:
-			vT = v
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# quattro fasce esterne attorno al riquadro del foro (prato esteso fino alle montagne)
-	# il prato si ferma a z_sud: a sud inizia la spiaggia (sabbia + mare, senza sovrapposizioni)
+	# prato esteso fino alle montagne; il prato si ferma a z_sud, dove inizia la spiaggia
 	var gh := GROUND_HALF
 	var z_sud := -180.0
-	_ground_quad_tri(st, Vector2(-gh, z_sud), Vector2(ax0, z_sud), Vector2(ax0, gh), Vector2(-gh, gh))
-	_ground_quad_tri(st, Vector2(ax1, z_sud), Vector2(gh, z_sud), Vector2(gh, gh), Vector2(ax1, gh))
-	_ground_quad_tri(st, Vector2(ax0, z_sud), Vector2(ax1, z_sud), Vector2(ax1, az0), Vector2(ax0, az0))
-	_ground_quad_tri(st, Vector2(ax0, az1), Vector2(ax1, az1), Vector2(ax1, gh), Vector2(ax0, gh))
+	_ground_quad_tri(st, Vector2(-gh, z_sud), Vector2(gh, z_sud), Vector2(gh, gh), Vector2(-gh, gh))
 	# fascia costiera a griglia: il prato arriva fino all'inizio della spiaggia (z_back)
 	var passo := 4.0
 	var nx := int(round((2.0 * gh) / passo))
@@ -352,11 +318,6 @@ func _build_ground() -> void:
 			if z1 <= limite:
 				continue
 			_ground_quad_tri(st, Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1))
-	# quattro triangoli d'angolo tra il riquadro e il foro ruotato
-	_ground_tri(st, Vector2(ax0, az0), vL, vB)
-	_ground_tri(st, Vector2(ax1, az0), vB, vR)
-	_ground_tri(st, Vector2(ax1, az1), vR, vT)
-	_ground_tri(st, Vector2(ax0, az1), vT, vL)
 	var mesh := MeshInstance3D.new()
 	mesh.name = "Prato"
 	mesh.mesh = st.commit()
@@ -490,8 +451,8 @@ func _build_pozzo_santa_cristina() -> void:
 	# si scende la scala interna fino alla camera a tholos sotto la torre.
 	var radice := StaticBody3D.new()
 	radice.name = "PozzoSantaCristina"
-	radice.position = POZZO_SC_POS
-	radice.rotation_degrees.y = POZZO_SC_ROT
+	radice.position = _pozzo_sc_pos
+	radice.rotation_degrees.y = _pozzo_sc_rot
 	radice.collision_layer = 1
 	radice.collision_mask = 0
 	var modello := POZZO_SC_SCENE.instantiate() as Node3D
@@ -504,7 +465,7 @@ func _build_pozzo_santa_cristina() -> void:
 	var a_ell := 5.55
 	var b_ell := 9.15
 	var n_seg := 20
-	var ang_gap := 0.36
+	var ang_gap := 0.46
 	for i in range(n_seg):
 		var a0 := ang_gap + (TAU - 2.0 * ang_gap) * float(i) / float(n_seg)
 		var a1 := ang_gap + (TAU - 2.0 * ang_gap) * float(i + 1) / float(n_seg)
@@ -733,10 +694,10 @@ func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
 	capo.seated_animation = &"seduto"
 	capo.auto_explain_on_enter = true
 	capo.explain_radius = 3.05
-	capo.dialogue_text = "Il villaggio ha sete: l'acqua buona e' oltre il torrente, ma il passaggio e' bloccato. Prendi torcia e vaso sul tavolo qui dentro (c'e' anche una tavola), attraversa il torrente, libera il passaggio e riempi il vaso alla sorgente. Poi torna da me!"
-	capo.active_text = "Il villaggio aspetta l'acqua della sorgente."
-	capo.delivery_text = "Hai riportato l'acqua della sorgente! Consegnala a me: con questa acqua il villaggio e i suoi campi torneranno a vivere."
-	capo.completed_text = "Grazie, Custode della sorgente! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
+	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e il vaso sul tavolo qui dentro. Segui il sentiero del monte fino alla seconda domus: accendi la torcia al fuoco accanto alla domus, entra nella grotta e poi sali fino al Pozzo. Riempi il vaso alla vasca e torna da me!"
+	capo.active_text = "Il Pozzo di Santa Cristina si trova in cima al sentiero del Monte Pulchiana."
+	capo.delivery_text = "Hai riportato l'acqua del Pozzo di Santa Cristina! Consegnala a me: il villaggio tornera' a vivere."
+	capo.completed_text = "Grazie, Custode dell'acqua! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
 	capo.position = pos_loc
 	capo.rotation.y = yaw
 	corpo.add_child(capo)
@@ -1229,14 +1190,9 @@ func _build_player() -> void:
 	var partenza := PLAYER_START
 	var yaw_part := PI
 	if GameState.missione_1_attiva:
-		if Quests != null and Quests.is_active("prova_capotribu") and Quests.get_progress("prova_capotribu", "supera_torrente") >= 1 and not Quests.is_completed("prova_capotribu"):
-			# rientro dopo un salvataggio: sponda ovest del torrente
-			partenza = Vector3(-60.5, 0.3, 46.0)
-			yaw_part = 1.9
-		else:
-			# inizio Missione 1 nel villaggio, sguardo verso ovest/nord-ovest
-			partenza = Vector3(0.0, 0.3, 16.0)
-			yaw_part = 2.15
+		# inizio Missione 1 nel villaggio, sguardo verso ovest/nord-ovest
+		partenza = Vector3(0.0, 0.3, 16.0)
+		yaw_part = 2.15
 	_player.position = partenza
 	_player.set("yaw", yaw_part)
 	(_player.get_node("Visual") as Node3D).rotation.y = yaw_part

@@ -12,6 +12,7 @@ var run_held := false
 
 var _jump_queued := false
 var _interact_queued := false
+var _action_queued := false
 
 var _touch := false
 var _hud: Control
@@ -33,6 +34,7 @@ var _quest_tracker_refresh := 0.0
 var _hand_fx: TextureRect = null
 var _hand_tween: Tween = null
 var _hand_btn: Button = null
+var _action_btn: Button = null
 var _popup: PanelContainer
 var _popup_title: Label
 var _popup_body: RichTextLabel
@@ -318,6 +320,10 @@ func play_hand_pick_animation() -> void:
 func _on_hand_button() -> void:
 	_interact_queued = true
 	play_hand_pick_animation()
+
+
+func _on_action_button() -> void:
+	_action_queued = true
 
 
 func _on_quest_state_changed(_quest_id: String, _new_state: String) -> void:
@@ -834,7 +840,7 @@ func _build_inventory() -> void:
 	vb.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F torcia, R usa strumento, I inventario."
+	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F/R torcia e strumento, I inventario. Su touch usa il pulsante AZIONE."
 	subtitle.add_theme_font_size_override("font_size", 15)
 	subtitle.add_theme_color_override("font_color", Color(0.80, 0.84, 0.88))
 	vb.add_child(subtitle)
@@ -1116,6 +1122,13 @@ func _build_touch() -> void:
 	_hud.add_child(mano)
 	_hand_btn = mano
 
+	# Pulsante AZIONE (torcia / usa strumento) sopra MANO: sostituisce F e R su touch
+	var azione := _touch_button("AZIONE", Vector2(-190.0, -508.0), Vector2(-56.0, -414.0))
+	azione.name = "TouchAzione"
+	azione.button_down.connect(_on_action_button)
+	_hud.add_child(azione)
+	_action_btn = azione
+
 
 func _touch_button(txt: String, offset_min: Vector2, offset_max: Vector2) -> Button:
 	var b := Button.new()
@@ -1155,6 +1168,13 @@ func consume_jump() -> bool:
 func consume_interact() -> bool:
 	if _interact_queued:
 		_interact_queued = false
+		return true
+	return false
+
+
+func consume_action() -> bool:
+	if _action_queued:
+		_action_queued = false
 		return true
 	return false
 

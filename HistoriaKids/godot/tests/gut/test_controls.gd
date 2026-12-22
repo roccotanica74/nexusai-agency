@@ -65,19 +65,53 @@ func test_menu_sceglie_vista() -> void:
 	assert_true(trovato_missione, "pulsante Missione 1 con titolo completo mancante nel menu")
 
 
+func test_menu_vista_obbligatoria_prima_di_giocare() -> void:
+	var sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
+	assert_not_null(sc, "menu principale non caricato")
+	var menu: Node = sc.instantiate()
+	add_child_autofree(menu)
+	await get_tree().process_frame
+	var mode_panel := menu.get("_mode_panel") as PanelContainer
+	var char_panel := menu.get("_char_panel") as PanelContainer
+	assert_not_null(mode_panel, "pannello scelta vista mancante")
+	# "Inizia l'avventura": prima si sceglie la vista, poi il personaggio
+	menu.call("_request_new_game")
+	assert_true(mode_panel.visible, "Inizia avventura non apre la scelta vista")
+	assert_eq(str(menu.get("_pending_flow")), "new", "flusso nuova partita errato")
+	assert_false(char_panel.visible, "il personaggio non deve comparire prima della vista")
+	menu.call("_annulla_scelta_modalita")
+	assert_false(mode_panel.visible, "Indietro non chiude la scelta vista")
+	# "Missione 1": obbliga a scegliere prima/terza persona prima di partire
+	menu.call("_request_missione_1")
+	assert_true(mode_panel.visible, "Missione 1 non apre la scelta vista")
+	assert_eq(str(menu.get("_pending_flow")), "mission1", "flusso Missione 1 errato")
+	menu.call("_annulla_scelta_modalita")
+	# "Continua": con un salvataggio deve comunque passare dalla scelta vista
+	GameState.new_game("luca")
+	GameState.set_camera_mode("first")
+	assert_true(GameState.save_game(), "salvataggio di prova fallito")
+	menu.call("_request_continue")
+	assert_true(mode_panel.visible, "Continua non apre la scelta vista")
+	assert_eq(str(menu.get("_pending_flow")), "continue", "flusso Continua errato")
+	menu.call("_annulla_scelta_modalita")
+	SaveSystem.erase()
+
+
 func test_pulsante_mano_sopra_salta_parla() -> void:
 	Ui.hide_all()
 	Ui.call("_build_touch")
 	Ui.show_hud()
 	await get_tree().process_frame
 	var mano := Ui.get("_hand_btn") as Button
+	var azione := Ui.get("_action_btn") as Button
 	var parla := Ui.get("_hud").get_node_or_null("TouchParla") as Control
 	var salta := Ui.get("_hud").get_node_or_null("TouchSalta") as Control
 	assert_not_null(mano, "pulsante MANO mancante")
+	assert_not_null(azione, "pulsante AZIONE mancante")
 	assert_not_null(parla, "pulsante PARLA mancante")
 	assert_not_null(salta, "pulsante SALTA mancante")
-	if mano != null and parla != null and salta != null:
-		assert_true(mano.position.y < parla.position.y and parla.position.y < salta.position.y, "MANO deve stare sopra PARLA e SALTA")
+	if azione != null and mano != null and parla != null and salta != null:
+		assert_true(azione.position.y < mano.position.y and mano.position.y < parla.position.y and parla.position.y < salta.position.y, "AZIONE deve stare sopra MANO, PARLA e SALTA")
 	Ui.set("_interact_queued", false)
 	Ui.call("_on_hand_button")
 	await get_tree().process_frame
@@ -87,6 +121,13 @@ func test_pulsante_mano_sopra_salta_parla() -> void:
 	if fx != null:
 		assert_true(fx.visible, "animazione mano non visibile alla pressione")
 	Ui.set("_interact_queued", false)
+	# Pulsante AZIONE: accoda l'uso di torcia/strumento (al posto di F/R su touch)
+	Ui.set("_action_queued", false)
+	Ui.call("_on_action_button")
+	await get_tree().process_frame
+	assert_true(bool(Ui.get("_action_queued")), "il pulsante AZIONE non accoda l'azione")
+	assert_true(Ui.consume_action(), "consume_action non restituisce l'azione accodata")
+	assert_false(Ui.consume_action(), "azione accodata consumata due volte")
 	Ui.hide_all()
 
 
