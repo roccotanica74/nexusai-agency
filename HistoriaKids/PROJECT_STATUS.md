@@ -829,3 +829,32 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - screenshot di verifica aggiornati in `C:\llm\out\vis\` (domus/fuoco giorno e notte, Pozzo con fuoco, ponte rotto, bastone, vaso in camera, animale): ispezionati.
 - **Verifica completa**: **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1712.apk` (248.966.099 byte).
 - **Costi**: nessun costo Replicate; **~0,44 $ Vast** (credito 5,16 -> 4,72 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 22/12/2026 (quarta revisione) - Animali sul sentiero, sistema fuochi, Capotribu e asset 3D da oggetti2
+
+- **Animali montagna (5 cinghiali, 2 mufloni, 2 cervi)**: `AnimalActor` ora supporta `stay_on_path`, `terrain_node`, `path_points` e `max_path_distance`; gli animali restano nel corridoio del sentiero e ai bordi, seguono la quota del terreno (`_altezza_rete`), non camminano piu' sulle pareti. Reazione al passaggio del giocatore: fuga breve (0.9-1.5 s) lungo il sentiero, allontanamento di poco e sguardo verso il giocatore (`look_distance` 10 m).
+- **Sistema fuochi**:
+  - ogni `FaloNuragico` crea automaticamente `AccensioneTorcia` (`TorchIgnitionComponent`, gruppo `fonti_fuoco`): la torcia si accende da tutti i fuochi; aggiunto punto di accensione anche alla fucina della capanna;
+  - `CicloGiornoNotte` aggiorna tutti i nodi del gruppo `fuochi`: `sempre_acceso` resta acceso giorno/notte, gli altri seguono il ciclo;
+  - **13 fuochi su 6 zone**: villaggio 3, bosco 2, monumenti 2, area_remota 2, spiaggia 2, monte 2 (seconda domus + Pozzo). **4 sempre accesi su 13 (~30,8%)**: villaggio centro, area remota, spiaggia, Pozzo di Santa Cristina. Nuovi fuochi in bosco, area remota e spiaggia; fuochi domus e Pozzo creati nel `MontePulchiana` (presenti in ogni modalita').
+- **Capotribu**: seduta spostata davanti alla porta (`(-0.55, 0.02, 1.35)`), panca dietro e lontano dal forno: gambe e piedi visibili; all'ingresso si alza, si gira e guarda il giocatore.
+- **Asset 3D da `Desktop\oggetti2`** (Replicate `hyper3d/rodin` Gen-2, 5 run, + Blender 4.5.9 pod con `tools/prep_oggetti2.py`):
+  - `corda` -> `OBJ002_rope.glb` (14.070 tris, 0.55x0.52x0.18 m) + `source_assets/blend/corda.blend`;
+  - `tavola` -> `OBJ001_wooden_plank.glb` (14.070 tris, 1.80x0.39x0.09 m) + `tavola.blend`;
+  - `torcia` -> `OBJ010_torch.glb` (14.069 tris, 0.20x0.95x0.16 m) + `torcia.blend`;
+  - `vaso` -> `OBJ004_nuragic_vase.glb` (14.069 tris, 0.44x0.42x0.40 m) + `vaso.blend`;
+  - `ponte` -> `assets/models/env/PonteAntico_v01.glb` (28.139 tris, normalizzato 0.48x0.39x1.00 m) + `ponte.blend`, usato come modello visuale del ponte antico rotto (sostituisce le assi centrali procedurali, materiale scurito per integrarsi); `PlankBridgeSlot` adattato alle nuove dimensioni della tavola.
+  - Nuove icone 512x512 RGBA ricavate dalle immagini `oggetti2`. File `.blend` anche in `Desktop\HistoriaKids-3D-oggetti2\3-FINITI`.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (fuochi per zona e ~30% sempre accesi, punto accensione su ogni fuoco/fucina, animali vincolati a sentiero/terreno con fuga e sguardo, ponte antico con tavola, Capotribu lontano dal forno, percorso completo);
+  - Gut: **5 script, 36 test, 610 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** (uid Gut) su **782 file**;
+  - `check_scripts_compile.gd`: **167 script / 0 rotti**;
+  - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`;
+  - screenshot ispezionati in `C:\llm\out\vis\` (ponte antico con nuovo modello, Capotribu seduto con gambe/piedi visibili, tavolo con nuovi modelli, vaso in camera, pozzo/fuoco, animali).
+- **Verifica completa**: **APK 254,6 MB** -> `Desktop\HistoriaKids-test-20261222-1921.apk` (266.951.820 byte).
+- **Costi**: **~2,00 $ Replicate (stima 5 run Rodin)** + **~0,57 $ Vast** (credito 4,72 -> 4,15 $; pod 67295400 acceso, incluso il periodo offline). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

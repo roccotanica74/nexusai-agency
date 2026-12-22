@@ -183,3 +183,6 @@ nuragico spostato nell'angolo della camera della seconda domus; nuovo strumento
 cervi indipendenti lungo il sentiero del monte; ponte est antico e rotto al
 centro da attraversare solo con la Tavola; Capotribu si alza e guarda il
 giocatore quando entra. Dettagli in docs/MISSIONE_SORGENTE.md.
+### Quarta revisione (22/12/2026)
+
+Animali del monte vincolati a sentiero/bordi e terreno con reazione al passaggio del giocatore (fuga breve + sguardo); sistema fuochi con 2+ fuochi per zona e ~30% sempre accesi, torcia accendibile da tutti i fuochi; Capotribu seduto davanti alla porta con gambe/piedi visibili; nuovi modelli 3D e file Blender da `Desktop\oggetti2` per corda, tavola, torcia, vaso e ponte antico.

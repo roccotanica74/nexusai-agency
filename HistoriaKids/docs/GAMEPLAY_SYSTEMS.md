@@ -286,3 +286,10 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Ponte antico**: `PonteLegno1` (sentiero est) consumato e rotto al centro (assi mancanti/storte, muschio, corrimano spezzati, varco senza collisione); `SlotTavolaPonte` (`PlankBridgeSlot`) richiede la Tavola equipaggiata e `R/AZIONE` per creare la passerella.
 - **Capotribu**: `explain_radius` 4,9 m, si alza all'ingresso; rotazione dello sguardo corretta in coordinate locali (capanna ruotata 135 gradi) cosi' guarda davvero il giocatore.
 - **Test**: `test_missione_villaggio` esteso con tutti i nuovi controlli; GUT aggiornato (10 strumenti).
+
+### Aggiornamento 22/12/2026 (quarta revisione) - Animali sul sentiero, sistema fuochi e asset da oggetti2
+
+- **Animali montagna**: `AnimalActor` supporta `stay_on_path`/`terrain_node`/`path_points`: i 9 animali del monte restano sul sentiero e ai bordi, seguono la quota del terreno, fuggono brevemente lungo il sentiero e poi guardano il giocatore.
+- **Fuochi**: ogni `FaloNuragico` aggiunge automaticamente `AccensioneTorcia` (torcia accendibile da tutti i fuochi, fucina della capanna inclusa). `CicloGiornoNotte` aggiorna tutti i nodi in gruppo `fuochi`: `sempre_acceso` resta acceso, gli altri seguono giorno/notte. 13 fuochi su 6 zone (2+ per zona), 4 sempre accesi (~31%): villaggio centro, area remota, spiaggia, Pozzo.
+- **Capotribu**: posizione seduta davanti alla porta, panca dietro, lontano dal forno: gambe e piedi visibili; si alza e guarda il giocatore.
+- **Asset oggetti2**: corda, tavola, torcia, vaso e ponte generati con Rodin Gen-2, puliti in Blender (`tools/prep_oggetti2.py`), GLB + `.blend` salvati; ponte antico usato nel mondo al posto delle assi centrali procedurali.

@@ -19,6 +19,9 @@ const DURATA_STELLA := 2.0
 const ALBA := 4.0
 
 var posizioni_falo: Array = []
+## Zona di ogni falo' in posizioni_falo e indici di quelli sempre accesi.
+var zone_falo: Array = []
+var indici_sempre_accesi: Array = []
 
 var _tempo := 0.0
 var _env: Environment
@@ -59,10 +62,15 @@ func _ready() -> void:
 	_luna_luce.rotation_degrees = Vector3(-38.0, 110.0, 0.0)
 	add_child(_luna_luce)
 	# falò sparsi nel villaggio e attorno ai monumenti
-	for p in posizioni_falo:
-		var v: Vector3 = p
+	for i in range(posizioni_falo.size()):
+		var v: Vector3 = posizioni_falo[i]
 		var f := FALO.new() as Node3D
 		f.position = v
+		var z := "villaggio"
+		if i < zone_falo.size():
+			z = str(zone_falo[i])
+		f.set("zona", z)
+		f.set("sempre_acceso", i in indici_sempre_accesi)
 		add_child(f)
 		_falò.append(f)
 	# uccelli, stormi e aquile
@@ -266,8 +274,15 @@ func _aggiorna_tutto(delta: float) -> void:
 	for m in _materie_laguna:
 		(m as ShaderMaterial).set_shader_parameter("notte", notte)
 	var acceso := notte > 0.52
-	for f in _falò:
-		f.call("accendi", acceso)
+	# Tutti i fuochi del mondo: quelli "sempre_acceso" restano accesi giorno e
+	# notte (circa il 30%), gli altri seguono il ciclo giorno/notte.
+	for f in get_tree().get_nodes_in_group("fuochi"):
+		if f == null or not is_instance_valid(f) or not f.has_method("accendi"):
+			continue
+		var sempre := false
+		if "sempre_acceso" in f:
+			sempre = bool(f.get("sempre_acceso"))
+		f.call("accendi", true if sempre else acceso)
 	if _uccelli != null and _uccelli.has_method("imposta_notte"):
 		_uccelli.call("imposta_notte", notte)
 

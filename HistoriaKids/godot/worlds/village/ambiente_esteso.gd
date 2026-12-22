@@ -22,6 +22,7 @@ const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
 const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
 const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
 const PLANK_SCENE := preload("res://assets/models/oggetti/OBJ001_wooden_plank.glb")
+const PONTE_ANTICO := preload("res://assets/models/env/PonteAntico_v01.glb")
 
 const FIUME_HALF := 152.0
 const FIUME_RACCORDO := 46.0
@@ -446,37 +447,14 @@ func _costruisci_ponti() -> void:
 			wood_scuro = Color(0.21, 0.16, 0.11)
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# assi del piano centrale
-		var z := -L_flat + 0.16
-		while z < L_flat:
-			var vicino_vuoto := ponte_rotto and absf(z) < gap_half + 0.14
-			var asse_mancante := ponte_rotto and int(absf(round(z * 100.0))) % 11 == 0
-			if vicino_vuoto or asse_mancante:
+		if not ponte_rotto:
+			# assi del piano centrale (il ponte antico usa il modello 3D dedicato)
+			var z := -L_flat + 0.16
+			while z < L_flat:
+				var variaz := 0.92 + 0.16 * absf(sin(z * 12.9898))
+				var c := Color(wood.r * variaz, wood.g * variaz, wood.b * variaz)
+				_ponte_box_st(st, Vector3(0.0, H - 0.04, z), Vector3(2.8, 0.08, 0.30), 0.0, c)
 				z += 0.34
-				continue
-			var variaz := 0.92 + 0.16 * absf(sin(z * 12.9898))
-			var c := Color(wood.r * variaz, wood.g * variaz, wood.b * variaz)
-			var rx_tavola := 0.0
-			var y_tavola := H - 0.04
-			var larg_tavola := 2.8
-			if ponte_rotto:
-				# assi storte, consumate, con qualche chiazza di muschio
-				var segno := int(absf(round(z * 100.0))) % 13
-				c = c.darkened(0.10 + 0.16 * absf(sin(z * 7.31)))
-				if segno % 4 == 0:
-					c = c.lerp(Color(0.23, 0.34, 0.17), 0.35)
-				rx_tavola = 0.075 * sin(z * 5.7 + 0.4)
-				y_tavola += 0.022 * sin(z * 8.3)
-				if segno % 5 == 0:
-					larg_tavola = 2.35
-			_ponte_box_st(st, Vector3(0.0, y_tavola, z), Vector3(larg_tavola, 0.08, 0.30), rx_tavola, c)
-			z += 0.34
-		if ponte_rotto:
-			# assi spezzate e penzolanti sui bordi del varco centrale
-			_ponte_box_st(st, Vector3(-0.72, H - 0.10, -gap_half + 0.14), Vector3(0.95, 0.08, 0.30), 0.38, wood_scuro)
-			_ponte_box_st(st, Vector3(0.70, H - 0.16, gap_half - 0.14), Vector3(0.90, 0.08, 0.30), -0.34, wood_scuro)
-			_ponte_box_st(st, Vector3(-0.90, H - 0.30, -gap_half - 0.55), Vector3(0.18, 0.22, 1.55), 0.20, wood_scuro)
-			_ponte_box_st(st, Vector3(0.92, H - 0.34, gap_half + 0.60), Vector3(0.17, 0.20, 1.35), -0.16, wood_scuro)
 		# assi delle rampe
 		for seg in [-1.0, 1.0]:
 			var sg: float = seg
@@ -493,30 +471,14 @@ func _costruisci_ponti() -> void:
 					rx_r += 0.025 * sin(zr * 5.0 + sg)
 				_ponte_box_st(st, Vector3(0.0, y, sg * zr), Vector3(2.8, 0.08, 0.30), rx_r, c)
 				zr += 0.34
-		# pali verticali e corrimano
+		# pali verticali e corrimano (solo rampe per il ponte antico)
 		for lato in [-1.32, 1.32]:
 			var xl: float = lato
-			var zp := -L_flat + 0.15
-			while zp <= L_flat:
-				if ponte_rotto and absf(zp) < gap_half + 0.45:
+			if not ponte_rotto:
+				var zp := -L_flat + 0.15
+				while zp <= L_flat:
+					_ponte_box_st(st, Vector3(xl, H + 0.50, zp), Vector3(0.11, 1.10, 0.11), 0.0, wood_scuro)
 					zp += 2.2
-					continue
-				var rx_palo := 0.0
-				if ponte_rotto:
-					rx_palo = 0.12 * sin(zp * 3.1 + xl)
-				_ponte_box_st(st, Vector3(xl, H + 0.50, zp), Vector3(0.11, 1.10, 0.11), rx_palo, wood_scuro)
-				zp += 2.2
-			if ponte_rotto:
-				# corrimano spezzato: tronconi separati e uno mancante
-				for seg in [-1.0, 1.0]:
-					var sg: float = seg
-					var zc := sg * (gap_half + (L_flat - gap_half) * 0.5)
-					var lung := L_flat - gap_half
-					if lato < 0.0 and sg < 0.0:
-						continue
-					_ponte_box_st(st, Vector3(xl, H + 1.02, zc), Vector3(0.10, 0.12, lung + 0.12), sg * 0.03, wood_scuro)
-					_ponte_box_st(st, Vector3(xl, H + 0.55, zc), Vector3(0.08, 0.10, lung + 0.08), sg * 0.02, wood_scuro)
-			else:
 				_ponte_box_st(st, Vector3(xl, H + 1.02, 0.0), Vector3(0.10, 0.12, 2.0 * L_flat + 0.25), 0.0, wood_scuro)
 				_ponte_box_st(st, Vector3(xl, H + 0.55, 0.0), Vector3(0.08, 0.10, 2.0 * L_flat + 0.15), 0.0, wood_scuro)
 			for seg in [-1.0, 1.0]:
@@ -532,15 +494,41 @@ func _costruisci_ponti() -> void:
 						var zq: float = L_flat + q
 						var yq: float = H - q * (rise / ramp_run)
 						_ponte_box_st(st, Vector3(xl, yq + 0.50, sg * zq), Vector3(0.11, 1.05, 0.11), 0.0, wood_scuro)
-		# piloni nell'acqua
-		for sx in [-0.95, 0.95]:
-			for sz in [-w * 0.5, w * 0.5]:
-				_ponte_box_st(st, Vector3(sx, 0.15, sz), Vector3(0.22, 1.15, 0.22), 0.0, wood_scuro)
+		# piloni nell'acqua (il ponte antico ha i suoi piloni in pietra nel modello)
+		if not ponte_rotto:
+			for sx in [-0.95, 0.95]:
+				for sz in [-w * 0.5, w * 0.5]:
+					_ponte_box_st(st, Vector3(sx, 0.15, sz), Vector3(0.22, 1.15, 0.22), 0.0, wood_scuro)
 		var mi := MeshInstance3D.new()
 		mi.name = "StrutturaPonte"
 		mi.mesh = st.commit()
 		mi.material_override = _mat_legno_ponte
 		ponte.add_child(mi)
+		if ponte_rotto:
+			# modello 3D del ponte antico spezzato (da immagine Desktop\oggetti2)
+			var antico := PONTE_ANTICO.instantiate() as Node3D
+			if antico != null:
+				antico.name = "PonteAnticoModello"
+				var larg_mod := 3.1
+				var alt_mod := 2.35
+				var lun_mod := 2.0 * L_flat
+				# dimensioni normalizzate in Blender: X 0.4823, Y 0.3934, Z 1.0
+				antico.scale = Vector3(larg_mod / 0.4823, alt_mod / 0.3934, lun_mod)
+				antico.position = Vector3(0.0, H - alt_mod * 0.50, 0.0)
+				for nodo in antico.find_children("*", "MeshInstance3D", true, false):
+					var mi_a := nodo as MeshInstance3D
+					if mi_a == null or mi_a.mesh == null:
+						continue
+					for si in range(mi_a.mesh.get_surface_count()):
+						var mat_a := mi_a.get_active_material(si) as BaseMaterial3D
+						if mat_a != null:
+							var m2 := mat_a.duplicate() as BaseMaterial3D
+							# texture del ponte antico piu' calda/scura sotto il sole
+							m2.albedo_color = Color(0.50, 0.40, 0.30, 1.0)
+							m2.metallic = 0.0
+							m2.roughness = 0.95
+							mi_a.set_surface_override_material(si, m2)
+				ponte.add_child(antico)
 		# collisioni: piano, rampe, sponde
 		if ponte_rotto:
 			var seg_len := L_flat - gap_half

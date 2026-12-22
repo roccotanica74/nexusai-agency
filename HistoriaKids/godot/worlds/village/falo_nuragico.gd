@@ -5,7 +5,14 @@ extends Node3D
 ## di notte acceso con fiamma animata e luce calda che illumina l'ambiente.
 
 const FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
+const ACCENSIONE := preload("res://systems/interaction/components/torch_ignition_component.gd")
 const STONE_TEX := preload("res://assets/textures/well/pietra_nuraghe.png")
+
+## Zona del mondo e regola giorno/notte: solo una minoranza dei fuochi e'
+## sempre accesa; gli altri seguono il ciclo giorno/notte.
+var zona: String = "villaggio"
+var sempre_acceso: bool = false
+var nome_fuoco: String = "falo"
 
 var _fiamma: Node3D
 var _luce: OmniLight3D
@@ -16,6 +23,7 @@ var _particelle: CPUParticles3D
 
 
 func _ready() -> void:
+	add_to_group("fuochi")
 	# cerchio di pietre
 	var mat_pietra := StandardMaterial3D.new()
 	mat_pietra.albedo_color = Color(0.42, 0.39, 0.35)
@@ -129,7 +137,19 @@ func _ready() -> void:
 	corpo.add_child(col)
 	add_child(corpo)
 
+	# Ogni fuoco del gioco permette di accendere la torcia.
+	if get_node_or_null("AccensioneTorcia") == null:
+		var accensione := ACCENSIONE.new() as TorchIgnitionComponent
+		accensione.name = "AccensioneTorcia"
+		accensione.fuel_name = nome_fuoco
+		accensione.position = Vector3(0.0, 0.85, 0.0)
+		add_child(accensione)
+
 	accendi(false)
+
+
+func is_acceso() -> bool:
+	return _acceso
 
 
 func accendi(acceso: bool) -> void:

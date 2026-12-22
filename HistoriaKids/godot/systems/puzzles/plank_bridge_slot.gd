@@ -50,14 +50,18 @@ func posiziona(player: Node = null) -> bool:
 	cs.shape = bs
 	cs.position = Vector3(0.0, bridge_y_offset, 0.0)
 	_ponte.add_child(cs)
-	# modello della tavola ruotato lungo l'asse del torrente (locale X -> Z)
+	# modello della tavola ruotato lungo l'asse del torrente (locale X -> Z).
+	# OBJ001_wooden_plank.glb (da Desktop\oggetti2): X 1.80 (lunghezza), Y 0.089 (spessore), Z 0.391 (larghezza).
 	if plank_scene != null:
 		var modello := plank_scene.instantiate() as Node3D
 		if modello != null:
 			modello.name = "ModelloTavola"
 			modello.rotation_degrees.y = 90.0
-			modello.scale = Vector3(bridge_size.z / 1.5, 1.8, bridge_size.x / 0.268)
-			modello.position = Vector3(0.0, 0.0, 0.0)
+			modello.scale = Vector3(
+				bridge_size.z / 1.8,
+				bridge_size.y / 0.089,
+				bridge_size.x / 0.391)
+			modello.position = Vector3(0.0, bridge_y_offset - bridge_size.y * 0.5, 0.0)
 			_ponte.add_child(modello)
 	_ponte.set_meta("superficie_audio", "legno")
 	AudioManager.play_sfx_3d("plank_place", global_position, "SFX", 3, 0.04, 0.0)

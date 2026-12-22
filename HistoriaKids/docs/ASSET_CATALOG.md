@@ -221,3 +221,13 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `Capotribu_nuragico.glb`: aggiunta animazione `seduto` con
   `tools/aggiungi_seduto.py` (ora 8 animazioni: idle, walk, run, jump, talk,
   pickup, saluta, seduto).
+
+### Aggiornamento 22/12/2026 - Asset da Desktop\oggetti2
+
+- `assets/models/oggetti/OBJ001_wooden_plank.glb`: tavola rustica 1,80 x 0,39 x 0,09 m, 14.070 tris, texture 1024; sorgente `source_assets/blend/tavola.blend`.
+- `assets/models/oggetti/OBJ002_rope.glb`: corda di fibra arrotolata 0,55 x 0,52 x 0,18 m, 14.070 tris, texture 1024; sorgente `source_assets/blend/corda.blend`.
+- `assets/models/oggetti/OBJ010_torch.glb`: torcia primitiva con fiamma 0,20 x 0,95 x 0,16 m, 14.069 tris, texture 1024; sorgente `source_assets/blend/torcia.blend`.
+- `assets/models/oggetti/OBJ004_nuragic_vase.glb`: vaso nuragico decorato 0,44 x 0,42 x 0,40 m, 14.069 tris, texture 1024; sorgente `source_assets/blend/vaso.blend`.
+- `assets/models/env/PonteAntico_v01.glb`: ponte antico spezzato (due tronconi, piloni in pietra, cordame) 0,48 x 0,39 x 1,00 m normalizzato, 28.139 tris, texture 1024; sorgente `source_assets/blend/ponte.blend`; in gioco scalato a coprire il tratto piano del ponte est.
+- Nuove icone 512x512 RGBA in `assets/icons/strumenti/` ricavate dalle immagini `oggetti2`.
+- Generazione: Replicate `hyper3d/rodin` Gen-2 (5 run, qualita' medium, mesh Quad, PBR) + Blender 4.5.9 sul pod (`tools/prep_oggetti2.py`).

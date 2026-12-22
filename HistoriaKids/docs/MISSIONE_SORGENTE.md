@@ -110,3 +110,22 @@ Mappatura eventi nella missione:
 - Ponte antico rotto al centro, attraversabile solo con la tavola: **sì**.
 - Capotribù si alza e guarda il giocatore quando entra: **sì**.
 - Scelta vista obbligatoria, pulsante AZIONE sopra MANO, nessun combattimento/multiplayer/RPG: **sì**.
+
+## Aggiornamento 22/12/2026 (quarta revisione) - Animali sul sentiero, sistema fuochi, Capotribu e asset da oggetti2
+
+- **Animali montagna**: 5 cinghiali, 2 mufloni e 2 cervi ora usano `AnimalActor` con vincolo al sentiero e ai bordi (`stay_on_path`, `path_points`, `max_path_distance = 3.2`) e seguono la quota del terreno (`_altezza_rete`), quindi non camminano piu' sulle pareti. Quando il giocatore si avvicina (raggio 4.2 m) fuggono brevemente lungo il sentiero (0.9-1.5 s), si allontanano un po' e poi si fermano girandosi a guardarlo (`look_distance = 10 m`).
+- **Fuochi**:
+  - ogni `FaloNuragico` crea automaticamente il figlio `AccensioneTorcia` (`TorchIgnitionComponent`, gruppo `fonti_fuoco`): la torcia si accende da tutti i fuochi del gioco;
+  - aggiunto `AccensioneTorciaFucina` anche alla fucina della capanna;
+  - `CicloGiornoNotte` gestisce tutti i nodi nel gruppo `fuochi`: `sempre_acceso` resta accesso giorno/notte, gli altri seguono il ciclo;
+  - 13 fuochi su 6 zone: **villaggio** 3, **bosco** 2, **monumenti** 2, **area_remota** 2, **spiaggia** 2, **monte** 2 (seconda domus + Pozzo). Sempre accesi: 4/13 (~30,8%): villaggio centro, area remota, spiaggia, Pozzo di Santa Cristina. Nuovi fuochi in bosco, area remota e spiaggia (2); fuochi di domus e Pozzo creati nel `MontePulchiana` e presenti sempre.
+- **Capotribu**: seduta spostata davanti alla porta (locale `(-0.55, 0.02, 1.35)`), lontano dal forno; la panca e' dietro di lui. Da seduto le gambe e i piedi sono visibili; all'ingresso si alza, si gira e guarda il giocatore.
+- **Asset 3D da `Desktop\oggetti2`** (Replicate `hyper3d/rodin` Gen-2 + Blender sul pod, `tools/prep_oggetti2.py`):
+  - `Corda di fibra naturale arrotolata-2.png` -> `OBJ002_rope.glb` + `corda.blend`;
+  - `Tavola di legno rustica invecchiata-4.png` -> `OBJ001_wooden_plank.glb` + `tavola.blend`;
+  - `Torcia primitiva con fiamme luminose-1.png` -> `OBJ010_torch.glb` + `torcia.blend`;
+  - `Vaso di terracotta antico decorato-3.png` -> `OBJ004_nuragic_vase.glb` + `vaso.blend`;
+  - `Ponte di legno antico spezzato.png` -> `assets/models/env/PonteAntico_v01.glb` + `ponte.blend`, usato come modello visuale del ponte antico rotto (sostituisce le assi procedurali del tratto centrale).
+  - Tutti i GLB sono stati normalizzati (base a terra, centro XZ), decimati (14k tris strumenti, 28k ponte), texture ridotte a 1024 px; i file `.blend` sorgente sono in `HistoriaKids/source_assets/blend/` e in `Desktop\HistoriaKids-3D-oggetti2\3-FINITI`.
+  - Nuove icone 512x512 RGBA ricavate dalle immagini `oggetti2` per corda, tavola, torcia, vaso.
+  - `PlankBridgeSlot` aggiornato alle dimensioni della nuova tavola (1.80 x 0.391 x 0.089 m) e il modello del ponte antico ha materiale scurito per integrarsi con l'ambiente.

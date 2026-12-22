@@ -269,3 +269,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 | 22/12/2026 | Terza revisione Missione 1: fuoco Pozzo sempre acceso, fuoco domus giorno/notte, vaso in camera seconda domus, bastone (10 strumenti), 5 cinghiali/2 mufloni/2 cervi, ponte antico rotto con tavola, Capotribu si alza e guarda; verifica/APK | nessun costo Replicate + ~0,44 $ Vast (credito 5,16 -> 4,72 $; pod 67295400 acceso) |
 
+| 22/12/2026 | Quarta revisione: animali su sentiero/terreno con fuga e sguardo, 13 fuochi su 6 zone (4 sempre accesi ~31%), torcia da tutti i fuochi, Capotribu con gambe/piedi visibili, asset 3D+blend da oggetti2 (corda, tavola, torcia, vaso, ponte antico) + verifica/APK | ~2,00 $ Replicate (5 run Rodin, stima) + ~0,57 $ Vast (credito 4,72 -> 4,15 $; pod 67295400 acceso) |
+

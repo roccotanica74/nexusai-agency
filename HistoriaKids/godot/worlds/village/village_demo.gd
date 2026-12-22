@@ -133,6 +133,16 @@ const FALO_POS := [
 	Vector3(-48.0, 0, 40.0), Vector3(35.0, 0, 30.0), Vector3(55.0, 0, -46.0),
 	Vector3(-38.0, 0, -47.0),
 ]
+## Zone del mondo coperte dai fuochi (almeno 2 fuochi per zona) e regola:
+## solo circa il 30% dei fuochi e' sempre acceso giorno e notte.
+const FALO_ZONE := ["villaggio", "bosco", "villaggio", "monumenti", "villaggio", "area_remota", "monumenti"]
+const FALO_INDICI_SEMPRE_ACCESI := [0, 5]
+const FUOCHI_EXTRA := [
+	{"pos": Vector3(6.0, 0.02, -72.0), "zona": "bosco", "sempre_acceso": false, "nome": "falo del bosco"},
+	{"pos": Vector3(72.0, 0.02, -66.0), "zona": "area_remota", "sempre_acceso": false, "nome": "falo dell'area remota"},
+	{"pos": Vector3(49.5, 0.05, -190.0), "zona": "spiaggia", "sempre_acceso": false, "nome": "falo della spiaggia"},
+	{"pos": Vector3(46.5, 0.15, -204.0), "zona": "spiaggia", "sempre_acceso": true, "nome": "falo sempre acceso della spiaggia"},
+]
 
 var _player: Node3D
 ## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
@@ -185,9 +195,12 @@ func _ready() -> void:
 	_build_player()
 	_build_npc()
 	_build_item()
+	_build_fuochi_extra()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
 	ciclo.set("posizioni_falo", FALO_POS)
+	ciclo.set("zone_falo", FALO_ZONE)
+	ciclo.set("indici_sempre_accesi", FALO_INDICI_SEMPRE_ACCESI)
 	add_child(ciclo)
 	Ui.show_hud()
 	if GameState.missione_1_attiva:
@@ -446,6 +459,28 @@ func _aggiungi_col_cil(radice: Node3D, pos: Vector3, raggio: float, altezza: flo
 	radice.add_child(col)
 
 
+func _build_fuochi_extra() -> void:
+	# Fuochi delle zone del mondo: bosco (2), area remota (2), spiaggia (2),
+	# monumenti (2), villaggio (3), monte (2: domus + Pozzo). Totale 13 fuochi,
+	# 4 sempre accesi (~31%): villaggio centro, area remota, spiaggia, Pozzo.
+	var spiaggia: Node = null
+	var extra := get_node_or_null("TerritorioExtra")
+	if extra != null:
+		spiaggia = extra.get_node_or_null("Spiaggia")
+	for cfg in FUOCHI_EXTRA:
+		var pos: Vector3 = cfg["pos"]
+		if String(cfg["zona"]) == "spiaggia" and spiaggia != null and spiaggia.has_method("_quota_sabbia"):
+			pos.y = float(spiaggia.call("_quota_sabbia", pos.x, pos.z)) + 0.01
+		var f := FaloNuragico.new() as Node3D
+		f.name = "FuocoExtra_" + str(cfg["zona"]) + "_" + str(f.get_instance_id())
+		f.position = pos
+		f.set("zona", str(cfg["zona"]))
+		f.set("sempre_acceso", bool(cfg["sempre_acceso"]))
+		f.set("nome_fuoco", str(cfg["nome"]))
+		add_child(f)
+		_occupa(pos, 2.1)
+
+
 func _build_pozzo_santa_cristina() -> void:
 	# Pozzo con interno visitabile: si entra dall'apertura frontale del modello (+Z locale),
 	# si scende la scala interna fino alla camera a tholos sotto la torre.
@@ -577,6 +612,12 @@ func _build_capanna_visitabile() -> void:
 	fiamma.name = "FuocoFucina"
 	fiamma.position = Vector3(0.0, 0.36, 0.56)
 	forno.add_child(fiamma)
+	# Anche la fucina della capanna permette di accendere la torcia.
+	var acc_fucina := TorchIgnitionComponent.new()
+	acc_fucina.name = "AccensioneTorciaFucina"
+	acc_fucina.fuel_name = "fuoco della fucina"
+	acc_fucina.position = Vector3(0.0, 0.25, 0.05)
+	fiamma.add_child(acc_fucina)
 	# scaffale con vasi sul lato destro
 	var scaffale := CAP_VIS_SCAFFALE.instantiate() as Node3D
 	scaffale.name = "ScaffaleVasi"
@@ -662,11 +703,12 @@ func _build_capanna_visitabile() -> void:
 
 
 func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
-	var pos_loc := Vector3(-0.95, 0.02, 0.42)
-	var dir_fuoco := Vector3(-1.70, 0.02, -0.40) - pos_loc
-	dir_fuoco.y = 0.0
-	var yaw := atan2(-dir_fuoco.x, -dir_fuoco.z)
-	var avanti := dir_fuoco.normalized()
+	# Seduto davanti alla porta (guardando verso l'ingresso) e lontano dal forno:
+	# la seduta e' dietro di lui, cosi' gambe e piedi restano sempre visibili
+	# sia da seduto sia in piedi quando si gira verso il giocatore.
+	var pos_loc := Vector3(-0.55, 0.02, 1.35)
+	var yaw := PI
+	var avanti := Vector3(0.0, 0.0, 1.0)
 	var dietro := -avanti
 	# seduta in pietra dietro il Capotribu, vicino al fuoco
 	var panca := MeshInstance3D.new()
@@ -755,6 +797,9 @@ func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
 		tc.position = voce["pos"]
 		tc.visual_rotation_deg = voce["rot"]
 		tc.area_height = 0.45
+		if id == "tavola":
+			# la tavola reale e' lunga 1,8 m: sul tavolo della capanna e' ridotta
+			tc.visual_scale = 0.42
 		corpo.add_child(tc)
 
 

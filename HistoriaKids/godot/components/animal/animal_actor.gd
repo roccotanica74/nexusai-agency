@@ -29,6 +29,14 @@ extends Node3D
 @export var turn_speed: float = 2.6
 @export var graze_probability: float = 0.45
 @export var anim_crossfade: float = 0.28
+## Fuga breve: l'animale si allontana un po' e poi guarda il giocatore.
+@export var flee_time_min: float = 1.8
+@export var flee_time_max: float = 2.8
+## Se true resta sul sentiero e ai bordi, seguendo la quota del terreno.
+@export var stay_on_path: bool = false
+var terrain_node: Node = null
+var path_points: Array = []
+var max_path_distance: float = 3.2
 
 var _home: Vector3
 var _visual: Node3D
@@ -83,6 +91,8 @@ func _ready() -> void:
 		aac.name = "AudioAnimale"
 		aac.animal_id = animal_id
 		add_child(aac)
+	if stay_on_path and path_points.size() >= 2:
+		_inizializza_percorso()
 
 
 func _configura_specie() -> void:
@@ -212,15 +222,17 @@ func _physics_process(delta: float) -> void:
 func _avanza_lentamente(delta: float) -> void:
 	if _speed <= 0.002:
 		_speed = 0.0
+		_applica_vincolo_terreno()
 		return
 	var fwd := Vector3(-sin(_heading), 0.0, -cos(_heading))
 	global_position += fwd * _speed * delta
 	rotation.y = _heading
+	_applica_vincolo_terreno()
 
 
 func _inizia_fuga() -> void:
 	_state = "flee"
-	_flee_time = _rng.randf_range(1.8, 2.8)
+	_flee_time = _rng.randf_range(flee_time_min, maxf(flee_time_max, flee_time_min + 0.05))
 	_speed = maxf(_speed, move_speed * 0.6)
 
 
@@ -241,6 +253,18 @@ func _direzione_fuga(to_player: Vector3, dist_player: float) -> Vector3:
 		ritorno.y = 0.0
 		if ritorno.length() > 0.05:
 			via = (via * 0.35 + ritorno.normalized()).normalized()
+	# sul sentiero: se la fuga punta verso la parete, scivola lungo il sentiero
+	if stay_on_path and path_points.size() >= 2:
+		var idx := _indice_percorso_piu_vicino(global_position)
+		var p0: Vector2 = path_points[maxi(0, idx - 1)]
+		var p1: Vector2 = path_points[mini(path_points.size() - 1, idx + 1)]
+		var tang := p1 - p0
+		if tang.length() > 0.001:
+			tang = tang.normalized()
+			var t3 := Vector3(tang.x, 0.0, tang.y)
+			if t3.dot(via) < 0.0:
+				t3 = -t3
+			via = (via * 0.35 + t3 * 0.95).normalized()
 	var sep := _separazione_animali()
 	if sep.length() > 0.01:
 		via = (via + sep * 0.8).normalized()
@@ -266,6 +290,7 @@ func _separazione_animali() -> Vector3:
 func _steer_and_move(direzione: Vector3, velocita_max: float, delta: float, spinta_curva: float = 1.0) -> void:
 	if direzione.length_squared() < 0.0001:
 		_speed = move_toward(_speed, 0.0, acceleration * delta)
+		_applica_vincolo_terreno()
 		return
 	direzione = direzione.normalized()
 	var yaw_desiderato := atan2(-direzione.x, -direzione.z)
@@ -280,6 +305,81 @@ func _steer_and_move(direzione: Vector3, velocita_max: float, delta: float, spin
 	var fwd := Vector3(-sin(_heading), 0.0, -cos(_heading))
 	global_position += fwd * _speed * delta
 	rotation.y = _heading
+	_applica_vincolo_terreno()
+
+
+func _punto_piu_vicino_percorso(x: float, z: float) -> Vector2:
+	if path_points.size() == 1:
+		return path_points[0] as Vector2
+	var p := Vector2(x, z)
+	var migliore := Vector2(x, z)
+	var md := 1.0e18
+	for i in range(path_points.size() - 1):
+		var a: Vector2 = path_points[i]
+		var b: Vector2 = path_points[i + 1]
+		var ab := b - a
+		var l2 := ab.length_squared()
+		var t := 0.0
+		if l2 > 0.000001:
+			t = clampf((p - a).dot(ab) / l2, 0.0, 1.0)
+		var q := a + ab * t
+		var d2 := p.distance_squared_to(q)
+		if d2 < md:
+			md = d2
+			migliore = q
+	return migliore
+
+
+func _indice_percorso_piu_vicino(pos: Vector3) -> int:
+	var p := Vector2(pos.x, pos.z)
+	var best := 0
+	var md := 1.0e18
+	for i in range(path_points.size()):
+		var q: Vector2 = path_points[i]
+		var d2 := p.distance_squared_to(q)
+		if d2 < md:
+			md = d2
+			best = i
+	return best
+
+
+func _altezza_terreno(x: float, z: float) -> float:
+	if terrain_node != null and is_instance_valid(terrain_node):
+		if terrain_node.has_method("_altezza_rete"):
+			return float(terrain_node.call("_altezza_rete", x, z))
+		if terrain_node.has_method("_altezza"):
+			return float(terrain_node.call("_altezza", x, z))
+	return global_position.y
+
+
+func _applica_vincolo_terreno() -> void:
+	var pos := global_position
+	if stay_on_path and path_points.size() >= 2:
+		var q := _punto_piu_vicino_percorso(pos.x, pos.z)
+		var dx := pos.x - q.x
+		var dz := pos.z - q.y
+		var d := sqrt(dx * dx + dz * dz)
+		if d > max_path_distance:
+			var f := max_path_distance / maxf(d, 0.0001)
+			pos.x = q.x + dx * f
+			pos.z = q.y + dz * f
+	if terrain_node != null and is_instance_valid(terrain_node):
+		pos.y = _altezza_terreno(pos.x, pos.z) + 0.02
+	global_position = pos
+
+
+func _inizializza_percorso() -> void:
+	# proietta il punto di partenza nel corridoio del sentiero e sulla quota del terreno
+	var q := _punto_piu_vicino_percorso(global_position.x, global_position.z)
+	var dx := global_position.x - q.x
+	var dz := global_position.z - q.y
+	var d := sqrt(dx * dx + dz * dz)
+	if d > max_path_distance:
+		var f := max_path_distance / maxf(d, 0.0001)
+		global_position.x = q.x + dx * f
+		global_position.z = q.y + dz * f
+	global_position.y = _altezza_terreno(global_position.x, global_position.z) + 0.02
+	_home = global_position
 
 
 func _scegli_attivita() -> void:
@@ -292,12 +392,31 @@ func _scegli_attivita() -> void:
 		_state_timer = _rng.randf_range(2.4, 4.6)
 		return
 	var scelta := _home
-	for tentativo in range(4):
-		var ang := _rng.randf() * TAU
-		var raggio := _rng.randf_range(0.35, 1.0) * wander_radius
-		scelta = _home + Vector3(cos(ang) * raggio, 0.0, sin(ang) * raggio * 0.78)
-		if scelta.distance_to(global_position) > 0.4:
-			break
+	if stay_on_path and path_points.size() >= 2:
+		var ih := _indice_percorso_piu_vicino(_home)
+		var passo := maxi(1, int(round(wander_radius / 3.2)))
+		for tentativo in range(8):
+			var idx := clampi(ih + _rng.randi_range(-passo, passo), 0, path_points.size() - 1)
+			var p: Vector2 = path_points[idx]
+			var p0: Vector2 = path_points[maxi(0, idx - 1)]
+			var p1: Vector2 = path_points[mini(path_points.size() - 1, idx + 1)]
+			var tang := p1 - p0
+			if tang.length() < 0.001:
+				tang = Vector2(0.0, 1.0)
+			tang = tang.normalized()
+			var nor := Vector2(-tang.y, tang.x)
+			var lat := _rng.randf_range(-max_path_distance * 0.9, max_path_distance * 0.9)
+			var q := p + nor * lat
+			scelta = Vector3(q.x, 0.0, q.y)
+			if scelta.distance_to(global_position) > 0.45:
+				break
+	else:
+		for tentativo in range(4):
+			var ang := _rng.randf() * TAU
+			var raggio := _rng.randf_range(0.35, 1.0) * wander_radius
+			scelta = _home + Vector3(cos(ang) * raggio, 0.0, sin(ang) * raggio * 0.78)
+			if scelta.distance_to(global_position) > 0.4:
+				break
 	_wander_target = scelta
 	if scelta.distance_to(global_position) < 0.25:
 		_state = "idle"

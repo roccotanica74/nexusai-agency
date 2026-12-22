@@ -43,6 +43,7 @@ func _ready() -> void:
 
 	await _test_inizio_e_capanna()
 	await _test_oggetti_e_mano()
+	await _test_animali_montagna()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
 	_finisci()
@@ -234,7 +235,39 @@ func _test_inizio_e_capanna() -> void:
 			mossi += 1
 	if mossi < 2:
 		_fail("gli animali della montagna non si muovono in modo indipendente (mossi=%d)" % mossi)
-	_ok("inizio: tracker FIND_HUT, capanna, fuochi giorno/notte, vaso in camera, bastone, 5 cinghiali/2 mufloni/2 cervi, Pozzo")
+	# Tutti i fuochi del mondo hanno il punto di accensione torcia; zone >= 2 fuochi;
+	# solo circa il 30% e' sempre acceso giorno e notte.
+	var fuochi := get_tree().get_nodes_in_group("fuochi")
+	var per_zona := {}
+	var sempre_acc := 0
+	for n in fuochi:
+		if not (n is FaloNuragico):
+			continue
+		var zf := String(n.get("zona"))
+		per_zona[zf] = int(per_zona.get(zf, 0)) + 1
+		if bool(n.get("sempre_acceso")):
+			sempre_acc += 1
+		var acc := (n as Node).get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
+		if acc == null or not acc.is_in_group("fonti_fuoco"):
+			_fail("fuoco senza punto di accensione torcia: " + String(n.name))
+	for z_attesa in ["villaggio", "bosco", "monumenti", "area_remota", "spiaggia", "monte"]:
+		if int(per_zona.get(z_attesa, 0)) < 2:
+			_fail("zona %s con meno di 2 fuochi: %d" % [z_attesa, int(per_zona.get(z_attesa, 0))])
+	if fuochi.is_empty():
+		_fail("nessun fuoco nel mondo")
+	else:
+		var ratio := float(sempre_acc) / float(fuochi.size())
+		if ratio < 0.26 or ratio > 0.34:
+			_fail("percentuale fuochi sempre accesi fuori dal ~30%%: %d/%d (%.1f%%)" % [sempre_acc, fuochi.size(), ratio * 100.0])
+	# la fucina della capanna deve poter accendere la torcia
+	var acc_fucina := _capanna.get_node_or_null("FornoFucina/FuocoFucina/AccensioneTorciaFucina") as TorchIgnitionComponent
+	if acc_fucina == null or not acc_fucina.is_in_group("fonti_fuoco"):
+		_fail("la fucina della capanna non permette di accendere la torcia")
+	# gambe/piedi del Capotribu liberi dal forno di pietra
+	var dist_forno := Vector2(capo.position.x - (-1.70), capo.position.z - (-0.40)).length()
+	if dist_forno < 1.55:
+		_fail("Capotribu troppo vicino al forno: gambe/piedi nascosti (%.2f m)" % dist_forno)
+	_ok("inizio: tracker FIND_HUT, capanna, fuochi per zona (~30%% sempre accesi), vaso in camera, bastone, animali, Pozzo")
 
 	# aiuto dopo 50 secondi con indicatore luminoso
 	Quests.set("_hint_timer", 55.0)
@@ -323,18 +356,76 @@ func _test_oggetti_e_mano() -> void:
 		_fail("animazione della mano che prende non visibile")
 	if Quests.get_main_quest_state() != "EQUIPMENT_READY":
 		_fail("stato atteso EQUIPMENT_READY dopo la torcia, trovato " + Quests.get_main_quest_state())
-	# la torcia NON si accende lontano dal fuoco della domus (es. nella capanna)
+	# la torcia NON si accende lontano da qualsiasi fuoco (fuori dalla capanna)
+	var lontano := _capanna.to_global(Vector3(0.0, 0.3, 10.0))
+	_posa(lontano, 0.0, -0.05)
+	await _fisica(12)
+	await _processa(6)
 	_player.call("equip_tool", "torcia")
+	_player.call("set_torch_active", false)
 	await _fisica(8)
 	Ui.call("_on_action_button")
 	await _processa(4)
 	await _fisica(4)
 	if bool(_player.call("is_torch_lit")):
-		_fail("la torcia si e' accesa senza essere al fuoco accanto alla domus")
+		_fail("la torcia si e' accesa senza essere vicino a un fuoco")
 	var anim := _player.get("_anim") as AnimationPlayer
 	if anim == null:
 		_fail("AnimationPlayer del player mancante")
 	_ok("pulsanti AZIONE/MANO: torcia e tavola prese in capanna, vaso NON in capanna, mano animata, torcia spenta lontano dal fuoco")
+
+
+func _test_animali_montagna() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	if monte == null:
+		_fail("animali montagna: monte mancante")
+		return
+	var animali: Array = []
+	for n in monte.get_children():
+		if n is AnimalActor and String(n.name).begins_with("AnimaleMontagna_"):
+			animali.append(n)
+	await _fisica(80)
+	for aa in animali:
+		var a := aa as AnimalActor
+		if not a.stay_on_path or a.terrain_node != monte:
+			_fail("animale montagna non vincolato al sentiero/terreno: " + String(a.name))
+		var ds := float(monte.call("_dist_sentiero", a.global_position.x, a.global_position.z))
+		if ds > a.max_path_distance + 0.6:
+			_fail("animale fuori dal sentiero/bordi: %s dist=%.2f" % [String(a.name), ds])
+		var yt := float(monte.call("_altezza_rete", a.global_position.x, a.global_position.z))
+		if absf(a.global_position.y - (yt + 0.02)) > 0.25:
+			_fail("animale non appoggiato al terreno: %s y=%.2f atteso=%.2f" % [String(a.name), a.global_position.y, yt + 0.02])
+	# reazione al passaggio del giocatore: si allontana un po' e poi lo guarda
+	var a_target: AnimalActor = null
+	if not animali.is_empty():
+		a_target = animali[0] as AnimalActor
+	if a_target != null:
+		var prima := a_target.global_position
+		var off := Vector3(2.0, 0.0, 0.0)
+		var p_vic := prima + off
+		p_vic.y = float(monte.call("_altezza_rete", p_vic.x, p_vic.z)) + 0.12
+		_posa(p_vic, 0.0, -0.05)
+		await _fisica(20)
+		await _processa(6)
+		for i in range(140):
+			await get_tree().physics_frame
+		var dopo_fuga := a_target.global_position
+		if dopo_fuga.distance_to(prima) < 0.6:
+			_fail("animale montagna non si allontana al passaggio del giocatore (%.2f m)" % dopo_fuga.distance_to(prima))
+		var ds2 := float(monte.call("_dist_sentiero", dopo_fuga.x, dopo_fuga.z))
+		if ds2 > a_target.max_path_distance + 0.6:
+			_fail("animale in fuga esce dal sentiero: dist=%.2f" % ds2)
+		for i in range(180):
+			await get_tree().physics_frame
+		var to_p := _player.global_position - a_target.global_position
+		to_p.y = 0.0
+		var dist_p := to_p.length()
+		if dist_p < 9.0 and dist_p > 0.5:
+			var fwd := Vector3(-sin(a_target.rotation.y), 0.0, -cos(a_target.rotation.y))
+			var dot := fwd.dot(to_p.normalized())
+			if dot < 0.35:
+				_fail("animale montagna non guarda il giocatore dopo essere fuggito (dot=%.2f)" % dot)
+		_ok("animali montagna: restano su sentiero/bordi, seguono il terreno, si allontanano e guardano il giocatore")
 
 
 func _test_ponte_rotto() -> void:

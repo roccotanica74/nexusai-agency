@@ -184,3 +184,7 @@ cervi indipendenti sul monte, ponte antico rotto attraversato solo dopo aver
 posato la Tavola con AZIONE, Capotribu in piedi e rivolto al giocatore.
 Screenshot di verifica in `C:\\llm\\out\\vis\\` (domus/fuoco giorno e notte,
 Pozzo con fuoco, ponte rotto, bastone, vaso in camera, animale).
+
+## Quarta revisione Missione 1 (22/12/2026)
+
+Verifiche aggiunte: animali del monte entro il corridoio del sentiero e sulla quota del terreno, movimento indipendente, fuga e sguardo al giocatore; 13 fuochi su 6 zone con almeno 2 per zona e ~30% sempre accesi; punto accensione torcia su ogni fuoco e sulla fucina; Capotribu lontano dal forno; nuovi modelli corda/tavola/torcia/vaso/ponte e file `.blend`; ponte antico attraversabile solo dopo la tavola. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.

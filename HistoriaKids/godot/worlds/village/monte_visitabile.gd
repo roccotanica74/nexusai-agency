@@ -26,6 +26,7 @@ const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
 const ANIMALE_CINGHIALE := preload("res://assets/models/animali/ANI003_boar.glb")
 const ANIMALE_MUFLONE := preload("res://assets/models/animali/ANI002_mouflon.glb")
 const ANIMALE_CERVO := preload("res://assets/models/animali/ANI004_deer.glb")
+const FALO := preload("res://worlds/village/falo_nuragico.gd")
 
 const CENTRO := Vector2(245.0, 130.0)
 const RAGGIO := 78.0
@@ -102,6 +103,7 @@ func _ready() -> void:
 	_costruisci_piano_pozzo()
 	_costruisci_sentiero_visivo()
 	_costruisci_domus()
+	_costruisci_fuochi_montagna()
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
 	_costruisci_animali_montagna()
@@ -1195,6 +1197,43 @@ func _mesh_mazzetto_fiori(colore: Color) -> ArrayMesh:
 	return st.commit()
 
 
+func _costruisci_fuochi_montagna() -> void:
+	# Zona "monte": 2 fuochi.
+	# 1) fuoco davanti alla seconda domus (spento di giorno, acceso di notte)
+	# 2) fuoco sempre acceso vicino al Pozzo di Santa Cristina
+	var spec: Dictionary = {}
+	for s_v in domus_specs:
+		var s: Dictionary = s_v
+		if String(s.get("tipo", "")) == "fate":
+			spec = s
+			break
+	if not spec.is_empty():
+		var dim: Vector3 = spec["dim"]
+		var front: Vector2 = spec["front"]
+		var rr_lat := Vector2(front.y, -front.x)
+		var centro := Vector3(float(spec["x"]), float(spec["y"]), float(spec["z"]))
+		var pos_f := centro + Vector3(rr_lat.x, 0.0, rr_lat.y) * -2.2 + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5 + 1.9)
+		pos_f.y = centro.y + 0.02
+		var f_domus := FALO.new() as Node3D
+		f_domus.name = "FuocoDomusFate"
+		f_domus.position = pos_f
+		f_domus.set("zona", "monte")
+		f_domus.set("sempre_acceso", false)
+		f_domus.set("nome_fuoco", "fuoco accanto alla seconda domus")
+		add_child(f_domus)
+	var f_pozzo := FALO.new() as Node3D
+	f_pozzo.name = "FuocoPozzoSantaCristina"
+	f_pozzo.position = POZZO_VETTA_POS + Vector3(2.4, 0.02, 9.8)
+	f_pozzo.set("zona", "monte")
+	f_pozzo.set("sempre_acceso", true)
+	f_pozzo.set("nome_fuoco", "fuoco del Pozzo di Santa Cristina")
+	add_child(f_pozzo)
+	var fiamma_pozzo := f_pozzo.get_node_or_null("FiammaFalo") as Node3D
+	if fiamma_pozzo != null:
+		fiamma_pozzo.scale = Vector3.ONE * 2.9
+	f_pozzo.call("accendi", true)
+
+
 func _pos_animale_montagna(t: float, lato: float, dist: float) -> Vector3:
 	var idx := clampi(int(round(t * float(PUNTI_SENTIERO))), 2, PUNTI_SENTIERO - 2)
 	var p: Dictionary = _sentiero[idx]
@@ -1236,6 +1275,19 @@ func _costruisci_animali_montagna() -> void:
 		a.wander_radius = float(voce["r"])
 		a.move_speed = float(voce["v"])
 		a.rotation.y = fposmod(float(voce["t"]) * 17.0, TAU)
+		# Restano sul sentiero e ai bordi, seguono la quota del terreno e
+		# reagiscono al passaggio del giocatore allontanandosi un po' e guardandolo.
+		a.stay_on_path = true
+		a.terrain_node = self
+		a.path_points = sentiero_xz.duplicate()
+		a.max_path_distance = 3.2
+		a.flee_radius = 4.2
+		a.look_distance = 10.0
+		a.skittish = 0.7
+		a.flee_time_min = 0.9
+		a.flee_time_max = 1.5
+		var id := str(voce["id"])
+		a.run_speed = 2.4 if id == "cinghiale" else (2.8 if id == "muflone" else 3.0)
 		add_child(a)
 
 

@@ -572,6 +572,8 @@ func _costruisci_strumenti() -> void:
 		tc.position = voce["pos"]
 		tc.visual_rotation_deg = voce["rot"]
 		tc.area_height = 0.35
+		if id == "tavola":
+			tc.visual_scale = 0.5
 		add_child(tc)
 	# piccolo cartello all'ingresso del banco
 	_visual_box("CartelloStrumenti", Vector3(-4.65, 0.55, 10.30), Vector3(0.10, 0.75, 0.55), _mat_legno)

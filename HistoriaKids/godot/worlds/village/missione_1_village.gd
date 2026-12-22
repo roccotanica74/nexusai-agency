@@ -15,8 +15,6 @@ extends Node3D
 
 const MAIN_QUEST := "prova_capotribu"
 const HUT_POS := Vector3(-44.0, 0.0, 46.0)
-const FALO := preload("res://worlds/village/falo_nuragico.gd")
-const ACCENSIONE := preload("res://systems/interaction/components/torch_ignition_component.gd")
 
 var village: Node = null
 var _player: CharacterBody3D = null
@@ -33,7 +31,6 @@ var _pozzo: Node3D = null
 var _pozzo_interno: Node3D = null
 var _fuoco_pozzo: Node3D = null
 var _punto_accensione_pozzo: TorchIgnitionComponent = null
-var _ciclo: Node = null
 var _fuoco_pos := Vector3.ZERO
 
 
@@ -53,7 +50,6 @@ func _collega_mondo() -> void:
 	_collegato = true
 	if village == null:
 		return
-	_ciclo = village.get_node_or_null("CicloGiornoNotte")
 	_monte = village.get_node_or_null("TerritorioExtra/MontePulchiana") as Node3D
 	if _monte != null:
 		_collega_prima_domus()
@@ -61,8 +57,7 @@ func _collega_mondo() -> void:
 	_pozzo = village.get_node_or_null("PozzoSantaCristina") as Node3D
 	if _pozzo != null:
 		_pozzo_interno = _pozzo.get_node_or_null("PozzoInterno") as Node3D
-		_collega_pozzo()
-	_aggiorna_fuoco_domus()
+	_collega_pozzo()
 	_ripristina_stato()
 
 
@@ -99,23 +94,12 @@ func _collega_prima_domus() -> void:
 
 
 func _collega_pozzo() -> void:
-	if _pozzo == null:
+	if _monte == null:
 		return
-	# Fuoco sempre acceso accanto al Pozzo di Santa Cristina
-	_fuoco_pozzo = FALO.new() as Node3D
-	_fuoco_pozzo.name = "FuocoPozzoSantaCristina"
-	_fuoco_pozzo.position = _pozzo.to_global(Vector3(2.4, 0.02, 9.8))
-	add_child(_fuoco_pozzo)
-	if _fuoco_pozzo.has_method("accendi"):
-		_fuoco_pozzo.call("accendi", true)
-	var fiamma_pozzo := _fuoco_pozzo.get_node_or_null("FiammaFalo") as Node3D
-	if fiamma_pozzo != null:
-		fiamma_pozzo.scale = Vector3.ONE * 2.9
-	_punto_accensione_pozzo = ACCENSIONE.new() as TorchIgnitionComponent
-	_punto_accensione_pozzo.name = "AccensioneTorciaPozzo"
-	_punto_accensione_pozzo.fuel_name = "fuoco del Pozzo di Santa Cristina"
-	_punto_accensione_pozzo.position = Vector3(0.0, 0.85, 0.0)
-	_fuoco_pozzo.add_child(_punto_accensione_pozzo)
+	# I fuochi della zona monte sono creati dal Monte Pulchiana (sempre presenti).
+	_fuoco_pozzo = _monte.get_node_or_null("FuocoPozzoSantaCristina") as Node3D
+	if _fuoco_pozzo != null:
+		_punto_accensione_pozzo = _fuoco_pozzo.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
 
 
 func _collega_seconda_domus() -> void:
@@ -131,25 +115,10 @@ func _collega_seconda_domus() -> void:
 		return
 	_domus_fate = _monte.get_node_or_null("Domus_fate") as Node3D
 	_domus_interno = _monte.get_node_or_null("DomusInterno") as Node3D
-	var dim: Vector3 = spec["dim"]
-	var front: Vector2 = spec["front"]
-	var rr_lat := Vector2(front.y, -front.x)
-	var centro := Vector3(float(spec["x"]), float(spec["y"]), float(spec["z"]))
-	# fuoco accanto alla facciata, sul lato sinistro della piazzola (il portello
-	# della grotta e' sul lato destro): riusa lo stesso falo' del villaggio.
-	_fuoco_pos = centro + Vector3(rr_lat.x, 0.0, rr_lat.y) * -2.2 + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5 + 1.9)
-	_fuoco_pos.y = centro.y + 0.02
-	_fuoco_domus = FALO.new() as Node3D
-	_fuoco_domus.name = "FuocoDomusFate"
-	_fuoco_domus.position = _fuoco_pos
-	add_child(_fuoco_domus)
-	# Il fuoco della domus segue il ciclo giorno/notte: spento di giorno, acceso di notte.
-	_aggiorna_fuoco_domus()
-	_punto_accensione = ACCENSIONE.new() as TorchIgnitionComponent
-	_punto_accensione.name = "AccensioneTorciaDomus"
-	_punto_accensione.fuel_name = "fuoco accanto alla seconda domus"
-	_punto_accensione.position = Vector3(0.0, 0.85, 0.0)
-	_fuoco_domus.add_child(_punto_accensione)
+	_fuoco_domus = _monte.get_node_or_null("FuocoDomusFate") as Node3D
+	if _fuoco_domus != null:
+		_fuoco_pos = _fuoco_domus.global_position
+		_punto_accensione = _fuoco_domus.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
 	# Vaso nuragico da prendere in un angolo della camera della seconda domus
 	if _domus_interno != null:
 		_vaso_camera = ToolComponent.new()
@@ -160,21 +129,6 @@ func _collega_seconda_domus() -> void:
 		_vaso_camera.visual_rotation_deg = Vector3(0.0, 35.0, 0.0)
 		_vaso_camera.area_height = 0.35
 		_domus_interno.add_child(_vaso_camera)
-
-
-func _aggiorna_fuoco_domus() -> void:
-	if _fuoco_domus == null or _ciclo == null:
-		return
-	if not _ciclo.has_method("e_notte"):
-		return
-	var acceso := bool(_ciclo.call("e_notte"))
-	if bool(_fuoco_domus.get("_acceso")) != acceso:
-		_fuoco_domus.call("accendi", acceso)
-
-
-func _process(_delta: float) -> void:
-	if _collegato:
-		_aggiorna_fuoco_domus()
 
 
 func _ripristina_stato() -> void:
