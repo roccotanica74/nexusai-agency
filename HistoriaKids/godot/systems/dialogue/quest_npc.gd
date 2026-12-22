@@ -19,6 +19,10 @@ extends Interactable
 @export var body_radius: float = 0.38
 @export var idle_animation: StringName = &"idle"
 @export var talk_animation: StringName = &"talk"
+@export var greet_animation: StringName = &"saluta"
+@export var greet_radius: float = 4.2
+@export var greet_cooldown: float = 5.0
+@export var greet_duration: float = 2.4
 
 var _visual: Node3D
 var _model: Node3D
@@ -28,6 +32,10 @@ var _player: Node3D
 var _t: float = 0.0
 var _focused: bool = false
 var _audio: InteractionAudioComponent = null
+var _saluto_in_corso := false
+var _saluto_timer := 0.0
+var _saluto_cooldown_timer := 0.0
+var _era_vicino := false
 
 
 func _ready() -> void:
@@ -75,7 +83,7 @@ func _costruisci_visual() -> void:
 			_visual.add_child(_model)
 			_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 			if _anim != null:
-				for n in [idle_animation, talk_animation]:
+				for n in [idle_animation, talk_animation, greet_animation]:
 					if _anim.has_animation(n):
 						var a: Animation = _anim.get_animation(n)
 						a.loop_mode = Animation.LOOP_LINEAR
@@ -154,24 +162,82 @@ func _aggiorna_marker() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	if _visual != null:
-		var amp := 0.006 if _anim != null else 0.03
-		_visual.position.y = sin(_t * 1.4) * amp
+	_saluto_cooldown_timer = maxf(0.0, _saluto_cooldown_timer - delta)
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as Node3D
+	var vicino := false
+	var dist_player := 9999.0
 	if _player != null:
 		var d := _player.global_position - global_position
 		d.y = 0.0
-		if d.length() < 5.0 and d.length_squared() > 0.01:
+		dist_player = d.length()
+		vicino = dist_player < greet_radius
+		if dist_player < 5.0 and d.length_squared() > 0.01:
 			var target := atan2(-d.x, -d.z)
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
 		else:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
+	# quando il giocatore si avvicina il personaggio sorride e lo saluta:
+	# i riggati usano l'animazione "saluta" (braccio alzato, inchino, oscillazione),
+	# gli statici muovono tutto il corpo con un saluto allegro procedurale.
+	# Se il giocatore e' fermo vicino, il saluto si ripete dopo il cooldown.
+	var puo_salutare := vicino and not (_player is PlayerController and (_player as PlayerController).frozen)
+	if puo_salutare and _saluto_cooldown_timer <= 0.0 and not _saluto_in_corso:
+		_avvia_saluto()
+	_era_vicino = vicino
+	var hop_statico := 0.0
+	if _saluto_in_corso:
+		_saluto_timer -= delta
+		if _saluto_timer <= 0.0:
+			_saluto_in_corso = false
+			_reset_gesto_statico()
+			if _anim != null and _anim.current_animation == String(greet_animation):
+				_ripristina_idle()
+		elif _anim == null:
+			hop_statico = _gesto_statico(delta)
+	if _visual != null:
+		if _anim != null:
+			_visual.position.y = sin(_t * 1.4) * 0.006
+			_visual.rotation.x = 0.0
+			_visual.rotation.z = 0.0
+		else:
+			_visual.position.y = sin(_t * 1.4) * 0.012 + hop_statico
 	if _marker != null:
 		_marker.position.y = body_height + 1.05 + sin(_t * 2.2) * 0.06
 	# il marcatore puo' cambiare dopo eventi di missione
 	if quest_offer_id != "":
 		_aggiorna_marker()
+
+
+func _avvia_saluto() -> void:
+	_saluto_in_corso = true
+	_saluto_timer = greet_duration
+	_saluto_cooldown_timer = greet_duration + greet_cooldown
+	if _anim != null and _anim.has_animation(greet_animation):
+		_anim.play(greet_animation, 0.22)
+	elif _anim != null and _anim.has_animation(idle_animation):
+		_anim.play(idle_animation, 0.2)
+
+
+func _gesto_statico(_delta: float) -> float:
+	# 0..1 lungo il saluto; inviluppo morbido che parte e finisce a zero
+	var durata := maxf(greet_duration, 0.1)
+	var avanzamento := clampf(1.0 - _saluto_timer / durata, 0.0, 1.0)
+	var env := sin(PI * avanzamento)
+	var onde := avanzamento * TAU * 2.0
+	var hop := maxf(0.0, sin(onde)) * 0.065 * env
+	var nod := (sin(onde + 0.6) * 0.075) * env
+	var sway := (sin(avanzamento * TAU * 1.5) * 0.085) * env
+	if _visual != null:
+		_visual.rotation.x = nod
+		_visual.rotation.z = sway
+	return hop
+
+
+func _reset_gesto_statico() -> void:
+	if _visual != null and _anim == null:
+		_visual.rotation.x = 0.0
+		_visual.rotation.z = 0.0
 
 
 func set_focused(v: bool) -> void:
@@ -187,6 +253,9 @@ func get_prompt() -> String:
 
 
 func _riproduci_talk() -> void:
+	_saluto_in_corso = false
+	_saluto_timer = 0.0
+	_reset_gesto_statico()
 	if _anim != null and _anim.has_animation(talk_animation):
 		_anim.play(talk_animation, 0.2)
 

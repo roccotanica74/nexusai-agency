@@ -162,15 +162,24 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
     nella grotta facoltativo).
 - **QuestNPC**: dialoghi brevi, scheda con obiettivi e pulsante “Accetta la
   missione”, marcatore `!`/`?`, rotazione verso il giocatore, collisione solida,
-  supporto modelli riggati con animazioni (`idle`, `talk`) o statici.
+  supporto modelli riggati con animazioni (`idle`, `talk`, `saluta`) o statici.
+  Quando il giocatore si avvicina (raggio 4,2 m) il personaggio sorride e fa un
+  saluto: i riggati riproducono l'animazione `saluta` (braccio alzato, inchino,
+  oscillazione), gli statici un saluto procedurale di tutto il corpo (piccoli
+  rimbalzi, inchino e oscillazione); il saluto si ripete dopo un cooldown di
+  5 s se il giocatore resta vicino e si interrompe quando inizia il dialogo.
 - **Personaggi nel Playground**: Capotribù nuragico, Pastore antico, Contadino
   nuragico, Artigiana della ceramica, Pellegrino nuragico (riggati/animati),
   Arciere mediterraneo, Tessitrice sarda, Sacerdotessa nuragica, Suonatore
   sardo, Donna offerente (statici); Sacerdote e Fabbro restano nel villaggio.
-- **Animali**: pecora, muflone, cinghiale, cervo (`AnimalActor`) con
-  vagabondaggio dolce, sguardo al giocatore e notifica `meet_animal` quando il
-  giocatore si avvicina (usata dalla missione del pastore); salvataggio/segui
-  **[PIANIFICATO]**.
+- **Animali**: pecora, muflone, cinghiale, cervo realistici riggati (18 ossa,
+  animazioni `idle`/`graze`/`walk`/`trot`/`run`) gestiti da `AnimalActor`:
+  locomozione cinematica con accelerazione, virata progressiva, soste e
+  brucaggio, separazione tra animali, atteggiamento vigile quando il giocatore
+  si avvicina e fuga (specie piu' diffidenti: cervo e muflone; il cinghiale
+  resta vigile piu' a lungo) con animazione `run`; notifica `meet_animal` quando
+  il giocatore si avvicina (usata dalla missione del pastore).
+  Salvataggio/segui **[PIANIFICATO]**.
 - **Progressione locale**: XP, punteggio, livello (1 livello ogni 500 XP),
   premi unici, **6 medaglie** (`MedalCatalog`: Primo enigma, Occhio
   dell'arciere, Esploratore, Collezionista, Aiutante del villaggio, Capitolo 1)

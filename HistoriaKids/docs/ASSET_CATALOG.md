@@ -62,19 +62,28 @@ animali + 10 personaggi + 5 props), 17 texture ambiente + 13 icone UI PNG,
 | Sacca | `OBJ009_pouch.glb` | `OBJ009_pouch.png` | 3.540 | inventario personale |
 | Torcia | `OBJ010_torch.glb` | `OBJ010_torch.png` | 11.500 | luce e accensione bracieri |
 
-### Animali (pacchetto procedurale stilizzato fornito dallo Studio)
-`assets/models/animali/` + icone in `assets/icons/animali/`:
+### Animali realistici (Rodin Gen-2 da `Desktop\animali2` + Blender pod, 22/12/2026)
+`assets/models/animali/` + icone in `assets/icons/animali/` (rese in Blender
+con `tools/icona_animale.py` dal modello pulito):
 
-| Animale | GLB | Icona | Triangoli | Ingombro (m) |
-|---|---|---|---:|---|
-| Pecora | `ANI001_sheep.glb` | `ANI001_sheep.png` | 13.440 | 1.375 × 1.046 × 0.627 |
-| Muflone | `ANI002_mouflon.glb` | `ANI002_mouflon.png` | 15.200 | 1.474 × 1.225 × 0.408 |
-| Cinghiale | `ANI003_boar.glb` | `ANI003_boar.png` | 7.152 | 1.742 × 0.956 × 0.483 |
-| Cervo | `ANI004_deer.glb` | `ANI004_deer.png` | 7.072 | 1.728 × 2.213 × 0.617 |
+| Animale | GLB | Icona | Triangoli | Ingombro (L × H × W m) | Rig / animazioni |
+|---|---|---|---:|---|---|
+| Pecora | `ANI001_sheep.glb` | `ANI001_sheep.png` | 30.150 | 1.45 × 1.05 × 0.48 | 18 ossa: idle, graze, walk, trot, run |
+| Muflone | `ANI002_mouflon.glb` | `ANI002_mouflon.png` | 30.150 | 1.46 × 1.20 × 0.68 | 18 ossa: idle, graze, walk, trot, run |
+| Cinghiale | `ANI003_boar.glb` | `ANI003_boar.png` | 30.150 | 1.77 × 0.95 × 0.40 | 18 ossa: idle, graze, walk, trot, run |
+| Cervo | `ANI004_deer.glb` | `ANI004_deer.png` | 30.150 | 2.09 × 2.00 × 0.80 | 18 ossa: idle, graze, walk, trot, run |
 
-Origine a terra (min Y = 0), muso verso +X (in scena ruotati di 90° per
-guardare avanti in Godot). Senza rig/skinning/animazioni: `AnimalActor` gestisce
-vagabondaggio e sguardo.
+Generati con Replicate `hyper3d/rodin` Gen-2 (4 run, qualità medium, mesh Quad,
+PBR, da 4 immagini `Pecora/Montone/Cinghiale/Cervo` in `Desktop\animali2`);
+texture ridotte a 1024, base a terra, muso verso +Y Blender = -Z Godot
+(`tools/prep_quadrupede.py`). Rig creato con `tools/rig_quadrupede.py`
+(scheletro Hips/Spine/Neck/Head/Tail + 4 zampe a 3 ossa, pesi analitici) e
+animazioni con `tools/anima_quadrupede.py` (30 fps, export NLA tracks):
+`idle`, `graze`, `walk` (sequenza laterale a 4 tempi), `trot` (diagonali),
+`run` (galoppo). `AnimalActor` usa le animazioni con crossfade e locomozione
+cinematica (accelerazione, virata progressiva, fuga, allerta, separazione tra
+animali). Sostituiscono i precedenti 4 modelli procedurali stilizzati
+(13k-15k triangoli senza rig), rimossi dal progetto.
 
 ### Personaggi (Rodin Gen-2, rodati e ripuliti in Blender pod)
 `assets/models/personaggi/` — texture 1024, 28.000-30.000 triangoli, base a
@@ -82,11 +91,11 @@ terra, fronte verso -Z Godot:
 
 | Personaggio | GLB | Altezza | Stato |
 |---|---|---:|---|
-| Capotribù nuragico | `Capotribu_nuragico.glb` | 1,62 m | rig 20 ossa + animazioni idle/walk/run/jump/talk/pickup |
-| Pastore antico | `Pastore_antico.glb` | 1,58 m | rig + animazioni |
-| Contadino nuragico | `Contadino_nuragico.glb` | 1,55 m | rig + animazioni |
-| Artigiana della ceramica | `Artigiana_ceramica.glb` | 1,52 m | rig + animazioni |
-| Pellegrino nuragico | `Pellegrino_nuragico.glb` | 1,56 m | rig + animazioni |
+| Capotribù nuragico | `Capotribu_nuragico.glb` | 1,62 m | rig 20 ossa + idle/walk/run/jump/talk/pickup/saluta |
+| Pastore antico | `Pastore_antico.glb` | 1,58 m | rig + idle/walk/run/jump/talk/pickup/saluta |
+| Contadino nuragico | `Contadino_nuragico.glb` | 1,55 m | rig + idle/walk/run/jump/talk/pickup/saluta |
+| Artigiana della ceramica | `Artigiana_ceramica.glb` | 1,52 m | rig + idle/walk/run/jump/talk/pickup/saluta |
+| Pellegrino nuragico | `Pellegrino_nuragico.glb` | 1,56 m | rig + idle/walk/run/jump/talk/pickup/saluta |
 | Arciere mediterraneo | `Arciere_mediterraneo.glb` | 1,58 m | statico (posa neutra) |
 | Tessitrice sarda | `Tessitrice_sarda.glb` | 1,52 m | statico (posa neutra) |
 | Sacerdotessa nuragica | `Sacerdotessa_nuragica.glb` | 1,55 m | statico (posa neutra) |
@@ -94,7 +103,12 @@ terra, fronte verso -Z Godot:
 | Donna offerente | `Donna_offerente.glb` | ~1,53 m | statico (posa neutra) |
 
 Tutti derivano dalle immagini di riferimento in `Desktop\personaggi` (una
-selezione; le altre immagini restano riferimenti non convertiti).
+selezione; le altre immagini restano riferimenti non convertiti). I 5 riggati
+hanno ricevuto il 22/12/2026 l'animazione `saluta` (braccio alzato, braccio
+aperto, inchino e oscillazione) con `tools/aggiungi_saluto.py`; i 5 statici
+usano un saluto procedurale di tutto il corpo in `QuestNPC` (rimbalzo, inchino,
+oscillazione) attivato quando il giocatore si avvicina. I volti delle immagini
+di riferimento sono già sorridenti e restano tali nelle texture.
 
 ### Props e oggetti di scena procedurali (Blender, `tools/crea_oggetti_extra.py`)
 `assets/models/props/`:
@@ -180,8 +194,13 @@ Costruiti in codice (nessun file esterno nuovo):
 - Modelli originali HistoriaKids prodotti con Replicate (`hyper3d/rodin`,
   Tencent Hunyuan 3D 3.1) e puliti in Blender; immagini di riferimento dello
   Studio.
-- Pacchetti 21/12/2026 forniti dallo Studio: 9 strumenti + icone, 4 animali +
-  icone (generati proceduralmente, nessun servizio esterno).
+- Pacchetti 21/12/2026 forniti dallo Studio: 9 strumenti + icone (generati
+  proceduralmente, nessun servizio esterno). I 4 animali stilizzati del
+  pacchetto sono stati sostituiti il 22/12/2026 da 4 modelli realistici
+  generati con Replicate `hyper3d/rodin` Gen-2 dalle immagini
+  `Desktop\animali2`, riggati/animati in Blender pod (`prep_quadrupede.py`,
+  `rig_quadrupede.py`, `anima_quadrupede.py`) e con nuove icone
+  (`icona_animale.py`).
 - Personaggi 21/12/2026: 10 modelli generati con Replicate `hyper3d/rodin`
   Gen-2 da immagini di riferimento dello Studio; 5 riggati/animati in Blender
   pod (`rig_umanoide.py`, `anima_umanoide.py`), 5 statici normalizzati con

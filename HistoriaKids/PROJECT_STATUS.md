@@ -717,3 +717,25 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - `test_phase1.tscn`: **PASS - 13 gruppi**; smoke `village_demo` exit=0; screenshot `SHOT_RESULT: 0 size=(1280, 720)`; nessun `SCRIPT ERROR`.
 - **Verifica completa**: import pulito; **APK 222,3 MB** -> `Desktop\HistoriaKids-test-20261222-1107.apk`.
 - **Costi**: nessun costo Replicate; Vast **~0,32 $** misurati (credito 7,26 -> 6,94 $; nuovo pod **67295400** RTX 4090 ~0,363 $/h acceso, dopo la distruzione del pod 67100405 che non si riavviava piu' dalla pausa). Documenti aggiornati: `GAMEPLAY_SYSTEMS.md`, `TECHNICAL_DESIGN.md`, `TEST_PLAN.md`, `PROCEDURA.md` §5.
+---
+
+### Aggiornamento 22/12/2026 - Animali realistici riggati/animati e saluto dei personaggi
+
+- **Nuovi animali 3D realistici** dalle 4 immagini in `Desktop\animali2` (pecora, muflone, cinghiale, cervo):
+  - generati con Replicate `hyper3d/rodin` Gen-2 (4 run, qualità medium, `mesh_mode=Quad`, PBR, `tapose=false`, 1 immagine per run; 9,1-14,4 MB grezzi, 30,9k-35,7k triangoli);
+  - puliti in Blender pod con `tools/prep_quadrupede.py`: texture PBR ridotte a 1024, decimati a **30.150 triangoli**, base a terra, muso verso -Z Godot; dimensioni L × H × W: pecora **1,45 × 1,05 × 0,48 m**, muflone **1,46 × 1,20 × 0,68 m**, cinghiale **1,77 × 0,95 × 0,40 m**, cervo **2,09 × 2,00 × 0,80 m**;
+  - rig quadrupede in Blender con `tools/rig_quadrupede.py`: **18 ossa** (Root, Hips, Spine, Neck, Head, Tail + 4 zampe Upper/Lower/Hoof), pesi analitici da posizione dei vertici (nessun bone heat), corretti il punto di attacco delle zampe del cervo e l'influenza di zoccoli/piedi;
+  - animazioni con `tools/anima_quadrupede.py` (30 fps, NLA tracks): **`idle`, `graze`, `walk` (sequenza laterale a 4 tempi), `trot` (diagonali), `run` (galoppo)**; GLB finali: `ANI001_sheep.glb` 5,26 MB, `ANI002_mouflon.glb` 4,34 MB, `ANI003_boar.glb` 4,90 MB, `ANI004_deer.glb` 3,90 MB (con 5 animazioni/skin 1);
+  - nuove **icone 512x512 RGBA** in `assets/icons/animali/` generate dai modelli con `tools/icona_animale.py` (sostituite le vecchie icone stilizzate);
+  - render di controllo (fronte/lato/retro/quarti e pose idle/graze/walk/trot/run) ispezionati in `C:\llm\out\animali2\`; screenshot in gioco: `C:\llm\out\new_assets\shot_village_animals.png`, `shot_playground_animals.png`.
+- **Movimento realistico (`components/animal/animal_actor.gd`)**: AnimationPlayer con crossfade (`idle`/`graze`/`walk`/`run`), locomozione cinematica con accelerazione, virata progressiva (`rotate_toward`), riduzione velocita' in curva, soste e brucaggio, separazione tra animali, territorio limitato attorno al punto di origine; quando il giocatore si avvicina l'animale resta vigile e lo guarda, poi fugge (fuga con `run`, parametri per specie: cervo/muflone piu' diffidenti, cinghiale piu' tranquillo) e rientra dopo il cooldown; `meet_animal` preservato per la missione del pastore. Velocita' di pascolo aggiornate in `gameplay_playground.gd` (0,55-0,75 m/s) e `village_demo.gd` (pecora 0,55, muflone 0,65).
+- **Saluto dei personaggi (`systems/dialogue/quest_npc.gd` + `tools/aggiungi_saluto.py`)**:
+  - i 5 personaggi riggati (Capotribu, Pastore, Contadino, Artigiana, Pellegrino) hanno ora l'animazione **`saluta`** (7 animazioni totali: idle/walk/run/jump/talk/pickup/saluta): braccio destro alzato che saluta, braccio sinistro aperto, inchino, testa inclinata e piccolo rimbalzo; render QA in `C:\llm\out\saluto_test\`;
+  - i 5 personaggi statici (Arciere, Tessitrice, Sacerdotessa, Suonatore, Donna offerente) hanno un **saluto procedurale di tutto il corpo** (piccoli rimbalzi, inchino, oscillazione laterale) in `_process`;
+  - trigger automatico quando il giocatore entra entro **4,2 m** (`greet_radius`), durata 2,4 s, cooldown 5 s, ripetizione se il giocatore resta vicino, interruzione all'avvio del dialogo; i volti delle immagini di riferimento sono gia' sorridenti e restano tali nelle texture. Funziona sia nel villaggio sia nel Playground.
+- **Test**:
+  - Gut: **5 script, 32 test, 532 assert, tutti verdi** (`tests/gut/test_animali_personaggi.gd`: 4 nuovi test su rig/animazioni animali, camminata+fuga di `AnimalActor`, `saluta` sui riggati, saluto riggato/statico di `QuestNPC`);
+  - `test_playground.tscn`: **`TEST_PLAYGROUND_OK`**; `test_phase1.tscn`: **PASS - 13 gruppi**;
+  - `check_godot_project.py`: **0 errori / 1 warning** (uid Gut) su **753 file**; `check_scripts_compile.gd`: **163 script / 0 rotti**; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`.
+- **Verifica completa**: import pulito; **APK 237,3 MB** -> `Desktop\HistoriaKids-test-20261222-1208.apk`.
+- **Costi**: **~1,60 $ Replicate** (4 run Rodin Gen-2, stima ~0,40 $/run) + **~0,36 $ Vast** (credito 6,94 -> 6,58 $; pod 67295400 RTX 4090 acceso). Documenti aggiornati: `ASSET_CATALOG.md`, `GAMEPLAY_SYSTEMS.md`, `PROCEDURA.md` §5.

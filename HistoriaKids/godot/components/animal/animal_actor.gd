@@ -1,34 +1,61 @@
 class_name AnimalActor
 extends Node3D
 
-## Animale ambientale semplice (Fase 4): modello GLB statico + vagabondaggio
-## dolce attorno al punto di origine, orientamento nella direzione di marcia e
-## sguardo verso il giocatore quando e' vicino. I modelli sono senza rig:
-## le animazioni idle/walk/flee complete richiedono armatura in Blender.
+## Animale ambientale realistico (Fase 4, revisione 22/12/2026).
+## Usa modelli GLB riggati con animazioni (idle, graze, walk, trot, run) e una
+## locomozione cinematica con accelerazione, virata progressiva, inerzia e
+## separazione dagli altri animali. Quando il giocatore si avvicina l'animale
+## lo osserva e, se diffidente, fugge allontanandosi; pascola e vaga intorno
+## al proprio punto di origine con soste e brucaggio.
+##
+## Se il modello non contiene animazioni il componente continua a funzionare
+## (solo movimento del nodo), utile per test o segnaposto.
 
 @export var animal_id: String = ""
 @export var meet_radius: float = 2.4
 @export var model_scene: PackedScene
-@export var model_rotation_y_deg: float = 90.0
+@export var model_rotation_y_deg: float = 0.0
 @export var model_scale: float = 1.0
 @export var wander_radius: float = 1.6
-@export var move_speed: float = 0.35
+@export var move_speed: float = 0.60
 @export var look_distance: float = 4.5
+## Velocita' di fuga (0 = automatica per specie).
+@export var run_speed: float = 0.0
+## Raggio entro cui l'animale fugge (0 = automatico per specie).
+@export var flee_radius: float = 0.0
+## Tendenza alla fuga (0 = resta vigile, 1 = molto diffidente; <0 automatica).
+@export var skittish: float = -1.0
+@export var acceleration: float = 2.2
+@export var turn_speed: float = 2.6
+@export var graze_probability: float = 0.45
+@export var anim_crossfade: float = 0.28
 
 var _home: Vector3
 var _visual: Node3D
-var _t: float = 0.0
-var _phase: float = 0.0
-var _heading: float = 0.0
+var _anim: AnimationPlayer = null
+var _anim_state := ""
 var _player: Node3D = null
-var _is_moving: bool = false
-var _meet_timer: float = 0.0
+var _t := 0.0
+var _phase := 0.0
+var _heading := 0.0
+var _speed := 0.0
+var _state := "idle"
+var _state_timer := 1.5
+var _wander_target := Vector3.ZERO
+var _meet_timer := 0.0
+var _flee_time := 0.0
+var _flee_cooldown := 0.0
+var _rng := RandomNumberGenerator.new()
+var _specie := "sheep"
 
 
 func _ready() -> void:
 	add_to_group("animali")
 	_home = global_position
-	_phase = absf(sin(_home.x * 12.9898 + _home.z * 78.233)) * TAU
+	_heading = rotation.y
+	_rng.seed = int(abs(_home.x * 1000.0 + _home.z * 100.0)) + hash(animal_id)
+	_phase = _rng.randf() * TAU
+	_configura_specie()
 	_visual = Node3D.new()
 	_visual.name = "Visual"
 	add_child(_visual)
@@ -39,8 +66,18 @@ func _ready() -> void:
 			modello.rotation_degrees.y = model_rotation_y_deg
 			modello.scale = Vector3.ONE * model_scale
 			_visual.add_child(modello)
+			_anim = modello.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if _anim != null:
+				for nome in ["idle", "graze", "walk", "trot", "run"]:
+					if _anim.has_animation(nome):
+						var a: Animation = _anim.get_animation(nome)
+						a.loop_mode = Animation.LOOP_LINEAR
+				_anim_state = ""
+				_avvia_anim("idle", 1.0, 0.0)
 	if wander_radius <= 0.01:
 		move_speed = 0.0
+	_state = "idle"
+	_state_timer = _rng.randf_range(0.8, 2.0)
 	if animal_id != "" and get_node_or_null("AudioAnimale") == null:
 		var aac := AnimalAudioComponent.new()
 		aac.name = "AudioAnimale"
@@ -48,42 +85,258 @@ func _ready() -> void:
 		add_child(aac)
 
 
+func _configura_specie() -> void:
+	var id := animal_id.to_lower()
+	var vel_fuga := 2.6
+	var raggio_fuga := 2.1
+	var diffidenza := 0.75
+	var virata := 2.6
+	if id == "muflone" or id == "mouflon":
+		_specie = "muflon"
+		vel_fuga = 3.2
+		raggio_fuga = 2.6
+		diffidenza = 0.9
+		virata = 3.0
+	elif id == "cinghiale" or id == "boar":
+		_specie = "boar"
+		vel_fuga = 3.6
+		raggio_fuga = 1.6
+		diffidenza = 0.35
+		virata = 2.6
+	elif id == "cervo" or id == "deer":
+		_specie = "deer"
+		vel_fuga = 4.4
+		raggio_fuga = 3.2
+		diffidenza = 0.95
+		virata = 3.2
+	else:
+		_specie = "sheep"
+	if run_speed <= 0.0:
+		run_speed = vel_fuga
+	if flee_radius <= 0.0:
+		flee_radius = raggio_fuga
+	if skittish < 0.0:
+		skittish = diffidenza
+	if turn_speed <= 0.0:
+		turn_speed = virata
+
+
+func _process(delta: float) -> void:
+	# leggero respiro del nodo quando il modello non ha animazioni scheletriche
+	if _visual != null:
+		if _anim == null:
+			_visual.position.y = sin(_t * 1.6 + _phase) * 0.012
+		else:
+			_visual.position.y = 0.0
+
+
 func _physics_process(delta: float) -> void:
 	_t += delta
+	_meet_timer = maxf(0.0, _meet_timer - delta)
+	_flee_cooldown = maxf(0.0, _flee_cooldown - delta)
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as Node3D
-	# se il giocatore e' vicino si ferma e lo guarda
+	var dist_player := 9999.0
+	var to_player := Vector3.ZERO
+	var player_fermo := false
 	if _player != null:
-		var d := _player.global_position - global_position
-		d.y = 0.0
-		_meet_timer -= delta
-		if animal_id != "" and _meet_timer <= 0.0 and d.length() <= meet_radius:
+		to_player = _player.global_position - global_position
+		to_player.y = 0.0
+		dist_player = to_player.length()
+		player_fermo = _player is PlayerController and (_player as PlayerController).frozen
+		if animal_id != "" and _meet_timer <= 0.0 and dist_player <= meet_radius:
 			_meet_timer = 0.6
 			Quests.notify_event("meet_animal", animal_id)
-		if d.length() < look_distance:
-			_is_moving = false
-			if d.length_squared() > 0.01:
-				var target := atan2(-d.x, -d.z)
-				rotation.y = lerp_angle(rotation.y, target, clampf(delta * 3.5, 0.0, 1.0))
-			if _visual != null:
-				_visual.position.y = sin(_t * 1.8 + _phase) * 0.012
+
+	# --- fuga: se il giocatore si avvicina troppo e l'animale e' diffidente
+	if dist_player < flee_radius and not player_fermo and _flee_cooldown <= 0.0 and _state != "flee":
+		if skittish >= 0.5 or dist_player < flee_radius * 0.65:
+			_inizia_fuga()
+
+	# --- fuga in corso: corri via dal giocatore curvando e restando vicino a casa
+	if _state == "flee":
+		_flee_time -= delta
+		var dir_fuga := _direzione_fuga(to_player, dist_player)
+		_steer_and_move(dir_fuga, run_speed, delta, 1.25)
+		var vel_anim := clampf(_speed / maxf(run_speed, 0.1), 0.75, 1.45)
+		_avvia_anim("run", vel_anim, anim_crossfade)
+		if _flee_time <= 0.0 and dist_player > flee_radius * 1.05:
+			_state = "idle"
+			_state_timer = _rng.randf_range(1.2, 2.4)
+			_flee_cooldown = 2.5
+		_aggiorna_sguardo_animazione()
+		if _speed > 0.01 or _state == "flee":
 			return
-	# vagabondaggio lento attorno alla casa
-	if move_speed > 0.0 and wander_radius > 0.01:
-		var ang := _phase + _t * 0.22
-		var target_pos := _home + Vector3(cos(ang) * wander_radius, 0.0, sin(ang * 0.8) * wander_radius * 0.7)
-		var to := target_pos - global_position
-		to.y = 0.0
-		var dist := to.length()
-		if dist > 0.05:
-			_is_moving = true
-			var vel := to / dist * minf(move_speed, dist / maxf(delta, 0.001))
-			global_position += vel * delta
-			if vel.length_squared() > 0.001:
-				_heading = atan2(-vel.x, -vel.z)
-				rotation.y = lerp_angle(rotation.y, _heading, clampf(delta * 2.5, 0.0, 1.0))
+
+	# --- atteggiamento vigile: il giocatore e' vicino ma non troppo, l'animale
+	# si ferma, lo guarda e resta in allerta (senza fuggire subito)
+	if _state != "flee" and dist_player < look_distance and not player_fermo:
+		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.5)
+		if _state == "walk":
+			_state = "idle"
+			_state_timer = _rng.randf_range(1.0, 2.0)
+		if dist_player > 0.05:
+			var yaw_player := atan2(-to_player.x, -to_player.z)
+			_heading = rotate_toward(_heading, yaw_player, turn_speed * delta * 1.2)
+			rotation.y = _heading
+		_avvia_anim("idle", 1.0, anim_crossfade)
+		_avanza_lentamente(delta)
+		_aggiorna_sguardo_animazione()
+		return
+
+	# --- vita normale: soste, brucaggio e spostamenti dentro il raggio di casa
+	if _state == "idle" or _state == "graze":
+		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.2)
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			_scegli_attivita()
+		_avvia_anim(_state if _anim != null and _anim.has_animation(_state) else "idle", 1.0, anim_crossfade)
+	elif _state == "walk":
+		_state_timer -= delta
+		var verso := _wander_target - global_position
+		verso.y = 0.0
+		if verso.length() < 0.22 or _state_timer <= 0.0:
+			_state = "idle"
+			_state_timer = _rng.randf_range(1.0, 2.6)
 		else:
-			_is_moving = false
-	if _visual != null:
-		var bob := 0.018 if _is_moving else 0.010
-		_visual.position.y = sin(_t * (4.5 if _is_moving else 1.6) + _phase) * bob
+			var direzione := verso.normalized()
+			# separazione dolce dagli altri animali
+			direzione = (direzione + _separazione_animali()).normalized()
+			_steer_and_move(direzione, move_speed, delta, 1.0)
+			var vel_anim := clampf(_speed / maxf(move_speed, 0.15) * 0.95, 0.5, 1.55)
+			_avvia_anim("walk", vel_anim, anim_crossfade)
+	_avanza_lentamente(delta)
+	_aggiorna_sguardo_animazione()
+
+
+func _avanza_lentamente(delta: float) -> void:
+	if _speed <= 0.002:
+		_speed = 0.0
+		return
+	var fwd := Vector3(-sin(_heading), 0.0, -cos(_heading))
+	global_position += fwd * _speed * delta
+	rotation.y = _heading
+
+
+func _inizia_fuga() -> void:
+	_state = "flee"
+	_flee_time = _rng.randf_range(1.8, 2.8)
+	_speed = maxf(_speed, move_speed * 0.6)
+
+
+func _direzione_fuga(to_player: Vector3, dist_player: float) -> Vector3:
+	var via := Vector3(-sin(_heading), 0.0, -cos(_heading))
+	if dist_player > 0.01:
+		via = -to_player / dist_player
+	# curvatura laterale per una fuga naturale (non una linea retta)
+	var lato := Vector3(-via.z, 0.0, via.x)
+	via = (via + lato * 0.28 * sin(_t * 1.6 + _phase)).normalized()
+	# non allontanarsi troppo dal proprio territorio
+	var pos_futura := global_position + via * 2.0
+	var fuori := pos_futura - _home
+	fuori.y = 0.0
+	var raggio_max := wander_radius + 3.6
+	if fuori.length() > raggio_max:
+		var ritorno := (_home + fuori.normalized() * raggio_max) - global_position
+		ritorno.y = 0.0
+		if ritorno.length() > 0.05:
+			via = (via * 0.35 + ritorno.normalized()).normalized()
+	var sep := _separazione_animali()
+	if sep.length() > 0.01:
+		via = (via + sep * 0.8).normalized()
+	return via
+
+
+func _separazione_animali() -> Vector3:
+	var spinta := Vector3.ZERO
+	if not is_inside_tree():
+		return spinta
+	for nodo in get_tree().get_nodes_in_group("animali"):
+		if nodo == self or not (nodo is Node3D):
+			continue
+		var altro := nodo as Node3D
+		var d := global_position - altro.global_position
+		d.y = 0.0
+		var lung := d.length()
+		if lung > 0.05 and lung < 1.25:
+			spinta += (d / lung) * ((1.25 - lung) / 1.25)
+	return spinta
+
+
+func _steer_and_move(direzione: Vector3, velocita_max: float, delta: float, spinta_curva: float = 1.0) -> void:
+	if direzione.length_squared() < 0.0001:
+		_speed = move_toward(_speed, 0.0, acceleration * delta)
+		return
+	direzione = direzione.normalized()
+	var yaw_desiderato := atan2(-direzione.x, -direzione.z)
+	var diff := wrapf(yaw_desiderato - _heading, -PI, PI)
+	var cap := turn_speed * delta * spinta_curva
+	if absf(diff) > 0.001:
+		_heading = rotate_toward(_heading, yaw_desiderato, cap)
+	var errore := absf(wrapf(yaw_desiderato - _heading, -PI, PI))
+	var fattore_curva := clampf(1.0 - (errore / PI) * 0.78, 0.22, 1.0)
+	var vel_target := velocita_max * fattore_curva
+	_speed = move_toward(_speed, vel_target, acceleration * delta)
+	var fwd := Vector3(-sin(_heading), 0.0, -cos(_heading))
+	global_position += fwd * _speed * delta
+	rotation.y = _heading
+
+
+func _scegli_attivita() -> void:
+	if wander_radius <= 0.01 or move_speed <= 0.001:
+		_state = "idle"
+		_state_timer = _rng.randf_range(1.5, 3.0)
+		return
+	if _rng.randf() < graze_probability:
+		_state = "graze"
+		_state_timer = _rng.randf_range(2.4, 4.6)
+		return
+	var scelta := _home
+	for tentativo in range(4):
+		var ang := _rng.randf() * TAU
+		var raggio := _rng.randf_range(0.35, 1.0) * wander_radius
+		scelta = _home + Vector3(cos(ang) * raggio, 0.0, sin(ang) * raggio * 0.78)
+		if scelta.distance_to(global_position) > 0.4:
+			break
+	_wander_target = scelta
+	if scelta.distance_to(global_position) < 0.25:
+		_state = "idle"
+		_state_timer = _rng.randf_range(1.0, 2.4)
+	else:
+		_state = "walk"
+		_state_timer = _rng.randf_range(3.0, 7.0)
+
+
+func _avvia_anim(nome: String, velocita: float = 1.0, blend: float = -1.0) -> void:
+	if _anim == null:
+		return
+	var scelta := nome
+	if not _anim.has_animation(scelta):
+		if _anim.has_animation("walk") and (scelta == "trot" or scelta == "run"):
+			scelta = "walk"
+		elif _anim.has_animation("idle"):
+			scelta = "idle"
+		else:
+			return
+	if _anim_state != scelta:
+		_anim.play(scelta, blend)
+		_anim_state = scelta
+	_anim.speed_scale = clampf(velocita, 0.35, 1.8)
+
+
+func _aggiorna_sguardo_animazione() -> void:
+	# piccola oscillazione del passo per movimenti non rigidi del segnaposto
+	if _anim == null and _visual != null and _speed > 0.05:
+		_visual.rotation.z = sin(_t * 8.0 + _phase) * 0.02
+
+
+func get_anim_state() -> String:
+	return _anim_state
+
+
+func get_speed() -> float:
+	return _speed
+
+
+func get_home() -> Vector3:
+	return _home

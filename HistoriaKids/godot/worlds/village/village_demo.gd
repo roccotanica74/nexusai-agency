@@ -1123,8 +1123,8 @@ func _build_personaggi_nuragici() -> void:
 		_occupa(voce["pos"], 1.4)
 	# piccoli animali vicino al pastore
 	for anim in [
-		{"id": "pecora", "pos": Vector3(-16.2, 0.0, 12.2), "r": 1.5, "v": 0.25},
-		{"id": "muflone", "pos": Vector3(-12.8, 0.0, 13.0), "r": 1.5, "v": 0.28},
+		{"id": "pecora", "pos": Vector3(-16.2, 0.0, 12.2), "r": 1.5, "v": 0.55},
+		{"id": "muflone", "pos": Vector3(-12.8, 0.0, 13.0), "r": 1.5, "v": 0.65},
 	]:
 		var a := AnimalActor.new()
 		a.name = "Animale_" + str(anim["id"]).capitalize()

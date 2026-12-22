@@ -517,8 +517,8 @@ func _costruisci_animali() -> void:
 		"Cinghiale": Vector3(-6.8, 0.0, 1.6),
 		"Cervo": Vector3(9.6, 0.0, -4.9),
 	}
-	var raggi := {"Pecora": 1.2, "Muflone": 1.4, "Cinghiale": 1.0, "Cervo": 1.8}
-	var velocita := {"Pecora": 0.28, "Muflone": 0.30, "Cinghiale": 0.36, "Cervo": 0.40}
+	var raggi := {"Pecora": 2.0, "Muflone": 2.2, "Cinghiale": 1.8, "Cervo": 2.8}
+	var velocita := {"Pecora": 0.55, "Muflone": 0.65, "Cinghiale": 0.62, "Cervo": 0.75}
 	for nome in ANIMALS.keys():
 		var a := AnimalActor.new()
 		a.name = "Animale_" + str(nome)
