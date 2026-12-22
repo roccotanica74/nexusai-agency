@@ -12,13 +12,14 @@ signal quest_changed
 signal medal_unlocked(medal_id: String)
 signal chapter_unlocked(chapter_id: String)
 signal settings_changed
+signal camera_mode_changed(mode: String)
 
 const SAVE_VERSION := 4
 const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
 const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
 	"animals": 0.75, "footsteps": 0.75, "ui": 0.8, "voice": 0.85,
-	"touch_controls": true,
+	"touch_controls": true, "camera_mode": "third",
 }
 
 var selected_character: String = "luca"
@@ -73,11 +74,31 @@ func reset_progress() -> void:
 	inventory_changed.emit()
 	quest_changed.emit()
 	settings_changed.emit()
+	camera_mode_changed.emit(get_camera_mode())
 
 
 func set_character(id: String) -> void:
 	selected_character = id
 	character_changed.emit()
+
+
+# ---------------------------------------------------------------- vista camera
+
+func get_camera_mode() -> String:
+	return "first" if str(settings.get("camera_mode", "third")) == "first" else "third"
+
+
+func is_first_person() -> bool:
+	return get_camera_mode() == "first"
+
+
+func set_camera_mode(mode: String) -> void:
+	var m := "first" if mode == "first" else "third"
+	var cambiato := str(settings.get("camera_mode", "third")) != m
+	settings["camera_mode"] = m
+	settings_changed.emit()
+	if cambiato:
+		camera_mode_changed.emit(m)
 
 
 func collect(item_id: String) -> bool:
@@ -331,6 +352,7 @@ func load_game() -> bool:
 	inventory_changed.emit()
 	quest_changed.emit()
 	settings_changed.emit()
+	camera_mode_changed.emit(get_camera_mode())
 	return true
 
 

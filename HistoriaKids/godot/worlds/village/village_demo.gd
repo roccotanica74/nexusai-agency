@@ -9,6 +9,22 @@ const NPC_SCENE := preload("res://components/educational_npc/educational_npc.tsc
 const COL_SCENE := preload("res://components/collectible/collectible.tscn")
 const NPC_DATA := preload("res://resources/npcs/sacerdote.tres")
 const ITEM_DATA := preload("res://resources/collectibles/bronzetto.tres")
+const PERSONAGGI_VILLAGGIO := {
+	"Capotribu": preload("res://assets/models/personaggi/Capotribu_nuragico.glb"),
+	"Pastore": preload("res://assets/models/personaggi/Pastore_antico.glb"),
+	"Contadino": preload("res://assets/models/personaggi/Contadino_nuragico.glb"),
+	"Artigiana": preload("res://assets/models/personaggi/Artigiana_ceramica.glb"),
+	"Pellegrino": preload("res://assets/models/personaggi/Pellegrino_nuragico.glb"),
+	"Arciere": preload("res://assets/models/personaggi/Arciere_mediterraneo.glb"),
+	"Tessitrice": preload("res://assets/models/personaggi/Tessitrice_sarda.glb"),
+	"Sacerdotessa": preload("res://assets/models/personaggi/Sacerdotessa_nuragica.glb"),
+	"Suonatore": preload("res://assets/models/personaggi/Suonatore_sardo.glb"),
+	"DonnaOfferente": preload("res://assets/models/personaggi/Donna_offerente.glb"),
+}
+const ANIMALI_VILLAGGIO := {
+	"pecora": preload("res://assets/models/animali/ANI001_sheep.glb"),
+	"muflone": preload("res://assets/models/animali/ANI002_mouflon.glb"),
+}
 
 ## Edifici
 const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
@@ -154,6 +170,7 @@ func _ready() -> void:
 	add_child(extra)
 	for p in FALO_POS:
 		_occupa(p, 2.1)
+	_build_personaggi_nuragici()
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -1066,6 +1083,58 @@ func _build_player() -> void:
 	(_player.get_node("Visual") as Node3D).rotation.y = PI
 	_player.add_to_group("player")
 	add_child(_player)
+
+
+func _build_personaggi_nuragici() -> void:
+	# Personaggi della serie (modelli Rodin/Blender) distribuiti tra piazza,
+	# capanna delle riunioni e sentiero d'ingresso al villaggio.
+	var elenco := [
+		{"n": "Capotribu", "id": "capotribu", "nome": "Capotribu nuragico", "pos": Vector3(1.5, 0.0, 11.5), "h": 1.62,
+			"testo": "Benvenuto nel nostro villaggio, piccolo esploratore! Se vuoi metterti alla prova, nel Gameplay Playground ti aspetta 'La prova del capotribu': torrente, grotta e un enigma da risolvere."},
+		{"n": "Sacerdotessa", "id": "sacerdotessa", "nome": "Sacerdotessa nuragica", "pos": Vector3(4.6, 0.0, 5.2), "h": 1.55,
+			"testo": "Il sacerdote e io custodiamo le tradizioni del villaggio. I bronzetti e le offerte raccontano la nostra fede."},
+		{"n": "DonnaOfferente", "id": "donna_offerente", "nome": "Donna offerente", "pos": Vector3(-0.5, 0.0, 1.0), "h": 1.53,
+			"testo": "Porto un'offerta di ringraziamento per il raccolto e per l'acqua del torrente."},
+		{"n": "Artigiana", "id": "artigiana", "nome": "Artigiana della ceramica", "pos": Vector3(-5.6, 0.0, -1.8), "h": 1.52,
+			"testo": "Modello l'argilla e cuocio vasi nel forno: ogni vaso serve per l'acqua, il grano o le offerte."},
+		{"n": "Suonatore", "id": "suonatore", "nome": "Suonatore sardo", "pos": Vector3(-3.0, 0.0, 11.8), "h": 1.52,
+			"testo": "Le launeddas accompagnano le feste del villaggio. Ascolta il vento e la musica della terra."},
+		{"n": "Pellegrino", "id": "pellegrino", "nome": "Pellegrino nuragico", "pos": Vector3(4.5, 0.0, 11.8), "h": 1.56,
+			"testo": "Arrivo da lontano portando notizie tra i villaggi. Anche tu sei un viaggiatore curioso!"},
+		{"n": "Tessitrice", "id": "tessitrice", "nome": "Tessitrice sarda", "pos": Vector3(-13.0, 0.0, -4.5), "h": 1.52,
+			"testo": "Filo la lana con il fuso e tesso coperte per le notti fredde."},
+		{"n": "Pastore", "id": "pastore", "nome": "Pastore antico", "pos": Vector3(-14.5, 0.0, 10.5), "h": 1.58,
+			"testo": "Le mie pecore e i mufloni pascolano qui vicino. Avvicinati piano e ti guarderanno curiosi."},
+		{"n": "Contadino", "id": "contadino", "nome": "Contadino nuragico", "pos": Vector3(8.5, 0.0, 4.5), "h": 1.55,
+			"testo": "La zappa e il grano sono il pane del villaggio. Con l'acqua del torrente crescono le spighe."},
+		{"n": "Arciere", "id": "arciere", "nome": "Arciere mediterraneo", "pos": Vector3(8.5, 0.0, -6.5), "h": 1.58,
+			"testo": "Tengo d'occhio il sentiero: chi arriva dal bosco incontra prima me!"},
+	]
+	for voce in elenco:
+		var npc := QuestNPC.new()
+		npc.name = "Personaggio_" + str(voce["n"])
+		npc.npc_id = str(voce["id"])
+		npc.display_name = str(voce["nome"])
+		npc.model_scene = PERSONAGGI_VILLAGGIO[voce["n"]]
+		npc.body_height = float(voce["h"])
+		npc.dialogue_text = str(voce["testo"])
+		npc.position = voce["pos"]
+		add_child(npc)
+		_occupa(voce["pos"], 1.4)
+	# piccoli animali vicino al pastore
+	for anim in [
+		{"id": "pecora", "pos": Vector3(-16.2, 0.0, 12.2), "r": 1.5, "v": 0.25},
+		{"id": "muflone", "pos": Vector3(-12.8, 0.0, 13.0), "r": 1.5, "v": 0.28},
+	]:
+		var a := AnimalActor.new()
+		a.name = "Animale_" + str(anim["id"]).capitalize()
+		a.animal_id = str(anim["id"])
+		a.model_scene = ANIMALI_VILLAGGIO[anim["id"]]
+		a.position = anim["pos"]
+		a.wander_radius = float(anim["r"])
+		a.move_speed = float(anim["v"])
+		add_child(a)
+		_occupa(anim["pos"], 1.6)
 
 
 func _build_npc() -> void:

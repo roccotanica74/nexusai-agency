@@ -1,0 +1,140 @@
+extends GutTest
+
+## Test dei controlli: scelta prima/terza persona, salvataggio della vista,
+## orientamento orizzontale e joystick virtuale semitrasparente.
+
+
+func before_each() -> void:
+	SaveSystem.erase()
+	GameState.new_game("luca")
+	GameState.set_camera_mode("third")
+
+
+func after_each() -> void:
+	GameState.set_camera_mode("third")
+	Ui.hide_all()
+
+
+func test_vista_salvata_e_ripristinata() -> void:
+	GameState.set_camera_mode("first")
+	assert_true(GameState.is_first_person(), "camera_mode non impostata su prima persona")
+	assert_true(GameState.save_game(), "salvataggio vista fallito")
+	GameState.set_camera_mode("third")
+	assert_false(GameState.is_first_person(), "camera_mode non tornata a terza persona")
+	assert_true(GameState.load_game(), "caricamento salvataggio fallito")
+	assert_eq(GameState.get_camera_mode(), "first", "vista prima persona non ripristinata dal salvataggio")
+	assert_true(GameState.is_first_person(), "is_first_person incoerente dopo load")
+
+
+func test_menu_sceglie_vista() -> void:
+	var sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
+	assert_not_null(sc, "menu principale non caricato")
+	var menu: Node = sc.instantiate()
+	add_child_autofree(menu)
+	await get_tree().process_frame
+	var mode_panel := menu.get("_mode_panel") as PanelContainer
+	var char_panel := menu.get("_char_panel") as PanelContainer
+	var settings_panel := menu.get("_settings_panel") as PanelContainer
+	assert_not_null(mode_panel, "pannello scelta vista mancante")
+	assert_not_null(char_panel, "pannello scelta personaggio mancante")
+	assert_not_null(settings_panel, "pannello impostazioni mancante")
+	assert_false(mode_panel.visible, "pannello vista non deve aprirsi da solo")
+	menu.call("_show_mode_select")
+	assert_true(mode_panel.visible, "pannello vista non aperto")
+	menu.call("_scegli_modalita", "first")
+	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
+	assert_false(mode_panel.visible, "pannello vista deve chiudersi dopo la scelta")
+	assert_true(char_panel.visible, "dopo la vista deve aprirsi la scelta personaggio")
+	var etichetta := menu.get("_char_mode_label") as Label
+	assert_not_null(etichetta, "etichetta vista nel pannello personaggio mancante")
+	assert_true(etichetta.text.contains("Prima persona"), "etichetta vista non aggiornata: " + etichetta.text)
+	menu.call("_scegli_modalita", "third")
+	assert_false(GameState.is_first_person(), "scelta terza persona non registrata")
+	assert_true(etichetta.text.contains("Terza persona"), "etichetta terza persona errata: " + etichetta.text)
+	menu.call("_show_settings")
+	assert_true(settings_panel.visible, "pannello impostazioni non aperto")
+	var bottoni: Dictionary = menu.get("_view_buttons")
+	assert_true(bottoni.has("first") and bottoni.has("third"), "selettore vista assente nelle impostazioni")
+
+
+func test_orientamento_orizzontale_e_stretch() -> void:
+	var orientamento := int(ProjectSettings.get_setting("display/window/handheld/orientation"))
+	assert_eq(orientamento, DisplayServer.SCREEN_SENSOR_LANDSCAPE, "il gioco su telefono deve essere in orizzontale (landscape)")
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/mode")), "canvas_items", "stretch canvas_items mancante")
+	assert_eq(str(ProjectSettings.get_setting("display/window/stretch/aspect")), "expand", "stretch aspect expand mancante")
+
+
+func test_joystick_virtuale() -> void:
+	var joy := JoystickVirtuale.new()
+	add_child_autofree(joy)
+	joy.position = Vector2(20, 20)
+	joy.size = Vector2(240, 240)
+	await get_tree().process_frame
+	var centro := joy.get_global_rect().get_center()
+	assert_true(joy.is_visible_in_tree(), "joystick non visibile")
+	# tocco fuori dalla base: ignorato
+	var fuori := InputEventScreenTouch.new()
+	fuori.index = 1
+	fuori.pressed = true
+	fuori.position = centro + Vector2(400, 0)
+	joy._input(fuori)
+	await get_tree().process_frame
+	assert_eq(joy.value, Vector2.ZERO, "tocco fuori dal joystick non deve muovere")
+	# tocco a destra: valore verso destra
+	var tp := InputEventScreenTouch.new()
+	tp.index = 2
+	tp.pressed = true
+	tp.position = centro + Vector2(60, 0)
+	joy._input(tp)
+	await get_tree().process_frame
+	assert_almost_eq(joy.value.x, 1.0, 0.05, "joystick a destra: x errata")
+	assert_almost_eq(joy.value.y, 0.0, 0.05, "joystick a destra: y errata")
+	assert_true(joy.is_active(), "joystick non attivo durante il tocco")
+	# un secondo dito (telecamera) non deve alterare il joystick
+	var altro := InputEventScreenTouch.new()
+	altro.index = 7
+	altro.pressed = true
+	altro.position = centro + Vector2(0, -60)
+	joy._input(altro)
+	await get_tree().process_frame
+	assert_almost_eq(joy.value.x, 1.0, 0.05, "secondo dito ha alterato il joystick")
+	# trascinamento verso l'alto: y negativa
+	var dr := InputEventScreenDrag.new()
+	dr.index = 2
+	dr.position = centro + Vector2(0, -60)
+	joy._input(dr)
+	await get_tree().process_frame
+	assert_almost_eq(joy.value.x, 0.0, 0.05, "trascinamento in alto: x errata")
+	assert_almost_eq(joy.value.y, -1.0, 0.05, "trascinamento in alto: y errata")
+	# rilascio del secondo dito: il joystick resta attivo
+	var su_altro := InputEventScreenTouch.new()
+	su_altro.index = 7
+	su_altro.pressed = false
+	su_altro.position = centro + Vector2(0, -60)
+	joy._input(su_altro)
+	await get_tree().process_frame
+	assert_true(joy.is_active(), "rilascio del secondo dito ha disattivato il joystick")
+	# rilascio del dito del joystick: valore azzerato
+	var su := InputEventScreenTouch.new()
+	su.index = 2
+	su.pressed = false
+	su.position = centro + Vector2(0, -60)
+	joy._input(su)
+	await get_tree().process_frame
+	assert_eq(joy.value, Vector2.ZERO, "valore joystick non azzerato al rilascio")
+	assert_false(joy.is_active(), "joystick ancora attivo dopo il rilascio")
+
+
+func test_ui_joystick_nel_hud() -> void:
+	Ui.hide_all()
+	Ui.call("_build_touch")
+	var joy := Ui.get("_joystick") as JoystickVirtuale
+	assert_not_null(joy, "joystick touch non creato da Ui")
+	assert_true(joy.get_parent() == Ui.get("_hud"), "il joystick deve essere figlio dell'HUD")
+	Ui.show_hud()
+	assert_true(joy.is_visible_in_tree(), "joystick non visibile con HUD attivo")
+	Ui.hide_hud_only()
+	await get_tree().process_frame
+	assert_false(joy.is_visible_in_tree(), "joystick visibile con HUD nascosto")
+	assert_eq(Ui.move_vector, Vector2.ZERO, "move_vector non azzerato con HUD nascosto")
+	Ui.hide_all()

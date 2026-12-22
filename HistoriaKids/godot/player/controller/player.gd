@@ -36,6 +36,10 @@ var prima_persona := false
 var abbassato := false
 var yaw := 0.0
 var pitch := -0.22
+## Vista scelta dal giocatore nel menu ("third" o "first") e vista forzata
+## temporaneamente dagli interni (es. tunnel della domus).
+var _vista_preferita := "third"
+var _prima_persona_forzata := false
 
 # Interazione fisica
 var carried_prop: InteractiveProp = null
@@ -92,6 +96,11 @@ func _ready() -> void:
 	_touch_mode = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 	GameState.character_changed.connect(_apply_character)
 	GameState.inventory_changed.connect(_aggiorna_stato_ui)
+	if not GameState.camera_mode_changed.is_connected(_on_camera_mode_changed):
+		GameState.camera_mode_changed.connect(_on_camera_mode_changed)
+	_vista_preferita = GameState.get_camera_mode()
+	_prima_persona_forzata = false
+	prima_persona = _vista_preferita == "first"
 	_apply_character()
 	interaction_area.area_entered.connect(_on_area_entered)
 	interaction_area.area_exited.connect(_on_area_exited)
@@ -99,6 +108,7 @@ func _ready() -> void:
 	spring.rotation.x = pitch
 	spring.add_excluded_object(self)
 	_crea_torcia()
+	_applica_vista_camera()
 	_respawn_position = global_position
 	_respawn_yaw = yaw
 	_ha_checkpoint = true
@@ -917,16 +927,32 @@ func _bloccato_sopra() -> bool:
 
 
 func imposta_prima_persona(attivo: bool) -> void:
-	# dentro la camera sepolcrale: prima persona, modello nascosto, niente SpringArm
+	# vista forzata dagli interni (tunnel della domus): al termine si torna
+	# alla vista scelta dal giocatore nel menu.
+	_prima_persona_forzata = attivo
+	_applica_vista_camera()
+
+
+func _on_camera_mode_changed(modo: String) -> void:
+	_vista_preferita = "first" if modo == "first" else "third"
+	_applica_vista_camera()
+
+
+func _applica_vista_camera() -> void:
+	var attivo := _prima_persona_forzata or _vista_preferita == "first"
 	prima_persona = attivo
-	if visual != null and attivo:
-		visual.visible = false
 	if spring != null:
 		spring.spring_length = 0.04 if attivo else SPRING_BASE
-	_aggiorna_collisione_e_camera()
-	if not attivo:
-		spring.rotation.x = pitch
+	pitch = _limita_pitch(pitch)
+	if pivot != null:
 		pivot.rotation.y = yaw
+	if spring != null:
+		spring.rotation.x = pitch
+	_aggiorna_collisione_e_camera()
+	_aggiorna_visibilita_visual()
+	if not attivo and _torch_anchor != null:
+		_torch_anchor.position = Vector3(0.32, 1.35, -0.35)
+		_torch_anchor.rotation = Vector3.ZERO
 
 
 # ---------------------------------------------------------------- camera / input
@@ -1021,6 +1047,10 @@ func _process(delta: float) -> void:
 			spring.spring_length = 2.35
 		else:
 			spring.spring_length = SPRING_BASE
+		if prima_persona and _torch_anchor != null and cam != null and pivot != null:
+			# in prima persona la torcia segue lo sguardo del giocatore
+			var base_vista := Basis(Vector3.UP, pivot.global_rotation.y)
+			_torch_anchor.global_transform = Transform3D(base_vista, cam.global_position + base_vista * Vector3(0.30, -0.22, -0.38))
 
 
 # ---------------------------------------------------------------- interazione

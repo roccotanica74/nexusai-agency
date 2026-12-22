@@ -14,8 +14,20 @@ File: `player/controller/player.gd`, `core/input/input_actions.gd`.
   bordo del tronco-ponte 0.21 m).
 - Rampa percorribile (19.4°) fino a piattaforma a +1.2 m.
 - Accovacciamento con capsula 0.96 m e blocco del rialzamento sotto soffitto.
-- Camera terza persona `CameraPivot/SpringArm3D/Camera3D` con collisioni;
-  rotazione mouse e touch; prima persona e crawling preservati per interni.
+- Camera con collisioni `CameraPivot/SpringArm3D/Camera3D`: il giocatore sceglie
+  **terza persona** (default) o **prima persona** dal menu iniziale (pannello
+  "Come vuoi esplorare?"), dalle impostazioni o dalla pausa; la scelta è salvata
+  in `GameState.settings["camera_mode"]` (`"third"`/`"first"`). Rotazione mouse
+  e touch; in prima persona il modello è nascosto, la camera va all'altezza
+  occhi (1,52 m) e la torcia segue lo sguardo. Gli interni Domus possono forzare
+  temporaneamente la prima persona e al ritorno ripristinano la vista scelta.
+  Crawling preservato.
+- Controlli touch su telefono in **orizzontale** (`window/handheld/orientation=4`
+  sensor landscape, `stretch/mode="canvas_items"`, `aspect="expand"`): joystick
+  virtuale semitrasparente in basso a sinistra (`ui/joystick_virtuale.gd`, base
+  fissa + pomello, deadzone 0.14, multi-touch) al posto del vecchio D-pad, più
+  pulsanti semitrasparenti SALTA e PARLA in basso a destra. Il joystick è figlio
+  dell'HUD e sparisce con i pannelli/menu.
 - Checkpoint e recupero caduta senza penalità.
 
 **Non ancora**: arrampicata completa (`ClimbableComponent` pronto ma non

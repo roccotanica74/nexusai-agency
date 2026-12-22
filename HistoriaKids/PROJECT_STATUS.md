@@ -699,3 +699,21 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - Web: `audio/general/default_playback_type.web = 1` (Stream) verificato nelle impostazioni di progetto, OGG Vorbis.
 - **Verifica completa**: import senza errori; checker **0 errori / 1 warning** (uid Gut) su **735 file**; **160 script 0 rotti**; **APK 222,2 MB** -> `Desktop\HistoriaKids-test-20261222-0027.apk`.
 - **Costi**: nessun costo Replicate; Vast **~0,19 $** misurati in questo blocco (spesa totale -17,37 -> -17,56 $; credito 7,44 $; pod 67100405 acceso).
+---
+
+### Aggiornamento 22/12/2026 - Personaggi nel villaggio, scelta prima/terza persona, orizzontale e joystick virtuale
+
+- **Personaggi nel villaggio principale (`worlds/village/village_demo.gd`)**: i 10 modelli di `assets/models/personaggi/` (Capotribu, Sacerdotessa, Donna offerente, Artigiana, Suonatore, Pellegrino, Tessitrice, Pastore, Contadino, Arciere) ora sono `QuestNPC` anche nel villaggio caricato da "Gioca"/"Continua" (prima esistevano solo nel Gameplay Playground), con nomi, collisioni, dialoghi e sguardo al giocatore; aggiunti pecora e muflone vicino al pastore. Il sacerdote storico resta come NPC narrante. Screenshot verificato: `C:\llm\out\shot_village_touch.png`.
+- **Scelta prima/terza persona**:
+  - `GameState.settings["camera_mode"]` (`"third"` default, `"first"`), `get_camera_mode()`, `is_first_person()`, `set_camera_mode()` con segnale `camera_mode_changed`; la scelta viene salvata nel salvataggio.
+  - Menu iniziale: "Inizia l'avventura" apre il pannello **"Come vuoi esplorare?"** con due card (Terza persona / Prima persona), poi la scelta di Luca/Sofia; selettore **Vista** anche in Impostazioni; pulsante **Vista: ... (cambia)** nel menu Pausa.
+  - `PlayerController`: `_applica_vista_camera()` gestisce SpringArm (4,2 m in terza persona, 0,04 m in prima), altezza occhi 1,52 m, modello nascosto in prima persona e torcia che segue lo sguardo. La prima persona forzata dagli interni Domus (`imposta_prima_persona`) e' separata dalla preferenza utente: uscendo dagli interni si torna alla vista scelta. Screenshot prima persona: `C:\llm\out\shot_village_first.png`; menu: `C:\llm\out\shot_menu_mode.png`.
+- **Telefono in orizzontale**: in `project.godot` `window/handheld/orientation=4` (sensor landscape), `window/stretch/mode="canvas_items"`, `window/stretch/aspect="expand"`; l'interfaccia resta leggibile su schermi larghi.
+- **Joystick virtuale semitrasparente**: nuovo `ui/joystick_virtuale.gd` (`class_name JoystickVirtuale`: base 94 px, pomello 38 px, corsa 56 px, deadzone 0,14, multi-touch con indice del dito, base fissa in basso a sinistra). In `ui/ui.gd` il vecchio D-pad a 4 pulsanti e' stato sostituito dal joystick; SALTA e PARLA sono pulsanti semitrasparenti in basso a destra. I controlli touch sono figli dell'HUD e spariscono con pannelli/menu.
+- **Test**:
+  - `check_scripts_compile.gd`: **162 script / 0 rotti**; `check_godot_project.py`: **0 errori / 1 warning** (uid Gut) su **739 file**;
+  - Gut: **4 script, 28 test, 465 assert, tutti verdi** (5 nuovi test in `tests/gut/test_controls.gd`: salvataggio vista, menu vista, orientamento/stretch, joystick multi-touch, joystick nell'HUD);
+  - `test_playground.tscn`: **`TEST_PLAYGROUND_OK`** con nuovo check `vista camera: scelta prima/terza persona, vista forzata interni e ritorno`;
+  - `test_phase1.tscn`: **PASS - 13 gruppi**; smoke `village_demo` exit=0; screenshot `SHOT_RESULT: 0 size=(1280, 720)`; nessun `SCRIPT ERROR`.
+- **Verifica completa**: import pulito; **APK 222,3 MB** -> `Desktop\HistoriaKids-test-20261222-1107.apk`.
+- **Costi**: nessun costo Replicate; Vast **~0,32 $** misurati (credito 7,26 -> 6,94 $; nuovo pod **67295400** RTX 4090 ~0,363 $/h acceso, dopo la distruzione del pod 67100405 che non si riavviava piu' dalla pausa). Documenti aggiornati: `GAMEPLAY_SYSTEMS.md`, `TECHNICAL_DESIGN.md`, `TEST_PLAN.md`, `PROCEDURA.md` §5.

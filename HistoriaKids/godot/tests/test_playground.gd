@@ -32,6 +32,7 @@ func _ready() -> void:
 		return
 
 	await _test_scena_e_input()
+	await _test_viste_camera()
 	await _test_movimento_e_camera()
 	await _test_personaggi_quest()
 	await _test_torcia_grotta_stele()
@@ -143,6 +144,53 @@ func _test_scena_e_input() -> void:
 
 func piv_of(p: Node) -> Node3D:
 	return p.get_node("CameraPivot") as Node3D
+
+
+func _test_viste_camera() -> void:
+	var spring := _player.get_node_or_null("CameraPivot/SpringArm3D") as SpringArm3D
+	var vis := _player.get_node_or_null("Visual") as Node3D
+	if spring == null or vis == null:
+		_fail("viste camera: nodi SpringArm/Visual mancanti")
+		return
+	# default: terza persona
+	GameState.set_camera_mode("third")
+	await _fisica(3)
+	if bool(_player.get("prima_persona")):
+		_fail("vista: default non e' terza persona")
+	if spring.spring_length < 4.0:
+		_fail("vista terza persona: SpringArm troppo corta (%.2f)" % spring.spring_length)
+	if not vis.visible:
+		_fail("vista terza persona: modello non visibile")
+	# prima persona
+	GameState.set_camera_mode("first")
+	await _fisica(3)
+	if not bool(_player.get("prima_persona")):
+		_fail("vista: passaggio a prima persona non applicato")
+	if spring.spring_length > 0.2:
+		_fail("vista prima persona: SpringArm non ravvicinata (%.2f)" % spring.spring_length)
+	if vis.visible:
+		_fail("vista prima persona: modello visibile/coprente")
+	if float(piv_of(_player).position.y) < 1.4:
+		_fail("vista prima persona: camera non all'altezza occhi (%.2f)" % piv_of(_player).position.y)
+	# vista forzata dagli interni: al rilascio torna alla preferita (prima persona)
+	_player.call("imposta_prima_persona", true)
+	await _fisica(2)
+	_player.call("imposta_prima_persona", false)
+	await _fisica(2)
+	if not bool(_player.get("prima_persona")):
+		_fail("vista: dopo interno non torna alla prima persona scelta")
+	# una vista forzata non deve sovrascrivere la preferenza terza persona
+	GameState.set_camera_mode("third")
+	await _fisica(3)
+	_player.call("imposta_prima_persona", true)
+	await _fisica(2)
+	if not bool(_player.get("prima_persona")):
+		_fail("vista: interno non forza la prima persona")
+	_player.call("imposta_prima_persona", false)
+	await _fisica(3)
+	if bool(_player.get("prima_persona")) or spring.spring_length < 4.0:
+		_fail("vista: dopo interno non torna alla terza persona")
+	_ok("vista camera: scelta prima/terza persona, vista forzata interni e ritorno")
 
 
 func _test_movimento_e_camera() -> void:

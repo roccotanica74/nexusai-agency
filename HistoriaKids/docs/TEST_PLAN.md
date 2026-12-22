@@ -41,7 +41,9 @@ Output atteso: `TEST_RESULT: PASS - 13 gruppi di verifica superati`.
 Verifica reale su scena giocata, con fisica e input:
 
 1. Scena, tutti i nodi richiesti, InputMap, cambio Luca ↔ Sofia, AnimationTree,
-   Camera3D/SpringArm3D e rotazione camera.
+   Camera3D/SpringArm3D e rotazione camera; scelta prima/terza persona,
+   SpringArm 4.2 m vs 0.04 m, modello nascosto in prima persona, vista forzata
+   dagli interni e ritorno alla preferita.
 2. Camminata (3.60 m/s, >0.8 m in 0.5 s), corsa (6.50 m/s > camminata),
    salto (vy>0.5, quota max >0.45, ritorno a terra), accovacciamento
    (capsula 0.96 ↔ 1.60), gradino 0.28 m, rampa fino a quota >0.55.
@@ -124,8 +126,11 @@ Output Gut complessivo: `Tests 23 / Passing Tests 23 / All tests passed!`.
 ## 4. Test futuri (non ancora automatici)
 
 - Export Windows e Web (browser con WebGL2/GL Compatibility).
-- Test su dispositivo Android fisico touch (D-pad, SALTA, PARLA/INTERAGISCI;
-  aggiungere pulsanti touch per torcia e rilascio oggetto).
+- Test su dispositivo Android fisico in orizzontale: joystick virtuale
+  semitrasparente (multi-touch con trascinamento camera a destra), SALTA,
+  PARLA/INTERAGISCI; aggiungere pulsanti touch per torcia, corsa, inventario e
+  rilascio oggetto. Verificare anche la scelta prima/terza persona dal menu,
+  dalle impostazioni e dalla pausa.
 - Test di carico Nakama (20 giocatori/istanza) e co-op 2-4.
 - Accessibilità: rimappatura tasti, dimensioni testo, contrasto, lettura
   facilitata.

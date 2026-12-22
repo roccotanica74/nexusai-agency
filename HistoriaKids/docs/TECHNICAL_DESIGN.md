@@ -104,8 +104,14 @@ sarà popolata nelle fasi successive; il codice storico in `worlds/village/` non
   passi per superficie e audio di strumenti/torcia; `Ui` e `QuestNPC`/`Quests`
   instradano suoni UI/missioni.
 - `Ui` (`ui/ui.tscn`, `ui/ui.gd`): HUD, prompt, schede, collezione, enciclopedia,
-  pausa, touch, **pannello inventario/strumenti** (9 slot con icone, equipaggia),
-  **scheda dialogo** (`show_dialogue_card`) e livello/XP/hint strumento.
+  pausa (con selettore vista prima/terza persona), touch con **joystick virtuale**
+  (`ui/joystick_virtuale.gd`: base/pomello semitrasparenti, multi-touch, deadzone
+  0.14) + SALTA/PARLA, **pannello inventario/strumenti** (9 slot con icone,
+  equipaggia), **scheda dialogo** (`show_dialogue_card`) e livello/XP/hint
+  strumento. `main_menu.gd` offre la scelta "Come vuoi esplorare?" (terza/prima
+  persona) prima del personaggio e il selettore Vista nelle impostazioni;
+  `GameState.get/set_camera_mode()` salva la scelta in `settings.camera_mode`
+  ed emette `camera_mode_changed`, ascoltato da `PlayerController`.
 - `InputActions` (`core/input/input_actions.gd`) registra in modo idempotente:
   `move_forward/back/left/right`, `sprint`, `jump`, `interact`, `crouch`,
   `drop_item`, `toggle_torch`, `inventory`, `use_tool` con eventi tastiera

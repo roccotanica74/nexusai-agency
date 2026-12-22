@@ -1,7 +1,7 @@
 extends CanvasLayer
 
 ## Interfaccia comune: HUD, prompt, schede educative, collezione, enciclopedia,
-## e controlli touch (D-pad + salto + interazione).
+## e controlli touch (joystick virtuale semitrasparente + salto + interazione).
 
 const COLOR_BG := Color(0.07, 0.09, 0.12, 0.92)
 const COLOR_GOLD := Color(1.0, 0.85, 0.45)
@@ -33,8 +33,9 @@ var _inv_from_pause := false
 var _detail_title: Label
 var _detail_body: RichTextLabel
 var _enc_list: VBoxContainer
-var _flags := {"up": false, "down": false, "left": false, "right": false}
+var _joystick: JoystickVirtuale = null
 var _pause: PanelContainer
+var _pause_view_button: Button = null
 var _progress_label: Label
 var _coll_from_pause := false
 var _enc_from_pause := false
@@ -63,17 +64,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	var x := 0.0
-	var y := 0.0
-	if _flags["left"]:
-		x -= 1.0
-	if _flags["right"]:
-		x += 1.0
-	if _flags["up"]:
-		y -= 1.0
-	if _flags["down"]:
-		y += 1.0
-	move_vector = Vector2(x, y).normalized() if Vector2(x, y).length() > 0.0 else Vector2.ZERO
+	if _joystick != null and _joystick.is_visible_in_tree():
+		move_vector = _joystick.value
+	else:
+		move_vector = Vector2.ZERO
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast != null:
@@ -810,14 +804,14 @@ func _on_inventory_changed() -> void:
 func _build_pause() -> void:
 	_pause = PanelContainer.new()
 	_pause.set_anchors_preset(Control.PRESET_CENTER)
-	_pause.position = Vector2(-230, -330)
-	_pause.custom_minimum_size = Vector2(460, 660)
+	_pause.position = Vector2(-230, -340)
+	_pause.custom_minimum_size = Vector2(460, 680)
 	_pause.add_theme_stylebox_override("panel", _style(COLOR_BG, 18))
 	_pause.visible = false
 	add_child(_pause)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	_pause.add_child(vb)
 
 	var t := Label.new()
@@ -830,11 +824,12 @@ func _build_pause() -> void:
 	_progress_label.name = "Progressi"
 	_progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_progress_label.custom_minimum_size = Vector2(420, 0)
-	_progress_label.add_theme_font_size_override("font_size", 13)
+	_progress_label.add_theme_font_size_override("font_size", 12)
 	_progress_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))
 	vb.add_child(_progress_label)
 
 	_pause_button(vb, "Continua", close_pause)
+	_pause_view_button = _pause_button(vb, _testo_vista(), _toggle_vista)
 	_pause_button(vb, "Strumenti e inventario", _pause_inventory)
 	_pause_button(vb, "La mia collezione", _pause_collection)
 	_pause_button(vb, "Conosciamo i Nuragici", _pause_encyclopedia)
@@ -842,19 +837,35 @@ func _build_pause() -> void:
 	_pause_button(vb, "Torna al menu", _pause_to_menu)
 
 
-func _pause_button(parent: VBoxContainer, text: String, cb: Callable) -> void:
+func _pause_button(parent: VBoxContainer, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(340, 48)
+	b.custom_minimum_size = Vector2(340, 44)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
+
+
+func _testo_vista() -> String:
+	return "Vista: Prima persona (cambia)" if GameState.is_first_person() else "Vista: Terza persona (cambia)"
+
+
+func _toggle_vista() -> void:
+	var nuovo := "first" if GameState.get_camera_mode() == "third" else "third"
+	GameState.set_camera_mode(nuovo)
+	GameState.save_game()
+	if _pause_view_button != null:
+		_pause_view_button.text = _testo_vista()
+	show_toast("Vista: " + ("Prima persona" if nuovo == "first" else "Terza persona"))
 
 
 func open_pause() -> void:
 	AudioManager.play_ui("ui_open", -4.0)
 	_aggiorna_progressi_pausa()
+	if _pause_view_button != null:
+		_pause_view_button.text = _testo_vista()
 	_pause.visible = true
 	hide_hud_only()
 	_freeze(true)
@@ -892,46 +903,58 @@ func _pause_to_menu() -> void:
 # ---------------------------------------------------------------- Touch
 
 func _build_touch() -> void:
-	var pad := Control.new()
-	pad.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	pad.position = Vector2(28, -250)
-	pad.custom_minimum_size = Vector2(250, 250)
-	add_child(pad)
-	_mk_pad(pad, "▲", Vector2(85, 0), "up")
-	_mk_pad(pad, "▼", Vector2(85, 170), "down")
-	_mk_pad(pad, "◀", Vector2(0, 85), "left")
-	_mk_pad(pad, "▶", Vector2(170, 85), "right")
+	if _joystick != null or _hud == null:
+		return
+	# Joystick semitrasparente in basso a sinistra, figlio dell'HUD: sparisce
+	# automaticamente quando si apre un pannello o si torna al menu.
+	var joystick := JoystickVirtuale.new()
+	joystick.name = "Joystick"
+	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick.offset_left = 24.0
+	joystick.offset_top = -264.0
+	joystick.offset_right = 264.0
+	joystick.offset_bottom = -24.0
+	joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(joystick)
+	_joystick = joystick
 
-	var jump := Button.new()
-	jump.text = "SALTA"
-	jump.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	jump.position = Vector2(-160, -120)
-	jump.custom_minimum_size = Vector2(120, 90)
-	jump.focus_mode = Control.FOCUS_NONE
+	var jump := _touch_button("SALTA", Vector2(-190.0, -146.0), Vector2(-56.0, -52.0))
+	jump.name = "TouchSalta"
 	jump.button_down.connect(func() -> void: _jump_queued = true)
-	add_child(jump)
+	_hud.add_child(jump)
 
-	var talk := Button.new()
-	talk.text = "PARLA"
-	talk.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	talk.position = Vector2(-160, -230)
-	talk.custom_minimum_size = Vector2(120, 90)
-	talk.focus_mode = Control.FOCUS_NONE
+	var talk := _touch_button("PARLA", Vector2(-190.0, -260.0), Vector2(-56.0, -166.0))
+	talk.name = "TouchParla"
 	talk.button_down.connect(func() -> void: _interact_queued = true)
-	add_child(talk)
+	_hud.add_child(talk)
 
 
-func _mk_pad(parent: Control, txt: String, pos: Vector2, flag: String) -> void:
+func _touch_button(txt: String, offset_min: Vector2, offset_max: Vector2) -> Button:
 	var b := Button.new()
 	b.text = txt
-	b.position = pos
-	b.size = Vector2(80, 80)
 	b.focus_mode = Control.FOCUS_NONE
-	b.modulate = Color(1, 1, 1, 0.55)
-	b.add_theme_font_size_override("font_size", 30)
-	b.button_down.connect(func() -> void: _flags[flag] = true)
-	b.button_up.connect(func() -> void: _flags[flag] = false)
-	parent.add_child(b)
+	b.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	b.offset_left = offset_min.x
+	b.offset_top = offset_min.y
+	b.offset_right = offset_max.x
+	b.offset_bottom = offset_max.y
+	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.75, 1.0))
+	b.add_theme_color_override("font_pressed_color", Color(1.0, 1.0, 1.0, 1.0))
+	for stato in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		if stato == "pressed":
+			sb.bg_color = Color(0.95, 0.78, 0.35, 0.58)
+		elif stato == "hover":
+			sb.bg_color = Color(0.10, 0.14, 0.20, 0.50)
+		else:
+			sb.bg_color = Color(0.07, 0.10, 0.14, 0.34)
+		sb.border_color = Color(1.0, 1.0, 1.0, 0.55)
+		sb.set_border_width_all(2 if stato != "focus" else 0)
+		sb.set_corner_radius_all(48)
+		b.add_theme_stylebox_override(stato, sb)
+	return b
 
 
 func consume_jump() -> bool:

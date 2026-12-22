@@ -1,15 +1,26 @@
 extends Control
 
-## Menu principale.
+## Menu principale: avvio avventura (scelta vista prima/terza persona e
+## personaggio), continuazione, Playground, enciclopedia, collezione e
+## impostazioni audio/vista.
+
+const COLOR_GOLD := Color(1.0, 0.86, 0.45)
 
 var _root: VBoxContainer
 var _char_panel: PanelContainer
+var _mode_panel: PanelContainer
 var _settings_panel: PanelContainer
+var _char_mode_label: Label
+var _mode_buttons: Dictionary = {}
+var _view_buttons: Dictionary = {}
 
 
 func _ready() -> void:
 	Ui.hide_all()
 	_build()
+	_aggiorna_etichetta_modalita()
+	_aggiorna_stile_modalita()
+	_aggiorna_stile_vista()
 
 
 func _build() -> void:
@@ -21,14 +32,13 @@ func _build() -> void:
 	var grad := ColorRect.new()
 	grad.color = Color(0.10, 0.16, 0.22)
 	grad.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	grad.custom_minimum_size = Vector2(0, 220)
-	grad.size = Vector2(0, 220)
+	grad.offset_bottom = 220.0
 	add_child(grad)
 
 	var title := Label.new()
 	title.text = "HistoriaKids"
 	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	title.add_theme_color_override("font_color", COLOR_GOLD)
 	title.position = Vector2(80, 60)
 	add_child(title)
 
@@ -40,11 +50,11 @@ func _build() -> void:
 	add_child(sub)
 
 	_root = VBoxContainer.new()
-	_root.position = Vector2(84, 240)
-	_root.add_theme_constant_override("separation", 14)
+	_root.position = Vector2(84, 228)
+	_root.add_theme_constant_override("separation", 12)
 	add_child(_root)
 
-	_button("Inizia l'avventura", _show_character_select)
+	_button("Inizia l'avventura", _show_mode_select)
 	var cont := _button("Continua l'avventura", _continue_game)
 	cont.disabled = not GameState.has_save()
 	_button("Gameplay Playground (prototipo)", _start_playground)
@@ -60,6 +70,7 @@ func _build() -> void:
 	note.position = Vector2(84, 690)
 	add_child(note)
 
+	_build_mode_panel()
 	_build_character_panel()
 	_build_settings_panel()
 
@@ -67,7 +78,7 @@ func _build() -> void:
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(340, 56)
+	b.custom_minimum_size = Vector2(340, 54)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", 22)
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
@@ -76,11 +87,105 @@ func _button(text: String, cb: Callable) -> Button:
 	return b
 
 
+func _build_mode_panel() -> void:
+	_mode_panel = PanelContainer.new()
+	_mode_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_mode_panel.position = Vector2(-390, -225)
+	_mode_panel.custom_minimum_size = Vector2(780, 450)
+	_mode_panel.add_theme_stylebox_override("panel", _style())
+	_mode_panel.visible = false
+	add_child(_mode_panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	_mode_panel.add_child(vb)
+
+	var t := Label.new()
+	t.text = "Come vuoi esplorare?"
+	t.add_theme_font_size_override("font_size", 30)
+	t.add_theme_color_override("font_color", COLOR_GOLD)
+	vb.add_child(t)
+
+	var sub := Label.new()
+	sub.text = "Scegli la vista della telecamera. Potrai cambiarla anche dalla pausa o dalle impostazioni."
+	sub.add_theme_font_size_override("font_size", 16)
+	sub.add_theme_color_override("font_color", Color(0.82, 0.86, 0.90))
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size = Vector2(700, 0)
+	vb.add_child(sub)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	vb.add_child(row)
+	_mode_card(row, "Terza persona", "Vedi il tuo esploratore e la telecamera lo segue dall'alto. Consigliata per iniziare.", "third", Color(0.20, 0.45, 0.85))
+	_mode_card(row, "Prima persona", "Guardi il mondo con gli occhi dell'esploratore: ideale per esplorare grotte e interni.", "first", Color(0.72, 0.46, 0.20))
+
+	var back := Button.new()
+	back.text = "Indietro"
+	back.custom_minimum_size = Vector2(140, 44)
+	back.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_back", -4.0)
+		_mode_panel.visible = false
+	)
+	vb.add_child(back)
+
+
+func _mode_card(parent: HBoxContainer, titolo: String, desc: String, mode: String, col: Color) -> void:
+	var colonna := VBoxContainer.new()
+	colonna.add_theme_constant_override("separation", 10)
+	colonna.custom_minimum_size = Vector2(340, 0)
+	parent.add_child(colonna)
+
+	var b := Button.new()
+	b.text = titolo
+	b.custom_minimum_size = Vector2(340, 96)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_confirm", -3.0)
+		_scegli_modalita(mode)
+	)
+	colonna.add_child(b)
+	_mode_buttons[mode] = {"button": b, "color": col}
+
+	var l := Label.new()
+	l.text = desc
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(340, 70)
+	l.add_theme_font_size_override("font_size", 16)
+	l.add_theme_color_override("font_color", Color(0.82, 0.86, 0.90))
+	colonna.add_child(l)
+
+
+func _aggiorna_stile_modalita() -> void:
+	var scelta := GameState.get_camera_mode()
+	for mode_v in _mode_buttons.keys():
+		var mode := str(mode_v)
+		var info: Dictionary = _mode_buttons[mode_v]
+		var b := info.get("button") as Button
+		var col: Color = info.get("color", Color(0.25, 0.35, 0.5))
+		if b == null:
+			continue
+		var selezionato := mode == scelta
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			var base := col
+			if stato == "hover":
+				base = col.lightened(0.12)
+			elif stato == "pressed":
+				base = col.lightened(0.22)
+			sb.bg_color = base
+			sb.border_color = COLOR_GOLD if selezionato else Color(1.0, 1.0, 1.0, 0.25)
+			sb.set_border_width_all(4 if selezionato and stato == "normal" else 2)
+			sb.set_corner_radius_all(16)
+			b.add_theme_stylebox_override(stato, sb)
+
+
 func _build_character_panel() -> void:
 	_char_panel = PanelContainer.new()
 	_char_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_char_panel.position = Vector2(-300, -180)
-	_char_panel.custom_minimum_size = Vector2(600, 360)
+	_char_panel.position = Vector2(-320, -210)
+	_char_panel.custom_minimum_size = Vector2(640, 420)
 	_char_panel.add_theme_stylebox_override("panel", _style())
 	_char_panel.visible = false
 	add_child(_char_panel)
@@ -92,8 +197,14 @@ func _build_character_panel() -> void:
 	var t := Label.new()
 	t.text = "Scegli il tuo esploratore"
 	t.add_theme_font_size_override("font_size", 28)
-	t.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	t.add_theme_color_override("font_color", COLOR_GOLD)
 	vb.add_child(t)
+
+	_char_mode_label = Label.new()
+	_char_mode_label.text = "Vista: Terza persona"
+	_char_mode_label.add_theme_font_size_override("font_size", 18)
+	_char_mode_label.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
+	vb.add_child(_char_mode_label)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
@@ -102,6 +213,20 @@ func _build_character_panel() -> void:
 	_char_button(row, "Luca", Color(0.22, 0.45, 0.85), "luca")
 	_char_button(row, "Sofia", Color(0.82, 0.32, 0.55), "sofia")
 
+	var row_back := HBoxContainer.new()
+	row_back.add_theme_constant_override("separation", 12)
+	vb.add_child(row_back)
+
+	var cambia := Button.new()
+	cambia.text = "Cambia vista"
+	cambia.custom_minimum_size = Vector2(160, 44)
+	cambia.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_back", -4.0)
+		_char_panel.visible = false
+		_show_mode_select()
+	)
+	row_back.add_child(cambia)
+
 	var back := Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(140, 44)
@@ -109,7 +234,7 @@ func _build_character_panel() -> void:
 		AudioManager.play_ui("ui_back", -4.0)
 		_char_panel.visible = false
 	)
-	vb.add_child(back)
+	row_back.add_child(back)
 
 
 func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: String) -> void:
@@ -132,8 +257,8 @@ func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: Strin
 func _build_settings_panel() -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_settings_panel.position = Vector2(-280, -290)
-	_settings_panel.custom_minimum_size = Vector2(560, 580)
+	_settings_panel.position = Vector2(-280, -310)
+	_settings_panel.custom_minimum_size = Vector2(560, 620)
 	_settings_panel.add_theme_stylebox_override("panel", _style())
 	_settings_panel.visible = false
 	add_child(_settings_panel)
@@ -143,10 +268,20 @@ func _build_settings_panel() -> void:
 	_settings_panel.add_child(vb)
 
 	var t := Label.new()
-	t.text = "Impostazioni audio"
+	t.text = "Impostazioni"
 	t.add_theme_font_size_override("font_size", 26)
-	t.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	t.add_theme_color_override("font_color", COLOR_GOLD)
 	vb.add_child(t)
+
+	var vista_row := HBoxContainer.new()
+	vista_row.add_theme_constant_override("separation", 10)
+	var vl := Label.new()
+	vl.text = "Vista"
+	vl.custom_minimum_size = Vector2(110, 0)
+	vista_row.add_child(vl)
+	_view_button(vista_row, "Terza persona", "third")
+	_view_button(vista_row, "Prima persona", "first")
+	vb.add_child(vista_row)
 
 	vb.add_child(_slider_row("Volume generale", "master"))
 	vb.add_child(_slider_row("Musica", "music"))
@@ -165,6 +300,39 @@ func _build_settings_panel() -> void:
 		_settings_panel.visible = false
 	)
 	vb.add_child(back)
+
+
+func _view_button(parent: HBoxContainer, text: String, mode: String) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(190, 40)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		GameState.set_camera_mode(mode)
+		_aggiorna_stile_vista()
+		_aggiorna_etichetta_modalita()
+	)
+	parent.add_child(b)
+	_view_buttons[mode] = b
+
+
+func _aggiorna_stile_vista() -> void:
+	var scelta := GameState.get_camera_mode()
+	for mode_v in _view_buttons.keys():
+		var b := _view_buttons[mode_v] as Button
+		if b == null:
+			continue
+		var selezionato := str(mode_v) == scelta
+		b.add_theme_color_override("font_color", COLOR_GOLD if selezionato else Color(0.82, 0.86, 0.90))
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.24, 0.20, 0.11, 0.96) if selezionato else Color(0.12, 0.15, 0.19, 0.94)
+			sb.border_color = COLOR_GOLD if selezionato else Color(0.35, 0.40, 0.46)
+			sb.set_border_width_all(2 if selezionato else 1)
+			sb.set_corner_radius_all(8)
+			b.add_theme_stylebox_override(stato, sb)
 
 
 func _slider_row(label_txt: String, key: String) -> HBoxContainer:
@@ -201,11 +369,30 @@ func _style() -> StyleBoxFlat:
 	return s
 
 
-func _show_character_select() -> void:
+func _aggiorna_etichetta_modalita() -> void:
+	if _char_mode_label != null:
+		_char_mode_label.text = "Vista: " + ("Prima persona" if GameState.is_first_person() else "Terza persona")
+
+
+func _show_mode_select() -> void:
+	_char_panel.visible = false
+	_settings_panel.visible = false
+	_aggiorna_stile_modalita()
+	_mode_panel.visible = true
+
+
+func _scegli_modalita(mode: String) -> void:
+	GameState.set_camera_mode(mode)
+	_mode_panel.visible = false
+	_aggiorna_etichetta_modalita()
+	_aggiorna_stile_vista()
 	_char_panel.visible = true
 
 
 func _show_settings() -> void:
+	_mode_panel.visible = false
+	_char_panel.visible = false
+	_aggiorna_stile_vista()
 	_settings_panel.visible = true
 
 
