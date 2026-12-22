@@ -71,7 +71,9 @@ func _ready() -> void:
 	var punto_monte_a := _catmull(ctrl_monte_a, 2.4)
 	# punto di ritorno a 10 secondi di cammino dal ponte antico (3,6 m/s * 10 s)
 	if ambiente != null and ambiente.has_method("imposta_punto_ritorno_ponte"):
-		var ritorno_ponte := _punto_a_distanza_da_fine(punto_monte_a, 36.0)
+		# il sentiero finisce al troncone del ponte (~6,2 m dal centro): 30 m
+		# indietro = ~36 m dal ponte, circa 10 secondi di cammino
+		var ritorno_ponte := _punto_a_distanza_da_fine(punto_monte_a, 30.0)
 		ambiente.call("imposta_punto_ritorno_ponte", ritorno_ponte)
 	var spiaggia := SPIAGGIA.new() as Node3D
 	spiaggia.name = "Spiaggia"

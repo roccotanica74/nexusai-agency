@@ -52,6 +52,9 @@ var _ponte_antico_t := Vector2(0.0, 1.0)
 var _ponte_antico_w := 5.0
 var _ponte_antico_H := 0.66
 var _ponte_antico_gap_half := 2.8
+var _ponte_antico_L_end := 6.2
+var _ponte_antico_acqua_half := 3.5
+var _ponte_antico_lato_half := 3.2
 var _ponte_antico_attivo := false
 var _ponte_antico_slot: PlankBridgeSlot = null
 var _punto_ritorno_ponte := Vector3.ZERO
@@ -178,7 +181,13 @@ func _costruisci_fiume_anello() -> void:
 				md = d
 				migliore = i
 		_indici_ponti.append(migliore)
-	_costruisci_corso("FiumeAnello", centri, true, LARGHEZZA_BASE, LARGHEZZA_VAR, true, 1.0)
+	# Il fiume si restringe dolcemente attorno al ponte antico est: il modello
+	# 3D (due tronconi di legno e pietra) lo attraversa con proporzioni fedeli
+	# all'immagine e il varco centrale resta sopra l'acqua.
+	var restringi: Array = []
+	if _indici_ponti.size() >= 2:
+		restringi.append({"idx": int(_indici_ponti[1]), "w": 2.45, "raggio": 26.0})
+	_costruisci_corso("FiumeAnello", centri, true, LARGHEZZA_BASE, LARGHEZZA_VAR, true, 1.0, restringi)
 
 
 func _costruisci_tributari() -> void:
@@ -201,23 +210,43 @@ func _add_v(st: SurfaceTool, pos: Vector3, uv: Vector2, col: Color = Color.WHITE
 	st.add_vertex(pos)
 
 
-func _costruisci_corso(nome: String, centri: Array, chiuso: bool, base_w: float, var_w: float, collisione: bool, densita: float) -> void:
+func _costruisci_corso(nome: String, centri: Array, chiuso: bool, base_w: float, var_w: float, collisione: bool, densita: float, restringi: Array = []) -> void:
 	var n := centri.size()
 	if n < 3:
 		return
-	var dati: Array = []
+	var s_arr: Array = []
 	var s := 0.0
+	for i in range(n):
+		if i > 0:
+			s += (centri[i] - centri[i - 1]).length()
+		s_arr.append(s)
+	var s_perimetro := s
+	if chiuso and n > 1:
+		s_perimetro += (centri[0] - centri[n - 1]).length()
+	var dati: Array = []
 	for i in range(n):
 		var p: Vector2 = centri[i]
 		var prev: Vector2 = centri[(i - 1 + n) % n] if chiuso else centri[maxi(i - 1, 0)]
 		var nxt: Vector2 = centri[(i + 1) % n] if chiuso else centri[mini(i + 1, n - 1)]
 		var tan := (nxt - prev).normalized()
 		var nor := Vector2(tan.y, -tan.x)
-		if i > 0:
-			s += (centri[i] - centri[i - 1]).length()
-		var w := base_w + var_w * (0.7 * sin(s * 0.041 + 0.6) + 0.35 * sin(s * 0.097 + 2.1) + 0.25 * sin(s * 0.23 + 0.3))
-		w = maxf(w, 2.4)
-		dati.append({"p": p, "n": nor, "w": w, "s": s, "t": tan})
+		var s_i: float = float(s_arr[i])
+		var w := base_w + var_w * (0.7 * sin(s_i * 0.041 + 0.6) + 0.35 * sin(s_i * 0.097 + 2.1) + 0.25 * sin(s_i * 0.23 + 0.3))
+		for r_v in restringi:
+			var r: Dictionary = r_v
+			var ri: int = int(r.get("idx", -1))
+			if ri < 0 or ri >= n:
+				continue
+			var sr: float = float(s_arr[ri])
+			var ds := absf(s_i - sr)
+			if chiuso:
+				ds = minf(ds, absf(s_perimetro - ds))
+			var raggio: float = float(r.get("raggio", 20.0))
+			if ds < raggio:
+				var k := 1.0 - smoothstep(raggio * 0.45, raggio, ds)
+				w = lerpf(w, float(r.get("w", w)), k)
+		w = maxf(w, 1.0)
+		dati.append({"p": p, "n": nor, "w": w, "s": s_i, "t": tan})
 	var n_seg := n if chiuso else n - 1
 	var st_a := SurfaceTool.new()
 	st_a.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -445,7 +474,7 @@ func _costruisci_ponti() -> void:
 			_costruisci_ponte_antico(ponte, p, n, t, w)
 			_ponti_info.append({
 				"centro": p, "normale": n, "tangente": t, "w": w,
-				"inizio": p - n * (w + 7.4), "fine": p + n * (w + 7.4), "quota": 0.66,
+				"inizio": p - n * _ponte_antico_L_end, "fine": p + n * _ponte_antico_L_end, "quota": 0.66,
 			})
 			continue
 		var L_flat := w + 2.2
@@ -608,53 +637,44 @@ func _costruisci_ponti() -> void:
 
 
 func _costruisci_ponte_antico(ponte: Node3D, p: Vector2, n: Vector2, t: Vector2, w: float) -> void:
-	# Ponte antico da immagine (Desktop\oggetti2): SOLO modello 3D, senza rampe
-	# procedurali. I due tronconi sono separati e posizionati dal ciglio del
-	# fiume; al centro c'e' un varco ampio 5,6 m che si attraversa solo con la
-	# Tavola. Il piano del ponte e' a H=0.66 m: dal prato si sale con un salto.
+	# Ponte antico da immagine (Desktop\oggetti2): SOLO modello 3D diviso in due
+	# tronconi, senza rampe procedurali e senza stiramenti: il GLB e' gia'
+	# normalizzato in Blender alle proporzioni dell'immagine (larghezza 2,6 m,
+	# altezza 2,05 m, ciascun troncone lungo 3,4 m; piano a 1,079 m dalla base).
+	# In gioco i tronconi poggiano sulle rive (L_end 6,2 m), il piano e' a
+	# H=0,66 m (si sale con un salto) e al centro c'e' un varco di 5,6 m che si
+	# attraversa solo con la Tavola.
 	var H := 0.66
 	var gap_half := 2.8
-	var L_end := w + 7.4
-	var half_len := L_end - gap_half
-	var larghezza := 3.1
-	var altezza_mod := 1.30
+	var half_len := 3.4
+	var L_end := gap_half + half_len
+	var quota_piano := 1.074
 	_ponte_antico_centro = p
 	_ponte_antico_n = n
 	_ponte_antico_t = t
 	_ponte_antico_w = w
 	_ponte_antico_H = H
 	_ponte_antico_gap_half = gap_half
+	_ponte_antico_L_end = L_end
 	_ponte_antico_attivo = true
 	var antico := PONTE_ANTICO.instantiate() as Node3D
 	antico.name = "PonteAnticoModello"
 	ponte.add_child(antico)
-	# tronconi normalizzati in Blender: X 0.4822 (larghezza), Y 0.393 (altezza),
-	# Z 0.475 (lunghezza), base a terra e centro XZ sull'origine.
-	var sx := larghezza / 0.4822
-	var sy := altezza_mod / 0.393
-	var sz := half_len / 0.475
 	for nodo in antico.find_children("*", "MeshInstance3D", true, false):
 		var mi := nodo as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
+		mi.scale = Vector3.ONE
 		var nome := String(mi.name)
 		if nome.contains("NegZ"):
-			mi.position = Vector3(0.0, 0.0, -(gap_half + half_len * 0.5))
+			mi.position = Vector3(0.0, H - quota_piano, -(gap_half + half_len * 0.5))
 		elif nome.contains("PosZ"):
-			mi.position = Vector3(0.0, 0.0, gap_half + half_len * 0.5)
-		mi.scale = Vector3(sx, sy, sz)
-		for si in range(mi.mesh.get_surface_count()):
-			var mat_a := mi.get_active_material(si) as BaseMaterial3D
-			if mat_a != null:
-				var m2 := mat_a.duplicate() as BaseMaterial3D
-				m2.albedo_color = Color(0.50, 0.40, 0.30, 1.0)
-				m2.metallic = 0.0
-				m2.roughness = 0.95
-				mi.set_surface_override_material(si, m2)
+			mi.position = Vector3(0.0, H - quota_piano, gap_half + half_len * 0.5)
+		# si mantengono i materiali originali: pietra e legno restano riconoscibili
 	# collisione solo sui due tronconi (niente rampe): piano a quota H
 	for seg in [-1.0, 1.0]:
 		var sg: float = seg
-		_ponte_col(ponte, Vector3(0.0, H - 0.10, sg * (gap_half + half_len * 0.5)), Vector3(2.8, 0.20, half_len))
+		_ponte_col(ponte, Vector3(0.0, H - 0.10, sg * (gap_half + half_len * 0.5)), Vector3(2.3, 0.20, half_len))
 	# punto per posare la Tavola: il varco centrale e' largo 5,6 m, la tavola
 	# (allungata) lo copre e collega i due tronconi.
 	var slot := PlankBridgeSlot.new()
@@ -694,8 +714,8 @@ func _physics_process(delta: float) -> void:
 	var d := Vector2(pos.x - _ponte_antico_centro.x, pos.z - _ponte_antico_centro.y)
 	var lungo := absf(d.dot(_ponte_antico_n))
 	var late := absf(d.dot(_ponte_antico_t))
-	# caduto nell'acqua del fiume sotto o attorno al ponte antico
-	if _respawn_ponte_cd <= 0.0 and late <= 5.2 and lungo <= _ponte_antico_w + 1.4 and pos.y < _ponte_antico_H - 0.38:
+	# caduto nell'acqua del fiume nel varco/ai piedi del ponte antico
+	if _respawn_ponte_cd <= 0.0 and late <= _ponte_antico_lato_half and lungo <= _ponte_antico_acqua_half and pos.y < _ponte_antico_H - 0.38:
 		_respawn_ponte_cd = 1.5
 		var destinazione := _punto_ritorno_ponte
 		if not _ha_punto_ritorno_ponte:

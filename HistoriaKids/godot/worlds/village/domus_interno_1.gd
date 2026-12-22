@@ -80,7 +80,7 @@ func _ready() -> void:
 	_costruisci_pannello_spirali()
 	_costruisci_tunnel()
 	_costruisci_involucro()
-	_costruisci_luci()
+	# Nessuna luce fissa: la camera e' buia e serve la torcia accesa per vedere.
 
 
 func _muro_materials() -> void:
@@ -606,36 +606,6 @@ func _costruisci_involucro() -> void:
 	_box(st, Vector3(X1 + 0.35, H * 0.5, (SZ1 + 0.05 + Z1 + 0.5) * 0.5), Vector3(0.4, H + 0.8, Z1 + 0.5 - SZ1 - 0.05))
 	var m := _mat(Color(0.16, 0.13, 0.10))
 	_aggiungi(st, "InvolucroEsterno", m)
-
-
-# ================================================================ luci calde
-func _costruisci_luci() -> void:
-	var l1 := OmniLight3D.new()
-	l1.name = "LuceCaldaIngresso"
-	l1.position = Vector3(X0 + 1.0, 2.05, 2.0)
-	l1.light_color = Color(1.0, 0.68, 0.38)
-	l1.light_energy = 2.8
-	l1.omni_range = 10.0
-	l1.omni_attenuation = 1.1
-	l1.shadow_enabled = false
-	add_child(l1)
-	var l2 := OmniLight3D.new()
-	l2.name = "LuceCaldaFondo"
-	l2.position = Vector3(0.8, 1.9, -2.6)
-	l2.light_color = Color(1.0, 0.66, 0.36)
-	l2.light_energy = 1.4
-	l2.omni_range = 7.0
-	l2.omni_attenuation = 1.2
-	l2.shadow_enabled = false
-	add_child(l2)
-	var l3 := OmniLight3D.new()
-	l3.name = "LuceSecondaCella"
-	l3.position = Vector3((X1 + SX1) * 0.5 + 0.4, 1.75, 0.6)
-	l3.light_color = Color(1.0, 0.72, 0.44)
-	l3.light_energy = 2.0
-	l3.omni_range = 6.0
-	l3.shadow_enabled = false
-	add_child(l3)
 
 
 # ================================================================ prima persona / ingresso-uscita

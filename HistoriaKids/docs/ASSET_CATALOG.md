@@ -235,3 +235,10 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 ### Aggiornamento 22/12/2026 - Ponte antico in due tronconi
 
 - `assets/models/env/PonteAntico_v01.glb` rigenerato da `ponte.blend` con due mesh separate `PonteLatoNegZ` e `PonteLatoPosZ` (28.139 tris totali, texture 1024): ciascun troncone ha origine al proprio centro e base a terra; in gioco vengono posizionati dal ciglio del fiume con varco centrale di 5,6 m. Sorgente `source_assets/blend/ponte.blend` aggiornata con i due tronconi affiancati.
+
+### Aggiornamento 22/12/2026 (sesta revisione)
+
+- `assets/models/env/CasaPastore_v01.glb` + `source_assets/blend/casa_pastore.blend`: casa del pastore generata da immagine (Rodin), 30.148 tris, texture 1024, dimensioni 8,5 x 6,926 x 4,646 m.
+- `assets/models/oggetti/ManoBracciale_v01.glb` + `source_assets/blend/mano_bracciale.blend`: mano + avambraccio con bracciale in pelle e pelliccia generata da immagine (Rodin), 14.069 tris, texture 1024, 0,46 m di lunghezza.
+- `assets/models/env/PonteAntico_v01.glb` rigenerato: due tronconi `PonteLatoPosZ`/`PonteLatoNegZ` con proporzioni fedeli (larghezza 2,6 m, altezza 2,05 m, lunghezza 3,4 m ciascuno, piano a 1,074 m dalla base), 28.139 tris, texture 1024, materiali originali.
+- `tools/prep_oggetti2.py`: aggiunti i tipi `casa` e `mano` e la normalizzazione fedele del ponte.

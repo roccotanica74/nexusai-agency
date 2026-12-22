@@ -876,3 +876,22 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`; screenshot aggiornati in `C:\llm\out\vis\` (ponte antico in due tronconi, Capotribu in piedi davanti al fuoco).
 - **Verifica completa**: **APK 254,6 MB** -> `Desktop\HistoriaKids-test-20261222-2028.apk` (266.955.916 byte).
 - **Costi**: nessun nuovo costo Replicate; **~0,40 $ Vast** (credito 4,15 -> 3,75 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 22/12/2026 (sesta revisione) - Casa del pastore con gregge, domus buie con torcia, ponte fedele, camminata e mano 3D
+
+- **Casa del pastore + 5 pecore**: modello 3D generato dall'immagine Desktop `Ricostruzione di una casa nuragica primitiva-2.png` (30.148 tris, texture 1024) e inserito dopo il ponte subito dopo la prima domus (`MontePulchiana/CasaPastore`, collisione, spianata, masso di raccordo, luce calda all'ingresso). Attorno pascolano 5 pecore `ANI001_sheep` vincolate al cortile (niente sentiero/parete rocciosa): se il giocatore si avvicina si allontanano e poi si girano a guardarlo.
+- **Camere interne delle domus buie**: rimosse tutte le luci fisse da `DomusInterno` e `DomusInternoInizio`; `CicloGiornoNotte` riduce la luce ambiente al 4,5% quando il giocatore e' dentro una domus. Senza torcia accesa l'interno e' quasi nero; con la torcia accesa la luce illumina ambiente, colonna, travi e pareti dipinte.
+- **Ponte antico fedele all'immagine**: `PonteAntico_v01.glb` rigenerato dai modelli originali con proporzioni fedeli (larghezza 2,6 m, altezza 2,05 m, tronconi da 3,4 m, piano a 1,074 m dalla base) e materiali originali (pietra, legno, corde riconoscibili; niente stiramenti ne' tinta scura). Fiume ristretto dolcemente attorno al ponte (w locale 2,45 m per ~26 m), tronconi a `L_end=6,2 m` poggiati sulle rive, nessuna rampa, piano a `H=0,66 m` raggiungibile con un salto, varco centrale 5,6 m, tavola 6,2 m, caduta in acqua con ritorno a ~10 s / ~36 m dal ponte. Percorsi di `TerritorioExtra` collegati ai nuovi estremi.
+- **Camminata e camera**: velocita' base abbassata da 3,6 a **3,0 m/s**; dopo **4 s** consecutivi con "avanti" premuto sale a **4,3 m/s**; leggera oscillazione verticale della camera (headbob 0,038 m) sincronizzata col passo.
+- **Mano realistica con oggetto**: generata dall'immagine Desktop `Mano con bracciale in pelle e pelliccia.png` (Rodin, 14.069 tris, texture 1024, 0,46 m) in `ManoBracciale_v01.glb`; visibile in prima persona davanti alla camera e in terza persona sul personaggio, impugna lo strumento equipaggiato (torcia, tavola, vaso, bastone, ecc.) e oscilla con il passo; fiamma torcia allineata alla cima della torcia impugnata.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (tutte le voci, incluse casa/5 pecore, camminata 3,00 -> 4,30 m/s, camera e mano, domus buie con torcia, ponte a scala 1 con proporzioni 2,6x2,05x3,4 m, caduta in acqua e traversata con tavola);
+  - GUT: **5 script, 36 test, 610 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** su **790 file**; `check_scripts_compile.gd`: **167 script / 0 rotti**;
+  - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0`; screenshot aggiornati in `C:\llm\out\vis\` (ponte fedele, casa pastore con pecore, domus buia con/senza torcia, mano con torcia/tavola/vaso/bastone).
+- **Verifica completa**: **APK 263,8 MB** -> `Desktop\HistoriaKids-test-20261222-2129.apk` (276.620.458 byte).
+- **Costi**: **~0,80 $ Replicate** (2 run Rodin, stima: casa pastore + mano) + **~0,38 $ Vast** (credito 3,75 -> 3,37 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

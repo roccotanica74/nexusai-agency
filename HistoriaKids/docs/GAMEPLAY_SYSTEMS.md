@@ -297,3 +297,10 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 ### Quinta revisione (22/12/2026) - Ponte antico senza rampe, caduta in acqua e Capotribu in piedi
 
 - Ponte antico: solo modello 3D in due tronconi, nessuna rampa; piano a 0.66 m raggiungibile solo con salto; varco centrale 5.6 m; tavola 6.2 m; caduta in acqua con ritorno a 10 s di cammino dal ponte (36 m sul sentiero). Capotribu in piedi davanti al fuoco, si gira, si muove e parla all'ingresso del giocatore.
+
+### Sesta revisione (22/12/2026) - Casa del pastore, domus buie, ponte fedele, camminata e mano realistica
+
+- Casa del pastore 3D dopo la prima domus con 5 pecore che pascolano attorno e si allontanano/guardano all'avvicinarsi del giocatore.
+- Camere interne delle domus buie senza luci fisse: serve la torcia accesa per vedere (luce ambiente ridotta al 4,5% dentro le domus).
+- Ponte antico con proporzioni e materiali originali (niente stiramenti), fiume ristretto localmente, salto per salire, varco 5,6 m, tavola 6,2 m, caduta in acqua con ritorno a ~10 s dal ponte.
+- Camminata 3,0 m/s base, 4,3 m/s dopo 4 s di avanti, camera con leggero su/giu'; mano 3D realistica (bracciale in pelle e pelliccia) che tiene l'oggetto e si muove col passo.

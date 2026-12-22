@@ -1,11 +1,11 @@
-"""prep_oggetti2.py - prepara i modelli 3D generati da Desktop\\oggetti2:
+﻿"""prep_oggetti2.py - prepara i modelli 3D generati da Desktop\\oggetti2:
 importa il GLB di Rodin, unisce le mesh, applica trasformazioni, normalizza
 dimensioni e origine (base a terra, centro XZ), decima, riduce le texture a
 1024 px, salva il file .blend sorgente ed esporta il GLB per il gioco.
 
 Uso:
   blender -b -P prep_oggetti2.py -- input.glb output.glb output.blend tipo [max_tris]
-tipo: corda | tavola | torcia | vaso | ponte
+tipo: corda | tavola | torcia | vaso | ponte | casa | mano
 """
 import bpy
 import sys
@@ -16,7 +16,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 4:
     raise SystemExit("uso: prep_oggetti2.py -- input.glb output.glb output.blend tipo [max_tris]")
 SRC, OUT_GLB, OUT_BLEND, TIPO = argv[0], argv[1], argv[2], argv[3].lower()
-MAX_TRIS = int(argv[4]) if len(argv) > 4 else ({ "ponte": 28000 }.get(TIPO, 14000))
+MAX_TRIS = int(argv[4]) if len(argv) > 4 else ({ "ponte": 28000, "casa": 30000 }.get(TIPO, 14000))
 
 TARGET = {
     # tipo: (asse, dimensione_target_m)
@@ -25,6 +25,9 @@ TARGET = {
     "torcia": ("height", 0.95),
     "vaso": ("height", 0.42),
     "ponte": ("max_dim", 1.0),
+    "casa": ("max_horiz", 8.50),
+    # mano + avambraccio con bracciale: lunghezza reale ~46 cm
+    "mano": ("max_dim", 0.46),
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -103,17 +106,29 @@ os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
 
 parti_info = []
+quota_piano_ponte = 0.0
 if TIPO == "ponte":
     # Il ponte antico viene diviso nei due tronconi (lato Z positivo e lato Z
-    # negativo in glTF/Godot) con origine al centro di ciascun troncone e base
-    # a terra. In gioco i due tronconi vengono riposizionati per allargare il
-    # varco centrale e far salire il giocatore dal ciglio del fiume.
+    # negativo in glTF/Godot) con origine al centro di ciascun troncone, base
+    # a terra e proporzioni fedeli all'immagine (larghezza 2.6 m, altezza
+    # 2.05 m, ciascun troncone lungo 3.4 m: niente stiramenti enormi).
+    from mathutils import Matrix
     me = obj.data
     xs = [v.co.x for v in me.vertices]
     ys = [v.co.y for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
     asse_lungo = 0 if (max(xs) - min(xs)) >= (max(ys) - min(ys)) else 1
     vals = xs if asse_lungo == 0 else ys
     mid = (min(vals) + max(vals)) * 0.5
+    larghezza_norm = max(xs) - min(xs) if asse_lungo == 1 else max(ys) - min(ys)
+    altezza_norm = max(zs) - min(zs)
+    # piano del ponte: facce orizzontali rivolte in alto con area maggiore
+    import collections
+    hist = collections.defaultdict(float)
+    for poly in me.polygons:
+        if poly.normal.z > 0.8:
+            hist[round(poly.center.z, 3)] += poly.area
+    z_piano = max(hist.items(), key=lambda kv: kv[1])[0] if hist else (min(zs) + max(zs)) * 0.5
     bpy.context.view_layer.objects.active = obj
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
@@ -134,35 +149,51 @@ if TIPO == "ponte":
         obj.name = "PonteLatoPosZ"
         altra = parti[0] if parti[1] == obj else parti[1]
         altra.name = "PonteLatoNegZ"
+        lunghezze = []
+        for ob in [obj, altra]:
+            m = ob.data
+            vs = [v.co.y for v in m.vertices]
+            lunghezze.append(max(vs) - min(vs))
+        lung_max = max(lunghezze)
+        sx = 2.6 / max(larghezza_norm, 1e-6)
+        sy = 3.4 / max(lung_max, 1e-6)
+        sz = 2.05 / max(altezza_norm, 1e-6)
+        quota_piano_ponte = (z_piano - min(zs)) * sz
         for ob in [obj, altra]:
             bpy.context.view_layer.objects.active = ob
             bpy.ops.object.select_all(action="DESELECT")
             ob.select_set(True)
             bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
             m = ob.data
+            for v in m.vertices:
+                if asse_lungo == 0:
+                    # asse lungo X (raro): porta la lunghezza su Y come atteso
+                    x0, y0 = v.co.x, v.co.y
+                    v.co.x = y0
+                    v.co.y = x0
+            for v in m.vertices:
+                v.co.x *= sx
+                v.co.y *= sy
+                v.co.z *= sz
             xs2 = [v.co.x for v in m.vertices]
             ys2 = [v.co.y for v in m.vertices]
             zs2 = [v.co.z for v in m.vertices]
             cx = (min(xs2) + max(xs2)) * 0.5
             cy = (min(ys2) + max(ys2)) * 0.5
             zmin = min(zs2)
-            from mathutils import Matrix
             m.transform(Matrix.Translation((-cx, -cy, -zmin)))
             m.update()
             ob.location = (0.0, 0.0, 0.0)
             parti_info.append({"nome": ob.name, "dim": [
                 round(max(xs2) - min(xs2), 4), round(max(ys2) - min(ys2), 4), round(max(zs2) - min(zs2), 4)]})
-            ob["centro_originale"] = (cx, cy, 0.0)
         # esporta il GLB con i due tronconi centrati sulla propria origine
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.export_scene.gltf(
             filepath=OUT_GLB, export_format="GLB", export_image_format="AUTO",
             export_yup=True, export_apply=False, export_animations=False)
-        # nel .blend sorgente rimetti i tronconi nella posizione originale
-        for ob in [obj, altra]:
-            co = ob.get("centro_originale")
-            if co is not None:
-                ob.location = (float(co[0]), float(co[1]), float(co[2]))
+        # nel .blend sorgente affianca i due tronconi con un piccolo varco
+        obj.location = (0.0, -(3.4 * 0.5 + 0.3), 0.0)
+        altra.location = (0.0, 3.4 * 0.5 + 0.3, 0.0)
         bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
 else:
     # salva il .blend sorgente (mesh + materiali + texture)
@@ -190,6 +221,7 @@ print("OGGETTO2_JSON:" + json.dumps({
     "tris_dopo": len(me.loop_triangles),
     "dimensioni_m": [round(max(xs) - min(xs), 3), round(max(ys) - min(ys), 3), round(max(zs) - min(zs), 3)],
     "parti": parti_info,
+    "quota_piano_ponte": round(quota_piano_ponte, 4),
     "glb": OUT_GLB, "glb_byte": os.path.getsize(OUT_GLB),
     "blend": OUT_BLEND, "blend_byte": os.path.getsize(OUT_BLEND),
 }))

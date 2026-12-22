@@ -251,7 +251,16 @@ func _aggiorna_tutto(delta: float) -> void:
 		amb_col = amb_col.lerp(Color(0.60, 0.42, 0.36), clampf(tramonto * 0.5, 0.0, 1.0))
 		_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_env.ambient_light_color = amb_col
-		_env.ambient_light_energy = lerpf(0.62, 0.66, notte)
+		# Le camere interne delle Domus de Janas sono buie: senza la torcia
+		# accesa l'ambiente resta quasi nero; e' la luce della torcia a illuminarle.
+		var dentro_domus := false
+		var pl_dom := get_tree().get_first_node_in_group("player") as Node3D
+		if pl_dom != null:
+			for n_dom in get_tree().get_nodes_in_group("limite_camera_domus"):
+				if n_dom != null and n_dom.has_method("contiene_player") and bool(n_dom.call("contiene_player", pl_dom.global_position)):
+					dentro_domus = true
+					break
+		_env.ambient_light_energy = lerpf(0.62, 0.66, notte) * (0.045 if dentro_domus else 1.0)
 		_env.fog_light_color = oriz
 		_env.fog_light_energy = lerpf(1.0, 0.5, notte)
 		_env.fog_density = lerpf(0.0008, 0.0012, notte)

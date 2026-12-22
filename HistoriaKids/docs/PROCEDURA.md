@@ -273,3 +273,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 | 22/12/2026 | Quinta revisione: ponte antico solo modello 3D senza rampe, salto per salire, varco 5,6 m con tavola 6,2 m, caduta in acqua e ritorno a 10 s dal ponte, Capotribu in piedi davanti al fuoco che si gira/muove/parla + verifica/APK | nessun nuovo costo Replicate + ~0,40 $ Vast (credito 4,15 -> 3,75 $; pod 67295400 acceso) |
 
+| 22/12/2026 | Sesta revisione: casa del pastore 3D + 5 pecore, domus buie con torcia, ponte antico fedele all'immagine (fiume ristretto, niente stiramenti), camminata 3,0 -> 4,3 m/s dopo 4 s con headbob, mano 3D realistica (bracciale in pelle/pelliccia) che tiene l'oggetto + verifica/APK | ~0,80 $ Replicate (2 run Rodin, stima: casa + mano) + ~0,38 $ Vast (credito 3,75 -> 3,37 $; pod 67295400 acceso) |
+

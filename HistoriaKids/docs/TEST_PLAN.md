@@ -192,3 +192,7 @@ Verifiche aggiunte: animali del monte entro il corridoio del sentiero e sulla qu
 ## Quinta revisione (22/12/2026)
 
 Test aggiornati: assenza rampe sul ponte antico, salto obbligatorio per salire, caduta camminando e saltando nel varco con ritorno a 10 secondi dal ponte, traversata solo con la tavola, Capotribu in piedi davanti al fuoco con animazione talk attiva. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
+
+## Sesta revisione (22/12/2026)
+
+Test aggiunti: casa del pastore vicino alla prima domus con modello 3D, collisione e 5 pecore attorno (pascolo, allontanamento e sguardo verso il giocatore); domus buie senza OmniLight/SpotLight fisse, luce ambiente ridotta dentro e ripristinata fuori, torcia accesa necessaria; ponte antico con tronconi a scala 1 e proporzioni 2,6x2,05x3,4 m, salto obbligatorio, caduta in acqua e traversata con tavola; camminata 3,00 m/s base e 4,30 m/s dopo 4 s, headbob camera e mano con oggetto mossa dal passo. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.

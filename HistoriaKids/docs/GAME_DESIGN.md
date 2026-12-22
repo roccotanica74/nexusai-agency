@@ -190,3 +190,7 @@ Animali del monte vincolati a sentiero/bordi e terreno con reazione al passaggio
 ### Quinta revisione (22/12/2026)
 
 Ponte antico ripulito dalle rampe procedurali: resta solo il modello da `oggetti2` in due tronconi, con piano rialzato da raggiungere saltando, varco centrale allargato a 5,6 m e tavola da 6,2 m obbligatoria; chi cade in acqua torna sul sentiero a 10 secondi dal ponte. Capotribu in piedi davanti al fuoco, si gira a guardare il giocatore, si muove e parla.
+
+### Sesta revisione (22/12/2026)
+
+Casa del pastore con 5 pecore vicino alla prima domus; domus interne al buio che richiedono la torcia accesa; ponte antico ricostruito fedele all'immagine (pietra e legno riconoscibili, fiume ristretto attorno al ponte, stesso gameplay di salto/varco/tavola/caduta); camminata piu' lenta che accelera dopo 4 s di avanti con camera che oscilla leggermente; mano 3D realistica con bracciale in pelle e pelliccia che impugna l'oggetto e segue il passo.

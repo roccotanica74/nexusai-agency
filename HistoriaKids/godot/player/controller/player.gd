@@ -6,7 +6,12 @@ extends CharacterBody3D
 ## accovacciamento, trasporto, spinta/trascinamento, torcia.
 ## Il modello del personaggio arriva da CharacterVisualData (GLB riggato + animazioni).
 
-const SPEED := 3.6
+const SPEED := 3.0
+## Dopo 4 s consecutivi di camminata in avanti la velocita' aumenta un po'.
+const SPEED_PROLUNGATA := 4.3
+const TEMPO_AVANTI_PROLUNGATO := 4.0
+## Oscillazione verticale minima della camera durante la camminata (m).
+const HEADBOB_AMPIEZZA := 0.038
 const RUN_SPEED := 6.5
 const CROUCH_SPEED := 1.8
 const CRAWL_SPEED := 1.25
@@ -29,6 +34,28 @@ const CHARACTER_VISUALS: Array = [
 ]
 
 const SPRITE_FIAMMA := preload("res://assets/textures/fx/fiamma.png")
+## Mano realistica con bracciale in pelle e pelliccia (da immagine Desktop).
+const MANO_BRACCIALE := preload("res://assets/models/oggetti/ManoBracciale_v01.glb")
+
+## Trasformazioni dell'oggetto impugnato nella vista in prima persona
+## (mano in basso a destra, oggetto appoggiato nel palmo).
+const VIEW_TOOL_TRASFORMAZIONI := {
+	"torcia": {"pos": Vector3(0.01, -0.27, -0.015), "rot": Vector3(-8.0, 0.0, -6.0), "scale": Vector3.ONE * 0.55},
+	"vaso": {"pos": Vector3(0.0, -0.14, -0.01), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.62},
+	"corda": {"pos": Vector3(0.0, -0.06, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.60},
+	"tavola": {"pos": Vector3(0.02, 0.0, 0.0), "rot": Vector3(0.0, 0.0, 84.0), "scale": Vector3.ONE * 0.36},
+	"bastone": {"pos": Vector3(0.01, -0.24, -0.01), "rot": Vector3(-6.0, 0.0, -5.0), "scale": Vector3.ONE * 0.48},
+	"cesta": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.60},
+	"sacca": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.60},
+	"martello": {"pos": Vector3(0.0, -0.14, 0.0), "rot": Vector3(0.0, 0.0, -8.0), "scale": Vector3.ONE * 0.55},
+	"ascia": {"pos": Vector3(0.0, -0.14, 0.0), "rot": Vector3(0.0, 0.0, -8.0), "scale": Vector3.ONE * 0.55},
+	"arco": {"pos": Vector3(0.0, -0.10, 0.0), "rot": Vector3(0.0, 0.0, 8.0), "scale": Vector3.ONE * 0.55},
+}
+## Punto di presa (altezza dal base del modello) nella mano in terza persona.
+const GRIP_TERZA_PERSONA := {
+	"torcia": 0.20, "vaso": 0.16, "corda": 0.07, "tavola": 0.0, "bastone": 0.28,
+	"cesta": 0.12, "sacca": 0.10, "martello": 0.16, "ascia": 0.16, "arco": 0.26,
+}
 
 var frozen := false
 var crawling := false
@@ -81,10 +108,20 @@ var _torch_light: OmniLight3D = null
 var _torch_flame: MeshInstance3D = null
 var _held_tool_anchor: Node3D = null
 var _held_tool_model: Node3D = null
+var _held_hand: Node3D = null
+var _view_hand_root: Node3D = null
+var _view_tool_root: Node3D = null
+var _view_tool_model: Node3D = null
+var _held_tool_base_pos := Vector3(0.30, 0.55, -0.20)
+var _tempo_mano := 0.0
 var _step_accum := 0.0
 var _superficie_audio := "erba"
 var _era_a_terra := true
 var _audio_interno := false
+var _tempo_avanti := 0.0
+var _vel_camminata := SPEED
+var _bob_fase := 0.0
+var _bob_intensita := 0.0
 
 
 func _ready() -> void:
@@ -158,9 +195,66 @@ func _crea_torcia() -> void:
 	_held_tool_anchor = Node3D.new()
 	_held_tool_anchor.name = "StrumentoEquipaggiato"
 	_held_tool_anchor.position = Vector3(0.30, 0.55, -0.20)
+	_held_tool_base_pos = _held_tool_anchor.position
 	if visual != null:
 		visual.add_child(_held_tool_anchor)
+		# mano che impugna l'oggetto anche in terza persona
+		_held_hand = _crea_mesh_mano(1.0)
+		_held_hand.name = "ManoStrumento"
+		_held_hand.visible = false
+		_held_tool_anchor.add_child(_held_hand)
+	_crea_mano_vista()
 	_applica_torcia()
+
+
+func _crea_mano_vista() -> void:
+	# Mano in prima persona, figlia della telecamera: impugna l'oggetto e
+	# oscilla leggermente con il passo (vedi _aggiorna_mano_camminata).
+	if cam == null:
+		return
+	_view_hand_root = Node3D.new()
+	_view_hand_root.name = "ManoPrimaPersona"
+	_view_hand_root.position = Vector3(0.30, -0.30, -0.60)
+	_view_hand_root.visible = false
+	cam.add_child(_view_hand_root)
+	var mano := _crea_mesh_mano(1.0)
+	mano.name = "Mano"
+	_view_hand_root.add_child(mano)
+	_view_tool_root = Node3D.new()
+	_view_tool_root.name = "OggettoInMano"
+	_view_hand_root.add_child(_view_tool_root)
+
+
+func _crea_mesh_mano(scala: float = 1.0) -> Node3D:
+	# Mano + avambraccio realistici (bracciale in pelle e pelliccia) dal modello
+	# 3D generato dall'immagine Desktop; l'origine del nodo e' nel punto di presa
+	# tra pollice e dita, cosi' l'oggetto impugnato resta agganciato alla mano.
+	var mano := Node3D.new()
+	mano.name = "Mano3D"
+	mano.scale = Vector3.ONE * scala
+	var modello := MANO_BRACCIALE.instantiate() as Node3D
+	if modello == null:
+		return mano
+	modello.name = "ModelloMano"
+	for nodo in modello.find_children("*", "MeshInstance3D", true, false):
+		var mi := nodo as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for si in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(si) as BaseMaterial3D
+			if mat != null:
+				var m2 := mat.duplicate() as BaseMaterial3D
+				m2.metallic = 0.0
+				m2.roughness = 0.86
+				m2.metallic_specular = 0.24
+				mi.set_surface_override_material(si, m2)
+	# orientamento: dita verso sinistra/alto/avanti, avambraccio verso il basso a destra
+	var rot_mano := Basis.from_euler(Vector3(deg_to_rad(-6.0), deg_to_rad(-28.0), deg_to_rad(-36.0)))
+	var presa_locale := Vector3(-0.115, 0.105, 0.035)
+	modello.transform = Transform3D(rot_mano, rot_mano * (-presa_locale))
+	mano.add_child(modello)
+	return mano
 
 
 func _find_visual(id: String) -> CharacterVisualData:
@@ -327,6 +421,10 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		move_and_slide()
 		_era_a_terra = is_on_floor()
+		_tempo_avanti = 0.0
+		_vel_camminata = SPEED
+		_aggiorna_bob_camera(delta, Vector3.ZERO, 0.0)
+		_aggiorna_mano_camminata(delta)
 		_aggiorna_visibilita_visual()
 		_update_animation(delta)
 		return
@@ -350,7 +448,16 @@ func _physics_process(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 
-	var speed := SPEED
+	# Dopo 4 secondi consecutivi con "avanti" premuto la camminata accelera
+	# leggermente; rilasciando il pulsante (o fermandosi) si torna al passo base.
+	if input.y < -0.35 and is_on_floor() and not crawling and not abbassato:
+		_tempo_avanti += delta
+	else:
+		_tempo_avanti = 0.0
+	var passo_voluto := SPEED_PROLUNGATA if _tempo_avanti >= TEMPO_AVANTI_PROLUNGATO else SPEED
+	_vel_camminata = move_toward(_vel_camminata, passo_voluto, 2.2 * delta)
+
+	var speed := _vel_camminata
 	if crawling:
 		speed = CRAWL_SPEED
 	elif abbassato:
@@ -358,7 +465,7 @@ func _physics_process(delta: float) -> void:
 	elif grabbed_prop != null:
 		speed = PUSH_SPEED
 	elif carried_prop != null:
-		speed = RUN_SPEED * CARRY_SPEED_FACTOR if _is_sprinting() else SPEED * CARRY_SPEED_FACTOR
+		speed = RUN_SPEED * CARRY_SPEED_FACTOR if _is_sprinting() else _vel_camminata * CARRY_SPEED_FACTOR
 	elif _is_sprinting():
 		speed = RUN_SPEED
 
@@ -385,11 +492,54 @@ func _physics_process(delta: float) -> void:
 	_aggiorna_trasporto(delta)
 	_aggiorna_oggetto_afferrato(dir, delta)
 	_aggiorna_passi(delta, dir, speed)
+	_aggiorna_bob_camera(delta, dir, speed)
+	_aggiorna_mano_camminata(delta)
 
 	if prima_persona:
 		pass
 	_aggiorna_visibilita_visual()
 	_update_animation(delta)
+
+
+func _aggiorna_bob_camera(delta: float, dir: Vector3, speed: float) -> void:
+	# Leggero movimento su/giu' della camera a ogni passo, solo camminando a terra.
+	var in_cammino := is_on_floor() and dir.length() > 0.1 and speed > 0.5 and not crawling and not frozen
+	_bob_intensita = move_toward(_bob_intensita, 1.0 if in_cammino else 0.0, delta * 4.5)
+	if cam == null:
+		return
+	if in_cammino:
+		var passo := 1.55
+		if _is_sprinting() and not abbassato and carried_prop == null and grabbed_prop == null:
+			passo = 2.0
+		elif abbassato:
+			passo = 1.15
+		_bob_fase = wrapf(_bob_fase + delta * speed * (TAU / passo), 0.0, TAU)
+	cam.v_offset = sin(_bob_fase) * HEADBOB_AMPIEZZA * _bob_intensita
+
+
+func _aggiorna_mano_camminata(delta: float) -> void:
+	# La mano (e l'oggetto impugnato) accompagna il passo: piccoli spostamenti
+	# su/giu' e laterali sincronizzati con la camminata, piu' un respiro da fermo.
+	_tempo_mano += delta
+	var intens := _bob_intensita
+	if _held_tool_anchor != null and _held_hand != null and _held_hand.visible:
+		var bob := sin(_bob_fase) * 0.012 * intens
+		var sway := cos(_bob_fase * 0.5) * 0.008 * intens
+		_held_tool_anchor.position = _held_tool_base_pos + Vector3(sway * 0.4, bob, 0.0)
+		_held_tool_anchor.rotation = Vector3(sin(_bob_fase) * 0.015 * intens, 0.0, sway * 0.6)
+	if _view_hand_root != null and is_instance_valid(_view_hand_root):
+		var respiro := sin(_tempo_mano * 1.6) * 0.003
+		var off := Vector3(
+			cos(_bob_fase * 0.5) * 0.016 * intens,
+			sin(_bob_fase) * 0.022 * intens + respiro,
+			0.0
+		)
+		_view_hand_root.position = Vector3(0.30, -0.30, -0.60) + off
+		_view_hand_root.rotation = Vector3(
+			sin(_bob_fase) * 0.028 * intens,
+			cos(_bob_fase * 0.5) * 0.040 * intens,
+			cos(_bob_fase * 0.5) * 0.024 * intens
+		)
 
 
 func _aggiorna_passi(delta: float, dir: Vector3, speed: float) -> void:
@@ -405,7 +555,7 @@ func _aggiorna_passi(delta: float, dir: Vector3, speed: float) -> void:
 	if a_terra and dir.length() > 0.1 and speed > 0.5:
 		_step_accum += speed * delta
 		var running := _is_sprinting() and not abbassato and carried_prop == null and grabbed_prop == null
-		var passo := 2.0 if running else 1.55
+		var passo := 2.0 if running else (1.72 if _vel_camminata > SPEED + 0.3 else 1.55)
 		if abbassato:
 			passo = 1.15
 		if _step_accum >= passo:
@@ -610,25 +760,41 @@ func equip_tool(tool_id: String) -> bool:
 	return true
 
 
+func _aggiorna_visibilita_mano() -> void:
+	var ha_oggetto := equipped_tool != ""
+	if _held_hand != null and is_instance_valid(_held_hand):
+		_held_hand.visible = ha_oggetto
+	if _view_hand_root != null and is_instance_valid(_view_hand_root):
+		_view_hand_root.visible = ha_oggetto and prima_persona
+
+
 func _aggiorna_modello_strumento() -> void:
 	if _held_tool_model != null and is_instance_valid(_held_tool_model):
 		_held_tool_model.queue_free()
-		_held_tool_model = null
+	_held_tool_model = null
+	if _view_tool_model != null and is_instance_valid(_view_tool_model):
+		_view_tool_model.queue_free()
+	_view_tool_model = null
 	if _held_tool_anchor == null or equipped_tool == "":
+		_aggiorna_visibilita_mano()
 		return
 	var path: String = ToolCatalog.model_path(equipped_tool)
 	if path == "" or not ResourceLoader.exists(path):
+		_aggiorna_visibilita_mano()
 		return
 	var sc: PackedScene = load(path) as PackedScene
 	if sc == null:
+		_aggiorna_visibilita_mano()
 		return
 	var modello := sc.instantiate() as Node3D
 	if modello == null:
+		_aggiorna_visibilita_mano()
 		return
 	_held_tool_model = modello
 	modello.name = "ModelloStrumento"
 	modello.position = Vector3.ZERO
 	modello.scale = Vector3.ONE
+	_held_tool_anchor.rotation = Vector3.ZERO
 	match equipped_tool:
 		"torcia":
 			_held_tool_anchor.position = Vector3(0.30, 0.55, -0.20)
@@ -655,7 +821,26 @@ func _aggiorna_modello_strumento() -> void:
 			_held_tool_anchor.position = Vector3(0.34, 0.42, -0.22)
 			modello.rotation_degrees = Vector3(0.0, 0.0, -6.0)
 			modello.scale = Vector3.ONE * 0.92
+	_held_tool_base_pos = _held_tool_anchor.position
 	_held_tool_anchor.add_child(modello)
+	if _held_hand != null and is_instance_valid(_held_hand):
+		var grip_y: float = float(GRIP_TERZA_PERSONA.get(equipped_tool, 0.10))
+		_held_hand.position = Vector3(0.0, grip_y, 0.0)
+	# copia dell'oggetto per la mano in prima persona (figlia della telecamera)
+	if _view_tool_root != null and is_instance_valid(_view_tool_root):
+		var vis_model := sc.instantiate() as Node3D
+		if vis_model != null:
+			vis_model.name = "OggettoVistaPrimaPersona"
+			var cfg: Dictionary = VIEW_TOOL_TRASFORMAZIONI.get(equipped_tool, {})
+			var p_vis: Vector3 = cfg.get("pos", Vector3(0.0, -0.10, 0.0))
+			var r_vis: Vector3 = cfg.get("rot", Vector3.ZERO)
+			var s_vis: Vector3 = cfg.get("scale", Vector3.ONE * 0.55)
+			vis_model.position = p_vis
+			vis_model.rotation_degrees = r_vis
+			vis_model.scale = s_vis
+			_view_tool_root.add_child(vis_model)
+			_view_tool_model = vis_model
+	_aggiorna_visibilita_mano()
 
 
 func is_torch_lit() -> bool:
@@ -1016,6 +1201,7 @@ func _applica_vista_camera() -> void:
 		spring.rotation.x = pitch
 	_aggiorna_collisione_e_camera()
 	_aggiorna_visibilita_visual()
+	_aggiorna_visibilita_mano()
 	if not attivo and _torch_anchor != null:
 		_torch_anchor.position = Vector3(0.32, 1.35, -0.35)
 		_torch_anchor.rotation = Vector3.ZERO
@@ -1113,10 +1299,11 @@ func _process(delta: float) -> void:
 			spring.spring_length = 2.35
 		else:
 			spring.spring_length = SPRING_BASE
-		if prima_persona and _torch_anchor != null and cam != null and pivot != null:
-			# in prima persona la torcia segue lo sguardo del giocatore
-			var base_vista := Basis(Vector3.UP, pivot.global_rotation.y)
-			_torch_anchor.global_transform = Transform3D(base_vista, cam.global_position + base_vista * Vector3(0.30, -0.22, -0.38))
+		if prima_persona and _torch_anchor != null and cam != null:
+			# in prima persona la fiamma della torcia sta sulla cima della torcia
+			# impugnata dalla mano (figlia della telecamera)
+			var pos_fiamma := cam.global_transform * Vector3(0.38, -0.43, -0.62)
+			_torch_anchor.global_transform = Transform3D(cam.global_transform.basis, pos_fiamma)
 
 
 # ---------------------------------------------------------------- interazione

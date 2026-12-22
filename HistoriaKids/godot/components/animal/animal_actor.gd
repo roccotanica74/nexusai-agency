@@ -34,6 +34,18 @@ extends Node3D
 @export var flee_time_max: float = 2.8
 ## Se true resta sul sentiero e ai bordi, seguendo la quota del terreno.
 @export var stay_on_path: bool = false
+## Cortile rettangolare orientato in cui l'animale resta (es. attorno alla casa).
+@export var use_yard: bool = false
+@export var yard_center: Vector3 = Vector3.ZERO
+@export var yard_front: Vector3 = Vector3(0.0, 0.0, 1.0)
+@export var yard_half_lat: float = 6.0
+@export var yard_min_front: float = -3.0
+@export var yard_max_front: float = 5.5
+## Ingombro rettangolare della casa da evitare (stesso orientamento del cortile).
+@export var avoid_center: Vector3 = Vector3.ZERO
+@export var avoid_front: Vector3 = Vector3(0.0, 0.0, 1.0)
+@export var avoid_half_lat: float = 0.0
+@export var avoid_half_front: float = 0.0
 var terrain_node: Node = null
 var path_points: Array = []
 var max_path_distance: float = 3.2
@@ -170,7 +182,8 @@ func _physics_process(delta: float) -> void:
 		_steer_and_move(dir_fuga, run_speed, delta, 1.25)
 		var vel_anim := clampf(_speed / maxf(run_speed, 0.1), 0.75, 1.45)
 		_avvia_anim("run", vel_anim, anim_crossfade)
-		if _flee_time <= 0.0 and dist_player > flee_radius * 1.05:
+		if _flee_time <= 0.0:
+			# finita la fuga si ferma e (se il giocatore e' vicino) si gira a guardarlo
 			_state = "idle"
 			_state_timer = _rng.randf_range(1.2, 2.4)
 			_flee_cooldown = 2.5
@@ -363,6 +376,39 @@ func _applica_vincolo_terreno() -> void:
 			var f := max_path_distance / maxf(d, 0.0001)
 			pos.x = q.x + dx * f
 			pos.z = q.y + dz * f
+	if use_yard:
+		var fc := Vector2(yard_front.x, yard_front.z)
+		if fc.length() > 0.001:
+			fc = fc.normalized()
+			var lc := Vector2(fc.y, -fc.x)
+			# spingi fuori dall'ingombro rettangolare della casa
+			if avoid_half_lat > 0.01 and avoid_half_front > 0.01:
+				var af := Vector2(avoid_front.x, avoid_front.z)
+				if af.length() > 0.001:
+					af = af.normalized()
+				else:
+					af = fc
+				var alc := Vector2(af.y, -af.x)
+				var arel := Vector2(pos.x - avoid_center.x, pos.z - avoid_center.z)
+				var alat := arel.dot(alc)
+				var afr := arel.dot(af)
+				if absf(alat) < avoid_half_lat and absf(afr) < avoid_half_front:
+					var pen_lat := avoid_half_lat - absf(alat)
+					var pen_fr := avoid_half_front - absf(afr)
+					if pen_lat < pen_fr:
+						alat = (-avoid_half_lat if alat < 0.0 else avoid_half_lat)
+					else:
+						afr = (-avoid_half_front if afr < 0.0 else avoid_half_front)
+					var nrel := alc * alat + af * afr
+					pos.x = avoid_center.x + nrel.x
+					pos.z = avoid_center.z + nrel.y
+			# limita al cortile (mai dentro la parete rocciosa o sul sentiero)
+			var rel := Vector2(pos.x - yard_center.x, pos.z - yard_center.z)
+			var lat := clampf(rel.dot(lc), -yard_half_lat, yard_half_lat)
+			var fr := clampf(rel.dot(fc), yard_min_front, yard_max_front)
+			var npos := Vector2(yard_center.x, yard_center.z) + lc * lat + fc * fr
+			pos.x = npos.x
+			pos.z = npos.y
 	if terrain_node != null and is_instance_valid(terrain_node):
 		pos.y = _altezza_terreno(pos.x, pos.z) + 0.02
 	global_position = pos

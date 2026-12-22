@@ -43,7 +43,9 @@ func _ready() -> void:
 
 	await _test_inizio_e_capanna()
 	await _test_oggetti_e_mano()
+	await _test_camminata_e_mano()
 	await _test_animali_montagna()
+	await _test_casa_pastore_pecore()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
 	_finisci()
@@ -222,7 +224,7 @@ func _test_inizio_e_capanna() -> void:
 				var aa := n as AnimalActor
 				if conta_animali.has(aa.animal_id):
 					conta_animali[aa.animal_id] += 1
-				animali_montagna.append(aa)
+					animali_montagna.append(aa)
 				if aa.wander_radius <= 1.0 or aa.move_speed <= 0.2:
 					_fail("animale montagna non indipendente/in movimento: " + String(aa.name))
 	if animali_montagna.size() != 9 or int(conta_animali["cinghiale"]) != 5 or int(conta_animali["muflone"]) != 2 or int(conta_animali["cervo"]) != 2:
@@ -381,6 +383,90 @@ func _test_oggetti_e_mano() -> void:
 	_ok("pulsanti AZIONE/MANO: torcia e tavola prese in capanna, vaso NON in capanna, mano animata, torcia spenta lontano dal fuoco")
 
 
+func _test_camminata_e_mano() -> void:
+	# Camminata piu' lenta, accelerazione dopo 4 s con "avanti" premuto,
+	# leggero su/giu' della camera e mano che segue il passo con l'oggetto.
+	var pos_orig := _player.global_position
+	var yaw_orig := float(_player.get("yaw"))
+	var equip_orig := String(_player.get("equipped_tool"))
+	var start := _capanna.to_global(Vector3(0.0, 0.35, 10.5))
+	_posa(start, 0.0, -0.05)
+	await _fisica(12)
+	Input.action_press("move_forward")
+	for i in range(30):
+		await get_tree().physics_frame
+		_player.global_position.x = start.x
+		_player.global_position.z = start.z
+	var v_iniziale := Vector2(_player.velocity.x, _player.velocity.z).length()
+	if v_iniziale < 2.6 or v_iniziale > 3.35:
+		_fail("camminata iniziale non rallentata come atteso: %.2f m/s" % v_iniziale)
+	# continua a tenere premuto avanti oltre i 4 secondi
+	var offset_min := 999.0
+	var offset_max := -999.0
+	for i in range(250):
+		await get_tree().physics_frame
+		_player.global_position.x = start.x
+		_player.global_position.z = start.z
+		var vo := float(_player.get("cam").get("v_offset"))
+		offset_min = minf(offset_min, vo)
+		offset_max = maxf(offset_max, vo)
+	var v_dopo := Vector2(_player.velocity.x, _player.velocity.z).length()
+	Input.action_release("move_forward")
+	if v_dopo < v_iniziale + 0.7 or v_dopo > 4.7:
+		_fail("dopo 4 s di avanti la camminata non accelera: %.2f -> %.2f m/s" % [v_iniziale, v_dopo])
+	if offset_max - offset_min < 0.012:
+		_fail("la camera non oscilla durante la camminata (delta=%.3f)" % (offset_max - offset_min))
+	# mano in prima persona con oggetto: visibile e mossa dal passo
+	GameState.add_tool("torcia")
+	_player.call("imposta_prima_persona", true)
+	_player.call("equip_tool", "torcia")
+	_player.call("set_torch_active", false)
+	await _fisica(2)
+	var view_hand := _player.get("_view_hand_root") as Node3D
+	var view_tool := _player.get("_view_tool_model") as Node3D
+	var held_hand := _player.get("_held_hand") as Node3D
+	if view_hand == null or held_hand == null:
+		_fail("mano che tiene l'oggetto non creata")
+	elif not view_hand.visible or view_tool == null:
+		_fail("mano con oggetto non visibile in prima persona")
+	else:
+		var p_min := view_hand.position.y
+		var p_max := view_hand.position.y
+		var rot_max := 0.0
+		Input.action_press("move_forward")
+		for i in range(45):
+			await get_tree().physics_frame
+			_player.global_position.x = start.x
+			_player.global_position.z = start.z
+			p_min = minf(p_min, view_hand.position.y)
+			p_max = maxf(p_max, view_hand.position.y)
+			rot_max = maxf(rot_max, absf(view_hand.rotation.x) + absf(view_hand.rotation.y))
+		Input.action_release("move_forward")
+		if p_max - p_min < 0.008 and rot_max < 0.01:
+			_fail("la mano con l'oggetto non si muove camminando (dy=%.4f rot=%.4f)" % [p_max - p_min, rot_max])
+		# in terza persona la mano e' sul personaggio, non davanti alla telecamera
+		_player.call("imposta_prima_persona", false)
+		await _processa(2)
+		if view_hand.visible:
+			_fail("mano in prima persona ancora visibile in terza persona")
+		if held_hand != null and not held_hand.visible:
+			_fail("mano che tiene l'oggetto non visibile in terza persona")
+	# fermo: la camera torna in posizione e nessun errore
+	await _fisica(40)
+	var vo_fermo := absf(float(_player.get("cam").get("v_offset")))
+	if vo_fermo > 0.012:
+		_fail("camera ancora oscillante da fermo (%.3f)" % vo_fermo)
+	if equip_orig == "":
+		_player.set("equipped_tool", "")
+		_player.call("_aggiorna_modello_strumento")
+	else:
+		_player.call("equip_tool", equip_orig)
+	_player.call("set_torch_active", false)
+	_posa(pos_orig, yaw_orig, -0.05)
+	await _fisica(6)
+	_ok("camminata: %.2f m/s base, %.2f m/s dopo 4 s di avanti, camera su/giu' e mano con oggetto mossa dal passo" % [v_iniziale, v_dopo])
+
+
 func _test_animali_montagna() -> void:
 	var monte := _missione.call("get_monte") as Node3D
 	if monte == null:
@@ -388,7 +474,7 @@ func _test_animali_montagna() -> void:
 		return
 	var animali: Array = []
 	for n in monte.get_children():
-		if n is AnimalActor and String(n.name).begins_with("AnimaleMontagna_"):
+		if n is AnimalActor and String(n.name).begins_with("AnimaleMontagna_") and (n as AnimalActor).animal_id != "pecora":
 			animali.append(n)
 	await _fisica(80)
 	for aa in animali:
@@ -434,6 +520,98 @@ func _test_animali_montagna() -> void:
 		_ok("animali montagna: restano su sentiero/bordi, seguono il terreno, si allontanano e guardano il giocatore")
 
 
+func _test_casa_pastore_pecore() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	if monte == null:
+		_fail("casa pastore: monte mancante")
+		return
+	var casa := monte.get_node_or_null("CasaPastore") as Node3D
+	var domus_ini := monte.get_node_or_null("Domus_inizio") as Node3D
+	if casa == null:
+		_fail("casa del pastore mancante sul monte")
+		return
+	if domus_ini == null:
+		_fail("prima domus mancante per verificare la casa del pastore")
+		return
+	var dc := Vector2(casa.global_position.x - domus_ini.global_position.x, casa.global_position.z - domus_ini.global_position.z).length()
+	if dc > 22.0 or dc < 6.0:
+		_fail("casa del pastore non vicina alla prima domus (%.1f m)" % dc)
+	var modello := casa.get_node_or_null("Modello") as Node3D
+	var mesh_casa := 0
+	if modello != null:
+		for n in modello.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+				mesh_casa += 1
+	if mesh_casa < 1:
+		_fail("casa del pastore: modello 3D mancante")
+	if casa.get_node_or_null("CollisioneCasaPastore") == null:
+		_fail("casa del pastore: collisione mancante")
+	# 5 pecore che pascolano attorno alla casa
+	var pecore: Array = []
+	for n in monte.get_children():
+		if n is AnimalActor and String(n.name).begins_with("AnimaleMontagna_Pecora"):
+			pecore.append(n)
+	if pecore.size() != 5:
+		_fail("pecore attorno alla casa del pastore: attese 5, trovate %d" % pecore.size())
+	for pp in pecore:
+		var p := pp as AnimalActor
+		if p.animal_id != "pecora":
+			_fail("animale pecora con id errato: " + p.animal_id)
+		if p.stay_on_path:
+			_fail("la pecora non deve essere vincolata al sentiero: " + String(p.name))
+		if p.terrain_node != monte:
+			_fail("pecora senza vincolo al terreno: " + String(p.name))
+		var dist_c := Vector2(p.global_position.x - casa.global_position.x, p.global_position.z - casa.global_position.z).length()
+		if dist_c < 4.0 or dist_c > 9.5:
+			_fail("pecora non attorno alla casa: %s dist=%.2f" % [String(p.name), dist_c])
+		var anim := p.get("_anim") as AnimationPlayer
+		if anim == null or not anim.has_animation("graze") or not anim.has_animation("run"):
+			_fail("pecora senza animazioni di pascolo/fuga: " + String(p.name))
+		var yt := float(monte.call("_altezza_rete", p.global_position.x, p.global_position.z))
+		if absf(p.global_position.y - (yt + 0.02)) > 0.3:
+			_fail("pecora non appoggiata al terreno: %s" % String(p.name))
+	# reazione: avvicinandosi si allontanano e poi si girano a guardare il giocatore
+	if not pecore.is_empty():
+		var p0 := pecore[0] as AnimalActor
+		var pr_ini := p0.global_position
+		var via_casa := Vector3(pr_ini.x - casa.global_position.x, 0.0, pr_ini.z - casa.global_position.z).normalized()
+		var p_vic := pr_ini - via_casa * 0.85
+		p_vic.y = float(monte.call("_altezza_rete", p_vic.x, p_vic.z)) + 0.12
+		_posa(p_vic, 0.0, -0.05)
+		await _fisica(12)
+		for i in range(26):
+			await get_tree().physics_frame
+		var dopo_fuga := p0.global_position
+		var spost := dopo_fuga - pr_ini
+		spost.y = 0.0
+		if spost.length() < 0.25:
+			_fail("pecora non si allontana quando il giocatore si avvicina (%.2f m)" % spost.length())
+		if spost.length() > 0.05 and spost.normalized().dot(via_casa) < 0.15:
+			_fail("pecora non si allontana dal giocatore (dot=%.2f)" % spost.normalized().dot(via_casa))
+		# il giocatore torna sul sentiero vicino alla casa: le pecore si fermano e lo guardano
+		var spec_casa: Dictionary = monte.get("casa_pastore_spec")
+		var front: Vector2 = spec_casa.get("front", Vector2(-1.0, 0.0))
+		var punto_sent := Vector3(casa.global_position.x + front.x * 6.86, 0.0, casa.global_position.z + front.y * 6.86)
+		punto_sent.y = float(monte.call("_altezza_rete", punto_sent.x, punto_sent.z)) + 0.15
+		_posa(punto_sent, 0.0, -0.05)
+		var guarda := false
+		for i in range(260):
+			await get_tree().physics_frame
+			if String(p0.get("_state")) != "flee":
+				var to_p := _player.global_position - p0.global_position
+				to_p.y = 0.0
+				if to_p.length() > 0.5 and to_p.length() < 11.0:
+					var fwd := Vector3(-sin(p0.rotation.y), 0.0, -cos(p0.rotation.y))
+					if fwd.dot(to_p.normalized()) > 0.55:
+						guarda = true
+						break
+		if not guarda:
+			_fail("pecora non si gira a guardare il giocatore dopo essersi allontanata (pos=%s)" % str(p0.global_position))
+	if pecore.size() == 5:
+		_ok("casa del pastore vicino alla prima domus con 5 pecore che pascolano: si allontanano e guardano il giocatore")
+
+
 func _test_ponte_rotto() -> void:
 	var ponte := _world.get_node_or_null("AmbienteEsteso/PonteLegno1") as Node3D
 	var ambiente := _world.get_node_or_null("AmbienteEsteso")
@@ -455,6 +633,15 @@ func _test_ponte_rotto() -> void:
 				parti_mod += 1
 	if parti_mod != 2:
 		_fail("ponte antico: modello 3D con due tronconi mancante (parti=%d)" % parti_mod)
+	if modello != null:
+		for n in modello.find_children("*", "MeshInstance3D", true, false):
+			var mi_f := n as MeshInstance3D
+			if mi_f != null and mi_f.mesh != null and String(mi_f.name).contains("PonteLato"):
+				if not mi_f.scale.is_equal_approx(Vector3.ONE):
+					_fail("ponte antico: troncone stirato in gioco (scala=%s)" % str(mi_f.scale))
+				var aabb := mi_f.mesh.get_aabb()
+				if absf(aabb.size.x - 2.6) > 0.35 or absf(aabb.size.y - 2.05) > 0.35 or absf(aabb.size.z - 3.4) > 0.35:
+					_fail("ponte antico: proporzioni del troncone deformate (%.2f x %.2f x %.2f)" % [aabb.size.x, aabb.size.y, aabb.size.z])
 	if slot.bridge_size.z < 6.0:
 		_fail("ponte antico: il varco centrale non e' stato allargato (tavola=%.2f m)" % slot.bridge_size.z)
 	var dir := ponte.global_transform.basis.z
@@ -462,8 +649,7 @@ func _test_ponte_rotto() -> void:
 	dir = dir.normalized()
 	var H := float(ambiente.get("_ponte_antico_H"))
 	var gap_half := float(ambiente.get("_ponte_antico_gap_half"))
-	var w := float(ambiente.get("_ponte_antico_w"))
-	var L_end := w + 7.4
+	var L_end := float(ambiente.get("_ponte_antico_L_end"))
 	var p_ret := ambiente.get("_punto_ritorno_ponte") as Vector3
 	var d_ret := Vector2(p_ret.x - ponte.global_position.x, p_ret.z - ponte.global_position.z).length()
 	if d_ret < 25.0 or d_ret > 60.0:
@@ -623,6 +809,41 @@ func _test_percorso_missione() -> void:
 		_fail("stato atteso CAVE_REACHED, trovato " + Quests.get_main_quest_state())
 	_ok("grotta della seconda domus: ingresso registrato, stato CAVE_REACHED")
 
+	# --- 2a. camere interne delle domus buie: senza luci fisse, serve la torcia accesa
+	var primo_int := monte.get_node_or_null("DomusInternoInizio") as Node3D
+	if primo_int == null:
+		_fail("interno della prima domus mancante")
+	else:
+		if not primo_int.is_in_group("limite_camera_domus"):
+			_fail("interno della prima domus non registrato nel gruppo limite_camera_domus")
+		if not primo_int.find_children("*", "OmniLight3D", true, false).is_empty() or not primo_int.find_children("*", "SpotLight3D", true, false).is_empty():
+			_fail("l'interno della prima domus non deve avere luci fisse accese")
+	if not domus_interno.find_children("*", "OmniLight3D", true, false).is_empty() or not domus_interno.find_children("*", "SpotLight3D", true, false).is_empty():
+		_fail("l'interno della seconda domus non deve avere luci fisse accese")
+	var ciclo_buio := _world.get_node_or_null("CicloGiornoNotte") as Node
+	var we_buio := _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if ciclo_buio == null or we_buio == null or we_buio.environment == null:
+		_fail("ciclo giorno/notte o ambiente mancante per il buio delle domus")
+	else:
+		var amb_dentro := we_buio.environment.ambient_light_energy
+		if amb_dentro > 0.12:
+			_fail("camera domus non buia: luce ambiente %.2f" % amb_dentro)
+		if not bool(_player.call("is_torch_lit")):
+			_fail("torcia non accesa dentro la domus")
+		var luce_torcia := _player.get("_torch_light") as OmniLight3D
+		if luce_torcia == null or not luce_torcia.visible:
+			_fail("luce della torcia accesa non attiva nella domus")
+		# senza torcia accesa la luce si spegne; riaccesa torna a illuminare
+		_player.call("set_torch_active", false)
+		await _processa(3)
+		if luce_torcia != null and luce_torcia.visible:
+			_fail("luce torcia ancora visibile a torcia spenta")
+		_player.call("set_torch_active", true)
+		await _processa(3)
+		if luce_torcia == null or not luce_torcia.visible or not bool(_player.call("is_torch_lit")):
+			_fail("torcia non riaccesa nella domus")
+		_ok("camere domus buie senza luci fisse: visibili solo con la torcia accesa (luce torcia attiva)")
+
 	# --- 2b. vaso nuragico nell'angolo della camera: raccolta con MANO
 	var vaso_cam := _missione.call("get_vaso_camera") as ToolComponent
 	if vaso_cam == null:
@@ -656,6 +877,8 @@ func _test_percorso_missione() -> void:
 		_fail("obiettivo discesa nel Pozzo non registrato (pos=%s)" % str(_player.global_position))
 	if Quests.get_main_quest_state() != "PUZZLE_SOLVED":
 		_fail("stato atteso PUZZLE_SOLVED al Pozzo, trovato " + Quests.get_main_quest_state())
+	if we_buio != null and we_buio.environment != null and we_buio.environment.ambient_light_energy < 0.3:
+		_fail("ambiente ancora buio fuori dalle domus: %.2f" % we_buio.environment.ambient_light_energy)
 	_ok("Pozzo di Santa Cristina: arrivo in vetta registrato, stato PUZZLE_SOLVED")
 
 	# --- 4. discesa reale la scala fino alla camera a tholos davanti alla vasca

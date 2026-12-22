@@ -26,7 +26,14 @@ const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
 const ANIMALE_CINGHIALE := preload("res://assets/models/animali/ANI003_boar.glb")
 const ANIMALE_MUFLONE := preload("res://assets/models/animali/ANI002_mouflon.glb")
 const ANIMALE_CERVO := preload("res://assets/models/animali/ANI004_deer.glb")
+const ANIMALE_PECORA := preload("res://assets/models/animali/ANI001_sheep.glb")
+const CASA_PASTORE := preload("res://assets/models/env/CasaPastore_v01.glb")
 const FALO := preload("res://worlds/village/falo_nuragico.gd")
+## Casa del pastore (da immagine Desktop): posizione calcolata lungo il sentiero
+## subito dopo la prima domus; 5 pecore pascolano attorno.
+const CASA_PASTORE_DIM := Vector3(8.5, 4.646, 6.926)
+const CASA_PASTORE_T := 0.076
+const CASA_PASTORE_OFF_FACCIATA := 3.4
 
 const CENTRO := Vector2(245.0, 130.0)
 const RAGGIO := 78.0
@@ -50,6 +57,7 @@ var village: Node = null
 var trailhead := Vector2.ZERO
 var sentiero_xz: Array = []
 var domus_specs: Array = []
+var casa_pastore_spec: Dictionary = {}
 ## Posizione/orientamento del Pozzo di Santa Cristina in vetta (letti da village_demo).
 var pozzo_vetta_pos: Vector3 = POZZO_VETTA_POS
 var pozzo_vetta_rot_deg: float = POZZO_VETTA_ROT_DEG
@@ -103,6 +111,7 @@ func _ready() -> void:
 	_costruisci_piano_pozzo()
 	_costruisci_sentiero_visivo()
 	_costruisci_domus()
+	_costruisci_casa_pastore()
 	_costruisci_fuochi_montagna()
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
@@ -191,6 +200,15 @@ func _in_roccia(x: float, z: float, margine: float) -> bool:
 	return false
 
 
+func _in_casa_pastore(x: float, z: float, margine: float) -> bool:
+	if casa_pastore_spec.is_empty():
+		return false
+	var dx := x - float(casa_pastore_spec["x"])
+	var dz := z - float(casa_pastore_spec["z"])
+	var rr := 7.2 + margine
+	return dx * dx + dz * dz < rr * rr
+
+
 # ---------------------------------------------------------------- piazzole e Domus de Janas
 func _costruisci_piazzole_domus() -> void:
 	_piazzole = []
@@ -253,6 +271,104 @@ func _costruisci_piazzole_domus() -> void:
 				"af": dim.z * 0.5 + 4.4,
 				"blend": 1.5, "h": base_y,
 			})
+	_costruisci_piazzola_casa_pastore()
+
+
+func _costruisci_piazzola_casa_pastore() -> void:
+	# Casa del pastore: subito dopo la prima domus lungo il sentiero del monte,
+	# sul lato del monte, con una spianata (cortile) per la casa e le 5 pecore.
+	var idxf := CASA_PASTORE_T * float(PUNTI_SENTIERO)
+	var i0 := clampi(int(floor(idxf)), 0, PUNTI_SENTIERO)
+	var i1 := clampi(i0 + 1, 0, PUNTI_SENTIERO)
+	var fr := idxf - float(i0)
+	var p0: Dictionary = _sentiero[i0]
+	var p1: Dictionary = _sentiero[i1]
+	var punto := Vector2(lerpf(float(p0["x"]), float(p1["x"]), fr), lerpf(float(p0["z"]), float(p1["z"]), fr))
+	var h_path := lerpf(float(p0["h"]), float(p1["h"]), fr)
+	var tx := float(p1["x"]) - float(p0["x"])
+	var tz := float(p1["z"]) - float(p0["z"])
+	var tl := sqrt(tx * tx + tz * tz)
+	if tl > 0.0001:
+		tx /= tl
+		tz /= tl
+	var nin := Vector2(tz, -tx)
+	var dim := CASA_PASTORE_DIM
+	var centro := punto + nin * (CASA_PASTORE_OFF_FACCIATA + dim.z * 0.5)
+	var front := -nin
+	var yaw := atan2(front.x, front.y)
+	var base_y := h_path + 0.04
+	casa_pastore_spec = {
+		"x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw,
+		"front": front, "lat": Vector2(front.y, -front.x), "dim": dim,
+	}
+	_piazzole.append({
+		"x": centro.x, "z": centro.y, "fx": front.x, "fz": front.y,
+		"hw": dim.x * 0.5 + 2.25,
+		"ab": -(dim.z * 0.5 + 0.55),
+		"af": dim.z * 0.5 + 2.75,
+		"blend": 2.8, "h": base_y,
+	})
+
+
+func _costruisci_casa_pastore() -> void:
+	if casa_pastore_spec.is_empty():
+		return
+	var x: float = float(casa_pastore_spec["x"])
+	var z: float = float(casa_pastore_spec["z"])
+	var y: float = float(casa_pastore_spec["y"])
+	var yaw: float = float(casa_pastore_spec["yaw"])
+	var dim: Vector3 = casa_pastore_spec["dim"]
+	var radice := Node3D.new()
+	radice.name = "CasaPastore"
+	radice.position = Vector3(x, y - 0.04, z)
+	radice.rotation.y = yaw
+	add_child(radice)
+	var modello := CASA_PASTORE.instantiate() as Node3D
+	modello.name = "Modello"
+	radice.add_child(modello)
+	# materiali naturali opachi mantenendo albedo, normal e orm originali
+	for nodo_m in modello.find_children("*", "MeshInstance3D", true, false):
+		var mi := nodo_m as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for si in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(si) as BaseMaterial3D
+			if mat != null:
+				var m2 := mat.duplicate() as BaseMaterial3D
+				m2.metallic = 0.0
+				m2.roughness = 0.92
+				m2.metallic_specular = 0.22
+				mi.set_surface_override_material(si, m2)
+	# masso dietro la casa per raccordarla alla parete rocciosa del monte
+	var mr := MeshInstance3D.new()
+	mr.name = "MassoRetroCasaPastore"
+	mr.mesh = _crea_roccia_mesh(1123, dim.x * 0.72, 5.0, 2.6)
+	mr.material_override = _mat_roccia
+	mr.position = Vector3(0.0, 1.7, -(dim.z * 0.5) - 2.05)
+	mr.rotation.y = 0.28
+	radice.add_child(mr)
+	# collisione scatolare della casa
+	var corpo := StaticBody3D.new()
+	corpo.name = "CollisioneCasaPastore"
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	radice.add_child(corpo)
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(dim.x * 0.93, 4.2, dim.z * 0.92)
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, forma.size.y * 0.5, 0.0)
+	corpo.add_child(col)
+	# luce calda del focolare visibile nell'ingresso rotondo
+	var luce := OmniLight3D.new()
+	luce.name = "LuceIngressoCasaPastore"
+	luce.position = Vector3(2.85, 1.65, dim.z * 0.5 + 0.25)
+	luce.light_color = Color(1.0, 0.62, 0.30)
+	luce.light_energy = 1.1
+	luce.omni_range = 5.0
+	luce.omni_attenuation = 1.4
+	luce.shadow_enabled = false
+	radice.add_child(luce)
 
 
 func _costruisci_domus() -> void:
@@ -844,6 +960,8 @@ func _costruisci_rocce() -> void:
 			continue
 		if _in_domus(x, z, maxf(rx_g, rz_g) * 0.85 + 1.8):
 			continue
+		if _in_casa_pastore(x, z, maxf(rx_g, rz_g) * 0.85 + 1.5):
+			continue
 		if _in_area_pozzo_vetta(x, z, maxf(rx_g, rz_g) * 0.85):
 			continue
 		_roccia_monte(x, z, rx_g, ry_g, rz_g, 500 + sidx, true)
@@ -858,6 +976,8 @@ func _costruisci_rocce() -> void:
 		if ds < 2.3:
 			continue
 		if _in_domus(x, z, 1.6):
+			continue
+		if _in_casa_pastore(x, z, 1.7):
 			continue
 		if _in_area_pozzo_vetta(x, z, 0.6):
 			continue
@@ -908,6 +1028,8 @@ func _costruisci_vegetazione() -> void:
 				continue
 			if _in_domus(p.x, p.y, 2.3):
 				continue
+			if _in_casa_pastore(p.x, p.y, 2.0):
+				continue
 			if _in_roccia(p.x, p.y, 0.7):
 				continue
 			if _normale(p.x, p.y).y < 0.56:
@@ -941,6 +1063,8 @@ func _costruisci_vegetazione() -> void:
 			if pt.distance_to(CENTRO) <= RAGGIO + 2.0 or pt.distance_to(Vector2(ox, oz)) <= 5.5:
 				continue
 			if pt.distance_to(trailhead) < 12.0:
+				continue
+			if _in_casa_pastore(tx, tz, 2.2):
 				continue
 			var vicino_ponte := false
 			for info in ponti_amb:
@@ -987,6 +1111,8 @@ func _costruisci_vegetazione() -> void:
 			if _dist_sentiero(p.x, p.y) < ds_min:
 				continue
 			if _in_domus(p.x, p.y, 0.6):
+				continue
+			if _in_casa_pastore(p.x, p.y, 0.8):
 				continue
 			if _in_roccia(p.x, p.y, 0.25):
 				continue
@@ -1040,6 +1166,8 @@ func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNum
 		if _dist_sentiero(p.x, p.y) < 1.5:
 			continue
 		if _in_domus(p.x, p.y, 0.35):
+			continue
+		if _in_casa_pastore(p.x, p.y, -1.6):
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
@@ -1119,6 +1247,8 @@ func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumb
 		if _dist_sentiero(p.x, p.y) < 1.45:
 			continue
 		if _in_domus(p.x, p.y, 0.3):
+			continue
+		if _in_casa_pastore(p.x, p.y, -1.6):
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
@@ -1289,6 +1419,53 @@ func _costruisci_animali_montagna() -> void:
 		var id := str(voce["id"])
 		a.run_speed = 2.4 if id == "cinghiale" else (2.8 if id == "muflone" else 3.0)
 		add_child(a)
+	# 5 pecore che pascolano attorno alla casa del pastore: se il giocatore si
+	# avvicina si allontanano brevemente e poi si girano a guardarlo.
+	if not casa_pastore_spec.is_empty():
+		var c := Vector3(float(casa_pastore_spec["x"]), 0.0, float(casa_pastore_spec["z"]))
+		var fr: Vector2 = casa_pastore_spec["front"]
+		var lt: Vector2 = casa_pastore_spec["lat"]
+		var posizioni := [
+			Vector2(5.45, 1.25), Vector2(5.45, -2.20), Vector2(-5.45, 1.35),
+			Vector2(-5.45, -2.00), Vector2(0.30, 4.85),
+		]
+		var f3 := Vector3(fr.x, 0.0, fr.y)
+		var indice := 0
+		for off in posizioni:
+			indice += 1
+			var o: Vector2 = off
+			var x := c.x + lt.x * o.x + fr.x * o.y
+			var z := c.z + lt.y * o.x + fr.y * o.y
+			var yq := _altezza_rete(x, z)
+			var pecora := AnimalActor.new()
+			pecora.name = "AnimaleMontagna_Pecora%d" % indice
+			pecora.animal_id = "pecora"
+			pecora.model_scene = ANIMALE_PECORA
+			pecora.position = Vector3(x, yq + 0.02, z)
+			pecora.rotation.y = fposmod(float(indice) * 1.31, TAU)
+			pecora.wander_radius = 2.0 + 0.15 * float(indice % 3)
+			pecora.move_speed = 0.46 + 0.04 * float(indice % 3)
+			pecora.graze_probability = 0.68
+			pecora.stay_on_path = false
+			pecora.terrain_node = self
+			pecora.flee_radius = 3.8
+			pecora.look_distance = 11.5
+			pecora.skittish = 0.85
+			pecora.flee_time_min = 1.0
+			pecora.flee_time_max = 1.6
+			pecora.run_speed = 2.7
+			# cortile attorno alla casa: niente parete rocciosa, niente ingombro casa
+			pecora.use_yard = true
+			pecora.yard_center = c
+			pecora.yard_front = f3
+			pecora.yard_half_lat = 6.5
+			pecora.yard_min_front = -2.75
+			pecora.yard_max_front = 5.55
+			pecora.avoid_center = c
+			pecora.avoid_front = f3
+			pecora.avoid_half_lat = 4.75
+			pecora.avoid_half_front = 4.05
+			add_child(pecora)
 
 
 func _costruisci_vetta() -> void:
