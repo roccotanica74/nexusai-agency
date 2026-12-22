@@ -14,6 +14,7 @@ extends Interactable
 @export_multiline var dialogue_text: String = "Ciao, piccolo esploratore!"
 @export_multiline var active_text: String = "La missione e' in corso: ecco a che punto sei."
 @export_multiline var completed_text: String = "Grazie per il tuo aiuto, giovane esploratore!"
+@export_multiline var delivery_text: String = "Hai riportato l'acqua della sorgente al villaggio! Consegnala a me: il nostro popolo non avra' piu' sete."
 @export var solid_collision: bool = true
 @export var body_height: float = 1.6
 @export var body_radius: float = 0.38
@@ -273,22 +274,38 @@ func interact() -> void:
 		if Ui != null:
 			Ui.show_dialogue_card(display_name, dialogue_text)
 		return
+	var principale := Quests.is_main_quest(quest_offer_id)
 	if Quests.is_completed(quest_offer_id):
 		if Ui != null:
 			Ui.show_dialogue_card(display_name, completed_text)
 	elif Quests.is_active(quest_offer_id):
-		var corpo := active_text + "\n\n" + Quests.get_quest_progress_text(quest_offer_id)
-		if Ui != null:
-			Ui.show_dialogue_card(display_name, corpo)
+		if principale and Quests.can_deliver_main():
+			if Ui != null:
+				Ui.show_dialogue_card(display_name, delivery_text, "Consegna il vaso", Callable(self, "_consegna_vaso"))
+			return
+		if principale:
+			var corpo_p := active_text + "\n\nObiettivo attuale: " + Quests.get_current_objective_text(quest_offer_id)
+			corpo_p += "\n" + Quests.get_progress_indicator(quest_offer_id)
+			var hint_p := Quests.get_current_hint(quest_offer_id)
+			if hint_p != "":
+				corpo_p += "\nSuggerimento: " + hint_p
+			if Ui != null:
+				Ui.show_dialogue_card(display_name, corpo_p)
+		else:
+			var corpo := active_text + "\n\n" + Quests.get_quest_progress_text(quest_offer_id)
+			if Ui != null:
+				Ui.show_dialogue_card(display_name, corpo)
 	elif Quests.can_accept(quest_offer_id):
-		var righe: Array[String] = [dialogue_text, "", "Missione: " + q.title, q.description, "", "Obiettivi:"]
-		for obj in q.objectives:
-			var o := obj as QuestObjective
-			if o == null:
-				continue
-			var opt := " (facoltativo)" if o.optional else ""
-			righe.append("- " + o.description + opt)
-		righe.append("")
+		var righe: Array[String] = [dialogue_text, "", "Missione: " + q.title, q.description, ""]
+		if q.show_objectives_in_dialogue and not principale:
+			righe.append("Obiettivi:")
+			for obj in q.objectives:
+				var o := obj as QuestObjective
+				if o == null:
+					continue
+				var opt := " (facoltativo)" if o.optional else ""
+				righe.append("- " + o.description + opt)
+			righe.append("")
 		righe.append("Ricompensa: %d XP" % q.reward_xp)
 		if Ui != null:
 			Ui.show_dialogue_card(display_name, "\n".join(righe), "Accetta la missione", Callable(self, "_accetta_missione"))
@@ -302,6 +319,15 @@ func _accetta_missione() -> void:
 		return
 	if Quests.accept(quest_offer_id):
 		Quests.notify_event("talk", npc_id)
+	_aggiorna_marker()
+
+
+func _consegna_vaso() -> void:
+	if not Quests.deliver_main_quest():
+		return
+	var p := get_tree().get_first_node_in_group("player")
+	if p != null and p.has_method("svuota_vaso"):
+		p.call("svuota_vaso")
 	_aggiorna_marker()
 
 

@@ -18,3 +18,7 @@ extends Resource
 @export var educational_content_id: String = ""
 @export var single_player: bool = true
 @export var multiplayer_shared: bool = false
+## Missione principale con stato ordinato e tracker HUD (un obiettivo alla volta).
+@export var sequential: bool = false
+## Se false, il dialogo di accettazione non elenca in anticipo tutti gli obiettivi.
+@export var show_objectives_in_dialogue: bool = true

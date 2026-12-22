@@ -1,14 +1,41 @@
-[gd_resource type="Resource" script_class="QuestData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="QuestData" load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://systems/quests/quest_data.gd" id="1_qd"]
 [ext_resource type="Script" path="res://systems/quests/quest_objective.gd" id="2_qo"]
+
+[sub_resource type="Resource" id="obj_torcia"]
+script = ExtResource("2_qo")
+id = "prendi_torcia"
+type = "collect_tool"
+target_id = "torcia"
+description = "Prendi la torcia dal banco degli strumenti"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_vaso"]
+script = ExtResource("2_qo")
+id = "prendi_vaso"
+type = "collect_tool"
+target_id = "vaso"
+description = "Prendi il vaso nuragico dal banco degli strumenti"
+required = 1
+optional = false
 
 [sub_resource type="Resource" id="obj_torrente"]
 script = ExtResource("2_qo")
 id = "supera_torrente"
 type = "checkpoint"
 target_id = "playground_sponda_nord"
-description = "Attraversa il torrente (pietre o ponte di tronco)"
+description = "Trova un modo per attraversare il torrente"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_grotta"]
+script = ExtResource("2_qo")
+id = "raggiungi_grotta"
+type = "enter_cave"
+target_id = "grotta_playground"
+description = "Segui il sentiero fino alla grotta"
 required = 1
 optional = false
 
@@ -26,16 +53,34 @@ script = ExtResource("2_qo")
 id = "risolvi_enigma"
 type = "solve_puzzle"
 target_id = "playground_pressione"
-description = "Metti la pietra sulla piastra e apri il cancello"
+description = "Trova un modo per liberare il passaggio"
 required = 1
 optional = false
 
-[sub_resource type="Resource" id="obj_obiettivo"]
+[sub_resource type="Resource" id="obj_sorgente"]
 script = ExtResource("2_qo")
-id = "raggiungi_obiettivo"
-type = "goal"
-target_id = "playground_obiettivo"
-description = "Raggiungi la colonna luminosa oltre il cancello"
+id = "scopri_sorgente"
+type = "discover"
+target_id = "sorgente"
+description = "Scopri la sorgente oltre il passaggio"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_riempi"]
+script = ExtResource("2_qo")
+id = "riempi_vaso"
+type = "fill_vase"
+target_id = "sorgente"
+description = "Riempi il vaso alla sorgente"
+required = 1
+optional = false
+
+[sub_resource type="Resource" id="obj_consegna"]
+script = ExtResource("2_qo")
+id = "consegna_vaso"
+type = "deliver"
+target_id = "capotribu"
+description = "Porta il vaso pieno al Capotribu"
 required = 1
 optional = false
 
@@ -48,19 +93,30 @@ description = "Osserva la stele dipinta nella grotta (facoltativo)"
 required = 1
 optional = true
 
+[sub_resource type="Resource" id="obj_cinghiale"]
+script = ExtResource("2_qo")
+id = "incontra_cinghiale"
+type = "meet_animal"
+target_id = "cinghiale"
+description = "Incontra il cinghiale lungo il sentiero (facoltativo)"
+required = 1
+optional = true
+
 [resource]
 script = ExtResource("1_qd")
 id = "prova_capotribu"
-title = "La prova del capotribu"
-description = "Il capotribu nuragico ti affida una prova di coraggio e ingegno: attraversa il torrente, accendi il braciere della grotta, risolvi l'enigma della pietra e raggiungi la colonna luminosa."
+title = "La prova del Capotribu - Il mistero della sorgente perduta"
+description = "Il villaggio ha bisogno dell'acqua di una sorgente oltre il torrente, ma il passaggio e' bloccato. Prendi la torcia e il vaso, attraversa il torrente, libera il passaggio, riempi il vaso alla sorgente e riportalo al Capotribu."
 giver_id = "capotribu"
 giver_name = "Capotribu nuragico"
 main_quest = true
 prerequisites = []
-objectives = [SubResource("obj_torrente"), SubResource("obj_braciere"), SubResource("obj_enigma"), SubResource("obj_obiettivo"), SubResource("obj_stele")]
+objectives = [SubResource("obj_torcia"), SubResource("obj_vaso"), SubResource("obj_torrente"), SubResource("obj_grotta"), SubResource("obj_braciere"), SubResource("obj_enigma"), SubResource("obj_sorgente"), SubResource("obj_riempi"), SubResource("obj_consegna"), SubResource("obj_stele"), SubResource("obj_cinghiale")]
 reward_xp = 500
 reward_tool = ""
 reward_content = "content.acqua_nuragica"
 educational_content_id = "content.acqua_nuragica"
 single_player = true
 multiplayer_shared = false
+sequential = true
+show_objectives_in_dialogue = false

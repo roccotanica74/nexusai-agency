@@ -47,47 +47,62 @@ Verifica reale su scena giocata, con fisica e input:
 2. Camminata (3.60 m/s, >0.8 m in 0.5 s), corsa (6.50 m/s > camminata),
    salto (vy>0.5, quota max >0.45, ritorno a terra), accovacciamento
    (capsula 0.96 ↔ 1.60), gradino 0.28 m, rampa fino a quota >0.55.
-3. Torcia: raccolta con E, equipaggiamento, accensione (luce visibile).
-4. Grotta: attraversamento della porta e `is_inside_interior` vero.
-5. Stele: target corretto, scheda popup visibile, `pg.stele` ascoltato,
-   `content.acqua_nuragica` sbloccato, +50 XP; chiusura popup.
-6. Braciere: non si accende senza torcia; si accende con torcia e luce visibile.
-7. Personaggi e missione: NPC capotribù/pastore/contadino/artigiana (e gli
-   altri personaggi), modelli e animazioni, dialogo con pulsante "Accetta la
-   missione", missione `prova_capotribu` attiva; dialogo con il pastore.
-8. Torcia, grotta, stele, braciere; vaso al torrente e spegnimento braciere.
-9. Inventario: raccolta dei 9 strumenti, griglia con icone, equipaggiamento,
-   apertura/chiusura con freeze; arco che colpisce il bersaglio (+100 XP);
-   ciotola osservabile con scheda (+50 XP).
+3. Personaggi e missione: 10 NPC, animazioni/saluto, dialogo Capotribu senza
+   soluzioni in anticipo, pulsante "Accetta la missione", tracker HUD con un solo
+   obiettivo, avanzamento 1/7, suggerimento progressivo dopo attesa; missione
+   `prova_capotribu` attiva e stato `ACCEPTED`; dialogo con il pastore.
+4. Torcia: raccolta con E, equipaggiamento, accensione (luce visibile).
+5. Grotta nord: attraversamento della porta e `is_inside_interior` vero.
+6. Stele: target, scheda popup, `pg.stele` ascoltato, obiettivo facoltativo
+   `osserva_stele`, `content.acqua_nuragica`, +50 XP; chiusura popup.
+7. Braciere: rifiutato senza torcia; acceso con torcia, luce visibile e rampa
+   graduale, evento missione registrato.
+8. Vaso: raccolta/equipaggiamento; riempito al torrente (stato FULL ma NON da
+   sorgente, nessun progresso `riempi_vaso`), usato per spegnere il braciere
+   (stato EMPTY); obiettivi torcia/vaso registrati.
+9. Inventario: 9 strumenti con icone/modelli, equipaggiamento, freeze e
+   chiusura; arco sul bersaglio (+100 XP); ciotola osservabile (+50 XP).
 10. Pietra: raccolta/trasporto; rilascio sulla piastra; piastra attiva; enigma
-    risolto; cancello completamente aperto; +200 XP; stato in GameState.
+    risolto; cancello aperto; +200 XP; stato `PUZZLE_SOLVED`; scorciatoia a est
+    aperta (visibile e collisione attiva).
 11. Reset enigma: cancello chiuso e stato revocato; rivalutazione con pietra
-    ancora sulla piastra → enigma risolto di nuovo.
-12. Cancello attraversato (z<-10.5); obiettivo raggiunto; +100 XP.
-13. Percorso alternativo 1 (pietre): sponda nord raggiunta, checkpoint attivo.
-14. Percorso alternativo 2 (tronco): presa E, spinta fino all'aggancio in
+    ancora sulla piastra -> enigma risolto di nuovo.
+12. Cancello attraversato fino alla sorgente: `goal_reached`, obiettivo
+    `scopri_sorgente`, stato `SPRING_DISCOVERED`, +100 XP, contenuto
+    enciclopedico, stinger musica di scoperta, banner ricompensa.
+13. Vaso alla sorgente: stato `FULL` + `vaso_da_sorgente`, obiettivo
+    `riempi_vaso`, stato `WATER_COLLECTED`, consegna disponibile.
+14. Scorciatoia: ponte a est attraversato a piedi dal nord al sud.
+15. Consegna al Capotribu: dialogo con pulsante "Consegna il vaso", missione
+    `COMPLETED`, obiettivo `consegna_vaso`, vaso svuotato, distintivo Custode
+    della sorgente, capitolo 1, +500 XP missione.
+16. Percorso alternativo 1 (pietre): sponda nord raggiunta, checkpoint attivo.
+17. Percorso alternativo 2 (tronco): presa E, spinta fino all'aggancio in
     `PonteTronco` a (0, 0.02, -1.0), presa rilasciata, attraversamento a piedi
     fino a z<-2.5.
-15. Caduta voluta nel torrente: recupero automatico al checkpoint senza perdita
+18. Caduta voluta nel torrente: recupero automatico al checkpoint senza perdita
     di XP.
-16. Attività 6B: Martello (staccionata), pecora/pastore, Ascia (legna),
+19. Attivita 6B: Martello (staccionata), pecora/pastore, Ascia (legna),
     Cesta (grano), secondo colpo Arco, Fuso/Bronzetto, Tavola (ponte a x=4.8
     attraversato), Sacca (apre/chiude inventario), enciclopedia progressiva,
-    medaglie 5/6, capitolo 1.
-17. Missione `prova_capotribu` completata (+500 XP), capitolo 1 (+1000 XP),
-    contenuto enciclopedico sbloccato, dialogo finale del capotribù.
+    medaglie 6/7, capitolo 1.
+20. Verifica finale: missione completata, stato `COMPLETED`, dialogo finale del
+    Capotribu, contenuto enciclopedico, capitolo 1 e distintivo Custode della
+    sorgente.
 
 Output atteso: `TEST_PLAYGROUND_OK`, exit code 0.
 
-### `tests/gut/test_core.gd` (5 test) + `tests/gut/test_systems.gd` (10 test)
+### Test Gut (5 script, 33 test, 566 assert)
 
-Catalogo, raccolta anti-duplicati, salvataggio/ripristino, contenuti con testo,
-collectible con area; InputMap, punteggi/livelli, premi unici, strumenti/puzzle
-+ revoca, catalogo 9 strumenti con icone/modelli tutti implementati, dati
-dichiarativi tronco/pietra, missione `prova_capotribu` (+1500 XP con capitolo,
-medaglie), logica delle 6 missioni secondarie, risorse/medaglie/capitoli e
-sblocco enciclopedia, salvataggio progressione/missioni/risorse v4.
-Output atteso: `Tests 15 / Passing Tests 15 / All tests passed!`.
+`test_core.gd`, `test_systems.gd`, `test_audio.gd`, `test_controls.gd`,
+`test_animali_personaggi.gd`: catalogo, raccolta anti-duplicati, salvataggio/
+ripristino, InputMap, punteggi/livelli, premi unici, strumenti/puzzle, catalogo
+9 strumenti, dati dichiarativi, macchina a stati `prova_capotribu` (stati,
+suggerimenti progressivi, obiettivi facoltativi separati, consegna, +1600 XP,
+medaglie, nessuna duplicazione), azioni in anticipo e salvataggio stato
+missione/vaso, 6 missioni secondarie, risorse/medaglie/capitoli/enciclopedia,
+audio, controlli prima/terza persona/joystick, animali realistici e saluto NPC.
+Output atteso: `All tests passed!` con 33 test superati.
 
 ### `tests/gut/test_audio.gd` (8 test)
 
@@ -119,7 +134,8 @@ Output Gut complessivo: `Tests 23 / Passing Tests 23 / All tests passed!`.
 - [ ] Osservare la stele e chiudere la scheda.
 - [ ] Raccogliere la pietra, portarla sulla piastra, vedere il cancello aprirsi.
 - [ ] Provare entrambi i percorsi del torrente e la caduta in acqua.
-- [ ] Passare il cancello e raggiungere la colonna luminosa.
+- [ ] Passare il cancello, scoprire la sorgente, riempire il vaso alla sorgente.
+- [ ] Tornare dal Capotribù tramite la scorciatoia a est e consegnare il vaso.
 - [ ] Verificare che il villaggio principale, i due interni Domus e il pozzo
       funzionino come prima.
 

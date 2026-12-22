@@ -11,6 +11,7 @@ const MEDALS := {
 	"collezionista": {"name": "Collezionista", "description": "Hai raccolto 3 reperti."},
 	"aiutante_villaggio": {"name": "Aiutante del villaggio", "description": "Hai completato 3 missioni."},
 	"capitolo_1": {"name": "Capitolo 1", "description": "Hai completato il primo capitolo."},
+	"custode_sorgente": {"name": "Custode della sorgente", "description": "Hai riportato l'acqua della sorgente al villaggio."},
 }
 
 
@@ -29,7 +30,7 @@ static func evaluate() -> void:
 		_tenta("primo_enigma")
 	if "bersaglio.colpito" in GameState.awarded:
 		_tenta("arciere")
-	if "playground.obiettivo" in GameState.awarded or GameState.is_quest_completed("prova_capotribu"):
+	if "playground.obiettivo" in GameState.awarded or "playground.sorgente" in GameState.awarded or GameState.is_quest_completed("prova_capotribu"):
 		_tenta("esploratore")
 	if GameState.collected.size() >= 3:
 		_tenta("collezionista")
@@ -37,6 +38,8 @@ static func evaluate() -> void:
 		_tenta("aiutante_villaggio")
 	if "capitolo_1" in GameState.chapters:
 		_tenta("capitolo_1")
+	if GameState.is_quest_completed("prova_capotribu"):
+		_tenta("custode_sorgente")
 
 
 static func _tenta(id: String) -> void:

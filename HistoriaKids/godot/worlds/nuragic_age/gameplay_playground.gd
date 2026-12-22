@@ -63,17 +63,23 @@ const SPAWN := Vector3(0.0, 0.15, 12.0)
 const STREAM_Z_SOUTH := 0.2
 const STREAM_Z_NORTH := -2.2
 const WATER_Y := -0.42
-const CAVE_X0 := -9.5
-const CAVE_X1 := -5.5
-const CAVE_Z0 := 4.5
-const CAVE_Z1 := 8.5
+## Grotta sulla sponda nord, lungo il sentiero tra torrente e passaggio.
+const CAVE_X0 := -10.2
+const CAVE_X1 := -6.2
+const CAVE_Z0 := -8.2
+const CAVE_Z1 := -4.2
 const CAVE_H := 2.8
+const CAVE_CENTRO_X := -8.2
+const CAVE_CENTRO_Z := -6.2
 const LOG_START := Vector3(0.0, 0.24, 2.6)
 const STONE_START := Vector3(2.4, 0.32, -4.6)
 const PLATE_POS := Vector3(2.2, 0.05, -6.8)
 const GATE_Z := -9.0
-const GOAL_POS := Vector3(0.0, 0.0, -13.5)
+const SPRING_POS := Vector3(0.0, 0.0, -13.5)
+const GOAL_POS := SPRING_POS
+const SHORTCUT_POS := Vector3(8.0, 0.0, -1.0)
 const STONES_X := -4.5
+const MAIN_QUEST := "prova_capotribu"
 
 var goal_reached: bool = false
 
@@ -90,6 +96,12 @@ var _audio_bersaglio: InteractionAudioComponent = null
 var _tronco: InteractiveProp
 var _pietra: InteractiveProp
 var _socket: ObjectSocket
+var _braciere: FlammableComponent = null
+var _ponte_scorciatoia: StaticBody3D = null
+var _scorciatoia_aperta := false
+var _sorgente: Node3D = null
+var _sorgente_fonte: WaterSourceComponent = null
+var _pietra_reset_cooldown := 0.0
 
 
 func _ready() -> void:
@@ -98,6 +110,7 @@ func _ready() -> void:
 	_materiali()
 	_costruisci_ambiente()
 	_costruisci_terreno()
+	_costruisci_sentiero_naturale()
 	_costruisci_rocce_e_ostacoli()
 	_costruisci_grotta()
 	_costruisci_torce_e_oggetti()
@@ -107,12 +120,20 @@ func _ready() -> void:
 	_costruisci_oggetti_extra()
 	_costruisci_attivita_6b()
 	_costruisci_enigma()
-	_costruisci_obiettivo()
+	_costruisci_scorciatoia()
+	_costruisci_sorgente()
 	_costruisci_checkpoint()
 	_costruisci_player()
+	if Quests != null and not Quests.quest_state_changed.is_connected(_on_quest_state_changed):
+		Quests.quest_state_changed.connect(_on_quest_state_changed)
+	if Quests != null and not Quests.quest_accepted.is_connected(_on_quest_accepted):
+		Quests.quest_accepted.connect(_on_quest_accepted)
+	if Quests != null:
+		Quests.sync_with_world()
+	_ripristina_stato_missione()
 	Ui.set_tool_hint("")
 	Ui.show_hud()
-	Ui.show_toast("Playground: esplora, supera il torrente, risolvi l'enigma")
+	Ui.show_toast("Il villaggio ha bisogno d'acqua: parla con il Capotribu")
 
 
 func _materiali() -> void:
@@ -350,6 +371,44 @@ func _roccia_glb(nome: String, scena: PackedScene, pos: Vector3, scala: float, r
 	add_child(body)
 
 
+func _costruisci_sentiero_naturale() -> void:
+	# Breve sentiero di terra battuta tra il torrente, la grotta e la sorgente.
+	# Solo visivo (nessuna collisione): non ostacola movimento o animali.
+	_add_sentiero_visivo("SentieroGrotta", [
+		Vector2(0.2, -2.7), Vector2(-1.8, -3.4), Vector2(-3.8, -4.6),
+		Vector2(-5.2, -5.6), Vector2(-5.9, -6.2),
+	], 1.05, Color(0.56, 0.46, 0.31))
+	_add_sentiero_visivo("SentieroSorgente", [
+		Vector2(0.0, -9.5), Vector2(0.15, -10.8), Vector2(0.0, -12.1),
+	], 1.15, Color(0.56, 0.46, 0.31))
+	_add_sentiero_visivo("SentieroScorciatoia", [
+		Vector2(8.0, -9.4), Vector2(8.0, -7.0), Vector2(8.0, -4.0),
+		Vector2(8.0, -2.4), Vector2(8.0, 0.3), Vector2(7.2, 2.4),
+	], 0.95, Color(0.54, 0.44, 0.30))
+
+
+func _add_sentiero_visivo(nome: String, punti: Array, larghezza: float, colore: Color) -> void:
+	var mat := _mat_colore(colore)
+	for i in range(punti.size() - 1):
+		var a: Vector2 = punti[i]
+		var b: Vector2 = punti[i + 1]
+		var centro := (a + b) * 0.5
+		var diff := b - a
+		var lung := diff.length()
+		if lung < 0.05:
+			continue
+		var mesh := MeshInstance3D.new()
+		mesh.name = "%s_%d" % [nome, i]
+		var bm := BoxMesh.new()
+		bm.size = Vector3(larghezza, 0.025, lung + 0.12)
+		mesh.mesh = bm
+		mesh.material_override = mat
+		mesh.position = Vector3(centro.x, 0.018, centro.y)
+		mesh.rotation.y = atan2(diff.x, diff.y)
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mesh)
+
+
 func _costruisci_rocce_e_ostacoli() -> void:
 	# rampa (19.4 gradi, percorribile) + piattaforma sopraelevata
 	_solid_box("Rampa", Vector3(5.8, 0.48, 8.3), Vector3(2.2, 0.25, 3.606), _mat_pietra, Vector3(19.44, 0.0, 0.0))
@@ -359,8 +418,8 @@ func _costruisci_rocce_e_ostacoli() -> void:
 	# rocce decorative con collisione, lontane dai percorsi principali
 	_roccia_glb("RocciaOvest", BOULDER_SCENE, Vector3(-3.7, 0.0, 3.6), 1.0, 0.65, 1.0)
 	_roccia_glb("RocciaEst", BOULDER_SCENE, Vector3(9.4, 0.0, 2.8), 1.15, 0.7, 1.0)
-	_roccia_glb("RocciaNordOvest", BOULDER_SCENE, Vector3(-9.0, 0.0, -5.6), 1.25, 0.75, 1.1)
-	_roccia_glb("RocciaNordEst", SASSO_SCENE, Vector3(7.2, 0.0, -6.2), 1.4, 0.55, 0.7)
+	_roccia_glb("RocciaNordOvest", BOULDER_SCENE, Vector3(-11.0, 0.0, -2.9), 1.05, 0.65, 1.0)
+	_roccia_glb("RocciaNordEst", SASSO_SCENE, Vector3(10.5, 0.0, -6.2), 1.4, 0.55, 0.7)
 	_roccia_glb("RocciaAngoloOvest", SASSO_SCENE, Vector3(-10.0, 0.0, 11.2), 1.3, 0.55, 0.7)
 	_roccia_glb("RocciaAngoloEst", BOULDER_SCENE, Vector3(10.2, 0.0, 12.0), 1.1, 0.7, 1.0)
 
@@ -368,42 +427,50 @@ func _costruisci_rocce_e_ostacoli() -> void:
 # ---------------------------------------------------------------- grotta attraversabile
 
 func _costruisci_grotta() -> void:
+	# Grotta sulla sponda nord: il sentiero dal torrente porta qui, poi si esce
+	# verso la piastra/cancello e la sorgente. La stele e' un elemento narrativo
+	# dichiaratamente di gioco, distinto dai reperti archeologici documentati.
 	var grotta := Node3D.new()
 	grotta.name = "Grotta"
 	add_child(grotta)
+	var cx := CAVE_CENTRO_X
+	var cz := CAVE_CENTRO_Z
 	var muro_scuro := _mat_pietra_scura
-	# pareti
-	_solid_box("GrottaFondo", Vector3(-9.7, 1.4, 6.5), Vector3(0.4, 2.8, 4.8), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaNord", Vector3(-7.5, 1.4, 4.3), Vector3(4.8, 2.8, 0.4), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaSud", Vector3(-7.5, 1.4, 8.7), Vector3(4.8, 2.8, 0.4), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaIngressoBasso", Vector3(-5.5, 1.4, 5.0), Vector3(0.4, 2.8, 1.8), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaIngressoAlto", Vector3(-5.5, 1.4, 8.0), Vector3(0.4, 2.8, 1.8), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaArchitrave", Vector3(-5.5, 2.425, 6.5), Vector3(0.4, 0.75, 1.2), muro_scuro, Vector3.ZERO, grotta)
-	_solid_box("GrottaTetto", Vector3(-7.5, 3.0, 6.5), Vector3(4.8, 0.4, 4.8), muro_scuro, Vector3.ZERO, grotta)
+	# pareti (ingresso sul lato est, varco z tra cz-0.6 e cz+0.6)
+	_solid_box("GrottaFondo", Vector3(cx - 2.2, 1.4, cz), Vector3(0.4, 2.8, 4.8), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaNord", Vector3(cx, 1.4, cz - 2.2), Vector3(4.8, 2.8, 0.4), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaSud", Vector3(cx, 1.4, cz + 2.2), Vector3(4.8, 2.8, 0.4), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaIngressoBasso", Vector3(cx + 2.0, 1.4, cz - 1.5), Vector3(0.4, 2.8, 1.8), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaIngressoAlto", Vector3(cx + 2.0, 1.4, cz + 1.5), Vector3(0.4, 2.8, 1.8), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaArchitrave", Vector3(cx + 2.0, 2.425, cz), Vector3(0.4, 0.75, 1.2), muro_scuro, Vector3.ZERO, grotta)
+	_solid_box("GrottaTetto", Vector3(cx, 3.0, cz), Vector3(4.8, 0.4, 4.8), muro_scuro, Vector3.ZERO, grotta)
 	# pavimento interno più scuro e calpestabile (superficie pietra per i passi)
-	_solid_box("GrottaPavimento", Vector3(-7.5, 0.01, 6.5), Vector3(4.0, 0.02, 4.0), _mat_colore(Color(0.27, 0.24, 0.21)), Vector3.ZERO, grotta)
+	_solid_box("GrottaPavimento", Vector3(cx, 0.01, cz), Vector3(4.0, 0.02, 4.0), _mat_colore(Color(0.27, 0.24, 0.21)), Vector3.ZERO, grotta)
 
-	# braciere infiammabile con piedistallo
-	_solid_box("PiedistalloBraciere", Vector3(-8.4, 0.37, 7.4), Vector3(0.55, 0.74, 0.55), _mat_pietra_scura, Vector3.ZERO, grotta)
-	var braciere := FlammableComponent.new()
-	braciere.name = "Braciere"
-	braciere.fuel_name = "braciere della grotta"
-	braciere.objective_id = "braciere_grotta"
-	braciere.position = Vector3(-8.4, 0.78, 7.4)
-	grotta.add_child(braciere)
+	# braciere infiammabile con piedistallo (accensione graduale, particelle, luce)
+	_solid_box("PiedistalloBraciere", Vector3(cx - 0.9, 0.37, cz + 0.9), Vector3(0.55, 0.74, 0.55), _mat_pietra_scura, Vector3.ZERO, grotta)
+	_braciere = FlammableComponent.new()
+	_braciere.name = "Braciere"
+	_braciere.fuel_name = "braciere della grotta"
+	_braciere.objective_id = "braciere_grotta"
+	_braciere.light_energy = 3.2
+	_braciere.light_range = 8.0
+	_braciere.position = Vector3(cx - 0.9, 0.78, cz + 0.9)
+	_braciere.ignited.connect(_on_braciere_acceso)
+	grotta.add_child(_braciere)
 
 	# stele dipinta da osservare (elemento narrativo dichiaratamente di gioco)
-	_visual_box("LastraStele", Vector3(-9.30, 1.15, 6.2), Vector3(0.12, 1.5, 1.0), _mat_pietra, Vector3.ZERO, grotta)
-	_visual_box("FasciaOcraStele", Vector3(-9.22, 1.15, 6.2), Vector3(0.03, 1.2, 0.76), _mat_colore(Color(0.82, 0.62, 0.30)), Vector3.ZERO, grotta)
+	_visual_box("LastraStele", Vector3(cx - 1.8, 1.15, cz - 0.3), Vector3(0.12, 1.5, 1.0), _mat_pietra, Vector3.ZERO, grotta)
+	_visual_box("FasciaOcraStele", Vector3(cx - 1.72, 1.15, cz - 0.3), Vector3(0.03, 1.2, 0.76), _mat_colore(Color(0.82, 0.62, 0.30)), Vector3.ZERO, grotta)
 	var stele := InspectableComponent.new()
 	stele.name = "Stele"
 	stele.inspect_id = "pg.stele"
 	stele.title = "Stele dipinta della grotta"
-	stele.description = "Elemento narrativo inventato per il gioco: la fascia ocra ricorda le decorazioni dipinte delle domus de janas, ma questa stele non riproduce un reperto reale specifico. L'acqua del torrente qui fuori era un bene prezioso per la vita del villaggio nuragico."
+	stele.description = "Elemento narrativo inventato per il gioco: la fascia ocra ricorda le decorazioni dipinte delle domus de janas, ma questa stele non riproduce un reperto reale specifico. L'acqua del torrente e delle sorgenti era un bene prezioso per la vita del villaggio nuragico."
 	stele.reward_key = "pg.scoperta_stele"
 	stele.reward_xp = 50
 	stele.unlock_content_id = "content.acqua_nuragica"
-	stele.position = Vector3(-9.05, 1.15, 6.2)
+	stele.position = Vector3(cx - 1.55, 1.15, cz - 0.3)
 	grotta.add_child(stele)
 
 
@@ -514,7 +581,7 @@ func _costruisci_animali() -> void:
 	var posizioni := {
 		"Pecora": Vector3(8.4, 0.0, 7.2),
 		"Muflone": Vector3(9.4, 0.0, 9.2),
-		"Cinghiale": Vector3(-6.8, 0.0, 1.6),
+		"Cinghiale": Vector3(-4.2, 0.0, -4.4),
 		"Cervo": Vector3(9.6, 0.0, -4.9),
 	}
 	var raggi := {"Pecora": 2.0, "Muflone": 2.2, "Cinghiale": 1.8, "Cervo": 2.8}
@@ -539,9 +606,10 @@ func _costruisci_personaggi() -> void:
 	capo.model_scene = PERSONAGGI["Capotribu"]
 	capo.body_height = 1.62
 	capo.quest_offer_id = "prova_capotribu"
-	capo.dialogue_text = "Benvenuto, piccolo esploratore! Il villaggio ha bisogno del tuo coraggio e della tua astuzia. Attraversa il torrente, accendi il braciere della grotta, risolvi l'enigma della pietra e raggiungi la colonna luminosa."
-	capo.active_text = "La prova del capotribu non e' ancora finita: guarda gli obiettivi e completa cio' che manca."
-	capo.completed_text = "Hai superato la prova! Acqua, fuoco e ingegno: ora conosci davvero il valore del nostro torrente."
+	capo.dialogue_text = "Piccolo esploratore, il nostro villaggio ha bisogno di te! L'acqua buona viene da una sorgente oltre il torrente, ma il passaggio e' bloccato. Prendi la torcia e il vaso nuragico dal banco degli strumenti qui vicino, trova il modo di attraversare il torrente, libera il passaggio e riempi il vaso alla sorgente. Poi torna da me con l'acqua!"
+	capo.active_text = "Il villaggio aspetta l'acqua della sorgente."
+	capo.delivery_text = "Hai riportato l'acqua della sorgente! Consegnala a me: con questa acqua il villaggio e i suoi campi torneranno a vivere."
+	capo.completed_text = "Grazie, Custode della sorgente! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
 	capo.position = Vector3(-2.4, 0.0, 8.4)
 	add_child(capo)
 
@@ -627,8 +695,8 @@ func _costruisci_personaggi() -> void:
 	sacerdotessa.model_scene = PERSONAGGI["Sacerdotessa"]
 	sacerdotessa.body_height = 1.55
 	sacerdotessa.quest_offer_id = "sacerdotessa_offerta"
-	sacerdotessa.dialogue_text = "Le offerte e i bronzetti accompagnano i riti del villaggio. Osserva la ciotola vicino a me e cerca il bronzetto nella grotta."
-	sacerdotessa.active_text = "La ciotola e' qui vicino; il bronzetto riposa nella grotta a ovest."
+	sacerdotessa.dialogue_text = "Le offerte e i bronzetti accompagnano i riti del villaggio. Osserva la ciotola vicino a me e cerca il bronzetto nella grotta, oltre il torrente."
+	sacerdotessa.active_text = "La ciotola e' qui vicino; il bronzetto riposa nella grotta sulla sponda nord del torrente."
 	sacerdotessa.completed_text = "Gli oggetti delle offerte raccontano la fede del villaggio. Grazie per averli osservati con cura."
 	sacerdotessa.position = Vector3(5.2, 0.0, 13.1)
 	add_child(sacerdotessa)
@@ -694,7 +762,7 @@ func _costruisci_oggetti_extra() -> void:
 		"pg.fuso", "Fuso e gomitolo di lana",
 		"Oggetto narrativo di gioco: il fuso serviva a filare la lana delle greggi. La tessitura era un'attivita' importante nella vita quotidiana nuragica.",
 		"pg.scoperta_fuso", 50)
-	_aggiungi_oggetto_osservabile("Bronzetto", PROPS_EXTRA["Bronzetto"], Vector3(-8.7, 0.0, 8.05), 1.0, 0.0,
+	_aggiungi_oggetto_osservabile("Bronzetto", PROPS_EXTRA["Bronzetto"], Vector3(CAVE_CENTRO_X - 1.2, 0.0, CAVE_CENTRO_Z + 1.55), 1.0, 0.0,
 		"pg.bronzetto", "Bronzetto nuragico stilizzato",
 		"Oggetto narrativo di gioco: una figurina bronzea stilizzata ispirata ai bronzetti votivi nuragici. Non riproduce un reperto reale specifico: forma e dettagli sono semplificati per il gioco.",
 		"pg.scoperta_bronzetto", 50)
@@ -868,64 +936,202 @@ func _costruisci_enigma() -> void:
 
 # ---------------------------------------------------------------- obiettivo e checkpoint
 
-func _costruisci_obiettivo() -> void:
-	var ob := Area3D.new()
-	ob.name = "Obiettivo"
-	ob.position = Vector3(GOAL_POS.x, 1.1, GOAL_POS.z)
-	ob.collision_layer = 0
-	ob.collision_mask = 1
-	ob.monitoring = true
+func _costruisci_sorgente() -> void:
+	# Sorgente d'acqua provvisoria: bacino in pietra, acqua animata, luce tenue.
+	# Sostituisce la vecchia colonna luminosa come luogo della scoperta finale.
+	_sorgente = Node3D.new()
+	_sorgente.name = "Sorgente"
+	_sorgente.position = SPRING_POS
+	add_child(_sorgente)
+
+	var corpo_bacino := StaticBody3D.new()
+	corpo_bacino.name = "BacinoSorgente"
+	corpo_bacino.collision_layer = 1
+	corpo_bacino.collision_mask = 0
+	corpo_bacino.set_meta("superficie_audio", "pietra")
+	_sorgente.add_child(corpo_bacino)
+	var base := MeshInstance3D.new()
+	base.name = "Mesh"
+	var bm := CylinderMesh.new()
+	bm.top_radius = 2.0
+	bm.bottom_radius = 2.1
+	bm.height = 0.20
+	bm.radial_segments = 18
+	base.mesh = bm
+	base.material_override = _mat_pietra
+	base.position = Vector3(0.0, 0.10, 0.0)
+	corpo_bacino.add_child(base)
+	var cs_base := CollisionShape3D.new()
+	cs_base.name = "Shape"
+	var cyl_b := CylinderShape3D.new()
+	cyl_b.radius = 2.0
+	cyl_b.height = 0.20
+	cs_base.shape = cyl_b
+	cs_base.position = Vector3(0.0, 0.10, 0.0)
+	corpo_bacino.add_child(cs_base)
+
+	# bordo in pietra attorno alla vasca
+	for i in range(12):
+		var ang := float(i) / 12.0 * TAU
+		_visual_box("BordoSorgente%d" % i,
+			Vector3(cos(ang) * 2.02, 0.22, sin(ang) * 2.02),
+			Vector3(0.62, 0.34, 0.50), _mat_pietra,
+			Vector3(0.0, -rad_to_deg(ang), 0.0), _sorgente)
+
+	var piano := PlaneMesh.new()
+	piano.size = Vector2(2.40, 2.40)
+	piano.material = _mat_acqua
+	var acqua := MeshInstance3D.new()
+	acqua.name = "AcquaSorgenteMesh"
+	acqua.mesh = piano
+	acqua.position = Vector3(0.0, 0.215, 0.0)
+	acqua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sorgente.add_child(acqua)
+
+	var luce := OmniLight3D.new()
+	luce.name = "LuceSorgente"
+	luce.position = SPRING_POS + Vector3(0.0, 1.4, 0.0)
+	luce.light_color = Color(0.55, 0.85, 1.0)
+	luce.light_energy = 1.15
+	luce.omni_range = 7.0
+	luce.shadow_enabled = false
+	add_child(luce)
+
+	# grandi massi ai lati della sorgente
+	_roccia_glb("RocciaSorgenteOvest", BOULDER_SCENE, SPRING_POS + Vector3(-2.9, 0.0, -0.6), 0.85, 0.55, 0.8)
+	_roccia_glb("RocciaSorgenteEst", SASSO_SCENE, SPRING_POS + Vector3(2.9, 0.0, 0.8), 0.95, 0.50, 0.65)
+
+	# acqua della sorgente: unica fonte che riempie il vaso "buono" per la missione
+	_sorgente_fonte = WaterSourceComponent.new()
+	_sorgente_fonte.name = "AcquaSorgente"
+	_sorgente_fonte.water_name = "sorgente"
+	_sorgente_fonte.is_spring = true
+	_sorgente_fonte.position = Vector3(0.0, 0.3, 0.0)
+	var cs_f := CollisionShape3D.new()
+	cs_f.name = "Shape"
+	var cyl_f := CylinderShape3D.new()
+	cyl_f.radius = 2.7
+	cyl_f.height = 1.6
+	cs_f.shape = cyl_f
+	cs_f.position = Vector3(0.0, 0.5, 0.0)
+	_sorgente_fonte.add_child(cs_f)
+	_sorgente.add_child(_sorgente_fonte)
+
+
+func _costruisci_scorciatoia() -> void:
+	# Ponte di ritorno a est: chiuso finche' l'enigma non apre il passaggio.
+	# Evita di ripetere gli ostacoli del torrente sulla via del ritorno.
+	_ponte_scorciatoia = StaticBody3D.new()
+	_ponte_scorciatoia.name = "Scorciatoia"
+	_ponte_scorciatoia.position = SHORTCUT_POS
+	_ponte_scorciatoia.collision_layer = 0
+	_ponte_scorciatoia.collision_mask = 0
+	_ponte_scorciatoia.set_meta("superficie_audio", "legno")
+	_ponte_scorciatoia.visible = false
+	add_child(_ponte_scorciatoia)
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.2, 0.12, 2.85)
+	var mesh := MeshInstance3D.new()
+	mesh.name = "Impalcato"
+	mesh.mesh = bm
+	mesh.material_override = _mat_legno
+	mesh.position = Vector3(0.0, -0.05, 0.0)
+	_ponte_scorciatoia.add_child(mesh)
+	for i in range(5):
+		var asse := MeshInstance3D.new()
+		asse.name = "Asse%d" % i
+		var am := BoxMesh.new()
+		am.size = Vector3(2.25, 0.035, 0.16)
+		asse.mesh = am
+		asse.material_override = _mat_colore(Color(0.36, 0.23, 0.12))
+		asse.position = Vector3(0.0, 0.02, -1.05 + float(i) * 0.525)
+		_ponte_scorciatoia.add_child(asse)
+	for z in [-1.25, 1.25]:
+		for x in [-0.92, 0.92]:
+			var palo := MeshInstance3D.new()
+			palo.name = "Palo"
+			var pm := CylinderMesh.new()
+			pm.top_radius = 0.07
+			pm.bottom_radius = 0.09
+			pm.height = 0.95
+			palo.mesh = pm
+			palo.material_override = _mat_legno
+			palo.position = Vector3(x, 0.42, z)
+			_ponte_scorciatoia.add_child(palo)
 	var cs := CollisionShape3D.new()
 	cs.name = "Shape"
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(3.6, 2.2, 2.0)
+	bs.size = Vector3(2.2, 0.12, 2.85)
 	cs.shape = bs
-	ob.add_child(cs)
-	ob.body_entered.connect(_on_obiettivo_body_entered)
-	add_child(ob)
+	cs.position = Vector3(0.0, -0.05, 0.0)
+	_ponte_scorciatoia.add_child(cs)
 
-	# pedana e segnale luminoso dell'obiettivo
-	_cylinder_stone("PedanaObiettivo", Vector3(GOAL_POS.x, 0.08, GOAL_POS.z), 0.95, 0.16, _mat_pietra)
-	var mat_oro := StandardMaterial3D.new()
-	mat_oro.albedo_color = Color(1.0, 0.82, 0.35)
-	mat_oro.emission_enabled = true
-	mat_oro.emission = Color(1.0, 0.75, 0.25)
-	mat_oro.emission_energy_multiplier = 1.3
-	var colonna := MeshInstance3D.new()
-	colonna.name = "SegnaleObiettivo"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.10
-	cyl.bottom_radius = 0.18
-	cyl.height = 2.0
-	colonna.mesh = cyl
-	colonna.material_override = mat_oro
-	colonna.position = Vector3(GOAL_POS.x, 1.1, GOAL_POS.z)
-	add_child(colonna)
-	var luce := OmniLight3D.new()
-	luce.name = "LuceObiettivo"
-	luce.position = Vector3(GOAL_POS.x, 1.8, GOAL_POS.z)
-	luce.light_color = Color(1.0, 0.80, 0.40)
-	luce.light_energy = 1.6
-	luce.omni_range = 6.0
-	luce.shadow_enabled = false
-	add_child(luce)
+
+func _apri_scorciatoia(mostra_toast: bool = true) -> void:
+	if _scorciatoia_aperta or _ponte_scorciatoia == null:
+		return
+	_scorciatoia_aperta = true
+	_ponte_scorciatoia.visible = true
+	_ponte_scorciatoia.collision_layer = 1
+	if mostra_toast and Ui != null:
+		Ui.show_toast("Scorciatoia aperta: un ponte attraversa il torrente a est!")
+
+
+func _on_quest_state_changed(quest_id: String, new_state: String) -> void:
+	if quest_id != MAIN_QUEST:
+		return
+	if _stato_almeno("PUZZLE_SOLVED"):
+		_apri_scorciatoia(true)
+	if new_state == "SPRING_DISCOVERED":
+		goal_reached = true
+		goal_completed.emit()
+
+
+func _on_quest_accepted(quest_id: String) -> void:
+	if quest_id != MAIN_QUEST:
+		return
+	# azioni compiute in anticipo prima di accettare la missione:
+	# riallinea gli obiettivi allo stato attuale del mondo e del giocatore.
+	if _player != null and is_instance_valid(_player):
+		var p := _player.global_position
+		if p.z < -2.6 and p.y > -0.6:
+			Quests.notify_event("checkpoint", "playground_sponda_nord")
+		if is_inside_interior(p):
+			Quests.notify_event("enter_cave", "grotta_playground")
+		if Vector2(p.x - SPRING_POS.x, p.z - SPRING_POS.z).length() < 3.1:
+			goal_reached = true
+			Quests.notify_event("discover", "sorgente")
+			goal_completed.emit()
+	if _braciere != null and _braciere.lit:
+		Quests.notify_event("enter_cave", "grotta_playground")
+		Quests.notify_event("light", "braciere_grotta")
+	Quests.sync_with_world()
+
+
+func _stato_almeno(nome_stato: String) -> bool:
+	var attuale := Quests.get_main_quest_state(MAIN_QUEST)
+	return Quests.STATI_MAIN.find(attuale) >= Quests.STATI_MAIN.find(nome_stato)
+
+
+func _ripristina_stato_missione() -> void:
+	if _braciere != null and Quests.get_progress(MAIN_QUEST, "accendi_braciere") >= 1 and not _braciere.lit:
+		_braciere.ripristina_acceso(true)
+	if GameState.is_puzzle_solved("playground_pressione") or _stato_almeno("PUZZLE_SOLVED"):
+		_apri_scorciatoia(false)
+	if Quests.get_progress(MAIN_QUEST, "scopri_sorgente") >= 1:
+		goal_reached = true
+
+
+func _on_braciere_acceso() -> void:
+	# L'accensione rivela l'ambiente: luce graduale, particelle e suono sono
+	# gestiti da FlammableComponent; il passaggio si apre con l'enigma.
+	if _player != null:
+		AudioManager.set_ambience("grotta")
 
 
 func _on_bersaglio_colpito() -> void:
 	if _audio_bersaglio != null:
 		_audio_bersaglio.play("target_hit")
-
-
-func _on_obiettivo_body_entered(body: Node) -> void:
-	if goal_reached:
-		return
-	if not body.is_in_group("player"):
-		return
-	goal_reached = true
-	GameState.award_once("playground.obiettivo", 100)
-	Quests.notify_event("goal", "playground_obiettivo")
-	Ui.show_toast("Obiettivo raggiunto! Playground completato (+100 XP)")
-	goal_completed.emit()
 
 
 func _costruisci_checkpoint() -> void:
@@ -950,21 +1156,30 @@ func _costruisci_player() -> void:
 	if _player == null:
 		return
 	_player.name = "Player"
-	_player.position = SPAWN
+	var punto_nascita := SPAWN
+	var id_cp := "playground_start"
+	var cp_nord := Vector3(0.0, 0.14, -3.2)
+	var missione_attiva := Quests != null and Quests.is_active(MAIN_QUEST)
+	if not Quests.is_completed(MAIN_QUEST) and (GameState.last_checkpoint == "playground_sponda_nord" or (missione_attiva and _stato_almeno("RIVER_CROSSED"))):
+		punto_nascita = cp_nord
+		id_cp = "playground_sponda_nord"
+	_player.position = punto_nascita
 	_player.set("yaw", 0.0)
 	var vis := _player.get_node_or_null("Visual") as Node3D
 	if vis != null:
 		vis.rotation.y = 0.0
 	add_child(_player)
 	if _player.has_method("imposta_checkpoint"):
-		_player.call("imposta_checkpoint", SPAWN + Vector3(0.0, 0.05, 0.0), 0.0)
+		_player.call("imposta_checkpoint", punto_nascita + Vector3(0.0, 0.05, 0.0), 0.0)
 	if _player.has_method("segna_checkpoint_id"):
-		_player.call("segna_checkpoint_id", "playground_start")
+		_player.call("segna_checkpoint_id", id_cp)
 
 
 func _physics_process(delta: float) -> void:
 	if _caduta_cooldown > 0.0:
 		_caduta_cooldown -= delta
+	if _pietra_reset_cooldown > 0.0:
+		_pietra_reset_cooldown -= delta
 	if _player == null or not is_instance_valid(_player):
 		return
 	_aggiorna_audio_ambiente(delta)
@@ -977,6 +1192,35 @@ func _physics_process(delta: float) -> void:
 		if _player.has_method("respawn_at_checkpoint"):
 			_player.call("respawn_at_checkpoint")
 		Ui.show_toast("Sei caduto nel torrente! Riprova dal checkpoint.")
+		return
+
+	# --- eventi di missione legati alla posizione (gestiscono anche azioni
+	# compiute in anticipo e il rientro dopo un caricamento)
+	if Quests != null and Quests.is_active(MAIN_QUEST):
+		if p.z < -2.6 and p.z > -12.0 and p.y > -0.6 and Quests.get_progress(MAIN_QUEST, "supera_torrente") < 1:
+			Quests.notify_event("checkpoint", "playground_sponda_nord")
+		if is_inside_interior(p) and Quests.get_progress(MAIN_QUEST, "raggiungi_grotta") < 1:
+			Quests.notify_event("enter_cave", "grotta_playground")
+		if not goal_reached and Vector2(p.x - SPRING_POS.x, p.z - SPRING_POS.z).length() < 3.1 and Quests.get_progress(MAIN_QUEST, "scopri_sorgente") < 1:
+			goal_reached = true
+			Quests.notify_event("discover", "sorgente")
+			goal_completed.emit()
+
+	# --- recupero enigma: se la pietra cade nel torrente o esce dall'area,
+	# torna al punto di partenza e l'enigma viene resettato (mai bloccarsi).
+	if _pietra != null and is_instance_valid(_pietra) and not _pietra.is_carried() and not GameState.is_puzzle_solved("playground_pressione") and _pietra_reset_cooldown <= 0.0:
+		var pp := _pietra.global_position
+		if pp.y < -0.72 or absf(pp.x) > 12.5 or pp.z > 16.5 or pp.z < -16.5:
+			_pietra.global_position = STONE_START
+			_pietra.linear_velocity = Vector3.ZERO
+			_pietra.angular_velocity = Vector3.ZERO
+			_pietra.sleeping = false
+			_pietra_reset_cooldown = 1.5
+			var enigma := get_node_or_null("Enigma")
+			if enigma != null and enigma.has_method("reset_puzzle"):
+				enigma.call("reset_puzzle")
+			if Ui != null:
+				Ui.show_toast("La pietra e' tornata al suo posto: riprova l'enigma.")
 
 
 func _aggiorna_audio_ambiente(delta: float) -> void:
@@ -996,7 +1240,7 @@ func _aggiorna_audio_ambiente(delta: float) -> void:
 	elif p.z < -2.2:
 		zona = "mistero"
 	AudioManager.set_zone(zona)
-	if absf(p.z + 1.0) < 4.2 and p.y > -0.7:
+	if (absf(p.z + 1.0) < 4.2 and p.y > -0.7) or Vector2(p.x - SPRING_POS.x, p.z - SPRING_POS.z).length() < 6.5:
 		AudioManager.set_ambience("torrente")
 	else:
 		AudioManager.set_ambience("prato")
@@ -1026,3 +1270,19 @@ func get_pietra() -> InteractiveProp:
 
 func get_socket() -> ObjectSocket:
 	return _socket
+
+
+func get_sorgente_fonte() -> WaterSourceComponent:
+	return _sorgente_fonte
+
+
+func get_braciere() -> FlammableComponent:
+	return _braciere
+
+
+func is_scorciatoia_aperta() -> bool:
+	return _scorciatoia_aperta
+
+
+func get_scorciatoia() -> StaticBody3D:
+	return _ponte_scorciatoia

@@ -19,6 +19,16 @@ var _counter: Label
 var _status: Label
 var _tool_hint := ""
 var _toast: Label
+var _quest_panel: PanelContainer
+var _quest_title: Label
+var _quest_objective: Label
+var _quest_progress: Label
+var _quest_hint: Label
+var _quest_bar: ProgressBar
+var _reward_banner: PanelContainer
+var _reward_label: Label
+var _reward_timer := 0.0
+var _quest_tracker_refresh := 0.0
 var _popup: PanelContainer
 var _popup_title: Label
 var _popup_body: RichTextLabel
@@ -59,8 +69,11 @@ func _ready() -> void:
 	GameState.inventory_changed.connect(update_status)
 	GameState.inventory_changed.connect(_on_inventory_changed)
 	GameState.quest_changed.connect(update_status)
+	if Quests != null and Quests.has_signal("quest_state_changed"):
+		Quests.quest_state_changed.connect(_on_quest_state_changed)
 	update_counter()
 	update_status()
+	update_quest_tracker()
 
 
 func _process(delta: float) -> void:
@@ -72,6 +85,14 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast != null:
 			_toast.visible = false
+	if _reward_timer > 0.0:
+		_reward_timer -= delta
+		if _reward_timer <= 0.0 and _reward_banner != null:
+			_reward_banner.visible = false
+	_quest_tracker_refresh -= delta
+	if _quest_tracker_refresh <= 0.0:
+		_quest_tracker_refresh = 0.25
+		update_quest_tracker()
 	if Input.is_action_just_pressed("inventory"):
 		if _popup != null and _popup.visible:
 			pass
@@ -181,6 +202,120 @@ func _build_hud() -> void:
 	)
 	_hud.add_child(menu_btn)
 
+	# --- tracker missione principale: un solo obiettivo alla volta + suggerimento
+	_quest_panel = PanelContainer.new()
+	_quest_panel.name = "QuestTracker"
+	_quest_panel.position = Vector2(20, 118)
+	_quest_panel.custom_minimum_size = Vector2(390, 0)
+	_quest_panel.add_theme_stylebox_override("panel", _style(Color(0.07, 0.09, 0.12, 0.62), 14))
+	_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_panel.visible = false
+	_hud.add_child(_quest_panel)
+	var qvb := VBoxContainer.new()
+	qvb.add_theme_constant_override("separation", 4)
+	qvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_panel.add_child(qvb)
+	_quest_title = Label.new()
+	_quest_title.add_theme_font_size_override("font_size", 16)
+	_quest_title.add_theme_color_override("font_color", COLOR_GOLD)
+	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_title.custom_minimum_size = Vector2(350, 0)
+	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_title)
+	_quest_objective = Label.new()
+	_quest_objective.add_theme_font_size_override("font_size", 15)
+	_quest_objective.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_quest_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_objective.custom_minimum_size = Vector2(350, 0)
+	_quest_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_objective)
+	_quest_bar = ProgressBar.new()
+	_quest_bar.min_value = 0.0
+	_quest_bar.max_value = 7.0
+	_quest_bar.step = 1.0
+	_quest_bar.show_percentage = false
+	_quest_bar.custom_minimum_size = Vector2(350, 9)
+	_quest_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb_bg := StyleBoxFlat.new()
+	sb_bg.bg_color = Color(1.0, 1.0, 1.0, 0.14)
+	sb_bg.set_corner_radius_all(5)
+	var sb_fill := StyleBoxFlat.new()
+	sb_fill.bg_color = Color(1.0, 0.80, 0.35, 0.95)
+	sb_fill.set_corner_radius_all(5)
+	_quest_bar.add_theme_stylebox_override("background", sb_bg)
+	_quest_bar.add_theme_stylebox_override("fill", sb_fill)
+	qvb.add_child(_quest_bar)
+	_quest_progress = Label.new()
+	_quest_progress.add_theme_font_size_override("font_size", 13)
+	_quest_progress.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
+	_quest_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_progress)
+	_quest_hint = Label.new()
+	_quest_hint.add_theme_font_size_override("font_size", 13)
+	_quest_hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
+	_quest_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_hint.custom_minimum_size = Vector2(350, 0)
+	_quest_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_hint.visible = false
+	qvb.add_child(_quest_hint)
+
+	# --- notifica temporanea delle ricompense
+	_reward_banner = PanelContainer.new()
+	_reward_banner.name = "RewardBanner"
+	_reward_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_reward_banner.position = Vector2(-260, 12)
+	_reward_banner.custom_minimum_size = Vector2(520, 44)
+	_reward_banner.add_theme_stylebox_override("panel", _style(Color(0.12, 0.10, 0.04, 0.92), 14))
+	_reward_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reward_banner.visible = false
+	_hud.add_child(_reward_banner)
+	_reward_label = Label.new()
+	_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reward_label.add_theme_font_size_override("font_size", 19)
+	_reward_label.add_theme_color_override("font_color", COLOR_GOLD)
+	_reward_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reward_banner.add_child(_reward_label)
+
+
+func _on_quest_state_changed(_quest_id: String, _new_state: String) -> void:
+	update_quest_tracker()
+
+
+func update_quest_tracker() -> void:
+	if _quest_panel == null or Quests == null:
+		return
+	var id := Quests.MAIN_QUEST_ID
+	if not Quests.is_active(id) and not Quests.is_completed(id):
+		_quest_panel.visible = false
+		return
+	var q: QuestData = Quests.get_quest(id)
+	if q == null:
+		_quest_panel.visible = false
+		return
+	_quest_panel.visible = true
+	_quest_title.text = q.title
+	_quest_objective.text = Quests.get_current_objective_text(id)
+	_quest_progress.text = Quests.get_progress_indicator(id)
+	_quest_bar.max_value = float(Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {}).get("totale", 7))
+	_quest_bar.value = float(Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {}).get("fase", 1))
+	if Quests.is_completed(id):
+		_quest_bar.value = _quest_bar.max_value
+	var hint := Quests.get_current_hint(id)
+	if hint != "" and not Quests.is_completed(id):
+		_quest_hint.text = "Suggerimento: " + hint
+		_quest_hint.visible = true
+	else:
+		_quest_hint.visible = false
+
+
+func show_reward(text: String) -> void:
+	if _reward_banner == null or _reward_label == null:
+		return
+	_reward_label.text = text
+	_reward_banner.visible = true
+	_reward_timer = 4.5
+
 
 func update_counter() -> void:
 	if _counter == null:
@@ -202,6 +337,7 @@ func update_status() -> void:
 	if not ris.is_empty():
 		testo += "\nRisorse: " + " · ".join(ris)
 	_status.text = testo
+	update_quest_tracker()
 	_aggiorna_progressi_pausa()
 	if _panel_encyclopedia != null and _panel_encyclopedia.visible:
 		_refresh_enc_topics()

@@ -99,12 +99,19 @@ Componenti: `WeightTrigger`, `PressurePlate`, `DoorController`, `PuzzleManager`,
 - Playground: **Pressione** (piastra 1.6×1.6, soglia 7) → `PuzzleManager
   playground_pressione` (+200 XP) → **Cancello** che scorre lateralmente nel
   muro; reset e rivalutazione funzionanti; stato in `GameState`.
-- L'obiettivo assegna +100 XP (`playground.obiettivo`) una sola volta.
+- La scoperta della sorgente assegna +100 XP (`playground.sorgente`) una sola
+  volta; il completamento della missione avviene solo consegnando il vaso pieno
+  al Capotribù.
 - **ObjectSocket** `PonteTronco`: quando il centro del tronco entra nel volume
   dell'alloggiamento, il tronco viene agganciato e diventa ponte statico
   calpestabile.
-- Feedback: piastra che si abbassa e diventa verde, cancello animato, segnale
-  luminoso dell'obiettivo, toast.
+- **Scorciatoia** `Scorciatoia` a (8, -1): ponte di legno creato all'inizio ma
+  chiuso (collision_layer 0); dopo la soluzione dell'enigma diventa visibile e
+  calpestabile per tornare al villaggio senza ripetere gli ostacoli.
+- **Recupero pietra**: se la pietra cade nel torrente o fuori dall'area prima
+  dell'enigma, torna a `STONE_START` e l'enigma viene resettato.
+- Feedback: piastra che si abbassa e diventa verde, cancello animato, luce
+  graduale del braciere, particelle, toast e banner ricompensa.
 - **Non ancora**: `TargetTrigger`, `SequenceTrigger`, `MovableObstacle`
   generici, sincronizzazione multiplayer, salvataggio dello stato degli oggetti
   non-enigma (posizione tronco ecc.).
@@ -119,38 +126,48 @@ Percorso:
 1. **Spawn** (0, 12) con Luca/Sofia; gradino basso (3.6, 10.8) di 0.28 m;
    rampa + piattaforma a est (x=5.8, quota 1.2); torcia sul sostegno (1.8, 10.2).
    Landmark lontano: `Nuraghe_v01.glb` a nord oltre il muro.
-2. **Grotta** a ovest (x∈[-9.5,-5.5], z∈[4.5,8.5]) con porta 1.2×2.05 m,
-   braciere infiammabile e stele osservabile (scheda + `content.acqua_nuragica`
-   + 50 XP).
+2. **Grotta** sulla sponda nord (x∈[-10.2,-6.2], z∈[-8.2,-4.2]) raggiunta da
+   un sentiero naturale dal checkpoint: porta a est, braciere infiammabile con
+   luce graduale e stele osservabile (scheda + `content.acqua_nuragica` + 50 XP).
 3. **Torrente** (z -2.2..0.2):
    - **percorso A** — tre pietre di passaggio a x=-4.5;
    - **percorso B** — tronco a (0, 2.6) da spingere/trascinare fino allo
-     `PonteTronco` (0, -1.0), che lo blocca come ponte.
+     `PonteTronco` (0, -1.0), che lo blocca come ponte;
+   - **percorso C** — tavola sullo `SlotTavola` a (4.8, -1.0).
    Chi cade in acqua torna al checkpoint (sponda sud all'inizio, sponda nord
    attivata attraversando).
 4. **Enigma** — pietra a (2.4, -4.6) da trasportare sulla piastra (2.2, -6.8);
-   il cancello a z=-9 si apre; obiettivo a (0, -13.5) con +100 XP.
-5. **Checkpoint** `CheckpointSpondaNord` a z=-3.2.
-6. **Villaggio del Playground**: banco strumenti a (-2.9, 10.3), Capotribù a
+   il cancello a z=-9 si apre; dopo l'enigma si apre la scorciatoia a (8, -1).
+5. **Sorgente** provvisoria a (0, -13.5) con bacino in pietra, acqua animata,
+   luce e `WaterSourceComponent` `is_spring=true`: avvicinandosi si scopre
+   (musica, +100 XP, scheda enciclopedica), il vaso si riempie solo qui.
+6. **Checkpoint** `CheckpointSpondaNord` a z=-3.2.
+7. **Villaggio del Playground**: banco strumenti a (-2.9, 10.3), Capotribù a
    (-2.4, 8.4), Pastore, Contadino, Artigiana, Pellegrino, Arciere, Tessitrice e
    altri abitanti lungo il lato sud; bersaglio arco a (4.5, 14.6); oggetti
-   osservabili ciotola, fascio di grano, fuso e bronzetto; 4 animali tra prato e
-   sponda nord.
+   osservabili ciotola, fascio di grano, fuso e bronzetto (nella grotta nord);
+   animali: pecora e muflone a est, cervo sulla sponda nord-est, cinghiale lungo
+   il sentiero verso la grotta.
 
 Regole di design: il giocatore può scegliere liberamente il percorso e
 l'ordine; non ci sono frecce o dialoghi obbligatori.
 
 ## 6. Missioni, dialoghi, NPC, animali, enciclopedia — stato
 
-- **Quest Manager (`Quests`, Fase 6 prima parte)**: missioni data-driven in
-  `resources/quests/*.tres` (`QuestData` + `QuestObjective`), prerequisiti,
-  obiettivi opzionali, eventi (`checkpoint`, `light`, `solve_puzzle`, `goal`,
-  `inspect`, `collect_tool`, `talk`, `target`), ricompense una sola volta,
-  stato persistente in `GameState` v3, reset.
-- **Missione principale nel Playground — “La prova del capotribù”** (500 XP +
-  capitolo 1 da 1000 XP): attraversa il torrente, accendi il braciere, risolvi
-  l'enigma, raggiungi la colonna luminosa; obiettivo facoltativo: osserva la
-  stele.
+- **Quest Manager (`Quests`)**: missioni data-driven in `resources/quests/*.tres`
+  (`QuestData` + `QuestObjective`), prerequisiti, obiettivi opzionali, eventi
+  (`checkpoint`, `enter_cave`, `light`, `solve_puzzle`, `discover`, `fill_vase`,
+  `deliver`, `inspect`, `collect_tool`, `talk`, `target`), ricompense una sola
+  volta, stato persistente in `GameState` v5, reset. Per la missione principale
+  usa una macchina a stati ordinata (`NOT_STARTED` → ... → `COMPLETED`),
+  suggerimenti progressivi, azioni in anticipo e consegna al Capotribù; dettagli
+  in `MISSIONE_SORGENTE.md`.
+- **Missione principale nel Playground — “La prova del capotribù – Il mistero
+  della sorgente perduta”** (500 XP + capitolo 1 da 1000 XP + 100 XP scoperta):
+  recupera torcia e vaso, attraversa il torrente, segui il sentiero fino alla
+  grotta, accendi il braciere, risolvi l'enigma, scopri la sorgente, riempi il
+  vaso e riportalo al Capotribù tramite la scorciatoia; facoltativi: osserva la
+  stele e incontra il cinghiale.
 - **6 missioni secondarie (250 XP ciascuna)**:
   - Pastore — *Il recinto degli animali*: ripara la staccionata con il Martello
     e avvicinati alla pecora (muflone facoltativo);
@@ -181,9 +198,10 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
   il giocatore si avvicina (usata dalla missione del pastore).
   Salvataggio/segui **[PIANIFICATO]**.
 - **Progressione locale**: XP, punteggio, livello (1 livello ogni 500 XP),
-  premi unici, **6 medaglie** (`MedalCatalog`: Primo enigma, Occhio
-  dell'arciere, Esploratore, Collezionista, Aiutante del villaggio, Capitolo 1)
-  e **capitolo 1** sbloccato dalla missione principale (+1000 XP).
+  premi unici, **7 medaglie** (`MedalCatalog`: Primo enigma, Occhio
+  dell'arciere, Esploratore, Collezionista, Aiutante del villaggio, Capitolo 1,
+  **Custode della sorgente**) e **capitolo 1** sbloccato dalla missione
+  principale (+1000 XP).
 - **Enciclopedia progressiva**: 4 contenuti; i primi 3 sono di base, le nuove
   schede (es. `content.acqua_nuragica`) restano bloccate “??? (da scoprire)” e
   si sbloccano con scoperte/missioni; le schede con foto/modello 3D ruotabile

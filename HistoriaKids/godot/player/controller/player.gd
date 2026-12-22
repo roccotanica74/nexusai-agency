@@ -48,6 +48,8 @@ var grabbed_prop: InteractiveProp = null
 var equipped_tool: String = ""
 var torch_active: bool = false
 var vaso_pieno: bool = false
+## true se l'acqua nel vaso proviene dalla sorgente (richiesta per la missione).
+var vaso_da_sorgente: bool = false
 
 @onready var pivot: Node3D = $CameraPivot
 @onready var spring: SpringArm3D = $CameraPivot/SpringArm3D
@@ -101,6 +103,8 @@ func _ready() -> void:
 	_vista_preferita = GameState.get_camera_mode()
 	_prima_persona_forzata = false
 	prima_persona = _vista_preferita == "first"
+	vaso_pieno = GameState.vase_state == "FULL"
+	vaso_da_sorgente = vaso_pieno and GameState.vase_from_spring
 	_apply_character()
 	interaction_area.area_entered.connect(_on_area_entered)
 	interaction_area.area_exited.connect(_on_area_exited)
@@ -693,13 +697,33 @@ func _applica_torcia() -> void:
 	_aggiorna_stato_ui()
 
 
-func _near_water_source() -> bool:
+func _water_source_near() -> WaterSourceComponent:
 	if interaction_area == null:
-		return false
+		return null
 	for a in interaction_area.get_overlapping_areas():
-		if a != null and a.is_in_group("water_sources"):
-			return true
-	return false
+		if a != null and a is WaterSourceComponent and a.is_in_group("water_sources"):
+			return a as WaterSourceComponent
+	return null
+
+
+func _near_water_source() -> bool:
+	return _water_source_near() != null
+
+
+func get_vaso_stato() -> String:
+	return "FULL" if vaso_pieno else "EMPTY"
+
+
+func imposta_vaso_stato(stato: String, da_sorgente: bool = false) -> void:
+	vaso_pieno = stato.to_upper() == "FULL"
+	vaso_da_sorgente = vaso_pieno and da_sorgente
+	GameState.vase_state = get_vaso_stato()
+	GameState.vase_from_spring = vaso_da_sorgente
+	_aggiorna_stato_ui()
+
+
+func svuota_vaso() -> void:
+	imposta_vaso_stato("EMPTY", false)
 
 
 func usa_strumento() -> void:
@@ -711,17 +735,24 @@ func usa_strumento() -> void:
 		"torcia":
 			toggle_torch()
 		"vaso":
-			if not vaso_pieno:
-				if _near_water_source():
-					vaso_pieno = true
-					AudioManager.play_sfx("water_fill", -1.0)
+			var fonte := _water_source_near()
+			var puo_riempire := fonte != null and (not vaso_pieno or (fonte.is_spring and not vaso_da_sorgente))
+			if puo_riempire:
+				var da_sorgente := fonte.is_spring
+				imposta_vaso_stato("FULL", da_sorgente)
+				AudioManager.play_sfx("water_fill", -1.0)
+				if da_sorgente:
+					if Ui != null:
+						Ui.show_toast("Vaso riempito alla sorgente!")
+					Quests.notify_event("fill_vase", "sorgente")
+					GameState.discover_content("content.acqua_nuragica")
+				else:
 					if Ui != null:
 						Ui.show_toast("Vaso riempito d'acqua")
-				else:
-					AudioManager.play_ui("ui_error", -4.0)
-					if Ui != null:
-						Ui.show_toast("Avvicinati all'acqua per riempire il vaso")
-				_aggiorna_stato_ui()
+			elif not vaso_pieno:
+				AudioManager.play_ui("ui_error", -4.0)
+				if Ui != null:
+					Ui.show_toast("Avvicinati all'acqua per riempire il vaso")
 			else:
 				var fuoco: FlammableComponent = null
 				for t in _targets:
@@ -730,7 +761,7 @@ func usa_strumento() -> void:
 						break
 				if fuoco != null:
 					fuoco.estingui()
-					vaso_pieno = false
+					imposta_vaso_stato("EMPTY", false)
 					AudioManager.play_sfx("water_pour", -1.0)
 					if Ui != null:
 						Ui.show_toast("Acqua versata: fuoco spento!")
@@ -813,7 +844,12 @@ func _aggiorna_stato_ui() -> void:
 	elif equipped_tool != "":
 		var nome := ToolCatalog.display_name(equipped_tool)
 		if equipped_tool == "vaso":
-			nome += ": " + ("pieno" if vaso_pieno else "vuoto")
+			if vaso_pieno and vaso_da_sorgente:
+				nome += ": pieno (sorgente)"
+			elif vaso_pieno:
+				nome += ": pieno"
+			else:
+				nome += ": vuoto"
 		parti.append("Equipaggiato: " + nome + " (R)")
 	if carried_prop != null and is_instance_valid(carried_prop) and carried_prop.data != null:
 		parti.append("Trasporti: " + carried_prop.data.display_name)

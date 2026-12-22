@@ -3,12 +3,95 @@ extends Node
 ## Quest Manager (autoload "Quests"): missioni data-driven con prerequisiti,
 ## obiettivi, ricompense, stato persistente in GameState e eventi di gioco.
 ## Predisposto per futura sincronizzazione multiplayer (stato serializzabile).
+##
+## La missione principale "prova_capotribu" usa una macchina a stati ordinata
+## (NOT_STARTED -> ... -> COMPLETED) con un solo obiettivo mostrato alla volta,
+## suggerimenti progressivi e gestione delle azioni compiute in anticipo.
+## Le missioni secondarie continuano a usare gli obiettivi indipendenti.
 
 signal quest_accepted(quest_id: String)
 signal quest_progressed(quest_id: String, objective_id: String)
 signal quest_completed(quest_id: String)
+signal quest_state_changed(quest_id: String, new_state: String)
+
+const MAIN_QUEST_ID := "prova_capotribu"
+const STATI_MAIN := [
+	"NOT_STARTED", "ACCEPTED", "EQUIPMENT_READY", "RIVER_CROSSED",
+	"CAVE_REACHED", "BRAZIER_LIT", "PUZZLE_SOLVED", "SPRING_DISCOVERED",
+	"WATER_COLLECTED", "RETURNED_TO_CHIEF", "COMPLETED",
+]
+## Fase visibile (1..7), obiettivo corrente e suggerimenti progressivi.
+## I suggerimenti compaiono solo dopo un'attesa nello stesso stato (facoltativi).
+const FASI_MAIN := {
+	"ACCEPTED": {
+		"fase": 1, "totale": 7,
+		"obiettivo": "Recupera l'equipaggiamento: torcia e vaso nuragico",
+		"hint1": "Il Capotribu ha indicato il banco degli strumenti vicino alla piazza.",
+		"hint2": "Avvicinati al banco e prendi sia la torcia sia il vaso nuragico.",
+	},
+	"EQUIPMENT_READY": {
+		"fase": 2, "totale": 7,
+		"obiettivo": "Trova un modo per attraversare il torrente",
+		"hint1": "Osserva il torrente e i suoi argini: c'e' piu' di un modo per passare.",
+		"hint2": "Puoi provare le pietre a ovest, spostare il tronco o posare la tavola.",
+	},
+	"RIVER_CROSSED": {
+		"fase": 3, "totale": 7,
+		"obiettivo": "Segui il sentiero fino alla grotta",
+		"hint1": "Sulla sponda nord un sentiero porta verso ovest, tra le rocce.",
+		"hint2": "Se incontri il cinghiale puoi aspettare, aggirarlo o prendere un'altra strada.",
+	},
+	"CAVE_REACHED": {
+		"fase": 4, "totale": 7,
+		"obiettivo": "Accendi il braciere della grotta con la torcia",
+		"hint1": "Nella grotta buia la torcia puo' aiutarti: equipaggiala dall'inventario (I).",
+		"hint2": "Accendi la torcia con F e avvicinati al braciere per accenderlo.",
+	},
+	"BRAZIER_LIT": {
+		"fase": 5, "totale": 7,
+		"obiettivo": "Trova un modo per liberare il passaggio",
+		"hint1": "Uscendo dalla grotta, lungo il sentiero, cerca una pietra pesante e una piastra.",
+		"hint2": "Trasporta la pietra sulla piastra a pressione: il suo peso puo' aprire il cancello.",
+	},
+	"PUZZLE_SOLVED": {
+		"fase": 6, "totale": 7,
+		"obiettivo": "Oltrepassa il passaggio e scopri la sorgente",
+		"hint1": "Il cancello e' aperto: segui il sentiero oltre il muro.",
+		"hint2": "La sorgente d'acqua e' davanti a te, oltre il cancello.",
+	},
+	"SPRING_DISCOVERED": {
+		"fase": 6, "totale": 7,
+		"obiettivo": "Riempi il vaso alla sorgente",
+		"hint1": "Equipaggia il vaso nuragico dall'inventario (I o STRUMENTI).",
+		"hint2": "Avvicinati alla sorgente e premi R per riempire il vaso.",
+	},
+	"WATER_COLLECTED": {
+		"fase": 6, "totale": 7,
+		"obiettivo": "Torna dal Capotribu e consegna il vaso pieno",
+		"hint1": "A est si e' aperta una scorciatoia: un ponte attraversa il torrente.",
+		"hint2": "Torna al villaggio e parla con il Capotribu per consegnare l'acqua.",
+	},
+	"RETURNED_TO_CHIEF": {
+		"fase": 7, "totale": 7,
+		"obiettivo": "Consegna il vaso al Capotribu",
+		"hint1": "",
+		"hint2": "",
+	},
+	"COMPLETED": {
+		"fase": 7, "totale": 7,
+		"obiettivo": "Missione completata: sei il Custode della sorgente!",
+		"hint1": "",
+		"hint2": "",
+	},
+}
+
+const HINT_DELAY_1 := 18.0
+const HINT_DELAY_2 := 42.0
 
 var quests: Dictionary = {}
+var _hint_timer := 0.0
+var _hint_stage := 0
+var _hint_state := ""
 
 
 func _ready() -> void:
@@ -16,6 +99,29 @@ func _ready() -> void:
 		var qd := q as QuestData
 		if qd != null:
 			quests[qd.id] = qd
+	_hint_state = get_main_quest_state()
+
+
+func _process(delta: float) -> void:
+	if not is_main_active():
+		return
+	var stato := get_main_quest_state()
+	if stato != _hint_state:
+		_hint_state = stato
+		_hint_timer = 0.0
+		_hint_stage = 0
+	if stato == "COMPLETED":
+		return
+	_hint_timer += delta
+	var nuovo_stage := 0
+	if _hint_timer >= HINT_DELAY_2:
+		nuovo_stage = 2
+	elif _hint_timer >= HINT_DELAY_1:
+		nuovo_stage = 1
+	if nuovo_stage != _hint_stage:
+		_hint_stage = nuovo_stage
+		if Ui != null and Ui.has_method("update_quest_tracker"):
+			Ui.update_quest_tracker()
 
 
 func get_quest(id: String) -> QuestData:
@@ -25,6 +131,15 @@ func get_quest(id: String) -> QuestData:
 	if q != null:
 		quests[id] = q
 	return q
+
+
+func is_main_quest(id: String) -> bool:
+	var q := get_quest(id)
+	return q != null and q.sequential
+
+
+func is_main_active() -> bool:
+	return is_active(MAIN_QUEST_ID)
 
 
 func is_active(id: String) -> bool:
@@ -61,11 +176,22 @@ func accept(id: String) -> bool:
 			if o != null:
 				prog[o.id] = 0
 		GameState.quest_progress[id] = prog
+	if q.sequential:
+		GameState.quest_states[id] = "ACCEPTED"
+		_hint_timer = 0.0
+		_hint_stage = 0
+		_hint_state = "ACCEPTED"
 	GameState.quest_changed.emit()
 	quest_accepted.emit(id)
 	AudioManager.play_sfx("quest_accept", -2.0)
 	if Ui != null:
 		Ui.show_toast("Missione accettata: " + q.title)
+		if Ui.has_method("show_reward"):
+			Ui.show_reward("Nuova missione: " + q.title)
+	if q.sequential:
+		_sync_main_state()
+		if Ui != null and Ui.has_method("update_quest_tracker"):
+			Ui.update_quest_tracker()
 	return true
 
 
@@ -76,6 +202,17 @@ func get_progress(id: String, objective_id: String) -> int:
 	if typeof(prog) != TYPE_DICTIONARY:
 		return 0
 	return int((prog as Dictionary).get(objective_id, 0))
+
+
+func _set_progress_silent(id: String, objective_id: String, valore: int) -> bool:
+	if not GameState.quest_progress.has(id) or typeof(GameState.quest_progress[id]) != TYPE_DICTIONARY:
+		GameState.quest_progress[id] = {}
+	var prog: Dictionary = GameState.quest_progress[id]
+	var cur := int(prog.get(objective_id, 0))
+	if valore <= cur:
+		return false
+	prog[objective_id] = valore
+	return true
 
 
 func get_quest_progress_text(id: String) -> String:
@@ -95,12 +232,206 @@ func get_quest_progress_text(id: String) -> String:
 	return "\n".join(righe)
 
 
+# ---------------------------------------------------------------- macchina a stati missione principale
+
+func get_main_quest_state(id: String = MAIN_QUEST_ID) -> String:
+	if is_completed(id):
+		return "COMPLETED"
+	if not is_active(id):
+		return "NOT_STARTED"
+	var salvato := str(GameState.quest_states.get(id, "ACCEPTED"))
+	if not (salvato in STATI_MAIN):
+		salvato = "ACCEPTED"
+	if salvato == "NOT_STARTED":
+		salvato = "ACCEPTED"
+	return salvato
+
+
+func _stato_calcolato(id: String) -> String:
+	if is_completed(id):
+		return "COMPLETED"
+	if not is_active(id):
+		return "NOT_STARTED"
+	if not (GameState.has_tool("torcia") and GameState.has_tool("vaso")):
+		return "ACCEPTED"
+	if get_progress(id, "supera_torrente") < 1:
+		return "EQUIPMENT_READY"
+	if get_progress(id, "raggiungi_grotta") < 1:
+		return "RIVER_CROSSED"
+	if get_progress(id, "accendi_braciere") < 1:
+		return "CAVE_REACHED"
+	if get_progress(id, "risolvi_enigma") < 1:
+		return "BRAZIER_LIT"
+	if get_progress(id, "scopri_sorgente") < 1:
+		return "PUZZLE_SOLVED"
+	if get_progress(id, "riempi_vaso") < 1:
+		return "SPRING_DISCOVERED"
+	if get_progress(id, "consegna_vaso") < 1:
+		return "WATER_COLLECTED"
+	return "RETURNED_TO_CHIEF"
+
+
+func _indice_stato(stato: String) -> int:
+	return STATI_MAIN.find(stato)
+
+
+func _sync_main_state() -> void:
+	var id := MAIN_QUEST_ID
+	if not is_active(id):
+		if is_completed(id):
+			GameState.quest_states[id] = "COMPLETED"
+		return
+	if not GameState.quest_progress.has(id) or typeof(GameState.quest_progress[id]) != TYPE_DICTIONARY:
+		GameState.quest_progress[id] = {}
+	# azioni compiute in anticipo / stato del mondo gia' coerente
+	if GameState.has_tool("torcia"):
+		_set_progress_silent(id, "prendi_torcia", 1)
+	if GameState.has_tool("vaso"):
+		_set_progress_silent(id, "prendi_vaso", 1)
+	if GameState.last_checkpoint == "playground_sponda_nord":
+		_set_progress_silent(id, "supera_torrente", 1)
+	if GameState.is_puzzle_solved("playground_pressione"):
+		_set_progress_silent(id, "risolvi_enigma", 1)
+	if GameState.vase_state == "FULL" and GameState.vase_from_spring:
+		_set_progress_silent(id, "scopri_sorgente", 1)
+		_set_progress_silent(id, "riempi_vaso", 1)
+	var vecchio := str(GameState.quest_states.get(id, "ACCEPTED"))
+	if not (vecchio in STATI_MAIN):
+		vecchio = "ACCEPTED"
+	if vecchio == "NOT_STARTED":
+		vecchio = "ACCEPTED"
+	var nuovo := _stato_calcolato(id)
+	# la missione principale non torna indietro (es. reset enigma)
+	if _indice_stato(nuovo) < _indice_stato(vecchio):
+		nuovo = vecchio
+	if nuovo == vecchio:
+		return
+	GameState.quest_states[id] = nuovo
+	_on_entra_stato_main(nuovo, vecchio)
+	GameState.quest_changed.emit()
+	quest_state_changed.emit(id, nuovo)
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
+	if get_tree().get_first_node_in_group("player") != null:
+		GameState.save_game()
+
+
+func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
+	_hint_timer = 0.0
+	_hint_stage = 0
+	_hint_state = nuovo
+	match nuovo:
+		"EQUIPMENT_READY":
+			if Ui != null:
+				Ui.show_toast("Equipaggiamento pronto: ora cerca un modo per attraversare il torrente.")
+		"RIVER_CROSSED":
+			if Ui != null:
+				Ui.show_toast("Torrente superato! Segui il sentiero verso la grotta.")
+		"CAVE_REACHED":
+			if Ui != null:
+				Ui.show_toast("Sei nella grotta: accendi il braciere con la torcia.")
+		"BRAZIER_LIT":
+			AudioManager.play_music_stinger("scoperta")
+			if Ui != null:
+				Ui.show_reward("Scoperta: la luce del braciere rivela un passaggio!")
+		"PUZZLE_SOLVED":
+			if Ui != null:
+				Ui.show_toast("Il passaggio e' libero: oltre c'e' la sorgente.")
+		"SPRING_DISCOVERED":
+			AudioManager.play_music_stinger("scoperta")
+			var nuova_scheda := GameState.discover_content("content.acqua_nuragica")
+			var prima := GameState.award_once("playground.sorgente", 100)
+			if Ui != null:
+				var testo := "Sorgente scoperta!"
+				if prima:
+					testo += " +100 XP"
+				if nuova_scheda:
+					testo += " · Scheda enciclopedica sbloccata"
+				Ui.show_reward(testo)
+		"WATER_COLLECTED":
+			if Ui != null:
+				Ui.show_reward("Vaso pieno con l'acqua della sorgente! Torna dal Capotribu.")
+		"COMPLETED":
+			pass
+
+
+func get_current_objective_text(id: String = MAIN_QUEST_ID) -> String:
+	if not is_main_quest(id):
+		return ""
+	var stato := get_main_quest_state(id)
+	if FASI_MAIN.has(stato):
+		return str(FASI_MAIN[stato].get("obiettivo", ""))
+	var q := get_quest(id)
+	return q.title if q != null else ""
+
+
+func get_progress_indicator(id: String = MAIN_QUEST_ID) -> String:
+	if not is_main_quest(id):
+		return ""
+	var stato := get_main_quest_state(id)
+	var info: Dictionary = FASI_MAIN.get(stato, {})
+	if info.is_empty():
+		return ""
+	return "Progresso: %d/%d" % [int(info.get("fase", 1)), int(info.get("totale", 7))]
+
+
+func get_progress_fraction(id: String = MAIN_QUEST_ID) -> float:
+	if not is_main_quest(id):
+		return 0.0
+	var stato := get_main_quest_state(id)
+	var info: Dictionary = FASI_MAIN.get(stato, {})
+	if info.is_empty():
+		return 0.0
+	return float(int(info.get("fase", 1))) / float(maxi(int(info.get("totale", 7)), 1))
+
+
+func get_current_hint(id: String = MAIN_QUEST_ID) -> String:
+	if not is_main_quest(id) or _hint_stage <= 0:
+		return ""
+	var stato := get_main_quest_state(id)
+	var info: Dictionary = FASI_MAIN.get(stato, {})
+	if info.is_empty():
+		return ""
+	var chiave := "hint%d" % mini(_hint_stage, 2)
+	return str(info.get(chiave, ""))
+
+
+func can_deliver_main() -> bool:
+	return is_active(MAIN_QUEST_ID) and get_main_quest_state() == "WATER_COLLECTED"
+
+
+func deliver_main_quest() -> bool:
+	if not can_deliver_main():
+		return false
+	var id := MAIN_QUEST_ID
+	var prog: Dictionary = GameState.quest_progress.get(id, {})
+	if _set_progress_silent(id, "consegna_vaso", 1):
+		quest_progressed.emit(id, "consegna_vaso")
+	var vecchio := get_main_quest_state(id)
+	if vecchio == "WATER_COLLECTED":
+		GameState.quest_states[id] = "RETURNED_TO_CHIEF"
+		_on_entra_stato_main("RETURNED_TO_CHIEF", vecchio)
+		quest_state_changed.emit(id, "RETURNED_TO_CHIEF")
+		GameState.quest_changed.emit()
+	return evaluate(id)
+
+
+func sync_with_world() -> void:
+	_sync_main_state()
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
+
+
 func notify_event(type: String, target_id: String = "", amount: int = 1) -> void:
 	for id_v in GameState.active_quests.duplicate():
 		var id := str(id_v)
 		var q := get_quest(id)
 		if q == null:
 			continue
+		if q.sequential and type == "deliver" and id == MAIN_QUEST_ID:
+			# la consegna avviene solo con vaso pieno dalla sorgente
+			if get_main_quest_state(id) != "WATER_COLLECTED":
+				continue
 		if not GameState.quest_progress.has(id) or typeof(GameState.quest_progress[id]) != TYPE_DICTIONARY:
 			GameState.quest_progress[id] = {}
 		var prog: Dictionary = GameState.quest_progress[id]
@@ -122,11 +453,16 @@ func notify_event(type: String, target_id: String = "", amount: int = 1) -> void
 				AudioManager.play_sfx("quest_progress", -4.0)
 				if Ui != null:
 					if nuovo >= o.required:
-						Ui.show_toast("Obiettivo completato: " + o.description)
+						if not o.optional:
+							Ui.show_toast("Obiettivo completato: " + o.description)
 					else:
 						Ui.show_toast("Progresso missione %s: %d/%d" % [q.title, nuovo, o.required])
-		if changed:
+		if changed and not q.sequential:
 			evaluate(id)
+		elif q.sequential:
+			_sync_main_state()
+			if Ui != null and Ui.has_method("update_quest_tracker"):
+				Ui.update_quest_tracker()
 
 
 func evaluate(id: String) -> bool:
@@ -153,6 +489,14 @@ func _complete(id: String) -> bool:
 	if not GameState.complete_quest(id, q.reward_xp):
 		return false
 	GameState.active_quests.erase(id)
+	if q.sequential:
+		var vecchio := str(GameState.quest_states.get(id, "RETURNED_TO_CHIEF"))
+		GameState.quest_states[id] = "COMPLETED"
+		if id == MAIN_QUEST_ID:
+			# finita la missione si torna al punto di partenza nel villaggio
+			GameState.last_checkpoint = "playground_start"
+		_on_entra_stato_main("COMPLETED", vecchio)
+		quest_state_changed.emit(id, "COMPLETED")
 	if q.reward_tool != "":
 		if GameState.add_tool(q.reward_tool) and Ui != null:
 			Ui.show_toast("Strumento sbloccato: " + ToolCatalog.display_name(q.reward_tool))
@@ -164,12 +508,20 @@ func _complete(id: String) -> bool:
 		if GameState.unlock_chapter("capitolo_1", ProgressionRules.points_for("capitolo")):
 			AudioManager.play_sfx("chapter", -2.0)
 			if Ui != null:
-				Ui.show_toast("Capitolo completato: Il torrente e il nuraghe (+%d XP)" % ProgressionRules.points_for("capitolo"))
+				Ui.show_toast("Capitolo completato: Il mistero della sorgente (+%d XP)" % ProgressionRules.points_for("capitolo"))
 	GameState.quest_changed.emit()
 	AudioManager.play_sfx("quest_complete", -1.0)
 	AudioManager.play_music_stinger("ricompensa")
 	if Ui != null:
 		Ui.show_toast("Missione completata: " + q.title + " (+%d XP)" % q.reward_xp)
+		if Ui.has_method("show_reward"):
+			var testo := "Missione completata: +%d XP" % q.reward_xp
+			if q.main_quest:
+				testo += " · Capitolo 1 · Distintivo: Custode della sorgente"
+			Ui.show_reward(testo)
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
+	GameState.save_game()
 	quest_completed.emit(id)
 	return true
 
@@ -178,4 +530,8 @@ func reset_all() -> void:
 	GameState.active_quests = []
 	GameState.completed_quests = []
 	GameState.quest_progress = {}
+	GameState.quest_states = {}
+	_hint_timer = 0.0
+	_hint_stage = 0
+	_hint_state = "NOT_STARTED"
 	GameState.quest_changed.emit()

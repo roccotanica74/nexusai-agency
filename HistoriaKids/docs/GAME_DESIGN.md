@@ -79,12 +79,14 @@ nessun loot box, nessuna penalizzazione per l'assenza.
 - **Animali ambientali**: pecora, muflone, cinghiale e cervo nel Playground,
   con vagabondaggio dolce e reazione al giocatore.
 - **NPC e missioni (Fase 6 avanzata)**: 10 personaggi (5 riggati/animati,
-  5 statici), dialoghi con scheda, Quest Manager data-driven con missione
-  principale *La prova del capotribù* (+500 XP e capitolo +1000 XP) e 6
-  missioni secondarie da 250 XP (Pastore, Contadino, Artigiana, Arciere,
-  Tessitrice, Sacerdotessa), animali che reagiscono all'avvicinamento,
-  progressione con 6 medaglie, pannello pausa con missioni/risorse e
-  enciclopedia progressiva.
+  5 statici) che salutano quando il giocatore si avvicina; Quest Manager
+  data-driven con missione principale *La prova del capotribù – Il mistero
+  della sorgente perduta* (macchina a stati, tracker HUD con un obiettivo alla
+  volta, suggerimenti progressivi, +500 XP, capitolo +1000 XP, +100 XP
+  scoperta, distintivo Custode della sorgente) e 6 missioni secondarie da
+  250 XP; animali realistici che reagiscono all'avvicinamento; progressione con
+  7 medaglie, pannello pausa con missioni/risorse ed enciclopedia progressiva.
+  Dettagli in `docs/MISSIONE_SORGENTE.md`.
 - **Oggetti di scena e missione** procedurali: bersaglio per l'arco, ciotola
   di offerta, fascio di grano, fuso con lana, bronzetto stilizzato.
 - **Sistema audio**: 94 file OGG (~2 MB) con bus dedicati, musica dinamica

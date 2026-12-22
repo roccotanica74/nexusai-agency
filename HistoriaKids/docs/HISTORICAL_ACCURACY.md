@@ -86,3 +86,18 @@ documentata dei nuraghi o delle domus.
 XP, punteggi e classifiche sono meccaniche di gioco; i futuri punteggi online
 verificati dal server saranno separati dai progressi locali e non avranno
 valore storico/scientifico.
+
+## 7. Revisione 22/12/2026 - animali realistici e missione della sorgente
+
+- **Animali realistici** (pecora, muflone, cinghiale, cervo): generati da
+  immagini di riferimento dello Studio (Rodin Gen-2) e riggati in Blender. Sono
+  ricostruzioni visive realistiche per il gioco, non modelli scientifici o
+  archeozoologici certificati; proporzioni e mantelli vanno considerati
+  indicativi.
+- **Missione "Il mistero della sorgente perduta"**: l'importanza dell'acqua,
+  dei torrenti, delle sorgenti e dei pozzi sacri nella Sardegna nuragica e'
+  documentata; la sorgente oltre il torrente, il passaggio bloccato, la piastra
+  a pressione, il cancello, il ponte di tronco e la stele dipinta sono enigmi
+  narrativi inventati per il gioco e non riproducono reperti o strutture
+  archeologiche specifiche. La scheda `content.acqua_nuragica` lo dichiara
+  esplicitamente.

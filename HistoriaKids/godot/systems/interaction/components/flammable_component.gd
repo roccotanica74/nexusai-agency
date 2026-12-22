@@ -6,6 +6,9 @@ extends Interactable
 
 const SPRITE_FIAMMA := preload("res://assets/textures/fx/fiamma.png")
 
+signal ignited
+signal estinto
+
 @export var fuel_name: String = "braciere"
 @export var objective_id: String = ""
 @export var lit: bool = false
@@ -18,6 +21,7 @@ var _luce: OmniLight3D
 var _particelle: CPUParticles3D
 var _nucleo: MeshInstance3D
 var _t := 0.0
+var _rampa_luce := 1.0
 
 
 func _ready() -> void:
@@ -106,6 +110,7 @@ func _costruisci_visivo() -> void:
 func _applica_stato() -> void:
 	if _luce != null:
 		_luce.visible = lit
+		_luce.light_energy = light_energy * (maxf(_rampa_luce, 0.0) if lit else 0.0)
 	if _particelle != null:
 		_particelle.emitting = lit
 		_particelle.visible = lit
@@ -117,7 +122,12 @@ func _process(delta: float) -> void:
 	_t += delta
 	if not lit or _luce == null:
 		return
-	_luce.light_energy = light_energy * (0.88 + 0.12 * sin(_t * 11.0) + 0.05 * sin(_t * 17.3))
+	# illuminazione graduale dopo l'accensione (circa 1,2 s)
+	_rampa_luce = minf(1.0, _rampa_luce + delta * 0.85)
+	var rampa := _rampa_luce * _rampa_luce * (3.0 - 2.0 * _rampa_luce)
+	_luce.light_energy = light_energy * rampa * (0.88 + 0.12 * sin(_t * 11.0) + 0.05 * sin(_t * 17.3))
+	if _particelle != null:
+		_particelle.amount = int(round(18.0 * maxf(rampa, 0.25)))
 
 
 func can_interact() -> bool:
@@ -148,12 +158,21 @@ func ignite() -> void:
 		return
 	lit = true
 	enabled = false
+	_rampa_luce = 0.0
 	_applica_stato()
 	AudioManager.play_sfx_3d("torch_ignite", global_position, "SFX", 2, 0.05, -2.0)
+	ignited.emit()
 	if objective_id != "":
 		Quests.notify_event("light", objective_id)
 	if Ui != null:
 		Ui.show_toast("Fuoco acceso!")
+
+
+func ripristina_acceso(v: bool) -> void:
+	lit = v
+	enabled = not v
+	_rampa_luce = 1.0 if v else 0.0
+	_applica_stato()
 
 
 func estingui() -> void:
@@ -161,5 +180,7 @@ func estingui() -> void:
 		return
 	lit = false
 	enabled = true
+	_rampa_luce = 0.0
 	_applica_stato()
+	estinto.emit()
 	AudioManager.play_sfx_3d("fire_out", global_position, "SFX", 2, 0.05, -2.0)

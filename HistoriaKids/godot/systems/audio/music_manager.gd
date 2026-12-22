@@ -68,10 +68,11 @@ func _carica_musica(nome: String) -> AudioStream:
 	var s: AudioStream = load(path) as AudioStream
 	if s == null:
 		return null
+	var non_in_loop := nome == "ricompensa" or nome == "scoperta"
 	if s is AudioStreamOggVorbis:
-		(s as AudioStreamOggVorbis).loop = (nome != "ricompensa")
+		(s as AudioStreamOggVorbis).loop = not non_in_loop
 	if s is AudioStreamWAV:
-		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED if nome == "ricompensa" else AudioStreamWAV.LOOP_FORWARD
+		(s as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED if non_in_loop else AudioStreamWAV.LOOP_FORWARD
 	_streams_cache[nome] = s
 	return s
 

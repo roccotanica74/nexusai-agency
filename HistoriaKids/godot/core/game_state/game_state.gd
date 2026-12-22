@@ -14,7 +14,7 @@ signal chapter_unlocked(chapter_id: String)
 signal settings_changed
 signal camera_mode_changed(mode: String)
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
 const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
@@ -39,6 +39,12 @@ var awarded: Array = []
 var active_quests: Array = []
 var completed_quests: Array = []
 var quest_progress: Dictionary = {}
+## Stato della macchina a stati delle missioni principali (es. prova_capotribu).
+var quest_states: Dictionary = {}
+## Stato del vaso del giocatore: "EMPTY" o "FULL"; vase_from_spring indica
+## se l'acqua e' stata raccolta alla sorgente (necessaria per la consegna).
+var vase_state: String = "EMPTY"
+var vase_from_spring: bool = false
 var resources: Dictionary = {}
 var medals: Array = []
 var chapters: Array = []
@@ -66,6 +72,9 @@ func reset_progress() -> void:
 	active_quests = []
 	completed_quests = []
 	quest_progress = {}
+	quest_states = {}
+	vase_state = "EMPTY"
+	vase_from_spring = false
 	resources = {}
 	medals = []
 	chapters = []
@@ -292,6 +301,9 @@ func save_game() -> bool:
 		"active_quests": active_quests,
 		"completed_quests": completed_quests,
 		"quest_progress": quest_progress,
+		"quest_states": quest_states,
+		"vase_state": vase_state,
+		"vase_from_spring": vase_from_spring,
 		"resources": resources,
 		"medals": medals,
 		"chapters": chapters,
@@ -339,6 +351,15 @@ func load_game() -> bool:
 				for oid in d.keys():
 					prog[str(oid)] = int(d[oid])
 				quest_progress[str(qid)] = prog
+	quest_states = {}
+	var qs = data.get("quest_states", {})
+	if typeof(qs) == TYPE_DICTIONARY:
+		for qid in qs.keys():
+			quest_states[str(qid)] = str(qs[qid])
+	vase_state = str(data.get("vase_state", "EMPTY")).to_upper()
+	if vase_state != "FULL":
+		vase_state = "EMPTY"
+	vase_from_spring = bool(data.get("vase_from_spring", false)) and vase_state == "FULL"
 	resources = {}
 	var rsrc = data.get("resources", {})
 	if typeof(rsrc) == TYPE_DICTIONARY:
@@ -375,6 +396,9 @@ func new_game(char_id: String) -> void:
 	active_quests = []
 	completed_quests = []
 	quest_progress = {}
+	quest_states = {}
+	vase_state = "EMPTY"
+	vase_from_spring = false
 	resources = {}
 	medals = []
 	chapters = []

@@ -95,6 +95,8 @@ const MUSIC_FILES := {
 	"mistero": "music/mus_mistero.ogg",
 	"pericolo": "music/mus_pericolo.ogg",
 	"ricompensa": "music/mus_ricompensa.ogg",
+	## Stinger breve di scoperta (riusa il brano di ricompensa senza loop).
+	"scoperta": "music/mus_ricompensa.ogg",
 }
 
 const AMBIENCE_FILES := {
