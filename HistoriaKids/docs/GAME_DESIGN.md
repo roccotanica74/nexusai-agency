@@ -194,3 +194,7 @@ Ponte antico ripulito dalle rampe procedurali: resta solo il modello da `oggetti
 ### Sesta revisione (22/12/2026)
 
 Casa del pastore con 5 pecore vicino alla prima domus; domus interne al buio che richiedono la torcia accesa; ponte antico ricostruito fedele all'immagine (pietra e legno riconoscibili, fiume ristretto attorno al ponte, stesso gameplay di salto/varco/tavola/caduta); camminata piu' lenta che accelera dopo 4 s di avanti con camera che oscilla leggermente; mano 3D realistica con bracciale in pelle e pelliccia che impugna l'oggetto e segue il passo.
+
+### Settima revisione (22/12/2026)
+
+Casa del pastore visitabile all'interno (focolare, pilastro dipinto, panche, mensole) con fumo dal tetto, madre con bambino e contadino che zappa/entra/esce e reagisce al giocatore; Pozzo di Santa Cristina buio di notte con la luna piena visibile dall'oculo; fuochi notturni sulle torri dei nuraghi; Santu Antine e Losa +30%%; barra Energia con avviso e musica drammatica al 30%%; pulsante e mappa di tutto il gioco con obiettivi lampeggianti; versione/FPS sotto il joystick; barra di caricamento dal menu.

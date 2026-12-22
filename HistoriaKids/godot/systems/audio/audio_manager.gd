@@ -49,6 +49,7 @@ var _zona: String = "playground"
 var _ora: float = 10.0
 var _interno: bool = false
 var _pericolo_timer: float = 0.0
+var _energia_bassa: bool = false
 
 var ui_played := 0
 var sfx_played := 0
@@ -424,7 +425,21 @@ func flash_pericolo(durata: float = 1.6) -> void:
 	_aggiorna_musica()
 
 
+func set_energia_bassa(attivo: bool) -> void:
+	# Energia del giocatore al 30% o meno: musica drammatica (stato "pericolo").
+	if _energia_bassa == attivo:
+		return
+	_energia_bassa = attivo
+	_aggiorna_musica()
+
+
+func is_energia_bassa() -> bool:
+	return _energia_bassa
+
+
 func _calcola_stato_musica() -> String:
+	if _energia_bassa:
+		return "pericolo"
 	if _pericolo_timer > 0.0:
 		return "pericolo"
 	if _interno:

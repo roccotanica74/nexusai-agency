@@ -6,6 +6,9 @@ extends CanvasLayer
 const COLOR_BG := Color(0.07, 0.09, 0.12, 0.92)
 const COLOR_GOLD := Color(1.0, 0.85, 0.45)
 const MANO_ICON := preload("res://assets/icons/ui/mano.png")
+const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
+## Versione del gioco mostrata sotto il joystick insieme agli FPS.
+const VERSIONE_GIOCO := "0.6.0"
 
 var move_vector := Vector2.ZERO
 var run_held := false
@@ -44,6 +47,11 @@ var _popup_buttons: HBoxContainer
 var _panel_collection: PanelContainer
 var _panel_encyclopedia: PanelContainer
 var _panel_inventory: PanelContainer
+var _panel_mappa: PanelContainer = null
+var _mappa: Control = null
+var _mappa_obiettivi_label: Label = null
+var _mappa_stato_label: Label = null
+var _map_btn: Button = null
 var _inventory_grid: GridContainer
 var _inv_from_pause := false
 var _detail_title: Label
@@ -56,6 +64,21 @@ var _progress_label: Label
 var _coll_from_pause := false
 var _enc_from_pause := false
 var _toast_timer := 0.0
+var _fps_label: Label = null
+var _fps_refresh := 0.0
+var _loading_overlay: Control = null
+var _loading_text: Label = null
+var _loading_percent: Label = null
+var _loading_bar: ProgressBar = null
+var _energia_panel: PanelContainer = null
+var _energia_title: Label = null
+var _energia_bar: ProgressBar = null
+var _energia_fill: StyleBoxFlat = null
+var _energia_warning: Label = null
+var _energia := 100.0
+var _energia_timer_sforzo := 0.0
+var _energia_timer_riposo := 0.0
+var _energia_bassa := false
 
 
 func _ready() -> void:
@@ -67,6 +90,8 @@ func _ready() -> void:
 	_build_encyclopedia()
 	_build_inventory()
 	_build_pause()
+	_build_map()
+	_build_loading()
 	if _touch:
 		_build_touch()
 	hide_all()
@@ -99,6 +124,13 @@ func _process(delta: float) -> void:
 	if _quest_tracker_refresh <= 0.0:
 		_quest_tracker_refresh = 0.25
 		update_quest_tracker()
+	_fps_refresh -= delta
+	if _fps_refresh <= 0.0:
+		_fps_refresh = 0.35
+		if _fps_label != null:
+			var fps := int(round(Engine.get_frames_per_second()))
+			_fps_label.text = "v%s  ·  %d FPS" % [VERSIONE_GIOCO, fps]
+	aggiorna_energia(delta)
 	if Input.is_action_just_pressed("inventory"):
 		if _popup != null and _popup.visible:
 			pass
@@ -114,6 +146,102 @@ func _process(delta: float) -> void:
 			open_inventory()
 
 
+func _build_loading() -> void:
+	# Schermata di caricamento con barra di avanzamento, sopra ogni pannello.
+	_loading_overlay = Control.new()
+	_loading_overlay.name = "CaricamentoOverlay"
+	_loading_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_loading_overlay)
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.08, 0.11, 0.97)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading_overlay.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_loading_overlay.add_child(center)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	vb.custom_minimum_size = Vector2(560, 0)
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(vb)
+	var title := Label.new()
+	title.text = "HistoriaKids"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", COLOR_GOLD)
+	vb.add_child(title)
+	_loading_text = Label.new()
+	_loading_text.text = "Caricamento in corso..."
+	_loading_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_text.add_theme_font_size_override("font_size", 22)
+	_loading_text.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
+	vb.add_child(_loading_text)
+	_loading_bar = ProgressBar.new()
+	_loading_bar.name = "BarraCaricamento"
+	_loading_bar.min_value = 0.0
+	_loading_bar.max_value = 100.0
+	_loading_bar.value = 0.0
+	_loading_bar.show_percentage = false
+	_loading_bar.custom_minimum_size = Vector2(560, 28)
+	var sb_bg := StyleBoxFlat.new()
+	sb_bg.bg_color = Color(0.14, 0.18, 0.23, 1.0)
+	sb_bg.set_corner_radius_all(14)
+	sb_bg.border_color = Color(1.0, 1.0, 1.0, 0.20)
+	sb_bg.set_border_width_all(1)
+	var sb_fill := StyleBoxFlat.new()
+	sb_fill.bg_color = Color(1.0, 0.80, 0.35, 0.98)
+	sb_fill.set_corner_radius_all(14)
+	_loading_bar.add_theme_stylebox_override("background", sb_bg)
+	_loading_bar.add_theme_stylebox_override("fill", sb_fill)
+	vb.add_child(_loading_bar)
+	_loading_percent = Label.new()
+	_loading_percent.text = "0%"
+	_loading_percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading_percent.add_theme_font_size_override("font_size", 16)
+	_loading_percent.add_theme_color_override("font_color", Color(0.80, 0.86, 0.90))
+	vb.add_child(_loading_percent)
+	_loading_overlay.visible = false
+
+
+func mostra_caricamento(testo: String = "Caricamento in corso...") -> void:
+	if _loading_overlay == null:
+		return
+	_loading_overlay.visible = true
+	_loading_overlay.move_to_front()
+	if _loading_text != null:
+		_loading_text.text = testo
+	if _loading_bar != null:
+		_loading_bar.value = 0.0
+	if _loading_percent != null:
+		_loading_percent.text = "0%"
+
+
+func aggiorna_caricamento(progresso: float) -> void:
+	if _loading_bar == null:
+		return
+	var p := clampf(progresso, 0.0, 1.0)
+	_loading_bar.value = p * 100.0
+	if _loading_percent != null:
+		_loading_percent.text = "%d%%" % int(round(p * 100.0))
+
+
+func imposta_testo_caricamento(testo: String) -> void:
+	if _loading_text != null:
+		_loading_text.text = testo
+
+
+func nascondi_caricamento() -> void:
+	if _loading_overlay != null:
+		_loading_overlay.visible = false
+
+
+func is_caricamento_visibile() -> bool:
+	return _loading_overlay != null and _loading_overlay.visible
+
+
 func hide_all() -> void:
 	if _hud:
 		_hud.visible = false
@@ -127,6 +255,8 @@ func hide_all() -> void:
 		_panel_inventory.visible = false
 	if _pause:
 		_pause.visible = false
+	if _panel_mappa:
+		_panel_mappa.visible = false
 
 
 func show_hud() -> void:
@@ -176,7 +306,7 @@ func _build_hud() -> void:
 
 	_toast = Label.new()
 	_toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_toast.position = Vector2(-220, 90)
+	_toast.position = Vector2(-220, 128)
 	_toast.custom_minimum_size = Vector2(440, 40)
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_font_size_override("font_size", 20)
@@ -184,17 +314,108 @@ func _build_hud() -> void:
 	_toast.visible = false
 	_hud.add_child(_toast)
 
+	# Barra Energia in alto al centro: verde al 100%, rossa verso lo zero.
+	_energia_panel = PanelContainer.new()
+	_energia_panel.name = "PannelloEnergia"
+	_energia_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_energia_panel.position = Vector2(-170, 10)
+	_energia_panel.custom_minimum_size = Vector2(340, 0)
+	_energia_panel.add_theme_stylebox_override("panel", _style(Color(0.07, 0.09, 0.12, 0.62), 14))
+	_energia_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_energia_panel)
+	var evb := VBoxContainer.new()
+	evb.add_theme_constant_override("separation", 4)
+	evb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energia_panel.add_child(evb)
+	_energia_title = Label.new()
+	_energia_title.text = "Energia  100%"
+	_energia_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_energia_title.add_theme_font_size_override("font_size", 18)
+	_energia_title.add_theme_color_override("font_color", COLOR_GOLD)
+	_energia_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	evb.add_child(_energia_title)
+	_energia_bar = ProgressBar.new()
+	_energia_bar.name = "BarraEnergia"
+	_energia_bar.min_value = 0.0
+	_energia_bar.max_value = 100.0
+	_energia_bar.value = 100.0
+	_energia_bar.show_percentage = false
+	_energia_bar.custom_minimum_size = Vector2(304, 18)
+	_energia_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_energia_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb_e_bg := StyleBoxFlat.new()
+	sb_e_bg.bg_color = Color(0.16, 0.18, 0.21, 1.0)
+	sb_e_bg.set_corner_radius_all(9)
+	sb_e_bg.border_color = Color(1.0, 1.0, 1.0, 0.25)
+	sb_e_bg.set_border_width_all(1)
+	_energia_fill = StyleBoxFlat.new()
+	_energia_fill.bg_color = colore_energia(100.0)
+	_energia_fill.set_corner_radius_all(9)
+	_energia_bar.add_theme_stylebox_override("background", sb_e_bg)
+	_energia_bar.add_theme_stylebox_override("fill", _energia_fill)
+	evb.add_child(_energia_bar)
+	_energia_warning = Label.new()
+	_energia_warning.name = "AvvisoEnergia"
+	_energia_warning.text = "Attenzione, devi riposare e mangiare"
+	_energia_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_energia_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_energia_warning.custom_minimum_size = Vector2(304, 0)
+	_energia_warning.add_theme_font_size_override("font_size", 16)
+	_energia_warning.add_theme_color_override("font_color", Color(1.0, 0.42, 0.24))
+	_energia_warning.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.01, 0.95))
+	_energia_warning.add_theme_constant_override("outline_size", 4)
+	_energia_warning.visible = false
+	_energia_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	evb.add_child(_energia_warning)
+
 	var inv_btn := Button.new()
+	inv_btn.name = "PulsanteStrumenti"
 	inv_btn.text = "STRUMENTI"
 	inv_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	inv_btn.position = Vector2(-270, 16)
-	inv_btn.custom_minimum_size = Vector2(130, 46)
+	# Pulsante Strumenti piu' grande (serve per selezionare gli strumenti);
+	# il pulsante MENU resta uguale a destra.
+	inv_btn.position = Vector2(-322, 10)
+	inv_btn.custom_minimum_size = Vector2(180, 58)
+	inv_btn.add_theme_font_size_override("font_size", 21)
 	inv_btn.focus_mode = Control.FOCUS_NONE
 	inv_btn.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click", -3.0)
 		open_inventory()
 	)
 	_hud.add_child(inv_btn)
+
+	# Pulsante MAPPA di fianco a STRUMENTI: apre la mappa di tutto il gioco
+	_map_btn = Button.new()
+	_map_btn.name = "PulsanteMappa"
+	_map_btn.text = "MAPPA"
+	_map_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_map_btn.position = Vector2(-472, 10)
+	_map_btn.custom_minimum_size = Vector2(138, 58)
+	_map_btn.add_theme_font_size_override("font_size", 21)
+	_map_btn.focus_mode = Control.FOCUS_NONE
+	_map_btn.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		open_map()
+	)
+	_hud.add_child(_map_btn)
+
+	# Versione del gioco e FPS in piccolo, sotto il joystick in basso a sinistra
+	_fps_label = Label.new()
+	_fps_label.name = "VersioneFpsLabel"
+	_fps_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_fps_label.offset_left = 28.0
+	_fps_label.offset_top = -24.0
+	_fps_label.offset_right = 340.0
+	_fps_label.offset_bottom = -3.0
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_fps_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_fps_label.add_theme_font_size_override("font_size", 14)
+	_fps_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.88))
+	_fps_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	_fps_label.add_theme_constant_override("outline_size", 4)
+	_fps_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps_label.text = "v%s  ·  %d FPS" % [VERSIONE_GIOCO, int(round(Engine.get_frames_per_second()))]
+	_hud.add_child(_fps_label)
 
 	var menu_btn := Button.new()
 	menu_btn.text = "MENU"
@@ -1083,6 +1304,215 @@ func _pause_save() -> void:
 func _pause_to_menu() -> void:
 	GameState.save_game()
 	get_tree().change_scene_to_file("res://ui/main_menu.tscn")
+
+
+# ---------------------------------------------------------------- Energia
+
+func colore_energia(valore: float) -> Color:
+	# verde al 100%, giallo a meta', rosso verso lo zero
+	var r := clampf(valore / 100.0, 0.0, 1.0)
+	if r >= 0.5:
+		return Color(0.95, 0.78, 0.18).lerp(Color(0.22, 0.82, 0.32), (r - 0.5) / 0.5)
+	return Color(0.86, 0.14, 0.11).lerp(Color(0.95, 0.78, 0.18), r / 0.5)
+
+
+func reset_energia() -> void:
+	_energia = 100.0
+	_energia_timer_sforzo = 0.0
+	_energia_timer_riposo = 0.0
+	_energia_bassa = false
+	if AudioManager != null and AudioManager.has_method("set_energia_bassa"):
+		AudioManager.call("set_energia_bassa", false)
+	_aggiorna_visual_energia()
+
+
+func imposta_energia(valore: float) -> void:
+	_energia = clampf(valore, 0.0, 100.0)
+	_aggiorna_visual_energia()
+
+
+func aggiorna_energia(delta: float) -> void:
+	if _energia_bar == null or delta <= 0.0:
+		return
+	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if pl == null:
+		return
+	if pl is PlayerController and (pl as PlayerController).frozen:
+		return
+	var sp := Vector2(pl.velocity.x, pl.velocity.z).length()
+	if sp > 0.35:
+		_energia_timer_riposo = 0.0
+		_energia_timer_sforzo += delta
+		while _energia_timer_sforzo >= 5.0:
+			_energia_timer_sforzo -= 5.0
+			# 3% ogni 5 s di camminata, 5% ogni 5 s correndo alla massima velocita'
+			if sp >= 5.4:
+				_energia = maxf(0.0, _energia - 5.0)
+			else:
+				_energia = maxf(0.0, _energia - 3.0)
+	else:
+		_energia_timer_sforzo = 0.0
+		_energia_timer_riposo += delta
+		while _energia_timer_riposo >= 10.0:
+			_energia_timer_riposo -= 10.0
+			# 5% di recupero ogni 10 s da fermo
+			_energia = minf(100.0, _energia + 5.0)
+	_aggiorna_visual_energia()
+
+
+func _aggiorna_visual_energia() -> void:
+	if _energia_bar == null:
+		return
+	_energia_bar.value = _energia
+	if _energia_title != null:
+		_energia_title.text = "Energia  %d%%" % int(round(_energia))
+	if _energia_fill != null:
+		_energia_fill.bg_color = colore_energia(_energia)
+	var bassa := _energia <= 30.0
+	if _energia_warning != null:
+		_energia_warning.visible = bassa
+	if bassa != _energia_bassa:
+		_energia_bassa = bassa
+		if AudioManager != null and AudioManager.has_method("set_energia_bassa"):
+			AudioManager.call("set_energia_bassa", bassa)
+
+
+# ---------------------------------------------------------------- Mappa del gioco
+
+func _build_map() -> void:
+	_panel_mappa = PanelContainer.new()
+	_panel_mappa.name = "PanelMappa"
+	_panel_mappa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel_mappa.offset_left = 22.0
+	_panel_mappa.offset_top = 14.0
+	_panel_mappa.offset_right = -22.0
+	_panel_mappa.offset_bottom = -14.0
+	_panel_mappa.add_theme_stylebox_override("panel", _style(Color(0.07, 0.09, 0.12, 0.97), 18))
+	_panel_mappa.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel_mappa.visible = false
+	add_child(_panel_mappa)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_panel_mappa.add_child(vb)
+
+	var testata := HBoxContainer.new()
+	testata.add_theme_constant_override("separation", 12)
+	vb.add_child(testata)
+	var titolo := Label.new()
+	titolo.text = "Mappa di HistoriaKids"
+	titolo.add_theme_font_size_override("font_size", 26)
+	titolo.add_theme_color_override("font_color", COLOR_GOLD)
+	testata.add_child(titolo)
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	testata.add_child(sp)
+	var chiudi := Button.new()
+	chiudi.text = "Chiudi"
+	chiudi.custom_minimum_size = Vector2(130, 42)
+	chiudi.focus_mode = Control.FOCUS_NONE
+	chiudi.pressed.connect(close_map)
+	testata.add_child(chiudi)
+
+	var contenuto := HBoxContainer.new()
+	contenuto.add_theme_constant_override("separation", 14)
+	contenuto.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(contenuto)
+
+	_mappa = MAPPA_SCRIPT.new() as Control
+	_mappa.name = "MappaGioco"
+	_mappa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_mappa.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_mappa.custom_minimum_size = Vector2(600, 420)
+	contenuto.add_child(_mappa)
+
+	var lato := VBoxContainer.new()
+	lato.add_theme_constant_override("separation", 8)
+	lato.custom_minimum_size = Vector2(290, 0)
+	contenuto.add_child(lato)
+	var t_leg := Label.new()
+	t_leg.text = "Legenda"
+	t_leg.add_theme_font_size_override("font_size", 20)
+	t_leg.add_theme_color_override("font_color", COLOR_GOLD)
+	lato.add_child(t_leg)
+	for riga in [
+		["Tu sei qui (freccia verde)", Color(0.55, 1.0, 0.72)],
+		["Nuraghe (torre gialla)", Color(1.0, 0.84, 0.45)],
+		["Capanne e case (tetto marrone)", Color(0.92, 0.74, 0.48)],
+		["Domus de Janas (viola)", Color(0.82, 0.72, 1.0)],
+		["Ponti sul fiume (azzurro)", Color(0.60, 0.86, 1.0)],
+		["Pozzo di Santa Cristina (blu)", Color(0.72, 0.92, 1.0)],
+		["Obiettivi missione (lampeggiano)", Color(1.0, 0.88, 0.36)],
+	]:
+		var l := Label.new()
+		l.text = "- " + String(riga[0])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 15)
+		var col_leg: Color = riga[1]
+		l.add_theme_color_override("font_color", col_leg)
+		lato.add_child(l)
+	var sep := HSeparator.new()
+	lato.add_child(sep)
+	var t_ob := Label.new()
+	t_ob.text = "Missione in corso"
+	t_ob.add_theme_font_size_override("font_size", 18)
+	t_ob.add_theme_color_override("font_color", COLOR_GOLD)
+	lato.add_child(t_ob)
+	_mappa_stato_label = Label.new()
+	_mappa_stato_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mappa_stato_label.add_theme_font_size_override("font_size", 14)
+	_mappa_stato_label.add_theme_color_override("font_color", Color(0.84, 0.90, 0.95))
+	lato.add_child(_mappa_stato_label)
+	_mappa_obiettivi_label = Label.new()
+	_mappa_obiettivi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mappa_obiettivi_label.add_theme_font_size_override("font_size", 14)
+	_mappa_obiettivi_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42))
+	lato.add_child(_mappa_obiettivi_label)
+
+
+func open_map() -> void:
+	if _panel_mappa == null:
+		return
+	AudioManager.play_ui("ui_open", -4.0)
+	var pl := get_tree().get_first_node_in_group("player")
+	var mondo: Node = pl.get_parent() if pl != null else get_tree().current_scene
+	if _mappa != null:
+		_mappa.call("apri", mondo)
+		var ob: Array = _mappa.call("ottieni_obiettivi_missione")
+		var attiva := bool(_mappa.call("ottieni_missione_attiva"))
+		if _mappa_stato_label != null:
+			if attiva and Quests != null:
+				var st := String(Quests.get_main_quest_state())
+				var ob_txt := ""
+				if Quests.has_method("get_current_objective_text"):
+					ob_txt = String(Quests.call("get_current_objective_text", "prova_capotribu"))
+				_mappa_stato_label.text = "Missione 1: La prova del Capotribu\nStato: %s\nObiettivo: %s" % [st, ob_txt]
+			else:
+				_mappa_stato_label.text = "Nessuna missione in corso."
+		if _mappa_obiettivi_label != null:
+			if ob.is_empty():
+				_mappa_obiettivi_label.text = "Nessun obiettivo lampeggiante."
+			else:
+				var righe: Array[String] = []
+				for o in ob:
+					righe.append("- " + String(o))
+				_mappa_obiettivi_label.text = "Lampeggiano sulla mappa:\n" + "\n".join(righe)
+	_panel_mappa.visible = true
+	hide_hud_only()
+	_freeze(true)
+
+
+func close_map() -> void:
+	if _panel_mappa == null or not _panel_mappa.visible:
+		return
+	AudioManager.play_ui("ui_close", -4.0)
+	_panel_mappa.visible = false
+	show_hud()
+	_freeze(false)
+
+
+func is_map_open() -> bool:
+	return _panel_mappa != null and _panel_mappa.visible
 
 
 # ---------------------------------------------------------------- Touch

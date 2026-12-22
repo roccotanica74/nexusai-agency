@@ -895,3 +895,24 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0`; screenshot aggiornati in `C:\llm\out\vis\` (ponte fedele, casa pastore con pecore, domus buia con/senza torcia, mano con torcia/tavola/vaso/bastone).
 - **Verifica completa**: **APK 263,8 MB** -> `Desktop\HistoriaKids-test-20261222-2129.apk` (276.620.458 byte).
 - **Costi**: **~0,80 $ Replicate** (2 run Rodin, stima: casa pastore + mano) + **~0,38 $ Vast** (credito 3,75 -> 3,37 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 22/12/2026 (settima revisione) - Casa del pastore vivibile, Pozzo notte, fuochi torri, Mappa, Energia, caricamento
+
+- **Mano con oggetto**: migliorata la presa di torcia e corda nel viewmodel in prima persona.
+- **Casa del pastore**: interno visitabile (`casa_pastore_interno.gd`) con focolare, pilastro dipinto, panche, mensole, anfore, stuoia, tetto in travi; ingresso dalla porta esterna e uscita da quella interna. Fumo dal tetto; madre con bambino (`MadreBambino.glb`, modello Rodin riggato 20 ossa/7 animazioni) fuori vicino alla pecora che entra in casa e va vicino al fuoco all'avvicinarsi del giocatore; contadino nuragico che zappa la terra, entra/esce di casa e dice "Chi è?" avvicinandosi (`casa_pastore_vita.gd`).
+- **Pozzo di Santa Cristina**: di notte la camera interna e' buia (luci fisse spente, ambiente ridotto), serve la torcia accesa; l'oculo mostra cielo stellato con luna piena (texture giorno/notte).
+- **Fuochi notturni sulle torri** (`fuoco_torre.gd`): piccoli sui nuraghe monotorre (Nuraghe, Nuraghe 2, Nuraghe 12), medio su Santu Antine, grande su Nuraghe Losa; spenti di giorno.
+- **Santu Antine e Nuraghe Losa +30%%**: scala 1,40 -> 1,82 (modello e collisione), fuochi riposizionati, alberi Leccio Losa spostati.
+- **HUD**: barra **Energia** in alto al centro (verde 100%% -> rossa verso zero): -3%% ogni 5 s di camminata, -5%% ogni 5 s di corsa massima; al 30%% avviso "Attenzione, devi riposare e mangiare" e musica drammatica (stato "pericolo"); da fermo +5%% ogni 10 s. Pulsante **MAPPA** di fianco a STRUMENTI con mappa quasi fullscreen (giocatore, nuraghi, capanne/case, domus, ponti, fiume, Monte Pulchiana, casa del pastore, Pozzo, obiettivi Missione 1 lampeggianti). STRUMENTI ingrandito, MENU invariato. Versione `v0.6.0` e FPS sotto il joystick.
+- **Barra di caricamento** dal menu con caricamento threaded del villaggio e overlay con percentuale.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`**;
+  - `test_caricamento.tscn`: **`TEST_CARICAMENTO_OK`**;
+  - GUT: **5 script, 36 test, 610 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**; `test_playground`: **`TEST_PLAYGROUND_OK`**;
+  - checker: **0 errori / 1 warning noto** su **808 file**; **173 script / 0 rotti**; import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0`;
+  - screenshot in `C:\llm\out\vis\`: HUD (Energia 100%%/30%%, MAPPA, STRUMENTI, versione/FPS), mappa, caricamento, fuochi torri (Nuraghe, Santu Antine, Losa), casa del pastore con fumo/personaggi, interni, Pozzo notte con luna piena, mano con strumenti.
+- **Verifica completa**: **APK 267,5 MB** -> `Desktop\HistoriaKids-test-20261222-2331.apk` (280.481.367 byte).
+- **Costi**: **~0,40 $ Replicate** (1 run Rodin, stima: madre con bambino) + **~0,74 $ Vast** (credito 3,37 -> 2,63 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

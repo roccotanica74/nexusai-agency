@@ -28,6 +28,8 @@ const ANIMALE_MUFLONE := preload("res://assets/models/animali/ANI002_mouflon.glb
 const ANIMALE_CERVO := preload("res://assets/models/animali/ANI004_deer.glb")
 const ANIMALE_PECORA := preload("res://assets/models/animali/ANI001_sheep.glb")
 const CASA_PASTORE := preload("res://assets/models/env/CasaPastore_v01.glb")
+const CASA_PASTORE_INTERNO := preload("res://worlds/village/casa_pastore_interno.gd")
+const CASA_PASTORE_VITA := preload("res://worlds/village/casa_pastore_vita.gd")
 const FALO := preload("res://worlds/village/falo_nuragico.gd")
 ## Casa del pastore (da immagine Desktop): posizione calcolata lungo il sentiero
 ## subito dopo la prima domus; 5 pecore pascolano attorno.
@@ -369,6 +371,24 @@ func _costruisci_casa_pastore() -> void:
 	luce.omni_attenuation = 1.4
 	luce.shadow_enabled = false
 	radice.add_child(luce)
+	# Interno visitabile della casa del pastore (dall'immagine del focolare):
+	# si entra avvicinandosi alla porta del portico rotondo.
+	var porta_w := radice.to_global(Vector3(2.7, 0.0, dim.z * 0.5 + 0.10))
+	var fronte_w := radice.global_transform.basis.z
+	var interno_casa := CASA_PASTORE_INTERNO.new() as Node3D
+	interno_casa.name = "CasaPastoreInterno"
+	interno_casa.set("esterno_x", porta_w.x)
+	interno_casa.set("esterno_z", porta_w.z)
+	interno_casa.set("esterno_y", y)
+	interno_casa.set("esterno_fx", fronte_w.x)
+	interno_casa.set("esterno_fz", fronte_w.z)
+	interno_casa.position = Vector3(x, -28.0, z)
+	add_child(interno_casa)
+	# fumo dal tetto, madre con bambino e contadino nuragico davanti a casa
+	var vita := CASA_PASTORE_VITA.new() as Node3D
+	vita.name = "VitaCasaPastore"
+	vita.set("interno", interno_casa)
+	radice.add_child(vita)
 
 
 func _costruisci_domus() -> void:

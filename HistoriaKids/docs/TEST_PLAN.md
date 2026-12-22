@@ -196,3 +196,7 @@ Test aggiornati: assenza rampe sul ponte antico, salto obbligatorio per salire, 
 ## Sesta revisione (22/12/2026)
 
 Test aggiunti: casa del pastore vicino alla prima domus con modello 3D, collisione e 5 pecore attorno (pascolo, allontanamento e sguardo verso il giocatore); domus buie senza OmniLight/SpotLight fisse, luce ambiente ridotta dentro e ripristinata fuori, torcia accesa necessaria; ponte antico con tronconi a scala 1 e proporzioni 2,6x2,05x3,4 m, salto obbligatorio, caduta in acqua e traversata con tavola; camminata 3,00 m/s base e 4,30 m/s dopo 4 s, headbob camera e mano con oggetto mossa dal passo. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
+
+## Settima revisione (22/12/2026)
+
+Test aggiunti in `test_missione_villaggio`: interno casa pastore (focolare, pilastro, panche, mensole, ingresso/uscita), vita casa pastore (fumo, madre con bambino verso il fuoco, contadino zappa/entra/esce/Chi è?), Pozzo notte (camera buia, luci spente, torcia necessaria, oculo con cielo notturno e luna), fuochi torri (piccoli monotorre, medio Santu Antine, grande Losa, scale 1,82), HUD (MAPPA fullscreen con marker e obiettivi lampeggianti, energia -3%%/-5%%/+5%%, avviso e audio pericolo al 30%%, versione/FPS, STRUMENTI ingrandito, barra caricamento). Nuovo test `test_caricamento.tscn`: caricamento threaded del villaggio dal menu con overlay e barra fino al 100%%. Output attesi: `TEST_MISSIONE_VILLAGGIO_OK`, `TEST_CARICAMENTO_OK`.

@@ -107,6 +107,7 @@ var _pietra_reset_cooldown := 0.0
 
 func _ready() -> void:
 	GameState.current_area = "playground"
+	Ui.nascondi_caricamento()
 	add_to_group("interno_ambienti")
 	_materiali()
 	_costruisci_ambiente()

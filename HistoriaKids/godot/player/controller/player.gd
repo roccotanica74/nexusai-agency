@@ -40,9 +40,9 @@ const MANO_BRACCIALE := preload("res://assets/models/oggetti/ManoBracciale_v01.g
 ## Trasformazioni dell'oggetto impugnato nella vista in prima persona
 ## (mano in basso a destra, oggetto appoggiato nel palmo).
 const VIEW_TOOL_TRASFORMAZIONI := {
-	"torcia": {"pos": Vector3(0.01, -0.27, -0.015), "rot": Vector3(-8.0, 0.0, -6.0), "scale": Vector3.ONE * 0.55},
+	"torcia": {"pos": Vector3(0.025, -0.27, 0.005), "rot": Vector3(-8.0, 0.0, -6.0), "scale": Vector3.ONE * 0.55},
 	"vaso": {"pos": Vector3(0.0, -0.14, -0.01), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.62},
-	"corda": {"pos": Vector3(0.0, -0.06, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.60},
+	"corda": {"pos": Vector3(-0.02, -0.105, 0.02), "rot": Vector3(-78.0, 28.0, 10.0), "scale": Vector3.ONE * 0.62},
 	"tavola": {"pos": Vector3(0.02, 0.0, 0.0), "rot": Vector3(0.0, 0.0, 84.0), "scale": Vector3.ONE * 0.36},
 	"bastone": {"pos": Vector3(0.01, -0.24, -0.01), "rot": Vector3(-6.0, 0.0, -5.0), "scale": Vector3.ONE * 0.48},
 	"cesta": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.60},
@@ -251,7 +251,7 @@ func _crea_mesh_mano(scala: float = 1.0) -> Node3D:
 				mi.set_surface_override_material(si, m2)
 	# orientamento: dita verso sinistra/alto/avanti, avambraccio verso il basso a destra
 	var rot_mano := Basis.from_euler(Vector3(deg_to_rad(-6.0), deg_to_rad(-28.0), deg_to_rad(-36.0)))
-	var presa_locale := Vector3(-0.115, 0.105, 0.035)
+	var presa_locale := Vector3(-0.145, 0.145, 0.045)
 	modello.transform = Transform3D(rot_mano, rot_mano * (-presa_locale))
 	mano.add_child(modello)
 	return mano

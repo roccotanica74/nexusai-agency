@@ -45,9 +45,13 @@ func _ready() -> void:
 	await _test_oggetti_e_mano()
 	await _test_camminata_e_mano()
 	await _test_animali_montagna()
+	await _test_casa_pastore_vita()
 	await _test_casa_pastore_pecore()
+	await _test_casa_pastore_interno()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
+	await _test_pozzo_notte_luna()
+	await _test_fuochi_torri_nuraghes()
 	_finisci()
 
 
@@ -328,6 +332,103 @@ func _test_oggetti_e_mano() -> void:
 	Ui.call("_build_touch")
 	Ui.show_hud()
 	await _processa(3)
+	# versione e FPS in piccolo sotto il joystick; pulsante STRUMENTI piu' grande
+	var fps_lbl := Ui.get("_fps_label") as Label
+	if fps_lbl == null or not fps_lbl.visible or not fps_lbl.text.contains("FPS") or not fps_lbl.text.contains("v0."):
+		_fail("HUD: etichetta versione/FPS sotto il joystick mancante (%s)" % (fps_lbl.text if fps_lbl != null else "null"))
+	var inv_btn_hud := Ui.get("_hud").get_node_or_null("PulsanteStrumenti") as Button
+	if inv_btn_hud == null or inv_btn_hud.custom_minimum_size.x < 170 or inv_btn_hud.custom_minimum_size.y < 54:
+		_fail("HUD: pulsante STRUMENTI non ingrandito")
+	# barra di caricamento: overlay con avanzamento e percentuale
+	Ui.call("mostra_caricamento", "Caricamento di prova...")
+	Ui.call("aggiorna_caricamento", 0.5)
+	var bar_car := Ui.get("_loading_bar") as ProgressBar
+	if not bool(Ui.call("is_caricamento_visibile")) or bar_car == null or absf(bar_car.value - 50.0) > 1.0:
+		_fail("HUD: barra di caricamento mancante o non aggiornata")
+	Ui.call("nascondi_caricamento")
+	if bool(Ui.call("is_caricamento_visibile")):
+		_fail("HUD: overlay di caricamento non si chiude")
+	# pulsante MAPPA di fianco a STRUMENTI e mappa quasi a tutto schermo
+	var map_btn := Ui.get("_map_btn") as Button
+	if map_btn == null or map_btn.text != "MAPPA" or inv_btn_hud == null or map_btn.position.x >= inv_btn_hud.position.x:
+		_fail("HUD: pulsante MAPPA mancante o non di fianco a STRUMENTI")
+	if map_btn != null:
+		map_btn.emit_signal("pressed")
+		for i in range(8):
+			await get_tree().process_frame
+		var panel_mappa := Ui.get("_panel_mappa") as PanelContainer
+		var mappa := Ui.get("_mappa") as Control
+		if panel_mappa == null or not panel_mappa.visible or mappa == null:
+			_fail("MAPPA: il pulsante non apre la mappa")
+		else:
+			var vp := get_viewport().get_visible_rect().size
+			if panel_mappa.size.x < vp.x * 0.85 or panel_mappa.size.y < vp.y * 0.85:
+				_fail("MAPPA: la mappa non e' quasi a tutto schermo (%.0fx%.0f)" % [panel_mappa.size.x, panel_mappa.size.y])
+			var ob_map: Array = mappa.call("ottieni_obiettivi_missione")
+			for atteso in ["Capanna del Capotribu", "Ponte antico (Tavola)", "Prima domus", "Seconda domus (fuoco e grotta)", "Pozzo di Santa Cristina"]:
+				if not ob_map.has(atteso):
+					_fail("MAPPA: obiettivo missione lampeggiante mancante: " + atteso)
+			if (mappa.call("ottieni_posizione_giocatore") as Vector2) == Vector2.INF:
+				_fail("MAPPA: posizione del giocatore non mostrata")
+			var conta_m := {"nuraghe": 0, "capanna": 0, "domus": 0, "ponte": 0, "pozzo": 0}
+			for mv in mappa.get("_markers"):
+				var md: Dictionary = mv
+				var tp := String(md.get("tipo", ""))
+				if conta_m.has(tp):
+					conta_m[tp] = int(conta_m[tp]) + 1
+			if int(conta_m["nuraghe"]) < 5 or int(conta_m["capanna"]) < 5 or int(conta_m["domus"]) < 3 or int(conta_m["ponte"]) < 2 or int(conta_m["pozzo"]) < 1:
+				_fail("MAPPA: elementi del gioco mancanti (nuraghi=%d case=%d domus=%d ponti=%d pozzo=%d)" % [int(conta_m["nuraghe"]), int(conta_m["capanna"]), int(conta_m["domus"]), int(conta_m["ponte"]), int(conta_m["pozzo"])])
+			if float(mappa.get("_fase")) <= 0.0:
+				_fail("MAPPA: lampeggio obiettivi non attivo")
+			Ui.call("close_map")
+			await _processa(3)
+			if panel_mappa.visible:
+				_fail("MAPPA: la mappa non si chiude")
+			else:
+				_ok("HUD: pulsante MAPPA di fianco a STRUMENTI, mappa quasi fullscreen con giocatore, nuraghi, case, domus, ponti, Pozzo e obiettivi Missione 1 lampeggianti")
+	# barra Energia: calo camminata/corsa, avviso al 30% con audio drammatico, recupero da fermo
+	Ui.call("reset_energia")
+	await _processa(2)
+	var bar_en := Ui.get("_energia_bar") as ProgressBar
+	var warn_en := Ui.get("_energia_warning") as Label
+	if bar_en == null or absf(bar_en.value - 100.0) > 0.5:
+		_fail("ENERGIA: barra mancante o non al 100%% all'inizio")
+	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
+	Ui.call("aggiorna_energia", 5.0)
+	var e_walk := float(Ui.get("_energia"))
+	if absf(e_walk - 97.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di camminata attesa 97%%, trovato %.2f%%" % e_walk)
+	Ui.call("reset_energia")
+	_player.set("velocity", Vector3(6.5, 0.0, 0.0))
+	Ui.call("aggiorna_energia", 5.0)
+	var e_run := float(Ui.get("_energia"))
+	if absf(e_run - 95.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di corsa massima attesa 95%%, trovato %.2f%%" % e_run)
+	_player.set("velocity", Vector3.ZERO)
+	Ui.call("reset_energia")
+	var c100: Color = Ui.call("colore_energia", 100.0)
+	var c0: Color = Ui.call("colore_energia", 0.0)
+	if not (c100.g > c100.r and c0.r > c0.g):
+		_fail("ENERGIA: colori barra errati (100=%s, 0=%s)" % [str(c100), str(c0)])
+	Ui.call("imposta_energia", 30.0)
+	await _processa(2)
+	if warn_en == null or not warn_en.visible or not warn_en.text.contains("riposare e mangiare"):
+		_fail("ENERGIA: avviso 'Attenzione, devi riposare e mangiare' non visibile al 30%%")
+	if not bool(AudioManager.get("_energia_bassa")) or String(AudioManager.call("get_desired_music_state")) != "pericolo":
+		_fail("ENERGIA: audio drammatico non attivo al 30%%")
+	Ui.call("imposta_energia", 29.0)
+	_player.set("velocity", Vector3.ZERO)
+	Ui.call("aggiorna_energia", 10.0)
+	var e_rec := float(Ui.get("_energia"))
+	if absf(e_rec - 34.0) > 0.05:
+		_fail("ENERGIA: dopo 10 s da fermo atteso +5%% (34%%), trovato %.2f%%" % e_rec)
+	if warn_en != null and warn_en.visible:
+		_fail("ENERGIA: avviso ancora visibile sopra il 30%%")
+	if bool(AudioManager.get("_energia_bassa")):
+		_fail("ENERGIA: audio drammatico ancora attivo sopra il 30%%")
+	Ui.call("reset_energia")
+	_player.set("velocity", Vector3.ZERO)
+	await _fisica(2)
 	var mano := Ui.get("_hand_btn") as Button
 	var azione := Ui.get("_action_btn") as Button
 	var parla := Ui.get("_hud").get_node_or_null("TouchParla") as Control
@@ -610,6 +711,324 @@ func _test_casa_pastore_pecore() -> void:
 			_fail("pecora non si gira a guardare il giocatore dopo essersi allontanata (pos=%s)" % str(p0.global_position))
 	if pecore.size() == 5:
 		_ok("casa del pastore vicino alla prima domus con 5 pecore che pascolano: si allontanano e guardano il giocatore")
+
+
+func _test_fuochi_torri_nuraghes() -> void:
+	# Di notte in cima alle torri: piccolo fuoco sui nuraghe monotorre,
+	# piu' grande su Santu Antine, grande su Nuraghe Losa.
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte") as Node
+	if ciclo == null:
+		_fail("fuochi torri: ciclo giorno/notte mancante")
+		return
+	var nomi := ["Nuraghe", "Nuraghe2", "Nuraghe12", "NuragheSantuAntine", "NuragheLosa"]
+	var fuochi: Array = []
+	for nome in nomi:
+		var edificio := _world.get_node_or_null(nome) as Node3D
+		var fuoco := edificio.get_node_or_null("FuocoTorre") as Node3D if edificio != null else null
+		if fuoco == null:
+			_fail("fuochi torri: fuoco notturno mancante su " + nome)
+			return
+		fuochi.append({"nome": nome, "fuoco": fuoco, "edificio": edificio})
+	var f_nur: Node3D = fuochi[0]["fuoco"]
+	var f_nur2: Node3D = fuochi[1]["fuoco"]
+	var f_nur12: Node3D = fuochi[2]["fuoco"]
+	var f_santu: Node3D = fuochi[3]["fuoco"]
+	var f_losa: Node3D = fuochi[4]["fuoco"]
+	var d_nur := float(f_nur.get("dimensione"))
+	var d_nur2 := float(f_nur2.get("dimensione"))
+	var d_nur12 := float(f_nur12.get("dimensione"))
+	var d_santu := float(f_santu.get("dimensione"))
+	var d_losa := float(f_losa.get("dimensione"))
+	if d_nur > 0.7 or d_nur2 > 0.7 or d_nur12 > 0.7:
+		_fail("fuochi torri: il fuoco dei monotorre deve essere piccolo (%.2f/%.2f/%.2f)" % [d_nur, d_nur2, d_nur12])
+	if not (d_santu > d_nur and d_santu < d_losa):
+		_fail("fuochi torri: dimensione Santu Antine non intermedia (%.2f)" % d_santu)
+	if d_losa < 1.1:
+		_fail("fuochi torri: fuoco di Nuraghe Losa non grande (%.2f)" % d_losa)
+	# Santu Antine e Losa ingranditi del 30% (scala 1,40 -> 1,82)
+	for nome_g in ["NuragheSantuAntine", "NuragheLosa"]:
+		var ed_g := _world.get_node_or_null(nome_g) as Node3D
+		var mod_g := ed_g.get_node_or_null("Modello") as Node3D if ed_g != null else null
+		if mod_g == null or absf(mod_g.scale.x - 1.82) > 0.03:
+			_fail("fuochi torri: %s non ingrandito del 30%% (scala=%s)" % [nome_g, str(mod_g.scale if mod_g != null else Vector3.ZERO)])
+	# di giorno spenti
+	ciclo.call("imposta_tempo", 10.0)
+	for i in range(8):
+		await get_tree().process_frame
+	for info in fuochi:
+		if bool((info["fuoco"] as Node).call("is_acceso")):
+			_fail("fuochi torri: fuoco acceso di giorno su " + str(info["nome"]))
+	# di notte accesi, con fiamma e luce visibili
+	ciclo.call("imposta_tempo", 440.0)
+	for i in range(8):
+		await get_tree().process_frame
+	for info in fuochi:
+		var fuoco := info["fuoco"] as Node3D
+		if not bool(fuoco.call("is_acceso")):
+			_fail("fuochi torri: fuoco spento di notte su " + str(info["nome"]))
+		var fiamma := fuoco.get_node_or_null("FiammaTorre") as Node3D
+		var luce := fuoco.get_node_or_null("LuceFuocoTorre") as OmniLight3D
+		if fiamma == null or not fiamma.visible or luce == null or not luce.visible or luce.light_energy < 2.0:
+			_fail("fuochi torri: fiamma/luce non visibili di notte su " + str(info["nome"]))
+		var edificio := info["edificio"] as Node3D
+		if fuoco.global_position.y < edificio.global_position.y + 10.0:
+			_fail("fuochi torri: fuoco non in cima alla torre su " + str(info["nome"]) + " (y=%.1f)" % fuoco.global_position.y)
+	# ripristina il giorno
+	ciclo.call("imposta_tempo", 10.0)
+	for i in range(8):
+		await get_tree().process_frame
+	_ok("fuochi torri: di notte piccoli fuochi sui monotorre, medio su Santu Antine e grande su Nuraghe Losa")
+
+
+func _test_pozzo_notte_luna() -> void:
+	# Di notte la camera interna del Pozzo e' buia: serve la torcia per vedere,
+	# e dall'oculo si vede la luna piena nel cielo notturno.
+	var pozzo_interno := _missione.call("get_pozzo_interno") as Node3D
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte") as Node
+	var we := _world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if pozzo_interno == null or ciclo == null or we == null or we.environment == null:
+		_fail("pozzo notte: pozzo interno, ciclo o ambiente mancante")
+		return
+	var pos_orig := _player.global_position
+	var yaw_orig := float(_player.get("yaw"))
+	var equip_orig := String(_player.get("equipped_tool"))
+	ciclo.call("imposta_tempo", 440.0)
+	for i in range(6):
+		await get_tree().process_frame
+	var dentro := pozzo_interno.to_global(Vector3(0.0, -4.32, -3.44))
+	_posa(dentro, 0.0, 0.0)
+	await _fisica(14)
+	await _processa(10)
+	_player.call("equip_tool", "torcia")
+	_player.call("set_torch_active", false)
+	await _fisica(6)
+	await _processa(6)
+	if float(ciclo.call("grado_notte")) < 0.8:
+		_fail("pozzo notte: il ciclo giorno/notte non e' in notte piena")
+	if we.environment.ambient_light_energy > 0.12:
+		_fail("pozzo notte: la camera interna non e' buia (ambiente=%.2f)" % we.environment.ambient_light_energy)
+	if float(pozzo_interno.get("_notte")) < 0.8:
+		_fail("pozzo notte: luce interna non aggiornata a notte")
+	var l_oc := pozzo_interno.get("_luce_oculo") as SpotLight3D
+	var l_ca := pozzo_interno.get("_luce_calda") as OmniLight3D
+	var l_po := pozzo_interno.get("_luce_portale") as OmniLight3D
+	if l_oc != null and l_oc.light_energy > 0.1:
+		_fail("pozzo notte: luce fissa dell'oculo ancora accesa (%.2f)" % l_oc.light_energy)
+	if l_ca != null and l_ca.light_energy > 0.1:
+		_fail("pozzo notte: luce calda della camera ancora accesa (%.2f)" % l_ca.light_energy)
+	if l_po != null and l_po.light_energy > 0.15:
+		_fail("pozzo notte: luce del portale ancora accesa (%.2f)" % l_po.light_energy)
+	for lv in pozzo_interno.get("_luci_scala"):
+		var ls := lv as OmniLight3D
+		if ls != null and ls.light_energy > 0.1:
+			_fail("pozzo notte: luce scala ancora accesa (%.2f)" % ls.light_energy)
+	var mat_oc := pozzo_interno.get("_mat_oculo") as StandardMaterial3D
+	var tx_notte := pozzo_interno.get("_tex_oculo_notte") as Texture2D
+	var tx_giorno := pozzo_interno.get("_tex_oculo_giorno") as Texture2D
+	if mat_oc == null or tx_notte == null or tx_giorno == null or mat_oc.albedo_texture != tx_notte or tx_notte == tx_giorno:
+		_fail("pozzo notte: l'oculo non mostra il cielo notturno con la luna piena")
+	# la torcia accesa accende la sua luce nella camera buia
+	_player.call("set_torch_active", true)
+	await _processa(4)
+	var luce_t := _player.get("_torch_light") as OmniLight3D
+	if not bool(_player.call("is_torch_lit")) or luce_t == null or not luce_t.visible:
+		_fail("pozzo notte: la torcia accesa non illumina la camera")
+	_player.call("set_torch_active", false)
+	ciclo.call("imposta_tempo", 10.0)
+	for i in range(6):
+		await get_tree().process_frame
+	if equip_orig == "":
+		_player.set("equipped_tool", "")
+		_player.call("_aggiorna_modello_strumento")
+	else:
+		_player.call("equip_tool", equip_orig)
+	_posa(pos_orig, yaw_orig, -0.05)
+	await _fisica(10)
+	await _processa(8)
+	if we.environment.ambient_light_energy < 0.3:
+		_fail("pozzo notte: ambiente non ripristinato dopo l'uscita (%.2f)" % we.environment.ambient_light_energy)
+	_ok("Pozzo di notte: camera interna buia, torcia necessaria e luna piena visibile dall'oculo")
+
+
+func _test_casa_pastore_vita() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	var casa := monte.get_node_or_null("CasaPastore") as Node3D if monte != null else null
+	var interno := monte.get_node_or_null("CasaPastoreInterno") as Node3D if monte != null else null
+	if casa == null or interno == null:
+		_fail("vita casa pastore: casa o interno mancante")
+		return
+	var vita := casa.get_node_or_null("VitaCasaPastore") as Node3D
+	if vita == null:
+		_fail("vita casa pastore: nodo VitaCasaPastore mancante")
+		return
+	var spec: Dictionary = monte.get("casa_pastore_spec")
+	var base_y := float(spec.get("y", 0.0))
+	# fumo dal tetto
+	var fumo := vita.get_node_or_null("FumoCasaPastore") as CPUParticles3D
+	if fumo == null or not fumo.emitting or fumo.amount < 20 or fumo.position.y < 4.0:
+		_fail("casa pastore: fumo dal tetto mancante o non attivo")
+	# personaggi presenti: madre con bambino e contadino (fuori e dentro casa)
+	var madre := vita.get_node_or_null("MadreConBambino") as Node3D
+	var cont := vita.get_node_or_null("ContadinoNuragico") as Node3D
+	var madre_int := interno.get_node_or_null("MadreConBambinoInCasa") as Node3D
+	var cont_int := interno.get_node_or_null("ContadinoInCasa") as Node3D
+	if madre == null or cont == null or madre_int == null or cont_int == null:
+		_fail("casa pastore: madre/bambino o contadino mancanti (fuori=%s/%s dentro=%s/%s)" % [str(madre != null), str(cont != null), str(madre_int != null), str(cont_int != null)])
+		return
+	if madre_int.visible or cont_int.visible:
+		_fail("casa pastore: personaggi interni visibili prima di entrare")
+	if cont.get_node_or_null("ZappaPivot") == null:
+		_fail("casa pastore: zappa del contadino mancante")
+	# la madre e' fuori vicino a una pecora
+	var pecora_vicina := false
+	for n in monte.get_children():
+		if n is AnimalActor and (n as AnimalActor).animal_id == "pecora":
+			if (n as Node3D).global_position.distance_to(madre.global_position) < 3.2:
+				pecora_vicina = true
+				break
+	if not pecora_vicina:
+		_fail("casa pastore: la madre con il bambino non e' vicina a una pecora")
+	# il giocatore si avvicina alla madre: lei entra in casa vicino al fuoco
+	# (posizione scelta per non far scattare il "Chi è?" del contadino)
+	var p_madre_loc := Vector3(1.2, 0.04, 5.3)
+	var p_madre := casa.to_global(p_madre_loc)
+	_posa(Vector3(p_madre.x, base_y + 0.12, p_madre.z), PI, -0.05)
+	await _fisica(20)
+	await _processa(6)
+	if String(vita.get("_madre_stato")) == "fuori":
+		_fail("casa pastore: avvicinandosi alla madre lei non parte verso casa")
+	var in_casa := false
+	for i in range(320):
+		await get_tree().physics_frame
+		if String(vita.get("_madre_stato")) == "in_casa":
+			in_casa = true
+			break
+	if not in_casa:
+		_fail("casa pastore: la madre con il bambino non e' entrata in casa (stato=%s pos=%s)" % [str(vita.get("_madre_stato")), str(madre.position)])
+	elif madre.visible or not madre_int.visible:
+		_fail("casa pastore: dopo l'ingresso la madre deve stare dentro casa vicino al fuoco")
+	else:
+		var d_fuoco := madre_int.global_position.distance_to(interno.to_global(Vector3(0.35, 0.02, 0.75)))
+		if d_fuoco > 2.6:
+			_fail("casa pastore: madre non vicina al fuoco (%.2f m)" % d_fuoco)
+	# il contadino: avvicinandosi si gira e dice "Chi è?"
+	var p_cont := casa.to_global(Vector3(-1.45, 0.04, 4.05))
+	_posa(Vector3(p_cont.x, base_y + 0.12, p_cont.z), 0.0, -0.05)
+	await _fisica(25)
+	await _processa(8)
+	if not bool(vita.get("_cont_parla")):
+		_fail("casa pastore: il contadino non reagisce all'avvicinarsi del giocatore")
+	var bubble := cont.get_node_or_null("FumettoChiE") as Label3D
+	if bubble == null or not bubble.visible or not bubble.text.contains("Chi"):
+		_fail("casa pastore: il contadino non dice 'Chi è?'")
+	var to_p := _player.global_position - cont.global_position
+	to_p.y = 0.0
+	if to_p.length() > 0.4:
+		var fwd := Vector3(-sin(cont.global_rotation.y), 0.0, -cos(cont.global_rotation.y))
+		if fwd.dot(to_p.normalized()) < 0.4:
+			_fail("casa pastore: il contadino non si gira verso il giocatore (dot=%.2f)" % fwd.dot(to_p.normalized()))
+	# allontanandosi il contadino riprende; forziamo il timer: entra in casa, poi esce e torna a zappare
+	var p_lont := casa.to_global(Vector3(6.2, 0.04, -2.6))
+	_posa(Vector3(p_lont.x, base_y + 0.12, p_lont.z), 0.0, -0.05)
+	await _fisica(25)
+	await _processa(8)
+	if bool(vita.get("_cont_parla")):
+		_fail("casa pastore: il contadino resta a parlare anche dopo che il giocatore si e' allontanato")
+	vita.set("_cont_timer", 0.05)
+	var entrato_c := false
+	for i in range(420):
+		await get_tree().physics_frame
+		if String(vita.get("_cont_stato")) == "in_casa":
+			entrato_c = true
+			break
+	if not entrato_c:
+		_fail("casa pastore: il contadino non entra in casa (stato=%s)" % str(vita.get("_cont_stato")))
+	elif cont.visible or not cont_int.visible:
+		_fail("casa pastore: il contadino dentro casa non e' visibile nell'interno")
+	else:
+		vita.set("_cont_timer", 0.05)
+		var uscito_c := false
+		for i in range(460):
+			await get_tree().physics_frame
+			if String(vita.get("_cont_stato")) == "esce" or String(vita.get("_cont_stato")) == "zappa":
+				uscito_c = true
+			if String(vita.get("_cont_stato")) == "zappa" and cont.visible:
+				break
+		if not uscito_c or not cont.visible or cont_int.visible:
+			_fail("casa pastore: il contadino non esce di casa per tornare a zappare (stato=%s)" % str(vita.get("_cont_stato")))
+		else:
+			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi è?' avvicinandosi")
+
+
+func _test_casa_pastore_interno() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	if monte == null:
+		_fail("casa pastore interno: monte mancante")
+		return
+	var interno := monte.get_node_or_null("CasaPastoreInterno") as Node3D
+	if interno == null:
+		_fail("interno visitabile della casa del pastore mancante")
+		return
+	# contenuti dell'interno (focolare, pilastro dipinto, panche, mensole, luci)
+	if interno.get_node_or_null("PilastroTronco") == null:
+		_fail("casa pastore interno: pilastro centrale mancante")
+	if interno.get_node_or_null("LuceFocolare") == null:
+		_fail("casa pastore interno: luce del focolare mancante")
+	if interno.find_children("PietraFocolare*", "MeshInstance3D", true, false).size() < 9:
+		_fail("casa pastore interno: cerchio di pietre del focolare incompleto")
+	if interno.find_children("*Panca*", "MeshInstance3D", true, false).size() < 6:
+		_fail("casa pastore interno: panche con pelli mancanti")
+	if interno.find_children("VasoMensola*", "", true, false).size() < 5:
+		_fail("casa pastore interno: vasi sulle mensole mancanti")
+	if interno.find_children("FiammaFocolare*", "MeshInstance3D", true, false).size() < 2:
+		_fail("casa pastore interno: fiamme del focolare mancanti")
+	# il giocatore cammina fino alla porta esterna e entra
+	var ex := float(interno.get("esterno_x"))
+	var ez := float(interno.get("esterno_z"))
+	var ey := float(interno.get("esterno_y"))
+	var fx := float(interno.get("esterno_fx"))
+	var fz := float(interno.get("esterno_fz"))
+	var fl := sqrt(fx * fx + fz * fz)
+	if fl > 0.001:
+		fx /= fl
+		fz /= fl
+	var pos_fuori := Vector3(ex + fx * 1.9, ey + 0.12, ez + fz * 1.9)
+	_posa(pos_fuori, atan2(fx, fz), -0.05)
+	await _fisica(14)
+	await _processa(6)
+	Input.action_press("move_forward")
+	var entrato := false
+	for i in range(120):
+		await get_tree().physics_frame
+		if bool(interno.get("_dentro")):
+			entrato = true
+			break
+	Input.action_release("move_forward")
+	await _fisica(8)
+	await _processa(4)
+	if not entrato:
+		_fail("casa pastore: avvicinandosi alla porta non si entra (pos=%s)" % str(_player.global_position))
+		return
+	if not bool(interno.call("contiene_player", _player.global_position)):
+		_fail("casa pastore: dopo l'ingresso il giocatore non e' dentro l'interno (pos=%s)" % str(_player.global_position))
+	if not bool(_player.get("prima_persona")):
+		_fail("casa pastore interno: il giocatore non e' in prima persona")
+	# uscita camminando verso la porta interna (attesa fine cooldown ingresso)
+	await _fisica(45)
+	var loc := interno.to_local(_player.global_position)
+	var p_uscita := interno.to_global(Vector3(2.6, 0.08, 2.85))
+	_posa(p_uscita, 0.0, 0.0)
+	await _fisica(10)
+	await _processa(8)
+	if bool(interno.get("_dentro")):
+		_fail("casa pastore interno: avvicinandosi alla porta non si esce (loc=%s)" % str(loc))
+	else:
+		var d_us := Vector2(_player.global_position.x - ex, _player.global_position.z - ez).length()
+		if d_us < 0.7 or d_us > 2.2:
+			_fail("casa pastore interno: uscita non davanti alla porta (d=%.2f m)" % d_us)
+		if bool(_player.get("prima_persona")):
+			_fail("casa pastore interno: uscendo non torna la vista preferita")
+		_ok("casa pastore: interno visitabile con focolare, pilastro dipinto, panche e mensole; ingresso e uscita dalla porta funzionanti")
 
 
 func _test_ponte_rotto() -> void:

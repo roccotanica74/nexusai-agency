@@ -1,0 +1,355 @@
+extends Control
+
+## Mappa a schermo quasi intero di tutto il gioco: villaggio, nuraghi, capanne,
+## domus, ponti, fiume, Monte Pulchiana, casa del pastore, Pozzo di Santa
+## Cristina e posizione del giocatore. Gli obiettivi della Missione 1 in corso
+## lampeggiano (capanna del Capotribu, ponte antico, domus, Pozzo).
+
+const MONDO_MIN := Vector2(-112.0, -242.0)
+const MONDO_MAX := Vector2(332.0, 215.0)
+
+var _world: Node = null
+var _markers: Array = []
+var _sentiero: Array = []
+var _fase := 0.0
+var _sc := 1.0
+var _ox := 16.0
+var _oy := 16.0
+var _font: Font = null
+var _ha_world := false
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_fase += delta
+	queue_redraw()
+
+
+func apri(world_node: Node) -> void:
+	_world = world_node
+	_markers = []
+	_sentiero = []
+	_ha_world = _world != null
+	if _world != null:
+		_raccogli_marker()
+		var monte := _nodo("MontePulchiana")
+		if monte != null:
+			var pts = monte.get("sentiero_xz")
+			if pts != null and typeof(pts) == TYPE_ARRAY:
+				for p_v in pts:
+					var p: Vector2 = p_v
+					_sentiero.append(p)
+		# percorso dal villaggio ai ponti
+	_fase = 0.0
+	queue_redraw()
+
+
+func ottieni_obiettivi_missione() -> Array:
+	var out: Array = []
+	if not _missione_attiva():
+		return out
+	for m_v in _markers:
+		var m: Dictionary = m_v
+		if bool(m.get("missione", false)) and String(m.get("label", "")) != "":
+			out.append(String(m["label"]))
+	return out
+
+
+func ottieni_posizione_giocatore() -> Vector2:
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl == null:
+		return Vector2.INF
+	return Vector2(pl.global_position.x, pl.global_position.z)
+
+
+func ottieni_missione_attiva() -> bool:
+	return _missione_attiva()
+
+
+func _missione_attiva() -> bool:
+	if Quests == null:
+		return false
+	if Quests.has_method("is_main_active"):
+		return bool(Quests.call("is_main_active")) and not bool(Quests.call("is_completed", "prova_capotribu"))
+	return GameState.missione_1_attiva and not GameState.is_quest_completed("prova_capotribu")
+
+
+func _obiettivo_corrente() -> String:
+	if not _missione_attiva() or Quests == null or not Quests.has_method("get_main_quest_state"):
+		return ""
+	var st := String(Quests.call("get_main_quest_state"))
+	match st:
+		"FIND_HUT", "ACCEPTED", "EQUIPMENT_READY", "RETURNED_TO_CHIEF":
+			return "Capanna del Capotribu"
+		"RIVER_CROSSED", "CAVE_REACHED", "BRAZIER_LIT":
+			return "Seconda domus (fuoco e grotta)"
+		"PUZZLE_SOLVED", "SPRING_DISCOVERED", "WATER_COLLECTED":
+			return "Pozzo di Santa Cristina"
+	return ""
+
+
+func _nodo(nome: String) -> Node3D:
+	if _world == null:
+		return null
+	var n := _world.get_node_or_null(nome)
+	if n is Node3D:
+		return n as Node3D
+	var f := _world.find_child(nome, true, false)
+	if f is Node3D:
+		return f as Node3D
+	return null
+
+
+func _aggiungi(pos: Vector3, tipo: String, label: String, missione: bool = false, off: Vector2 = Vector2(11.0, 5.0)) -> void:
+	_markers.append({"pos": Vector2(pos.x, pos.z), "tipo": tipo, "label": label, "missione": missione, "off": off})
+
+
+func _raccogli_marker() -> void:
+	# Nuraghi
+	for def_v in [
+		["Nuraghe", "Nuraghe monotorre", Vector2(-128.0, 5.0)],
+		["Nuraghe2", "Nuraghe 2", Vector2(11.0, 5.0)],
+		["NuragheSantuAntine", "Santu Antine", Vector2(11.0, 5.0)],
+		["NuragheLosa", "Nuraghe Losa", Vector2(-110.0, 6.0)],
+		["Nuraghe12", "Nuraghe 12", Vector2(11.0, 5.0)],
+	]:
+		var n := _nodo(String(def_v[0]))
+		if n != null:
+			var off_n: Vector2 = def_v[2]
+			_aggiungi(n.global_position, "nuraghe", String(def_v[1]), false, off_n)
+	# Capanne e case
+	for c in _world.get_children():
+		if not (c is Node3D):
+			continue
+		var nome := String(c.name)
+		if nome.begins_with("Capanna") and nome != "CapannaVisitabile":
+			_aggiungi((c as Node3D).global_position, "capanna", "")
+	var cap := _nodo("CapannaVisitabile")
+	if cap != null:
+		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, Vector2(-168.0, 5.0))
+	var casa := _nodo("CasaPastore")
+	if casa != null:
+		_aggiungi(casa.global_position, "casa_pastore", "Casa del pastore", false, Vector2(-118.0, 5.0))
+	# Domus de Janas
+	for def_d in [
+		["Domus_inizio", "Prima domus", true, Vector2(-98.0, -8.0)],
+		["Domus_fate", "Seconda domus (fuoco e grotta)", true, Vector2(-175.0, 16.0)],
+		["Domus_necropoli", "Necropoli", false, Vector2(13.0, 6.0)],
+	]:
+		var nd := _nodo(String(def_d[0]))
+		if nd != null:
+			var off_d: Vector2 = def_d[3]
+			_aggiungi(nd.global_position, "domus", String(def_d[1]), bool(def_d[2]), off_d)
+	# Ponti sul fiume
+	var p0 := _nodo("PonteLegno0")
+	if p0 != null:
+		_aggiungi(p0.global_position, "ponte", "Ponte ovest", false, Vector2(13.0, -9.0))
+	var p1 := _nodo("PonteLegno1")
+	if p1 != null:
+		_aggiungi(p1.global_position, "ponte", "Ponte antico (Tavola)", true, Vector2(-58.0, -15.0))
+	# Pozzo di Santa Cristina
+	var pozzo := _nodo("PozzoSantaCristina")
+	if pozzo != null:
+		_aggiungi(pozzo.global_position, "pozzo", "Pozzo di Santa Cristina", true, Vector2(-70.0, 34.0))
+
+
+# ================================================================ coordinate mappa
+func _aggiorna_trasformazione() -> void:
+	var pad := 16.0
+	var mw := MONDO_MAX.x - MONDO_MIN.x
+	var mh := MONDO_MAX.y - MONDO_MIN.y
+	var w := maxf(size.x - pad * 2.0, 10.0)
+	var h := maxf(size.y - pad * 2.0, 10.0)
+	_sc = minf(w / mw, h / mh)
+	_ox = pad + (w - mw * _sc) * 0.5
+	_oy = pad + (h - mh * _sc) * 0.5
+
+
+func _p(x: float, z: float) -> Vector2:
+	return Vector2(_ox + (x - MONDO_MIN.x) * _sc, _oy + (z - MONDO_MIN.y) * _sc)
+
+
+func _p2(v: Vector2) -> Vector2:
+	return _p(v.x, v.y)
+
+
+func _testo_mappa(pos: Vector2, txt: String, colore: Color, taglia: int = 13, outlinesize: int = 4) -> void:
+	if _font == null:
+		return
+	var c_out := Color(0.03, 0.04, 0.05, 0.92)
+	draw_string_outline(_font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, outlinesize, c_out)
+	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, colore)
+
+
+func _punti_rett_arrotondato(half: float, rc: float) -> PackedVector2Array:
+	var c := half - rc
+	var out := PackedVector2Array()
+	var passi_arco := 8
+	var passi_lato := 8
+	var lati := [
+		[Vector2(half, -c), Vector2(half, c)],
+		[Vector2(c, half), Vector2(-c, half)],
+		[Vector2(-half, c), Vector2(-half, -c)],
+		[Vector2(-c, -half), Vector2(c, -half)],
+	]
+	var archi := [
+		[Vector2(c, c), 0.0, PI * 0.5],
+		[Vector2(-c, c), PI * 0.5, PI],
+		[Vector2(-c, -c), PI, PI * 1.5],
+		[Vector2(c, -c), PI * 1.5, TAU],
+	]
+	for i in range(4):
+		var a: Vector2 = lati[i][0]
+		var b: Vector2 = lati[i][1]
+		for k in range(passi_lato):
+			out.append(_p2(a.lerp(b, float(k) / float(passi_lato))))
+		var cen: Vector2 = archi[i][0]
+		var a0: float = archi[i][1]
+		var a1: float = archi[i][2]
+		for k in range(passi_arco + 1):
+			var ang := lerpf(a0, a1, float(k) / float(passi_arco))
+			out.append(_p2(cen + Vector2(cos(ang), sin(ang)) * rc))
+	out.append(out[0])
+	return out
+
+
+# ================================================================ disegno
+func _draw() -> void:
+	_font = get_theme_default_font()
+	if _font == null:
+		_font = ThemeDB.fallback_font
+	_aggiorna_trasformazione()
+	var rect_mappa := Rect2(Vector2(4, 4), size - Vector2(8, 8))
+	draw_rect(rect_mappa, Color(0.12, 0.17, 0.13, 1.0), true)
+	draw_rect(rect_mappa, Color(0.72, 0.62, 0.38, 0.65), false, 2.0)
+	var area := Rect2(_p(MONDO_MIN.x, MONDO_MIN.y), Vector2((MONDO_MAX.x - MONDO_MIN.x) * _sc, (MONDO_MAX.y - MONDO_MIN.y) * _sc))
+	draw_rect(area, Color(0.17, 0.24, 0.16, 1.0), true)
+	# spiaggia a sud
+	var spiaggia := Rect2(_p(-112.0, -242.0), Vector2(210.0 * _sc, 70.0 * _sc))
+	draw_rect(spiaggia, Color(0.62, 0.55, 0.36, 0.65), true)
+	# prato/macchia attorno al villaggio
+	draw_circle(_p(0.0, 0.0), 42.0 * _sc, Color(0.24, 0.32, 0.19, 0.75))
+	# fiume ad anello (con ristringimento al ponte est)
+	var bordo := _punti_rett_arrotondato(152.0, 46.0)
+	draw_polyline(bordo, Color(0.46, 0.38, 0.24, 0.95), maxf(6.0, 15.0 * _sc), true)
+	draw_polyline(bordo, Color(0.20, 0.50, 0.82, 1.0), maxf(4.0, 9.0 * _sc), true)
+	# montagna Monte Pulchiana
+	var cm := _p(245.0, 130.0)
+	draw_circle(cm, 78.0 * _sc, Color(0.40, 0.33, 0.22, 1.0))
+	draw_circle(cm, 78.0 * _sc, Color(0.75, 0.60, 0.36, 0.8), false, 2.0)
+	draw_circle(cm, 52.0 * _sc, Color(0.47, 0.39, 0.26, 1.0))
+	draw_circle(cm, 25.0 * _sc, Color(0.55, 0.46, 0.30, 1.0))
+	# sentiero del monte
+	if _sentiero.size() >= 2:
+		var pts_s := PackedVector2Array()
+		for pv in _sentiero:
+			var pp: Vector2 = pv
+			pts_s.append(_p2(pp))
+		draw_polyline(pts_s, Color(0.86, 0.72, 0.44, 0.95), 2.6, true)
+	# collegamenti villaggio-bridge
+	var p_o := _p(42.0, -152.0)
+	var p_e := _p(152.0, 82.0)
+	draw_line(_p(0.0, 0.0), p_o, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+	draw_line(_p(0.0, 0.0), p_e, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+	if _sentiero.size() >= 1:
+		draw_line(p_e, _p2(_sentiero[0]), Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+	# etichette geografiche
+	_testo_mappa(_p(28.0, -210.0), "Spiaggia", Color(0.96, 0.90, 0.72), 14)
+	_testo_mappa(_p(-46.0, 152.0) + Vector2(-32, 4), "Fiume", Color(0.62, 0.82, 1.0), 13)
+	_testo_mappa(_p(245.0, 130.0) + Vector2(108, -4), "Monte Pulchiana", Color(1.0, 0.88, 0.66), 15)
+	_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
+
+	# lampeggio obiettivi missione
+	var missione_attiva := _missione_attiva()
+	var ob_corrente := _obiettivo_corrente()
+	var idx_ob := 0
+	if missione_attiva:
+		for m_v in _markers:
+			var m: Dictionary = m_v
+			if not bool(m.get("missione", false)):
+				continue
+			var pm := _p2(m["pos"] as Vector2)
+			var pulse := 0.5 + 0.5 * sin(_fase * 4.4 + float(idx_ob) * 0.8)
+			var corrente := String(m.get("label", "")) == ob_corrente
+			var raggio := (15.0 + 7.0 * pulse) if corrente else (11.0 + 5.0 * pulse)
+			var col := Color(1.0, 0.72, 0.20, 0.45 + 0.55 * pulse) if corrente else Color(1.0, 0.88, 0.30, 0.35 + 0.60 * pulse)
+			draw_circle(pm, raggio + 3.0, Color(col.r, col.g, col.b, 0.13 + 0.10 * pulse))
+			draw_arc(pm, raggio, 0.0, TAU, 30, col, 3.0 if corrente else 2.2, true)
+			if corrente:
+				draw_arc(pm, raggio + 5.0 + 2.0 * pulse, 0.0, TAU, 30, Color(1.0, 0.95, 0.75, 0.25 + 0.35 * pulse), 1.5, true)
+			idx_ob += 1
+
+	# marker statici
+	for m_v in _markers:
+		var m: Dictionary = m_v
+		var tipo := String(m.get("tipo", ""))
+		var pm := _p2(m["pos"] as Vector2)
+		var label := String(m.get("label", ""))
+		var off: Vector2 = m.get("off", Vector2(11.0, 5.0))
+		match tipo:
+			"nuraghe":
+				var pts := PackedVector2Array([pm + Vector2(0, -9), pm + Vector2(-8, 8), pm + Vector2(8, 8)])
+				draw_colored_polygon(pts, Color(0.98, 0.74, 0.28))
+				draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.18, 0.11, 0.04), 2.0, true)
+				draw_rect(Rect2(pm + Vector2(-2.5, 0), Vector2(5, 6)), Color(0.24, 0.14, 0.06))
+				_testo_mappa(pm + off, label, Color(1.0, 0.86, 0.55), 13)
+			"capanna":
+				if label == "":
+					draw_rect(Rect2(pm - Vector2(4, 1), Vector2(8, 6)), Color(0.74, 0.54, 0.33))
+					draw_colored_polygon(PackedVector2Array([pm + Vector2(-5, -1), pm + Vector2(0, -7), pm + Vector2(5, -1)]), Color(0.86, 0.66, 0.40))
+				else:
+					draw_rect(Rect2(pm - Vector2(6, 2), Vector2(12, 9)), Color(0.80, 0.58, 0.34))
+					draw_colored_polygon(PackedVector2Array([pm + Vector2(-8, -2), pm + Vector2(0, -11), pm + Vector2(8, -2)]), Color(0.95, 0.76, 0.44))
+					draw_rect(Rect2(pm + Vector2(-2, 2), Vector2(4, 5)), Color(0.25, 0.15, 0.08))
+					_testo_mappa(pm + off, label, Color(1.0, 0.90, 0.62), 14)
+			"casa_pastore":
+				draw_rect(Rect2(pm - Vector2(6, 2), Vector2(12, 9)), Color(0.72, 0.60, 0.42))
+				draw_colored_polygon(PackedVector2Array([pm + Vector2(-8, -2), pm + Vector2(0, -10), pm + Vector2(8, -2)]), Color(0.90, 0.80, 0.55))
+				_testo_mappa(pm + off, label, Color(0.96, 0.88, 0.68), 13)
+			"domus":
+				draw_circle(pm + Vector2(0, -2), 8.0, Color(0.66, 0.55, 0.80))
+				draw_rect(Rect2(pm + Vector2(-8, -2), Vector2(16, 9)), Color(0.58, 0.47, 0.72))
+				draw_rect(Rect2(pm + Vector2(-2, 1), Vector2(4, 6)), Color(0.16, 0.10, 0.22))
+				_testo_mappa(pm + off, label, Color(0.86, 0.78, 1.0), 13)
+			"ponte":
+				draw_line(pm + Vector2(-9, -4), pm + Vector2(9, -4), Color(0.48, 0.80, 0.98), 3.0, true)
+				draw_line(pm + Vector2(-9, 4), pm + Vector2(9, 4), Color(0.48, 0.80, 0.98), 3.0, true)
+				draw_line(pm + Vector2(-6, -6), pm + Vector2(-6, 6), Color(0.95, 0.80, 0.45), 2.0)
+				draw_line(pm + Vector2(6, -6), pm + Vector2(6, 6), Color(0.95, 0.80, 0.45), 2.0)
+				_testo_mappa(pm + off, label, Color(0.72, 0.90, 1.0), 13)
+			"pozzo":
+				draw_circle(pm, 9.0, Color(0.24, 0.66, 0.92))
+				draw_circle(pm, 5.5, Color(0.72, 0.92, 1.0))
+				draw_circle(pm, 2.5, Color(0.10, 0.34, 0.62))
+				draw_arc(pm, 9.0, 0.0, TAU, 24, Color(0.85, 0.95, 1.0), 2.0, true)
+				_testo_mappa(pm + off, label, Color(0.78, 0.94, 1.0), 14)
+
+	# giocatore (posizione e direzione)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		var pf := _p(pl.global_position.x, pl.global_position.z)
+		var yaw := 0.0
+		if "yaw" in pl:
+			yaw = float(pl.get("yaw"))
+		var dir := Vector2(-sin(yaw), -cos(yaw))
+		var perp := Vector2(-dir.y, dir.x)
+		var vert := PackedVector2Array([pf + dir * 12.0, pf - dir * 6.0 + perp * 7.0, pf - dir * 2.0, pf - dir * 6.0 - perp * 7.0])
+		draw_circle(pf, 12.0, Color(0.25, 1.0, 0.55, 0.22))
+		draw_arc(pf, 12.0, 0.0, TAU, 26, Color(0.55, 1.0, 0.75, 0.95), 2.0, true)
+		draw_colored_polygon(vert, Color(0.45, 1.0, 0.65))
+		draw_polyline(PackedVector2Array([vert[0], vert[1], vert[2], vert[3], vert[0]]), Color(0.04, 0.18, 0.10), 2.0, true)
+		_testo_mappa(pf + Vector2(15, 7), "Tu sei qui", Color(0.78, 1.0, 0.88), 15, 5)
+
+	# cornice e indicazione missione in alto a sinistra nella mappa
+	if missione_attiva:
+		var pul := 0.6 + 0.4 * sin(_fase * 4.4)
+		_testo_mappa(Vector2(18, 26), "Obiettivi Missione 1: cerchi lampeggianti", Color(1.0, 0.86, 0.36, pul), 14)
+	else:
+		_testo_mappa(Vector2(18, 26), "Mappa del territorio di HistoriaKids", Color(0.92, 0.88, 0.72), 14)

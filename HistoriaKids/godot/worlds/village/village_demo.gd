@@ -55,6 +55,7 @@ const TOMBA_ALTEZZA := 4.5
 const TOMBA_RAGGIO_COLLISIONE := 8.6
 
 ## Nuova area remota a sud-est: Nuraghe 12, Pozzo Su Tempiesu, Tomba 12
+const FUOCO_TORRE := preload("res://worlds/village/fuoco_torre.gd")
 const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
 const NURAGHE12_POS := Vector3(62.0, 0.0, -62.0)
 const NURAGHE12_ALTEZZA := 14.0
@@ -120,7 +121,8 @@ const GROUND_DIRT := preload("res://assets/textures/ground/dirt_path.png")
 const PLAYER_START := Vector3(0.0, 1.0, -88.0)
 const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
 const NURAGHE_SCALA := 1.30
-const NURAGHE_SCALA_GRANDE := 1.40
+## Santu Antine e Losa: scala aumentata del 30% (1,40 * 1,30 = 1,82)
+const NURAGHE_SCALA_GRANDE := 1.82
 const GROUND_HALF := 380.0
 const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
 const TERRITORIO_EXTRA := preload("res://worlds/village/territorio_extra.gd")
@@ -202,6 +204,7 @@ func _ready() -> void:
 	ciclo.set("zone_falo", FALO_ZONE)
 	ciclo.set("indici_sempre_accesi", FALO_INDICI_SEMPRE_ACCESI)
 	add_child(ciclo)
+	Ui.call("reset_energia")
 	Ui.show_hud()
 	if GameState.missione_1_attiva:
 		Ui.show_toast("Trova la capanna del Capotribu, a ovest del villaggio")
@@ -212,6 +215,7 @@ func _ready() -> void:
 	AudioManager.set_zone("villaggio")
 	AudioManager.set_ambience("prato")
 	AudioManager.set_interno(false)
+	Ui.nascondi_caricamento()
 
 
 # ---------------------------------------------------------------- occupazione
@@ -534,6 +538,23 @@ func _build_nuraghe() -> void:
 	# Complesso di Santu Antine a Ovest e Nuraghe Losa a Est (+40%): ingressi rivolti verso il villaggio
 	_costruisci_edificio("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0, SANTUANTINE_ALTEZZA, SANTUANTINE_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
 	_costruisci_edificio("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0, LOSA_ALTEZZA, LOSA_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
+	# Fuochi notturni in cima alle torri: piccoli sui monotorre, medio su
+	# Santu Antine, grande su Nuraghe Losa.
+	_aggiungi_fuoco_torre("Nuraghe", Vector3(0.15, 10.55, -0.10), NURAGHE_SCALA, 0.55)
+	_aggiungi_fuoco_torre("Nuraghe2", Vector3(-0.09, 10.55, -2.02), NURAGHE_SCALA, 0.55)
+	_aggiungi_fuoco_torre("NuragheSantuAntine", Vector3(0.30, 24.35, -4.55), NURAGHE_SCALA_GRANDE, 0.90)
+	_aggiungi_fuoco_torre("NuragheLosa", Vector3(0.30, 21.30, -0.32), NURAGHE_SCALA_GRANDE, 1.40)
+
+
+func _aggiungi_fuoco_torre(nome_edificio: String, pos_locale_modello: Vector3, scala_edificio: float, dimensione: float) -> void:
+	var corpo := get_node_or_null(nome_edificio) as Node3D
+	if corpo == null:
+		return
+	var fuoco := FUOCO_TORRE.new() as Node3D
+	fuoco.name = "FuocoTorre"
+	fuoco.set("dimensione", dimensione)
+	fuoco.position = pos_locale_modello * scala_edificio
+	corpo.add_child(fuoco)
 
 
 func _build_tomba() -> void:
@@ -544,6 +565,7 @@ func _build_tomba() -> void:
 func _build_area_remota() -> void:
 	# Nuova area a sud-est, lontana da tutto il resto: tre monumenti immersi nel bosco
 	_costruisci_edificio("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE12_ALTEZZA, NURAGHE12_RAGGIO_COLLISIONE, NURAGHE_SCALA)
+	_aggiungi_fuoco_torre("Nuraghe12", Vector3(-0.04, 13.45, -0.47), NURAGHE_SCALA, 0.55)
 	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_POS, -45.0, POZZO_ALTEZZA, POZZO_RAGGIO_COLLISIONE)
 	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_POS, -25.0, TOMBA2_ALTEZZA, TOMBA2_RAGGIO_COLLISIONE)
 
@@ -1054,8 +1076,8 @@ func _build_zone_nuraghe() -> void:
 	rng.seed = 1234
 	_albero_fisso("Leccio_Santu_1", SANTUANTINE_POS + Vector3(-34.0, 0.0, -7.0), 1.40, 0.7)
 	_albero_fisso("Leccio_Santu_2", SANTUANTINE_POS + Vector3(32.0, 0.0, 15.0), 1.25, 2.1)
-	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-34.0, 0.0, -7.0), 1.35, 1.1)
-	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(33.0, 0.0, 10.0), 1.30, 2.8)
+	_albero_fisso("Leccio_Losa_1", LOSA_POS + Vector3(-39.0, 0.0, -8.0), 1.35, 1.1)
+	_albero_fisso("Leccio_Losa_2", LOSA_POS + Vector3(38.0, 0.0, 12.0), 1.30, 2.8)
 	for zona in [
 		{"nome": "Santu", "pos": SANTUANTINE_POS},
 		{"nome": "Losa", "pos": LOSA_POS},

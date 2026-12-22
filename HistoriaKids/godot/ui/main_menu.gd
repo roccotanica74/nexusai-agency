@@ -16,6 +16,8 @@ var _view_buttons: Dictionary = {}
 ## Flusso in attesa della scelta obbligatoria prima/terza persona:
 ## "new", "continue" o "mission1".
 var _pending_flow := ""
+var _loading_active := false
+var _loading_target := ""
 
 
 func _ready() -> void:
@@ -437,7 +439,7 @@ func _start_new_game(char_id: String) -> void:
 	# new_game non azzera GameState.settings.
 	GameState.new_game(char_id)
 	GameState.save_game()
-	get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
 
 
 func _continue_game(mode: String = "") -> bool:
@@ -446,7 +448,7 @@ func _continue_game(mode: String = "") -> bool:
 		if mode != "":
 			GameState.set_camera_mode(mode)
 			GameState.save_game()
-		get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+		_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
 		return true
 	return false
 
@@ -458,10 +460,49 @@ func _start_missione_1() -> void:
 	GameState.new_game(personaggio)
 	Quests.start_mission_1()
 	GameState.save_game()
-	get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
 
 
 func _start_playground() -> void:
 	# Legacy: scena di test del Playground (non piu' usata dal menu).
 	GameState.current_area = "playground"
-	get_tree().change_scene_to_file("res://worlds/nuragic_age/gameplay_playground.tscn")
+	_avvia_caricamento_scena("res://worlds/nuragic_age/gameplay_playground.tscn")
+
+
+func _avvia_caricamento_scena(percorso: String) -> void:
+	# Caricamento in background con barra di avanzamento visibile: il giocatore
+	# capisce subito che il gioco sta caricando e non sembra bloccato.
+	if _loading_active:
+		return
+	_loading_active = true
+	_loading_target = percorso
+	_mode_panel.visible = false
+	_char_panel.visible = false
+	_settings_panel.visible = false
+	Ui.mostra_caricamento("Caricamento del villaggio...")
+	var errore := ResourceLoader.load_threaded_request(percorso)
+	if errore != OK:
+		_loading_active = false
+		get_tree().change_scene_to_file(percorso)
+
+
+func _process(_delta: float) -> void:
+	if not _loading_active:
+		return
+	var progresso: Array = []
+	var stato := ResourceLoader.load_threaded_get_status(_loading_target, progresso)
+	if progresso.size() > 0:
+		Ui.aggiorna_caricamento(float(progresso[0]))
+	if stato == ResourceLoader.THREAD_LOAD_LOADED:
+		_loading_active = false
+		Ui.aggiorna_caricamento(1.0)
+		Ui.imposta_testo_caricamento("Preparazione del villaggio nuragico...")
+		var risorsa := ResourceLoader.load_threaded_get(_loading_target)
+		if risorsa is PackedScene:
+			get_tree().change_scene_to_packed(risorsa as PackedScene)
+		else:
+			get_tree().change_scene_to_file(_loading_target)
+	elif stato == ResourceLoader.THREAD_LOAD_FAILED or stato == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		_loading_active = false
+		Ui.nascondi_caricamento()
+		get_tree().change_scene_to_file(_loading_target)

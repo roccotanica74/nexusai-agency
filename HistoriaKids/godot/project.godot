@@ -6,6 +6,7 @@ config_version=5
 
 config/name="HistoriaKids - I Piccoli Esploratori del Tempo"
 config/description="Prototipo educativo: villaggio nuragico"
+config/version="0.6.0"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 

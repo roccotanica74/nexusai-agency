@@ -48,6 +48,17 @@ var _mat_vasca: StandardMaterial3D
 var _mat_fondo: StandardMaterial3D
 var _mat_oculo: StandardMaterial3D
 var _fisica: StaticBody3D
+var _tex_oculo_giorno: ImageTexture = null
+var _tex_oculo_notte: ImageTexture = null
+var _luce_oculo: SpotLight3D = null
+var _luce_calda: OmniLight3D = null
+var _luce_portale: OmniLight3D = null
+var _luci_scala: Array = []
+var _mat_raggio: ShaderMaterial = null
+var _raggio: MeshInstance3D = null
+var _ciclo: Node = null
+var _notte := 0.0
+var _notte_oculo := -1.0
 
 
 func _ready() -> void:
@@ -64,8 +75,12 @@ func _ready() -> void:
 	_mat_fondo.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_mat_oculo = StandardMaterial3D.new()
 	_mat_oculo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat_oculo.albedo_color = Color(0.86, 0.94, 1.0)
+	_mat_oculo.albedo_color = Color(1.0, 1.0, 1.0)
 	_mat_oculo.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# cielo dell'oculo: azzurro di giorno, stellato con luna piena di notte
+	_tex_oculo_giorno = _crea_tex_oculo(true)
+	_tex_oculo_notte = _crea_tex_oculo(false)
+	_mat_oculo.albedo_texture = _tex_oculo_giorno
 
 	_fisica = StaticBody3D.new()
 	_fisica.name = "FisicaPozzo"
@@ -286,19 +301,25 @@ func _costruisci_camera() -> void:
 	col_cupola.shape = forma_cupola
 	_fisica.add_child(col_cupola)
 
-	# oculo: disco luminoso (cielo) in cima alla cupola
+	# oculo: disco luminoso (cielo di giorno, luna piena di notte) in cima alla cupola
 	var st3 := SurfaceTool.new()
 	st3.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var yo := Y_APEX + 0.015
+	var r_oc := OCULUS + 0.03
 	for i in range(28):
 		var a0 := TAU * float(i) / 28.0
 		var a1 := TAU * float(i + 1) / 28.0
+		var p0 := _punto_cil(a0, r_oc, yo)
+		var p1 := _punto_cil(a1, r_oc, yo)
 		st3.set_normal(Vector3.DOWN)
+		st3.set_uv(Vector2(0.5, 0.5))
 		st3.add_vertex(Vector3(0.0, yo, CH_Z))
 		st3.set_normal(Vector3.DOWN)
-		st3.add_vertex(_punto_cil(a0, OCULUS + 0.03, yo))
+		st3.set_uv(Vector2(0.5 + p0.x / (2.0 * r_oc) * 0.98, 0.5 + (p0.z - CH_Z) / (2.0 * r_oc) * 0.98))
+		st3.add_vertex(p0)
 		st3.set_normal(Vector3.DOWN)
-		st3.add_vertex(_punto_cil(a1, OCULUS + 0.03, yo))
+		st3.set_uv(Vector2(0.5 + p1.x / (2.0 * r_oc) * 0.98, 0.5 + (p1.z - CH_Z) / (2.0 * r_oc) * 0.98))
+		st3.add_vertex(p1)
 	_aggiungi_mesh(st3.commit(), "OculoCielo", _mat_oculo)
 
 	# pavimento ad anello attorno alla vasca
@@ -561,6 +582,8 @@ func _costruisci_luci() -> void:
 	raggio.position = Vector3(0.0, (Y_APEX + Y_FLOOR + 0.2) * 0.5, CH_Z)
 	raggio.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(raggio)
+	_raggio = raggio
+	_mat_raggio = mat_raggio
 
 	var spot := SpotLight3D.new()
 	spot.name = "LuceOculo"
@@ -574,6 +597,7 @@ func _costruisci_luci() -> void:
 	spot.spot_attenuation = 1.0
 	spot.shadow_enabled = false
 	add_child(spot)
+	_luce_oculo = spot
 
 	var calda := OmniLight3D.new()
 	calda.name = "LuceCaldaCamera"
@@ -583,6 +607,7 @@ func _costruisci_luci() -> void:
 	calda.omni_range = 8.0
 	calda.shadow_enabled = false
 	add_child(calda)
+	_luce_calda = calda
 
 	# luce diurna che entra dal portale frontale
 	var giorno := OmniLight3D.new()
@@ -593,16 +618,115 @@ func _costruisci_luci() -> void:
 	giorno.omni_range = 4.0
 	giorno.shadow_enabled = false
 	add_child(giorno)
+	_luce_portale = giorno
 
 	# luci calde lungo la scala
+	var indice_l := 0
 	for p in [Vector3(0.0, -0.35, 3.55), Vector3(0.0, -1.95, 1.75), Vector3(0.0, -3.25, 0.25)]:
 		var l := OmniLight3D.new()
+		l.name = "LuceScala%d" % indice_l
+		indice_l += 1
 		l.position = p
 		l.light_color = Color(1.0, 0.80, 0.58)
 		l.light_energy = 0.75
 		l.omni_range = 3.6
 		l.shadow_enabled = false
 		add_child(l)
+		_luci_scala.append(l)
+
+
+func _crea_tex_oculo(giorno: bool) -> ImageTexture:
+	# 256x256: cielo azzurro di giorno; cielo notturno con stelle e luna piena
+	# (spostata in alto a sinistra, visibile guardando l'oculo dal basso).
+	var size := 256
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		for x in range(size):
+			var dx := (float(x) + 0.5) / float(size) * 2.0 - 1.0
+			var dy := (float(y) + 0.5) / float(size) * 2.0 - 1.0
+			var r := sqrt(dx * dx + dy * dy)
+			if giorno:
+				var c := Color(0.56, 0.78, 1.0).lerp(Color(0.94, 0.98, 1.0), clampf(1.0 - r, 0.0, 1.0))
+				img.set_pixel(x, y, c)
+			else:
+				var base := Color(0.008, 0.014, 0.042).lerp(Color(0.030, 0.050, 0.130), clampf(1.0 - r, 0.0, 1.0))
+				img.set_pixel(x, y, base)
+	if not giorno:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 8842
+		for i in range(110):
+			var sx := rng.randi_range(4, size - 5)
+			var sy := rng.randi_range(4, size - 5)
+			var dxs := (float(sx) + 0.5) / float(size) * 2.0 - 1.0
+			var dys := (float(sy) + 0.5) / float(size) * 2.0 - 1.0
+			if dxs * dxs + dys * dys > 0.88:
+				continue
+			var br := rng.randf_range(0.55, 1.0)
+			img.set_pixel(sx, sy, Color(br, br, minf(1.0, br * 1.06)))
+		var mx := int(float(size) * 0.60)
+		var my := int(float(size) * 0.40)
+		var mr := int(float(size) * 0.115)
+		# alone lunare morbido
+		var raggio_alone := int(float(size) * 0.26)
+		for y in range(maxi(0, my - raggio_alone), mini(size, my + raggio_alone + 1)):
+			for x in range(maxi(0, mx - raggio_alone), mini(size, mx + raggio_alone + 1)):
+				var d := Vector2(float(x - mx), float(y - my)).length()
+				if d < float(mr) * 2.2:
+					var a := clampf(1.0 - (d - float(mr)) / (float(mr) * 1.2), 0.0, 1.0)
+					var old := img.get_pixel(x, y)
+					var glow := Color(0.55, 0.68, 0.96)
+					img.set_pixel(x, y, old.lerp(glow, 0.30 * a * a))
+				if d <= float(mr):
+					var shade := 0.88 + 0.08 * sin(atan2(float(y - my), float(x - mx)) * 3.0 + d * 0.10)
+					img.set_pixel(x, y, Color(shade, shade, minf(1.0, shade * 1.03)))
+		# crateri della luna piena
+		var crateri := [Vector2(-0.28, 0.18), Vector2(0.22, -0.26), Vector2(0.34, 0.28), Vector2(-0.08, -0.42), Vector2(-0.42, -0.18), Vector2(0.04, 0.34)]
+		for cr_v in crateri:
+			var cp: Vector2 = cr_v
+			var ccx := mx + int(cp.x * float(mr))
+			var ccy := my + int(cp.y * float(mr))
+			var rr := maxf(2.0, float(mr) * 0.17)
+			for yy in range(ccy - int(rr) - 1, ccy + int(rr) + 2):
+				for xx in range(ccx - int(rr) - 1, ccx + int(rr) + 2):
+					if xx >= 0 and yy >= 0 and xx < size and yy < size and Vector2(float(xx - ccx), float(yy - ccy)).length() <= rr:
+						img.set_pixel(xx, yy, Color(0.64, 0.66, 0.71))
+	return ImageTexture.create_from_image(img)
+
+
+func _process(delta: float) -> void:
+	if _ciclo == null or not is_instance_valid(_ciclo):
+		_ciclo = get_tree().root.find_child("CicloGiornoNotte", true, false)
+	if _ciclo != null and _ciclo.has_method("grado_notte"):
+		_notte = clampf(float(_ciclo.call("grado_notte")), 0.0, 1.0)
+	else:
+		_notte = 0.0
+	_aggiorna_luci_notte(_notte)
+
+
+func _aggiorna_luci_notte(n: float) -> void:
+	# Di giorno l'oculo e le luci calde illuminano la camera; di notte tutte le
+	# luci fisse si spengono (serve la torcia), resta solo un debole raggio
+	# lunare bluastro dall'oculo e la luna piena nel cielo dell'oculo.
+	var k := smoothstep(0.25, 0.75, n)
+	if _luce_oculo != null:
+		_luce_oculo.light_energy = lerpf(4.6, 0.0, k)
+		_luce_oculo.light_color = Color(1.0, 0.92, 0.80).lerp(Color(0.62, 0.74, 1.0), k)
+	if _luce_calda != null:
+		_luce_calda.light_energy = lerpf(2.0, 0.0, k)
+	if _luce_portale != null:
+		_luce_portale.light_energy = lerpf(0.9, 0.03, k)
+	for l_v in _luci_scala:
+		var l := l_v as OmniLight3D
+		if l != null:
+			l.light_energy = lerpf(0.75, 0.0, k)
+	if _mat_raggio != null:
+		_mat_raggio.set_shader_parameter("colore", Color(1.0, 0.90, 0.74, 1.0).lerp(Color(0.55, 0.68, 1.0, 1.0), k))
+		_mat_raggio.set_shader_parameter("intensita", lerpf(0.10, 0.035, k))
+	if _mat_oculo != null:
+		var notte_oculo := 1.0 if n > 0.5 else 0.0
+		if not is_equal_approx(notte_oculo, _notte_oculo):
+			_notte_oculo = notte_oculo
+			_mat_oculo.albedo_texture = _tex_oculo_notte if n > 0.5 else _tex_oculo_giorno
 
 
 # ---------------------------------------------------------------- camera (limiti interni)

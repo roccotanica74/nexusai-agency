@@ -242,3 +242,8 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `assets/models/oggetti/ManoBracciale_v01.glb` + `source_assets/blend/mano_bracciale.blend`: mano + avambraccio con bracciale in pelle e pelliccia generata da immagine (Rodin), 14.069 tris, texture 1024, 0,46 m di lunghezza.
 - `assets/models/env/PonteAntico_v01.glb` rigenerato: due tronconi `PonteLatoPosZ`/`PonteLatoNegZ` con proporzioni fedeli (larghezza 2,6 m, altezza 2,05 m, lunghezza 3,4 m ciascuno, piano a 1,074 m dalla base), 28.139 tris, texture 1024, materiali originali.
 - `tools/prep_oggetti2.py`: aggiunti i tipi `casa` e `mano` e la normalizzazione fedele del ponte.
+
+### Aggiornamento 22/12/2026 (settima revisione)
+
+- `assets/models/personaggi/MadreBambino.glb`: madre con bambino in abiti tradizionali (da immagine Desktop `Madre e bambino in abiti tradizionali-6.png`, Rodin), 25.500 tris, texture 1024, rig 20 ossa con 7 animazioni (idle, walk, run, jump, talk, pickup, saluta); altezza modello 1,30 m, scalata 1,245 in gioco (~1,62 m).
+- Nuovi script: `worlds/village/casa_pastore_interno.gd`, `worlds/village/casa_pastore_vita.gd`, `worlds/village/fuoco_torre.gd`, `ui/mappa_gioco.gd`; nuovi test `tests/test_caricamento.*` e `tests/capture_mano.*`.

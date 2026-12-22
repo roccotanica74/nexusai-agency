@@ -119,6 +119,11 @@ func e_notte() -> bool:
 	return _notte_corrente > 0.52
 
 
+func grado_notte() -> float:
+	# 0 = pieno giorno, 1 = notte piena
+	return _notte_corrente
+
+
 func imposta_tempo(t: float) -> void:
 	_tempo = t
 	_t_stella = 0.0
@@ -254,13 +259,22 @@ func _aggiorna_tutto(delta: float) -> void:
 		# Le camere interne delle Domus de Janas sono buie: senza la torcia
 		# accesa l'ambiente resta quasi nero; e' la luce della torcia a illuminarle.
 		var dentro_domus := false
+		var dentro_pozzo := false
 		var pl_dom := get_tree().get_first_node_in_group("player") as Node3D
 		if pl_dom != null:
 			for n_dom in get_tree().get_nodes_in_group("limite_camera_domus"):
 				if n_dom != null and n_dom.has_method("contiene_player") and bool(n_dom.call("contiene_player", pl_dom.global_position)):
 					dentro_domus = true
 					break
-		_env.ambient_light_energy = lerpf(0.62, 0.66, notte) * (0.045 if dentro_domus else 1.0)
+			if not dentro_domus:
+				for n_p in get_tree().get_nodes_in_group("limite_camera_pozzo"):
+					if n_p != null and n_p.has_method("contiene_player") and bool(n_p.call("contiene_player", pl_dom.global_position)):
+						dentro_pozzo = true
+						break
+		# Le domus sono sempre buie; la camera del Pozzo e' buia solo di notte
+		# (di giorno la illumina l'oculo). Serve la torcia accesa per vedere.
+		var ambiente_buio := dentro_domus or (dentro_pozzo and notte > 0.45)
+		_env.ambient_light_energy = lerpf(0.62, 0.66, notte) * (0.045 if ambiente_buio else 1.0)
 		_env.fog_light_color = oriz
 		_env.fog_light_energy = lerpf(1.0, 0.5, notte)
 		_env.fog_density = lerpf(0.0008, 0.0012, notte)

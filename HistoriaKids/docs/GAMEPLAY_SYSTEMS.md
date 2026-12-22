@@ -304,3 +304,9 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - Camere interne delle domus buie senza luci fisse: serve la torcia accesa per vedere (luce ambiente ridotta al 4,5% dentro le domus).
 - Ponte antico con proporzioni e materiali originali (niente stiramenti), fiume ristretto localmente, salto per salire, varco 5,6 m, tavola 6,2 m, caduta in acqua con ritorno a ~10 s dal ponte.
 - Camminata 3,0 m/s base, 4,3 m/s dopo 4 s di avanti, camera con leggero su/giu'; mano 3D realistica (bracciale in pelle e pelliccia) che tiene l'oggetto e si muove col passo.
+
+### Settima revisione (22/12/2026) - Casa del pastore vivibile, Pozzo notte, fuochi torri, Mappa, Energia, caricamento
+
+- Interno visitabile della casa del pastore con focolare, pilastro dipinto, panche, mensole e ingresso/uscita dalla porta; fumo dal tetto; madre con bambino che entra in casa vicino al fuoco all'avvicinarsi del giocatore; contadino che zappa, entra/esce di casa e dice "Chi è?" avvicinandosi.
+- Pozzo di Santa Cristina: di notte camera buia (serve la torcia) e luna piena visibile dall'oculo; fuochi notturni in cima alle torri (piccoli sui monotorre, medio su Santu Antine, grande su Losa); Santu Antine e Losa +30%%.
+- HUD: barra Energia con calo/recupero, avviso al 30%% e musica drammatica; pulsante MAPPA con mappa del territorio e obiettivi lampeggianti; STRUMENTI piu' grande; versione e FPS sotto il joystick; barra di caricamento all'avvio del gioco.
