@@ -80,6 +80,8 @@ func test_personaggi_riggati_hanno_saluta() -> void:
 		if anim != null:
 			assert_true(anim.has_animation("idle"), "idle mancante in " + nome)
 			assert_true(anim.has_animation("saluta"), "saluta mancante in " + nome)
+			if nome == "Capotribu_nuragico":
+				assert_true(anim.has_animation("seduto"), "animazione seduto mancante nel Capotribu")
 
 
 func test_quest_npc_saluta_quando_il_giocatore_si_avvicina() -> void:

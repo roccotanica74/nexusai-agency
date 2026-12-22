@@ -132,6 +132,37 @@ func test_missione_prova_capotribu() -> void:
 	assert_eq(GameState.xp, 1600, "XP duplicati dopo seconda consegna")
 
 
+func test_missione_1_partenza_e_aiuto_capanna() -> void:
+	GameState.new_game("luca")
+	assert_eq(Quests.get_main_quest_state(), "NOT_STARTED", "missione non ancora avviata")
+	Quests.start_mission_1()
+	assert_true(GameState.missione_1_attiva, "flag Missione 1 non attivo")
+	assert_eq(Quests.get_main_quest_state(), "FIND_HUT", "stato iniziale Missione 1 errato")
+	assert_true(Quests.is_main_active(), "Missione 1 non attiva nel tracker")
+	assert_true(Quests.get_current_objective_text().contains("capanna"), "obiettivo iniziale capanna errato")
+	assert_eq(Quests.get_progress_indicator(), "Progresso: 0/7", "progresso iniziale errato")
+	assert_eq(Quests.get_current_hint(), "", "suggerimento iniziale non deve comparire subito")
+	var aiutato := [0]
+	var cb_aiuto := func(_id: String) -> void: aiutato[0] += 1
+	Quests.mission_help_triggered.connect(cb_aiuto)
+	Quests.set("_hint_timer", 20.0)
+	Quests.call("_process", 0.1)
+	assert_ne(Quests.get_current_hint(), "", "suggerimento dopo 18 s mancante")
+	assert_eq(aiutato[0], 0, "aiuto forte non deve scattare prima di 50 s")
+	Quests.set("_hint_timer", 51.0)
+	Quests.call("_process", 0.1)
+	assert_true(Quests.get_current_hint().contains("indicatore"), "suggerimento forte dopo 50 s mancante")
+	assert_eq(aiutato[0], 1, "segnale aiuto capanna non emesso dopo 50 s")
+	Quests.mission_help_triggered.disconnect(cb_aiuto)
+	# salvataggio del flag Missione 1
+	assert_true(GameState.save_game(), "salvataggio fallito")
+	GameState.new_game("luca")
+	assert_false(GameState.missione_1_attiva, "new_game non azzera Missione 1")
+	assert_true(GameState.load_game(), "caricamento fallito")
+	assert_true(GameState.missione_1_attiva, "flag Missione 1 non ripristinato")
+	assert_eq(Quests.get_main_quest_state(), "FIND_HUT", "stato FIND_HUT non ripristinato")
+
+
 func test_missione_azioni_in_anticipo_e_salvataggio() -> void:
 	GameState.new_game("luca")
 	# azioni compiute prima di accettare: strumenti gia' presi e checkpoint gia' attivo

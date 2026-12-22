@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const COLOR_BG := Color(0.07, 0.09, 0.12, 0.92)
 const COLOR_GOLD := Color(1.0, 0.85, 0.45)
+const MANO_ICON := preload("res://assets/icons/ui/mano.png")
 
 var move_vector := Vector2.ZERO
 var run_held := false
@@ -29,6 +30,9 @@ var _reward_banner: PanelContainer
 var _reward_label: Label
 var _reward_timer := 0.0
 var _quest_tracker_refresh := 0.0
+var _hand_fx: TextureRect = null
+var _hand_tween: Tween = null
+var _hand_btn: Button = null
 var _popup: PanelContainer
 var _popup_title: Label
 var _popup_body: RichTextLabel
@@ -277,6 +281,44 @@ func _build_hud() -> void:
 	_reward_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_reward_banner.add_child(_reward_label)
 
+	# --- animazione della mano che prende (overlay HUD)
+	_hand_fx = TextureRect.new()
+	_hand_fx.name = "ManoPrendeFx"
+	_hand_fx.texture = MANO_ICON
+	_hand_fx.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hand_fx.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hand_fx.set_anchors_preset(Control.PRESET_CENTER)
+	_hand_fx.position = Vector2(-75, -75)
+	_hand_fx.size = Vector2(150, 150)
+	_hand_fx.pivot_offset = Vector2(75, 75)
+	_hand_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hand_fx.visible = false
+	_hand_fx.modulate.a = 0.0
+	_hud.add_child(_hand_fx)
+
+
+func play_hand_pick_animation() -> void:
+	if _hand_fx == null:
+		return
+	if _hand_tween != null and _hand_tween.is_valid():
+		_hand_tween.kill()
+	_hand_fx.visible = true
+	_hand_fx.modulate = Color(1, 1, 1, 1)
+	_hand_fx.position = Vector2(-75 + 125, -75 + 115)
+	_hand_fx.scale = Vector2(0.72, 0.72)
+	_hand_fx.rotation = -0.35
+	_hand_tween = create_tween().set_parallel(true)
+	_hand_tween.tween_property(_hand_fx, "position", Vector2(-75, -75), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hand_tween.tween_property(_hand_fx, "scale", Vector2(1.08, 1.08), 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_hand_tween.tween_property(_hand_fx, "rotation", 0.12, 0.24)
+	_hand_tween.chain().tween_property(_hand_fx, "modulate:a", 0.0, 0.28)
+	_hand_tween.tween_callback(func() -> void: _hand_fx.visible = false)
+
+
+func _on_hand_button() -> void:
+	_interact_queued = true
+	play_hand_pick_animation()
+
 
 func _on_quest_state_changed(_quest_id: String, _new_state: String) -> void:
 	update_quest_tracker()
@@ -286,7 +328,7 @@ func update_quest_tracker() -> void:
 	if _quest_panel == null or Quests == null:
 		return
 	var id := Quests.MAIN_QUEST_ID
-	if not Quests.is_active(id) and not Quests.is_completed(id):
+	if not Quests.is_main_active() and not Quests.is_completed(id):
 		_quest_panel.visible = false
 		return
 	var q: QuestData = Quests.get_quest(id)
@@ -297,8 +339,9 @@ func update_quest_tracker() -> void:
 	_quest_title.text = q.title
 	_quest_objective.text = Quests.get_current_objective_text(id)
 	_quest_progress.text = Quests.get_progress_indicator(id)
-	_quest_bar.max_value = float(Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {}).get("totale", 7))
-	_quest_bar.value = float(Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {}).get("fase", 1))
+	var info: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {})
+	_quest_bar.max_value = float(info.get("totale", 7))
+	_quest_bar.value = float(info.get("fase", 1))
 	if Quests.is_completed(id):
 		_quest_bar.value = _quest_bar.max_value
 	var hint := Quests.get_current_hint(id)
@@ -427,8 +470,8 @@ func show_toast(text: String) -> void:
 func _build_popup() -> void:
 	_popup = PanelContainer.new()
 	_popup.set_anchors_preset(Control.PRESET_CENTER)
-	_popup.custom_minimum_size = Vector2(760, 470)
-	_popup.position = Vector2(-380, -235)
+	_popup.custom_minimum_size = Vector2(820, 560)
+	_popup.position = Vector2(-410, -280)
 	_popup.add_theme_stylebox_override("panel", _style(COLOR_BG, 18))
 	add_child(_popup)
 
@@ -456,7 +499,7 @@ func _build_popup() -> void:
 	_popup_body = RichTextLabel.new()
 	_popup_body.bbcode_enabled = true
 	_popup_body.fit_content = false
-	_popup_body.custom_minimum_size = Vector2(500, 220)
+	_popup_body.custom_minimum_size = Vector2(560, 340)
 	_popup_body.add_theme_font_size_override("normal_font_size", 18)
 	row.add_child(_popup_body)
 
@@ -1063,6 +1106,15 @@ func _build_touch() -> void:
 	talk.name = "TouchParla"
 	talk.button_down.connect(func() -> void: _interact_queued = true)
 	_hud.add_child(talk)
+
+	# Pulsante MANO (prendi/raccogli) sopra SALTA e PARLA
+	var mano := _touch_button("", Vector2(-190.0, -384.0), Vector2(-56.0, -290.0))
+	mano.name = "TouchMano"
+	mano.icon = MANO_ICON
+	mano.expand_icon = true
+	mano.button_down.connect(_on_hand_button)
+	_hud.add_child(mano)
+	_hand_btn = mano
 
 
 func _touch_button(txt: String, offset_min: Vector2, offset_max: Vector2) -> Button:

@@ -45,6 +45,8 @@ var quest_states: Dictionary = {}
 ## se l'acqua e' stata raccolta alla sorgente (necessaria per la consegna).
 var vase_state: String = "EMPTY"
 var vase_from_spring: bool = false
+## true quando si gioca la Missione 1 (villaggio + capanna del Capotribu).
+var missione_1_attiva: bool = false
 var resources: Dictionary = {}
 var medals: Array = []
 var chapters: Array = []
@@ -75,6 +77,7 @@ func reset_progress() -> void:
 	quest_states = {}
 	vase_state = "EMPTY"
 	vase_from_spring = false
+	missione_1_attiva = false
 	resources = {}
 	medals = []
 	chapters = []
@@ -304,6 +307,7 @@ func save_game() -> bool:
 		"quest_states": quest_states,
 		"vase_state": vase_state,
 		"vase_from_spring": vase_from_spring,
+		"missione_1_attiva": missione_1_attiva,
 		"resources": resources,
 		"medals": medals,
 		"chapters": chapters,
@@ -360,6 +364,7 @@ func load_game() -> bool:
 	if vase_state != "FULL":
 		vase_state = "EMPTY"
 	vase_from_spring = bool(data.get("vase_from_spring", false)) and vase_state == "FULL"
+	missione_1_attiva = bool(data.get("missione_1_attiva", false))
 	resources = {}
 	var rsrc = data.get("resources", {})
 	if typeof(rsrc) == TYPE_DICTIONARY:
@@ -399,6 +404,7 @@ func new_game(char_id: String) -> void:
 	quest_states = {}
 	vase_state = "EMPTY"
 	vase_from_spring = false
+	missione_1_attiva = false
 	resources = {}
 	medals = []
 	chapters = []

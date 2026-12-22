@@ -132,6 +132,7 @@ const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
 const TERRITORIO_EXTRA := preload("res://worlds/village/territorio_extra.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
+const MISSIONE_1_VILLAGGIO := preload("res://worlds/village/missione_1_village.gd")
 ## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
 const FALO_POS := [
 	Vector3(-5.5, 0, 8.5), Vector3(-3.2, 0, -84.5), Vector3(5.0, 0, 32.0),
@@ -164,6 +165,14 @@ func _ready() -> void:
 	_build_pozzo_santa_cristina()
 	_occupa(POZZO_SC_POS, 9.6)
 	_occupa(Vector3(-26.33, 0.0, 28.22), 2.8)
+	# Missione 1: percorso nel paesaggio reale del villaggio (nessuna scatola)
+	if GameState.missione_1_attiva:
+		var missione := MISSIONE_1_VILLAGGIO.new() as Node3D
+		missione.name = "Missione1"
+		missione.set("village", self)
+		add_child(missione)
+		if Quests != null and not Quests.is_active("prova_capotribu") and not Quests.is_completed("prova_capotribu") and Quests.get_main_quest_state() != "FIND_HUT":
+			Quests.start_mission_1()
 	var extra := TERRITORIO_EXTRA.new() as Node3D
 	extra.name = "TerritorioExtra"
 	extra.set("village", self)
@@ -181,7 +190,11 @@ func _ready() -> void:
 	ciclo.set("posizioni_falo", FALO_POS)
 	add_child(ciclo)
 	Ui.show_hud()
-	Ui.show_toast("Benvenuto nel villaggio nuragico")
+	if GameState.missione_1_attiva:
+		Ui.show_toast("Trova la capanna del Capotribu, a ovest del villaggio")
+	else:
+		Ui.show_toast("Benvenuto nel villaggio nuragico")
+	Ui.update_quest_tracker()
 	GameState.save_game()
 	AudioManager.set_zone("villaggio")
 	AudioManager.set_ambience("prato")
@@ -610,20 +623,11 @@ func _build_capanna_visitabile() -> void:
 	scaffale.rotation.y = deg_to_rad(-38.5)
 	corpo.add_child(scaffale)
 
-	# fabbro che lavora il bronzo vicino al fuoco; si ferma e guarda chi entra
-	var fabbro := Node3D.new()
-	fabbro.set_script(FABBRO_SCRIPT)
-	fabbro.name = "Fabbro"
-	fabbro.capanna = corpo
-	var pos_fabbro_loc := Vector3(-1.05, 0.02, 0.50)
-	fabbro.position = corpo.to_global(pos_fabbro_loc)
-	var dir_forge: Vector3 = corpo.to_global(Vector3(-1.70, 0.02, -0.40)) - fabbro.position
-	dir_forge.y = 0.0
-	fabbro.rotation.y = atan2(-dir_forge.x, -dir_forge.z)
-	var modello_fabbro := CAP_VIS_FABBRO.instantiate() as Node3D
-	modello_fabbro.name = "Modello"
-	fabbro.add_child(modello_fabbro)
-	add_child(fabbro)
+	# Capotribu seduto vicino al fuoco; quando il giocatore entra si alza e
+	# spiega la Missione 1. Gli oggetti per la missione sono nella capanna.
+	_aggiungi_capo_capanna(corpo)
+	_aggiungi_oggetti_capanna(corpo)
+	_aggiungi_fumo_capanna(corpo)
 
 	# luce calda interna per rendere leggibile l'interno anche di giorno
 	var luce := OmniLight3D.new()
@@ -689,19 +693,164 @@ func _build_capanna_visitabile() -> void:
 	col_scaffale.position = Vector3(1.55, 0.80, -1.95)
 	col_scaffale.rotation.y = deg_to_rad(-38.5)
 	corpo.add_child(col_scaffale)
-	# collisione fabbro
-	var forma_fabbro := CylinderShape3D.new()
-	forma_fabbro.radius = 0.32
-	forma_fabbro.height = 1.3
-	var col_fabbro := CollisionShape3D.new()
-	col_fabbro.shape = forma_fabbro
-	col_fabbro.position = Vector3(-1.05, 0.65, 0.50)
-	corpo.add_child(col_fabbro)
 
 	# tiene libero il passaggio davanti alla porta e l'area attorno
 	_occupa(CAP_VIS_POS, 4.4)
 	var dir_avanti := Vector3(sin(deg_to_rad(CAP_VIS_ROT)), 0.0, cos(deg_to_rad(CAP_VIS_ROT)))
 	_occupa(CAP_VIS_POS + dir_avanti * 3.6, 1.2)
+
+
+func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
+	var pos_loc := Vector3(-0.95, 0.02, 0.42)
+	var dir_fuoco := Vector3(-1.70, 0.02, -0.40) - pos_loc
+	dir_fuoco.y = 0.0
+	var yaw := atan2(-dir_fuoco.x, -dir_fuoco.z)
+	var avanti := dir_fuoco.normalized()
+	var dietro := -avanti
+	# seduta in pietra dietro il Capotribu, vicino al fuoco
+	var panca := MeshInstance3D.new()
+	panca.name = "SedutaCapotribu"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.66, 0.30, 0.56)
+	panca.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.36, 0.30)
+	mat.roughness = 0.95
+	panca.material_override = mat
+	var pos_seduta := pos_loc + dietro * 0.16
+	pos_seduta.y = 0.17
+	panca.position = pos_seduta
+	panca.rotation.y = yaw
+	corpo.add_child(panca)
+
+	var capo := QuestNPC.new()
+	capo.name = "CapoCapanna"
+	capo.npc_id = "capotribu"
+	capo.display_name = "Capotribu nuragico"
+	capo.model_scene = PERSONAGGI_VILLAGGIO["Capotribu"]
+	capo.body_height = 1.62
+	capo.quest_offer_id = "prova_capotribu"
+	capo.seated_animation = &"seduto"
+	capo.auto_explain_on_enter = true
+	capo.explain_radius = 3.05
+	capo.dialogue_text = "Il villaggio ha sete: l'acqua buona e' oltre il torrente, ma il passaggio e' bloccato. Prendi torcia e vaso sul tavolo qui dentro (c'e' anche una tavola), attraversa il torrente, libera il passaggio e riempi il vaso alla sorgente. Poi torna da me!"
+	capo.active_text = "Il villaggio aspetta l'acqua della sorgente."
+	capo.delivery_text = "Hai riportato l'acqua della sorgente! Consegnala a me: con questa acqua il villaggio e i suoi campi torneranno a vivere."
+	capo.completed_text = "Grazie, Custode della sorgente! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
+	capo.position = pos_loc
+	capo.rotation.y = yaw
+	corpo.add_child(capo)
+
+
+func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
+	# tavolino di legno dedicato agli oggetti della missione, a destra entrando
+	var tavolo := StaticBody3D.new()
+	tavolo.name = "TavoloMissione"
+	tavolo.position = Vector3(1.55, 0.0, 0.95)
+	tavolo.collision_layer = 1
+	tavolo.collision_mask = 0
+	tavolo.set_meta("superficie_audio", "legno")
+	corpo.add_child(tavolo)
+	var legno := StandardMaterial3D.new()
+	legno.albedo_color = Color(0.42, 0.28, 0.15)
+	legno.roughness = 0.9
+	var piano := MeshInstance3D.new()
+	piano.name = "Piano"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.25, 0.08, 0.75)
+	piano.mesh = bm
+	piano.material_override = legno
+	piano.position = Vector3(0.0, 0.56, 0.0)
+	tavolo.add_child(piano)
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.25, 0.55, 0.75)
+	cs.shape = bs
+	cs.position = Vector3(0.0, 0.275, 0.0)
+	tavolo.add_child(cs)
+	for sx in [-0.52, 0.52]:
+		for sz in [-0.28, 0.28]:
+			var gamba := MeshInstance3D.new()
+			gamba.name = "Gamba"
+			var gm := BoxMesh.new()
+			gm.size = Vector3(0.08, 0.52, 0.08)
+			gamba.mesh = gm
+			gamba.material_override = legno
+			gamba.position = Vector3(sx, 0.26, sz)
+			tavolo.add_child(gamba)
+	var oggetti := [
+		{"id": "torcia", "nome": "Torcia", "pos": Vector3(1.27, 0.61, 0.84), "rot": Vector3(0.0, 0.0, -8.0)},
+		{"id": "vaso", "nome": "Vaso nuragico", "pos": Vector3(1.83, 0.61, 0.84), "rot": Vector3.ZERO},
+		{"id": "corda", "nome": "Corda", "pos": Vector3(1.27, 0.61, 1.10), "rot": Vector3.ZERO},
+		{"id": "tavola", "nome": "Tavola", "pos": Vector3(1.83, 0.61, 1.10), "rot": Vector3.ZERO},
+	]
+	for voce in oggetti:
+		var id: String = str(voce["id"])
+		var tc := ToolComponent.new()
+		tc.name = "OggettoCapanna_" + id
+		tc.tool_id = id
+		tc.display_name = str(voce["nome"])
+		tc.position = voce["pos"]
+		tc.visual_rotation_deg = voce["rot"]
+		tc.area_height = 0.45
+		corpo.add_child(tc)
+
+
+func _aggiungi_fumo_capanna(corpo: StaticBody3D) -> void:
+	# Fumo visibile da fuori, che esce dal tetto sopra il fuoco della capanna.
+	var tex := GradientTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	var gtext := Gradient.new()
+	gtext.set_color(0, Color(1, 1, 1, 1))
+	gtext.set_color(1, Color(1, 1, 1, 0))
+	gtext.add_point(0.45, Color(1, 1, 1, 0.55))
+	tex.gradient = gtext
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = tex
+	mat.albedo_color = Color(0.74, 0.76, 0.80, 1.0)
+	mat.vertex_color_use_as_albedo = true
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.25, 1.25)
+	quad.material = mat
+	var fumo := CPUParticles3D.new()
+	fumo.name = "FumoCapanna"
+	fumo.mesh = quad
+	fumo.amount = 44
+	fumo.lifetime = 5.6
+	fumo.preprocess = 2.8
+	fumo.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	fumo.emission_sphere_radius = 0.42
+	fumo.direction = Vector3(0.0, 1.0, 0.0)
+	fumo.spread = 9.0
+	fumo.gravity = Vector3(0.20, 0.28, 0.0)
+	fumo.initial_velocity_min = 0.40
+	fumo.initial_velocity_max = 0.85
+	fumo.scale_amount_min = 0.75
+	fumo.scale_amount_max = 1.6
+	var curva := Curve.new()
+	curva.add_point(Vector2(0.0, 0.40))
+	curva.add_point(Vector2(0.4, 1.1))
+	curva.add_point(Vector2(1.0, 2.6))
+	fumo.scale_amount_curve = curva
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(0.76, 0.77, 0.80, 0.0))
+	ramp.set_color(1, Color(0.60, 0.62, 0.66, 0.0))
+	ramp.add_point(0.14, Color(0.84, 0.85, 0.88, 0.72))
+	ramp.add_point(0.65, Color(0.64, 0.66, 0.70, 0.42))
+	fumo.color_ramp = ramp
+	fumo.emitting = true
+	fumo.position = Vector3(0.0, 5.0, 0.0)
+	corpo.add_child(fumo)
 
 
 # ---------------------------------------------------------------- ambiente
@@ -1077,10 +1226,20 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 # ---------------------------------------------------------------- personaggi e oggetti
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
-	_player.position = PLAYER_START
-	# parte nel bosco guardando verso il sentiero/villaggio (+Z)
-	_player.set("yaw", PI)
-	(_player.get_node("Visual") as Node3D).rotation.y = PI
+	var partenza := PLAYER_START
+	var yaw_part := PI
+	if GameState.missione_1_attiva:
+		if Quests != null and Quests.is_active("prova_capotribu") and Quests.get_progress("prova_capotribu", "supera_torrente") >= 1 and not Quests.is_completed("prova_capotribu"):
+			# rientro dopo un salvataggio: sponda ovest del torrente
+			partenza = Vector3(-60.5, 0.3, 46.0)
+			yaw_part = 1.9
+		else:
+			# inizio Missione 1 nel villaggio, sguardo verso ovest/nord-ovest
+			partenza = Vector3(0.0, 0.3, 16.0)
+			yaw_part = 2.15
+	_player.position = partenza
+	_player.set("yaw", yaw_part)
+	(_player.get_node("Visual") as Node3D).rotation.y = yaw_part
 	_player.add_to_group("player")
 	add_child(_player)
 
@@ -1089,8 +1248,6 @@ func _build_personaggi_nuragici() -> void:
 	# Personaggi della serie (modelli Rodin/Blender) distribuiti tra piazza,
 	# capanna delle riunioni e sentiero d'ingresso al villaggio.
 	var elenco := [
-		{"n": "Capotribu", "id": "capotribu", "nome": "Capotribu nuragico", "pos": Vector3(1.5, 0.0, 11.5), "h": 1.62,
-			"testo": "Benvenuto nel nostro villaggio, piccolo esploratore! Se vuoi metterti alla prova, nel Gameplay Playground ti aspetta 'La prova del capotribu': torrente, grotta e un enigma da risolvere."},
 		{"n": "Sacerdotessa", "id": "sacerdotessa", "nome": "Sacerdotessa nuragica", "pos": Vector3(4.6, 0.0, 5.2), "h": 1.55,
 			"testo": "Il sacerdote e io custodiamo le tradizioni del villaggio. I bronzetti e le offerte raccontano la nostra fede."},
 		{"n": "DonnaOfferente", "id": "donna_offerente", "nome": "Donna offerente", "pos": Vector3(-0.5, 0.0, 1.0), "h": 1.53,

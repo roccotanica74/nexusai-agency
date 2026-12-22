@@ -159,3 +159,12 @@ sociale condiviso, non il modello grafico.
 
 Le azioni sono registrate in `InputMap` da `core/input/input_actions.gd`
 (`physical_keycode` per compatibilità con layout non QWERTY).
+
+### Aggiornamento 22/12/2026 - Missione 1 nel villaggio
+
+La prima missione e' ambientata nel villaggio/paesaggio reale (village_demo):
+ricerca della capanna del Capotribu (con aiuto dopo 50 s), Capotribu seduto
+vicino al fuoco che si alza e spiega, fumo dal tetto, oggetti da prendere nella
+capanna con pulsante MANO animato, torrente a 3 passaggi, cinghiale, grotta,
+enigma, sorgente, scorciatoia e consegna al Capotribu. Dettagli in
+docs/MISSIONE_SORGENTE.md.

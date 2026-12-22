@@ -102,7 +102,7 @@ suggerimenti progressivi, obiettivi facoltativi separati, consegna, +1600 XP,
 medaglie, nessuna duplicazione), azioni in anticipo e salvataggio stato
 missione/vaso, 6 missioni secondarie, risorse/medaglie/capitoli/enciclopedia,
 audio, controlli prima/terza persona/joystick, animali realistici e saluto NPC.
-Output atteso: `All tests passed!` con 33 test superati.
+Output atteso: `All tests passed!` con 35 test superati.
 
 ### `tests/gut/test_audio.gd` (8 test)
 
@@ -159,3 +159,14 @@ Output Gut complessivo: `Tests 23 / Passing Tests 23 / All tests passed!`.
 4. Smoke village e playground exit 0 senza errori.
 5. Screenshot guardato quando cambia la grafica.
 6. APK prodotto e scaricato sul PC; `PROJECT_STATUS.md` e costi aggiornati.
+
+## Test Missione 1 nel villaggio (22/12/2026)
+
+Comando: `godot --headless --path /work/godot res://tests/test_missione_villaggio.tscn`
+
+Verifica: tracker `FIND_HUT`, 50 s con indicatore luminoso, Capotribu seduto ->
+in piedi/dialogo, missione accettata, pulsante MANO sopra PARLA/SALTA con
+animazione mano e presa di torcia/vaso/corda/tavola, pietre/tronco/tavola sul
+torrente, grotta/braciere/stele, enigma/cancello/scorciatoia, sorgente/vaso
+FULL, scorciatoia attraversata, consegna al Capotribu, `COMPLETED` e distintivo
+Custode della sorgente. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.

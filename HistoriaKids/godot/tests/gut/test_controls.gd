@@ -55,6 +55,39 @@ func test_menu_sceglie_vista() -> void:
 	assert_true(settings_panel.visible, "pannello impostazioni non aperto")
 	var bottoni: Dictionary = menu.get("_view_buttons")
 	assert_true(bottoni.has("first") and bottoni.has("third"), "selettore vista assente nelle impostazioni")
+	# nuovo pulsante Missione 1 nel menu principale
+	var trovato_missione := false
+	for nodo in menu.find_children("*", "Button", true, false):
+		var b := nodo as Button
+		if b != null and b.text.contains("Missione 1") and b.text.contains("sorgente perduta"):
+			trovato_missione = true
+			break
+	assert_true(trovato_missione, "pulsante Missione 1 con titolo completo mancante nel menu")
+
+
+func test_pulsante_mano_sopra_salta_parla() -> void:
+	Ui.hide_all()
+	Ui.call("_build_touch")
+	Ui.show_hud()
+	await get_tree().process_frame
+	var mano := Ui.get("_hand_btn") as Button
+	var parla := Ui.get("_hud").get_node_or_null("TouchParla") as Control
+	var salta := Ui.get("_hud").get_node_or_null("TouchSalta") as Control
+	assert_not_null(mano, "pulsante MANO mancante")
+	assert_not_null(parla, "pulsante PARLA mancante")
+	assert_not_null(salta, "pulsante SALTA mancante")
+	if mano != null and parla != null and salta != null:
+		assert_true(mano.position.y < parla.position.y and parla.position.y < salta.position.y, "MANO deve stare sopra PARLA e SALTA")
+	Ui.set("_interact_queued", false)
+	Ui.call("_on_hand_button")
+	await get_tree().process_frame
+	assert_true(bool(Ui.get("_interact_queued")), "il pulsante MANO non accoda l'interazione")
+	var fx := Ui.get("_hand_fx") as TextureRect
+	assert_not_null(fx, "overlay animazione mano mancante")
+	if fx != null:
+		assert_true(fx.visible, "animazione mano non visibile alla pressione")
+	Ui.set("_interact_queued", false)
+	Ui.hide_all()
 
 
 func test_orientamento_orizzontale_e_stretch() -> void:

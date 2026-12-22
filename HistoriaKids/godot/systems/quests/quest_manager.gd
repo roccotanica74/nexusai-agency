@@ -13,32 +13,39 @@ signal quest_accepted(quest_id: String)
 signal quest_progressed(quest_id: String, objective_id: String)
 signal quest_completed(quest_id: String)
 signal quest_state_changed(quest_id: String, new_state: String)
+signal mission_help_triggered(quest_id: String)
 
 const MAIN_QUEST_ID := "prova_capotribu"
 const STATI_MAIN := [
-	"NOT_STARTED", "ACCEPTED", "EQUIPMENT_READY", "RIVER_CROSSED",
+	"NOT_STARTED", "FIND_HUT", "ACCEPTED", "EQUIPMENT_READY", "RIVER_CROSSED",
 	"CAVE_REACHED", "BRAZIER_LIT", "PUZZLE_SOLVED", "SPRING_DISCOVERED",
 	"WATER_COLLECTED", "RETURNED_TO_CHIEF", "COMPLETED",
 ]
 ## Fase visibile (1..7), obiettivo corrente e suggerimenti progressivi.
 ## I suggerimenti compaiono solo dopo un'attesa nello stesso stato (facoltativi).
 const FASI_MAIN := {
+	"FIND_HUT": {
+		"fase": 0, "totale": 7,
+		"obiettivo": "Raggiungi la capanna del Capotribu",
+		"hint1": "La capanna del Capotribu e' a ovest del villaggio, vicino al nuraghe Santu Antine.",
+		"hint2": "Segui l'indicatore luminoso: la capanna del Capotribu e' a ovest del villaggio, oltre le capanne.",
+	},
 	"ACCEPTED": {
 		"fase": 1, "totale": 7,
 		"obiettivo": "Recupera l'equipaggiamento: torcia e vaso nuragico",
-		"hint1": "Il Capotribu ha indicato il banco degli strumenti vicino alla piazza.",
-		"hint2": "Avvicinati al banco e prendi sia la torcia sia il vaso nuragico.",
+		"hint1": "Gli oggetti sono qui nella capanna del Capotribu: cerca sul banco e vicino al fuoco.",
+		"hint2": "Avvicinati agli oggetti e usa il pulsante MANO (o E) per prendere torcia e vaso.",
 	},
 	"EQUIPMENT_READY": {
 		"fase": 2, "totale": 7,
 		"obiettivo": "Trova un modo per attraversare il torrente",
-		"hint1": "Osserva il torrente e i suoi argini: c'e' piu' di un modo per passare.",
-		"hint2": "Puoi provare le pietre a ovest, spostare il tronco o posare la tavola.",
+		"hint1": "Esci dalla capanna e osserva i dintorni: a ovest c'e' un torrente da attraversare.",
+		"hint2": "Sul torrente puoi provare le pietre, spostare il tronco o posare la tavola.",
 	},
 	"RIVER_CROSSED": {
 		"fase": 3, "totale": 7,
 		"obiettivo": "Segui il sentiero fino alla grotta",
-		"hint1": "Sulla sponda nord un sentiero porta verso ovest, tra le rocce.",
+		"hint1": "Sulla sponda opposta un sentiero porta verso la grotta, tra le rocce.",
 		"hint2": "Se incontri il cinghiale puoi aspettare, aggirarlo o prendere un'altra strada.",
 	},
 	"CAVE_REACHED": {
@@ -92,6 +99,7 @@ var quests: Dictionary = {}
 var _hint_timer := 0.0
 var _hint_stage := 0
 var _hint_state := ""
+var _help_emesso := false
 
 
 func _ready() -> void:
@@ -113,8 +121,9 @@ func _process(delta: float) -> void:
 	if stato == "COMPLETED":
 		return
 	_hint_timer += delta
+	var soglia2 := 50.0 if stato == "FIND_HUT" else HINT_DELAY_2
 	var nuovo_stage := 0
-	if _hint_timer >= HINT_DELAY_2:
+	if _hint_timer >= soglia2:
 		nuovo_stage = 2
 	elif _hint_timer >= HINT_DELAY_1:
 		nuovo_stage = 1
@@ -122,6 +131,9 @@ func _process(delta: float) -> void:
 		_hint_stage = nuovo_stage
 		if Ui != null and Ui.has_method("update_quest_tracker"):
 			Ui.update_quest_tracker()
+	if stato == "FIND_HUT" and _hint_stage >= 2 and not _help_emesso:
+		_help_emesso = true
+		mission_help_triggered.emit(MAIN_QUEST_ID)
 
 
 func get_quest(id: String) -> QuestData:
@@ -139,7 +151,25 @@ func is_main_quest(id: String) -> bool:
 
 
 func is_main_active() -> bool:
-	return is_active(MAIN_QUEST_ID)
+	if is_active(MAIN_QUEST_ID):
+		return true
+	return GameState.missione_1_attiva and not is_completed(MAIN_QUEST_ID)
+
+
+func start_mission_1() -> void:
+	# Avvia la Missione 1 dal menu: obiettivo iniziale "Raggiungi la capanna".
+	GameState.missione_1_attiva = true
+	if not is_active(MAIN_QUEST_ID) and not is_completed(MAIN_QUEST_ID):
+		_hint_timer = 0.0
+		_hint_stage = 0
+		_hint_state = "FIND_HUT"
+		_help_emesso = false
+		quest_state_changed.emit(MAIN_QUEST_ID, "FIND_HUT")
+	else:
+		_hint_state = get_main_quest_state()
+	GameState.quest_changed.emit()
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
 
 
 func is_active(id: String) -> bool:
@@ -181,6 +211,8 @@ func accept(id: String) -> bool:
 		_hint_timer = 0.0
 		_hint_stage = 0
 		_hint_state = "ACCEPTED"
+		_help_emesso = false
+		quest_state_changed.emit(id, "ACCEPTED")
 	GameState.quest_changed.emit()
 	quest_accepted.emit(id)
 	AudioManager.play_sfx("quest_accept", -2.0)
@@ -238,6 +270,8 @@ func get_main_quest_state(id: String = MAIN_QUEST_ID) -> String:
 	if is_completed(id):
 		return "COMPLETED"
 	if not is_active(id):
+		if id == MAIN_QUEST_ID and GameState.missione_1_attiva:
+			return "FIND_HUT"
 		return "NOT_STARTED"
 	var salvato := str(GameState.quest_states.get(id, "ACCEPTED"))
 	if not (salvato in STATI_MAIN):
@@ -320,7 +354,10 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 	_hint_timer = 0.0
 	_hint_stage = 0
 	_hint_state = nuovo
+	_help_emesso = false
 	match nuovo:
+		"FIND_HUT":
+			pass
 		"EQUIPMENT_READY":
 			if Ui != null:
 				Ui.show_toast("Equipaggiamento pronto: ora cerca un modo per attraversare il torrente.")

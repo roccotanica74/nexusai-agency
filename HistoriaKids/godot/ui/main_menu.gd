@@ -57,14 +57,14 @@ func _build() -> void:
 	_button("Inizia l'avventura", _show_mode_select)
 	var cont := _button("Continua l'avventura", _continue_game)
 	cont.disabled = not GameState.has_save()
-	_button("Gameplay Playground (prototipo)", _start_playground)
+	_button("Missione 1  “La prova del Capotribù – Il mistero della sorgente perduta”", _start_missione_1, 690.0, 17)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Impostazioni", _show_settings)
 	_button("Esci", func() -> void: get_tree().quit())
 
 	var note := Label.new()
-	note.text = "Prototipo Fase 2-3 - area: villaggio nuragico + Gameplay Playground"
+	note.text = "Missione 1 - villaggio nuragico, capanna del Capotribu e mistero della sorgente"
 	note.add_theme_font_size_override("font_size", 15)
 	note.add_theme_color_override("font_color", Color(0.55, 0.60, 0.65))
 	note.position = Vector2(84, 690)
@@ -75,12 +75,12 @@ func _build() -> void:
 	_build_settings_panel()
 
 
-func _button(text: String, cb: Callable) -> Button:
+func _button(text: String, cb: Callable, larghezza: float = 340.0, font_size: int = 22) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(340, 54)
+	b.custom_minimum_size = Vector2(larghezza, 54)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 22)
+	b.add_theme_font_size_override("font_size", font_size)
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	_root.add_child(b)
@@ -407,6 +407,16 @@ func _continue_game() -> void:
 		get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
 
 
+func _start_missione_1() -> void:
+	# La Missione 1 si svolge nel villaggio/ambiente reale, non nella scatola.
+	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
+	GameState.new_game(personaggio)
+	Quests.start_mission_1()
+	GameState.save_game()
+	get_tree().change_scene_to_file("res://worlds/village/village_demo.tscn")
+
+
 func _start_playground() -> void:
+	# Legacy: scena di test del Playground (non piu' usata dal menu).
 	GameState.current_area = "playground"
 	get_tree().change_scene_to_file("res://worlds/nuragic_age/gameplay_playground.tscn")

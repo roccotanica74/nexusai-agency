@@ -1100,10 +1100,13 @@ func _try_interact() -> void:
 	if _current == null or not _current.can_interact():
 		return
 	var era_reperto: bool = _current is Collectible
+	var era_oggetto: bool = _current is Collectible or _current is ToolComponent
 	_current.interact()
-	if era_reperto and _visual_data != null:
+	if era_oggetto and _visual_data != null:
 		# animazione di presa: allunga il braccio e raccoglie l'oggetto
 		_pickup_timer = _visual_data.pickup_duration
+	if era_oggetto and Ui != null and Ui.has_method("play_hand_pick_animation"):
+		Ui.call("play_hand_pick_animation")
 
 
 func _on_area_entered(area: Area3D) -> void:

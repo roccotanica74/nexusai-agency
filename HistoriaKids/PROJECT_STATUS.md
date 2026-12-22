@@ -753,3 +753,27 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Test**: checker **0 errori / 1 warning noto** su **753 file**; **163 script / 0 rotti**; Gut **5 script, 33 test, 566 assert, tutti verdi**; `test_playground` **`TEST_PLAYGROUND_OK`**; `test_phase1` **PASS - 13 gruppi**; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`.
 - **Verifica completa**: import pulito; **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1303.apk`.
 - **Costi**: nessun costo Replicate; **~0,34 $ Vast** (credito 6,58 -> 6,25 $; pod 67295400 acceso).
+---
+
+### Aggiornamento 22/12/2026 - Missione 1 nel villaggio reale: capanna del Capotribu, fumo, oggetti, mano e percorso nel paesaggio
+
+- **Menu**: il pulsante "Gameplay Playground (prototipo)" e' diventato **"Missione 1  La prova del Capotribu - Il mistero della sorgente perduta"**; avvia `village_demo` con `GameState.missione_1_attiva = true` (niente piu' scatola con 4 pareti; `gameplay_playground.tscn` resta solo test legacy non raggiungibile dal menu).
+- **Inizio missione**: nuovo stato `FIND_HUT` con tracker "Raggiungi la capanna del Capotribu" (`Progresso: 0/7`), suggerimento a 18 s e **aiuto forte a 50 s** (testo esplicito + segnale `mission_help_triggered` + colonna/etichetta luminosa `IndicatoreCapanna` sulla capanna). Spawn dedicato nel villaggio vicino alla piazza, sguardo verso ovest/nord-ovest.
+- **Capanna del Capotribu** (capanna visitabile esistente vicino a Santu Antine):
+  - rimosso il Fabbro e il Capotribu dalla piazza;
+  - **Capotribu seduto** vicino al fuoco con nuova animazione Blender `seduto` (`tools/aggiungi_seduto.py`, 8 animazioni totali), seduta in pietra;
+  - quando il giocatore entra, il Capotribu **si alza** e apre il dialogo della missione (senza elenco soluzioni), poi si risiede quando il giocatore esce;
+  - **fumo visibile dal tetto** (`FumoCapanna`, particelle CPUParticles3D con texture radiale);
+  - **tavolo degli oggetti** nella capanna: torcia, vaso nuragico (obbligatori), corda e tavola (facoltativi), prendibili con E o pulsante MANO.
+- **Pulsante MANO**: aggiunto sopra SALTA/PARLA nei controlli touch con icona `assets/icons/ui/mano.png`; overlay animato `ManoPrendeFx` al centro e animazione di presa del personaggio (`ToolComponent`/`Collectible`).
+- **Percorso nel paesaggio reale (`worlds/village/missione_1_village.gd`)**: torrente a ovest della capanna con **3 passaggi fisici** (pietre z=42, tronco z=54, tavola z=60) e barriere layer 2, sentiero con **cinghiale**, grotta ovest (-72,50) con braciere/stele, conca rocciosa con piastra/pietra/cancello, **sorgente provvisoria** (-68,75), **scorciatoia** sul torrente a z=48 aperta dopo l'enigma; nessuna scatola, paesaggio del villaggio esistente.
+- **UI**: popup dialogo ampliato a 820x560, tracker HUD anche in `FIND_HUT`, banner ricompense, pulsanti touch semitrasparenti.
+- **Test**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (tracker FIND_HUT, aiuto 50 s, Capotribu seduto->in piedi/dialogo, accettazione, MANO + oggetti, pietre/tronco/tavola, grotta/braciere/stele, enigma/cancello/scorciatoia, sorgente/vaso FULL, scorciatoia attraversata, consegna, COMPLETED, distintivo);
+  - Gut: **5 script, 35 test, 591 assert, tutti verdi** (menu Missione 1, pulsante MANO, FIND_HUT/50 s, animazione seduto);
+  - `test_phase1`: **PASS - 13 gruppi**; `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** (uid Gut) su **759 file**;
+  - `check_scripts_compile.gd`: **165 script / 0 rotti**;
+  - smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`.
+- **Verifica completa**: import pulito; **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1447.apk`.
+- **Costi**: nessun costo Replicate; **~0,63 $ Vast** (credito 6,25 -> 5,61 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `PROCEDURA.md`.

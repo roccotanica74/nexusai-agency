@@ -213,3 +213,10 @@ Costruiti in codice (nessun file esterno nuovo):
 
 **Regola**: non sostituire i modelli approvati; i nuovi asset mancanti vanno
 creati/validati con render e `glb_info.ps1` prima dell'integrazione.
+
+### Aggiornamento icona mano e Capotribu seduto (22/12/2026)
+
+- `assets/icons/ui/mano.png`: icona 256x256 del pulsante MANO (creata internamente).
+- `Capotribu_nuragico.glb`: aggiunta animazione `seduto` con
+  `tools/aggiungi_seduto.py` (ora 8 animazioni: idle, walk, run, jump, talk,
+  pickup, saluta, seduto).

@@ -24,6 +24,11 @@ extends Interactable
 @export var greet_radius: float = 4.2
 @export var greet_cooldown: float = 5.0
 @export var greet_duration: float = 2.4
+## Animazione da seduto (es. Capotribu nella capanna vicino al fuoco).
+@export var seated_animation: StringName = &""
+## Se true, all'ingresso del giocatore si alza e apre da solo il dialogo.
+@export var auto_explain_on_enter: bool = false
+@export var explain_radius: float = 2.9
 
 var _visual: Node3D
 var _model: Node3D
@@ -37,6 +42,8 @@ var _saluto_in_corso := false
 var _saluto_timer := 0.0
 var _saluto_cooldown_timer := 0.0
 var _era_vicino := false
+var _seduto := false
+var _spiegato_vicino := false
 
 
 func _ready() -> void:
@@ -84,11 +91,17 @@ func _costruisci_visual() -> void:
 			_visual.add_child(_model)
 			_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 			if _anim != null:
-				for n in [idle_animation, talk_animation, greet_animation]:
+				var animazioni_loop: Array = [idle_animation, talk_animation, greet_animation]
+				if seated_animation != &"":
+					animazioni_loop.append(seated_animation)
+				for n in animazioni_loop:
 					if _anim.has_animation(n):
 						var a: Animation = _anim.get_animation(n)
 						a.loop_mode = Animation.LOOP_LINEAR
-				if _anim.has_animation(idle_animation):
+				if seated_animation != &"" and _anim.has_animation(seated_animation):
+					_anim.play(seated_animation)
+					_seduto = true
+				elif _anim.has_animation(idle_animation):
 					_anim.play(idle_animation)
 	else:
 		var body := MeshInstance3D.new()
@@ -178,11 +191,26 @@ func _process(delta: float) -> void:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
 		else:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
+	var congelato := _player is PlayerController and (_player as PlayerController).frozen
+	# Capotribu seduto: quando il giocatore entra si alza e spiega la missione.
+	if auto_explain_on_enter:
+		var dentro := _player != null and dist_player < explain_radius
+		if dentro and not congelato:
+			if _seduto:
+				_alzati()
+			if not _spiegato_vicino:
+				_spiegato_vicino = true
+				interact()
+		elif not dentro:
+			if _spiegato_vicino:
+				_spiegato_vicino = false
+				_saluto_in_corso = false
+				_siediti()
 	# quando il giocatore si avvicina il personaggio sorride e lo saluta:
 	# i riggati usano l'animazione "saluta" (braccio alzato, inchino, oscillazione),
 	# gli statici muovono tutto il corpo con un saluto allegro procedurale.
 	# Se il giocatore e' fermo vicino, il saluto si ripete dopo il cooldown.
-	var puo_salutare := vicino and not (_player is PlayerController and (_player as PlayerController).frozen)
+	var puo_salutare := vicino and not auto_explain_on_enter and not congelato
 	if puo_salutare and _saluto_cooldown_timer <= 0.0 and not _saluto_in_corso:
 		_avvia_saluto()
 	_era_vicino = vicino
@@ -210,10 +238,30 @@ func _process(delta: float) -> void:
 		_aggiorna_marker()
 
 
+func _alzati() -> void:
+	if not _seduto:
+		return
+	_seduto = false
+	if _anim != null:
+		if _anim.has_animation(idle_animation):
+			_anim.play(idle_animation, 0.25)
+		elif _anim.has_animation(talk_animation):
+			_anim.play(talk_animation, 0.25)
+
+
+func _siediti() -> void:
+	if seated_animation == &"" or _anim == null or not _anim.has_animation(seated_animation):
+		return
+	_seduto = true
+	_anim.play(seated_animation, 0.35)
+
+
 func _avvia_saluto() -> void:
 	_saluto_in_corso = true
 	_saluto_timer = greet_duration
 	_saluto_cooldown_timer = greet_duration + greet_cooldown
+	if _seduto:
+		_alzati()
 	if _anim != null and _anim.has_animation(greet_animation):
 		_anim.play(greet_animation, 0.22)
 	elif _anim != null and _anim.has_animation(idle_animation):
@@ -262,6 +310,8 @@ func _riproduci_talk() -> void:
 
 
 func interact() -> void:
+	if _seduto:
+		_alzati()
 	if _audio != null:
 		_audio.play("npc_talk")
 	_riproduci_talk()

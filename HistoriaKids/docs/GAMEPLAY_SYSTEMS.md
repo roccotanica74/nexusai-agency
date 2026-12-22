@@ -240,3 +240,29 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
   principale del Playground.
 - **Oggetti di scena/missione** (Fase 4): bersaglio, ciotola offerta, fascio di
   grano, fuso con lana, bronzetto stilizzato, con schede e XP di scoperta.
+
+## Aggiornamento 22/12/2026 - Missione 1 nel villaggio reale
+
+- La Missione 1 non usa piu' la scatola del Playground: dal menu il pulsante
+  "Missione 1 - La prova del Capotribu - Il mistero della sorgente perduta"
+  avvia `village_demo` con `GameState.missione_1_attiva = true`.
+- Capanna del Capotribu = capanna visitabile esistente vicino a Santu Antine:
+  Fabbro rimosso, Capotribu seduto vicino al fuoco (animazione `seduto`), si
+  alza e spiega la missione quando il giocatore entra, fumo visibile dal tetto
+  (`FumoCapanna`), tavolo con torcia/vaso/corda/tavola prendibili.
+- Inizio: obiettivo `FIND_HUT` "Raggiungi la capanna del Capotribu",
+  suggerimento dopo 18 s e aiuto forte dopo 50 s (testo + colonna/etichetta
+  luminosa `IndicatoreCapanna`). Il giocatore parte nel villaggio vicino alla piazza.
+- Pulsante MANO sopra PARLA/SALTA nei controlli touch, icona mano, overlay
+  animato `ManoPrendeFx` e animazione pickup del personaggio.
+- Percorso nel paesaggio (`worlds/village/missione_1_village.gd`): torrente a
+  ovest della capanna (x~-55) con 3 passaggi fisici (pietre z=42, tronco z=54,
+  tavola z=60) e barriere layer 2; sentiero con cinghiale; grotta ovest
+  (-72,50) con braciere/stele; conca rocciosa con piastra (-64,58.5), pietra
+  (-60.5,57) e cancello (-68,66); sorgente provvisoria (-68,75); scorciatoia
+  sul torrente a z=48 aperta dopo l'enigma.
+- HUD: `FIND_HUT -> ACCEPTED -> ... -> COMPLETED`, tracker con un solo
+  obiettivo, popup dialogo ampliato a 820x560.
+- Test dedicato `tests/test_missione_villaggio.tscn` (vedi `MISSIONE_SORGENTE.md`).
+  La scena `gameplay_playground.tscn` resta solo come test legacy e non e' piu'
+  raggiungibile dal menu.
