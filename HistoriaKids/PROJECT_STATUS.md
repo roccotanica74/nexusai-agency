@@ -806,3 +806,26 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - screenshot di verifica Missione 1 in `C:\llm\out\vis\` (domus+fuoco, pozzo est/ovest/interno, sentiero): ispezionati.
 - **Verifica completa**: **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1559.apk` (248.936.964 byte).
 - **Costi**: nessun costo Replicate; **~0,25 $ Vast** (credito 5,41 -> 5,16 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 22/12/2026 (terza revisione) - Fuoco al Pozzo, fuoco domus giorno/notte, vaso in camera, bastone, animali, ponte rotto, sguardo Capotribu
+
+- **Fuoco vicino al Pozzo di Santa Cristina**: `FuocoPozzoSantaCristina` (`FaloNuragico`) sempre acceso accanto all'ingresso del pozzo, con punto di accensione torcia; fiamma ingrandita.
+- **Fuoco seconda domus**: ora segue il ciclo giorno/notte (`CicloGiornoNotte.e_notte()`): spento di giorno, acceso di notte come gli altri falò. Corretto `FaloNuragico.accendi(false)` che al primo frame non applicava lo stato spento.
+- **Vaso nuragico**: rimosso dalla capanna del Capotribu; ora è `VasoCameraSecondaDomus` in un angolo della camera interna della seconda domus (`DomusInterno`, locale `(2.65, 0.02, -3.55)`). Macchina a stati aggiornata: `ACCEPTED` torcia in capanna, `EQUIPMENT_READY` ponte/tavola + fuoco domus, `RIVER_CROSSED` grotta, `CAVE_REACHED` vaso in camera, `BRAZIER_LIT` verso il Pozzo, `PUZZLE_SOLVED` discesa, `SPRING_DISCOVERED` scoperta acqua, `WATER_COLLECTED` vaso pieno.
+- **Bastone**: nuovo strumento (10 totali) con icona `OBJ011_bastone.png` e modello `OBJ011_bastone.tscn` (generati internamente, nessun costo Replicate); raccoglibile vicino alla prima domus; aggiunto anche al Playground legacy per compatibilità test.
+- **Animali montagna**: 5 cinghiali, 2 mufloni e 2 cervi (`AnimalActor` indipendenti con raggio/velocità propri) lungo il sentiero del Monte Pulchiana.
+- **Ponte antico**: `PonteLegno1` (sentiero est verso il monte) consumato e rotto al centro: assi mancanti/storte, muschio, corrimano spezzati, varco centrale senza collisione; `SlotTavolaPonte` (`PlankBridgeSlot`) richiede Tavola equipaggiata e `R`/`AZIONE` per posare la passerella e attraversare.
+- **Capotribu**: raggio di ingresso portato a 4,9 m, si alza all'ingresso; rotazione dello sguardo corretta in coordinate locali (capanna ruotata 135°) e resa più rapida: guarda il giocatore.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (fuochi giorno/notte, fuoco Pozzo sempre acceso, vaso in camera, bastone, 5 cinghiali/2 mufloni/2 cervi in movimento, ponte rotto con tavola, Capotribu in piedi e rivolto al giocatore, percorso completo fino a `COMPLETED`);
+  - Gut: **5 script, 36 test, 610 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** (uid Gut) su **766 file**;
+  - `check_scripts_compile.gd`: **167 script / 0 rotti**;
+  - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`;
+  - screenshot di verifica aggiornati in `C:\llm\out\vis\` (domus/fuoco giorno e notte, Pozzo con fuoco, ponte rotto, bastone, vaso in camera, animale): ispezionati.
+- **Verifica completa**: **APK 237,4 MB** -> `Desktop\HistoriaKids-test-20261222-1712.apk` (248.966.099 byte).
+- **Costi**: nessun costo Replicate; **~0,44 $ Vast** (credito 5,16 -> 4,72 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

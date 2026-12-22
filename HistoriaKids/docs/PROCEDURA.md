@@ -267,3 +267,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 | 22/12/2026 | Missione 1 nel villaggio reale: menu rinominato, capanna con Capotribu seduto + animazione seduto + fumo, oggetti con pulsante MANO animato, torrente/grotta/enigma/sorgente/scorciatoia nel paesaggio, test dedicato + verifica/APK | nessun costo Replicate + ~0,63 $ Vast (credito 6,25 -> 5,61 $; pod 67295400 acceso) |
 | 22/12/2026 | Missione 1 con elementi esistenti: seconda domus + fuoco per torcia + grotta interna + Pozzo Santa Cristina in vetta al sentiero; pulsante AZIONE; scelta vista obbligatoria; verifica/APK | nessun costo Replicate + ~0,25 $ Vast (credito 5,41 -> 5,16 $; pod 67295400 acceso) |
 
+| 22/12/2026 | Terza revisione Missione 1: fuoco Pozzo sempre acceso, fuoco domus giorno/notte, vaso in camera seconda domus, bastone (10 strumenti), 5 cinghiali/2 mufloni/2 cervi, ponte antico rotto con tavola, Capotribu si alza e guarda; verifica/APK | nessun costo Replicate + ~0,44 $ Vast (credito 5,16 -> 4,72 $; pod 67295400 acceso) |
+

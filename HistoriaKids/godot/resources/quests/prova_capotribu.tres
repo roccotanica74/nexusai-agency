@@ -17,7 +17,7 @@ script = ExtResource("2_qo")
 id = "prendi_vaso"
 type = "collect_tool"
 target_id = "vaso"
-description = "Prendi il vaso nuragico nella capanna del Capotribu"
+description = "Prendi il vaso nuragico nell'angolo della camera della seconda domus"
 required = 1
 optional = false
 
@@ -26,7 +26,7 @@ script = ExtResource("2_qo")
 id = "supera_torrente"
 type = "checkpoint"
 target_id = "playground_sponda_nord"
-description = "Accendi la torcia al fuoco accanto alla seconda domus"
+description = "Attraversa il ponte rotto con la tavola e accendi la torcia al fuoco accanto alla seconda domus"
 required = 1
 optional = false
 
@@ -44,7 +44,7 @@ script = ExtResource("2_qo")
 id = "accendi_braciere"
 type = "light"
 target_id = "braciere_grotta"
-description = "Raggiungi il Pozzo di Santa Cristina in cima al sentiero"
+description = "Prendi il vaso nuragico nell'angolo della camera della seconda domus"
 required = 1
 optional = false
 
@@ -53,7 +53,7 @@ script = ExtResource("2_qo")
 id = "risolvi_enigma"
 type = "solve_puzzle"
 target_id = "playground_pressione"
-description = "Scendi nel Pozzo di Santa Cristina fino alla vasca"
+description = "Raggiungi il Pozzo di Santa Cristina in cima al sentiero"
 required = 1
 optional = false
 
@@ -106,7 +106,7 @@ optional = true
 script = ExtResource("1_qd")
 id = "prova_capotribu"
 title = "La prova del Capotribu - Il mistero della sorgente perduta"
-description = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi torcia e vaso dalla capanna del Capotribu, accendi la torcia al fuoco accanto alla seconda domus, entra nella grotta vicino alla domus, raggiungi il Pozzo in cima al sentiero, riempi il vaso alla vasca e riportalo al Capotribu."
+description = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi torcia e tavola dalla capanna del Capotribu, posa la tavola sul ponte antico rotto, accendi la torcia al fuoco accanto alla seconda domus, entra nella grotta e prendi il vaso nuragico nell'angolo della camera, raggiungi il Pozzo in cima al sentiero, riempi il vaso alla vasca e riportalo al Capotribu."
 giver_id = "capotribu"
 giver_name = "Capotribu nuragico"
 main_quest = true

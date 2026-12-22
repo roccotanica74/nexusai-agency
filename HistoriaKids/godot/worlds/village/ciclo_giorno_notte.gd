@@ -107,6 +107,10 @@ func _raccogli_materiali_alberi(nodo: Node) -> void:
 		_raccogli_materiali_alberi(c)
 
 
+func e_notte() -> bool:
+	return _notte_corrente > 0.52
+
+
 func imposta_tempo(t: float) -> void:
 	_tempo = t
 	_t_stella = 0.0

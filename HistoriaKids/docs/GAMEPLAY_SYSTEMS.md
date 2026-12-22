@@ -275,3 +275,14 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Torcia**: si accende solo vicino a un fuoco (gruppo `fonti_fuoco`, es. fuoco della domus); nuovo pulsante touch **AZIONE** sopra **MANO** per torcia/strumento (al posto di F/R su touch).
 - **Menu**: scelta obbligatoria **prima/terza persona** prima di `Inizia l'avventura`, `Continua l'avventura` e `Missione 1`; la vista scelta viene riapplicata anche dopo il caricamento del salvataggio.
 - **Testi**: obiettivi, suggerimenti, dialoghi del Capotribu e risorse missione aggiornati; macchina a stati ed eventi restano compatibili col Playground legacy.
+
+### Aggiornamento 22/12/2026 (terza revisione) - Fuochi, vaso in camera, bastone, animali, ponte rotto, sguardo del Capotribu
+
+- **Fuoco Pozzo**: `FuocoPozzoSantaCristina` sempre acceso vicino all'ingresso del Pozzo (con punto accensione torcia).
+- **Fuoco seconda domus**: spento di giorno, acceso di notte tramite `CicloGiornoNotte.e_notte()`; corretto `FaloNuragico.accendi(false)` che al primo frame non spegneva la fiamma.
+- **Vaso**: rimosso dalla capanna del Capotribu; ora `VasoCameraSecondaDomus` e' in un angolo della camera interna della seconda domus (`DomusInterno`). Stato `CAVE_REACHED` = prendi il vaso; `BRAZIER_LIT` = raggiungi il Pozzo.
+- **Bastone**: nuovo strumento (10 totali) con icona `OBJ011_bastone.png` e modello `OBJ011_bastone.tscn`, raccoglibile vicino alla prima domus; aggiunto anche al Playground legacy per compatibilita' test.
+- **Animali montagna**: 5 cinghiali, 2 mufloni e 2 cervi (`AnimalActor` indipendenti) lungo il sentiero del Monte Pulchiana.
+- **Ponte antico**: `PonteLegno1` (sentiero est) consumato e rotto al centro (assi mancanti/storte, muschio, corrimano spezzati, varco senza collisione); `SlotTavolaPonte` (`PlankBridgeSlot`) richiede la Tavola equipaggiata e `R/AZIONE` per creare la passerella.
+- **Capotribu**: `explain_radius` 4,9 m, si alza all'ingresso; rotazione dello sguardo corretta in coordinate locali (capanna ruotata 135 gradi) cosi' guarda davvero il giocatore.
+- **Test**: `test_missione_villaggio` esteso con tutti i nuovi controlli; GUT aggiornato (10 strumenti).

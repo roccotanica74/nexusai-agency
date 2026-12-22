@@ -186,9 +186,12 @@ func _process(delta: float) -> void:
 		d.y = 0.0
 		dist_player = d.length()
 		vicino = dist_player < greet_radius
-		if dist_player < 5.0 and d.length_squared() > 0.01:
-			var target := atan2(-d.x, -d.z)
-			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
+		if dist_player < 6.5 and d.length_squared() > 0.01:
+			# lo sguardo va calcolato in coordinate locali: il Capotribu e altri NPC
+			# possono essere ruotati (capanna a 135 gradi) e devono guardare il giocatore.
+			var target_mondo := atan2(-d.x, -d.z)
+			var target := target_mondo - global_rotation.y
+			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 9.0, 0.0, 1.0))
 		else:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
 	var congelato := _player is PlayerController and (_player as PlayerController).frozen

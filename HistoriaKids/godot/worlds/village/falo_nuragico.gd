@@ -10,6 +10,7 @@ const STONE_TEX := preload("res://assets/textures/well/pietra_nuraghe.png")
 var _fiamma: Node3D
 var _luce: OmniLight3D
 var _acceso := false
+var _inizializzato := false
 var _tempo := 0.0
 var _particelle: CPUParticles3D
 
@@ -132,11 +133,12 @@ func _ready() -> void:
 
 
 func accendi(acceso: bool) -> void:
-	if acceso == _acceso and _fiamma != null:
+	if acceso == _acceso and _fiamma != null and _inizializzato:
 		return
 	_acceso = acceso
 	if _fiamma == null:
 		return
+	_inizializzato = true
 	_fiamma.visible = acceso
 	_fiamma.process_mode = Node.PROCESS_MODE_INHERIT if acceso else Node.PROCESS_MODE_DISABLED
 	if _particelle != null:

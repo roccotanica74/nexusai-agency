@@ -174,5 +174,12 @@ Capotribu. Rimossi torrente, barriere, grotta a cubi, conca, cancello, sorgente
 provvisoria, scorciatoia e cinghiale inventati.
 Il menu richiede sempre la scelta prima/terza persona prima di iniziare,
 continuare o avviare la Missione 1; su touch il nuovo pulsante **AZIONE** sopra
-**MANO** sostituisce F/R per torcia e strumenti. Dettagli in
-docs/MISSIONE_SORGENTE.md.
+**MANO** sostituisce F/R per torcia e strumenti.
+
+Terza revisione (22/12/2026): fuoco sempre acceso vicino al Pozzo di Santa
+Cristina; fuoco della seconda domus spento di giorno e acceso di notte; vaso
+nuragico spostato nell'angolo della camera della seconda domus; nuovo strumento
+**bastone** raccoglibile vicino alla prima domus; 5 cinghiali, 2 mufloni e 2
+cervi indipendenti lungo il sentiero del monte; ponte est antico e rotto al
+centro da attraversare solo con la Tavola; Capotribu si alza e guarda il
+giocatore quando entra. Dettagli in docs/MISSIONE_SORGENTE.md.

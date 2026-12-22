@@ -32,6 +32,11 @@ func _ready() -> void:
 	for i in range(20):
 		await get_tree().process_frame
 	Ui.hide_all()
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		for i in range(4):
+			await get_tree().process_frame
 	_cam = Camera3D.new()
 	_cam.fov = 70.0
 	_cam.far = 1200.0
@@ -61,6 +66,41 @@ func _ready() -> void:
 	var cam_int := pozzo_int.to_global(Vector3(0.0, -2.2, 1.1))
 	var tgt_int := pozzo_int.to_global(Vector3(0.0, -3.9, -3.44))
 	await _scatta_cam(cam_int, tgt_int, "/work/vis_pozzo_interno.png")
+	var cam_fp := ppos + Vector3(5.0, 3.5, 16.5)
+	var tgt_fp := ppos + Vector3(-2.5, 1.2, 5.5)
+	await _scatta_cam(cam_fp, tgt_fp, "/work/vis_pozzo_fuoco.png")
+	# fuoco della seconda domus di notte (di giorno e' gia' nella prima foto)
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 440.0)
+		for i in range(8):
+			await get_tree().process_frame
+		await _scatta_cam(domus_centro + front * 13.0 + Vector3(0, 5.5, 0), domus_centro, "/work/vis_domus_fuoco_notte.png")
+		ciclo.call("imposta_tempo", 10.0)
+		for i in range(4):
+			await get_tree().process_frame
+	# ponte antico rotto al centro
+	var ponte := _world.get_node_or_null("AmbienteEsteso/PonteLegno1") as Node3D
+	if ponte != null:
+		var pz := ponte.global_transform.basis.z.normalized()
+		var px := ponte.global_transform.basis.x.normalized()
+		await _scatta_cam(ponte.global_position - pz * 5.0 + px * 14.0 + Vector3(0, 7.0, 0), ponte.global_position + Vector3(0, 1.0, 0), "/work/vis_ponte_rotto.png")
+	# bastone vicino alla prima domus
+	var bast := _missione.call("get_bastone") as Node3D
+	var domus_ini := monte.get_node_or_null("Domus_inizio") as Node3D
+	if bast != null and domus_ini != null:
+		var fi := domus_ini.global_transform.basis.z
+		fi.y = 0.0
+		fi = fi.normalized()
+		await _scatta_cam(bast.global_position + fi * 7.0 + Vector3(2.0, 3.2, 0.0), bast.global_position + Vector3(0, 0.8, 0), "/work/vis_bastone.png")
+	# vaso nell'angolo della camera della seconda domus
+	var vaso := _missione.call("get_vaso_camera") as Node3D
+	var dom_int := _missione.call("get_domus_interno") as Node3D
+	if vaso != null and dom_int != null:
+		await _scatta_cam(dom_int.to_global(Vector3(0.7, 1.8, 0.4)), vaso.global_position + Vector3(0, 0.3, 0), "/work/vis_vaso_camera.png")
+	# un animale lungo il cammino della montagna
+	var anim := monte.get_node_or_null("AnimaleMontagna_Cinghiale1") as Node3D
+	if anim != null:
+		await _scatta_cam(anim.global_position + Vector3(6.0, 3.5, 6.0), anim.global_position + Vector3(0, 0.8, 0), "/work/vis_animale_montagna.png")
 	print("MSHOT_OK")
 	get_tree().quit(0)
 

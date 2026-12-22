@@ -650,6 +650,10 @@ func _aggiorna_modello_strumento() -> void:
 		"tavola":
 			_held_tool_anchor.position = Vector3(0.34, 0.16, -0.18)
 			modello.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		"bastone":
+			_held_tool_anchor.position = Vector3(0.34, 0.42, -0.22)
+			modello.rotation_degrees = Vector3(0.0, 0.0, -6.0)
+			modello.scale = Vector3.ONE * 0.92
 	_held_tool_anchor.add_child(modello)
 
 
@@ -791,6 +795,9 @@ func usa_strumento() -> void:
 					if Ui != null:
 						Ui.show_toast("Vaso pieno: avvicinati a un fuoco acceso per spegnerlo")
 				_aggiorna_stato_ui()
+		"bastone":
+			if Ui != null:
+				Ui.show_toast("Bastone: appoggialo sul sentiero per camminare in montagna")
 		"corda":
 			if Ui != null:
 				Ui.show_toast("Corda: presa a distanza maggiore attiva")

@@ -87,6 +87,15 @@ const TOOLS := {
 		"model": "res://assets/models/oggetti/OBJ009_pouch.glb",
 		"implemented": true,
 	},
+	"bastone": {
+		"name": "Bastone",
+		"description": "Bastone di legno da cammino per i sentieri di montagna.",
+		"key": "R",
+		"use": "Appoggialo sul sentiero per camminare in montagna",
+		"icon": "res://assets/icons/strumenti/OBJ011_bastone.png",
+		"model": "res://assets/models/oggetti/OBJ011_bastone.tscn",
+		"implemented": true,
+	},
 }
 
 

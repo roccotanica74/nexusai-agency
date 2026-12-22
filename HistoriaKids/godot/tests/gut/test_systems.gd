@@ -65,7 +65,7 @@ func test_dati_oggetti_dichiarativi() -> void:
 
 
 func test_catalogo_strumenti_con_icone_e_modelli() -> void:
-	assert_eq(ToolCatalog.ids().size(), 9, "strumenti attesi: 9")
+	assert_eq(ToolCatalog.ids().size(), 10, "strumenti attesi: 10")
 	for id_v in ToolCatalog.ids():
 		var id := str(id_v)
 		var info: Dictionary = ToolCatalog.get_tool(id)
@@ -185,7 +185,7 @@ func test_missione_azioni_in_anticipo_e_salvataggio() -> void:
 	assert_true(GameState.vase_from_spring, "provenienza sorgente non ripristinata")
 	assert_true(Quests.is_active("prova_capotribu"), "missione attiva non ripristinata")
 	assert_eq(Quests.get_main_quest_state(), "BRAZIER_LIT", "stato missione non ripristinato")
-	assert_eq(Quests.get_current_objective_text(), "Scendi nel Pozzo di Santa Cristina fino alla vasca", "obiettivo corrente non coerente dopo load")
+	assert_eq(Quests.get_current_objective_text(), "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina", "obiettivo corrente non coerente dopo load")
 
 
 func test_missioni_secondarie_logica() -> void:

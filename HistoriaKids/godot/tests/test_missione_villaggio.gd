@@ -43,6 +43,7 @@ func _ready() -> void:
 
 	await _test_inizio_e_capanna()
 	await _test_oggetti_e_mano()
+	await _test_ponte_rotto()
 	await _test_percorso_missione()
 	_finisci()
 
@@ -119,9 +120,11 @@ func _test_inizio_e_capanna() -> void:
 		_fail("animazione seduto mancante sul Capotribu")
 	if _capanna.get_node_or_null("FumoCapanna") == null:
 		_fail("fumo dal tetto della capanna mancante")
-	for id in ["torcia", "vaso", "corda", "tavola"]:
+	for id in ["torcia", "corda", "tavola"]:
 		if _capanna.get_node_or_null("OggettoCapanna_" + id) == null:
 			_fail("oggetto capanna mancante: " + id)
+	if _capanna.get_node_or_null("OggettoCapanna_vaso") != null:
+		_fail("il vaso non deve piu' essere nella capanna del Capotribu")
 	# elementi esistenti della missione: seconda domus, fuoco, grotta, Pozzo Santa Cristina
 	var monte := _missione.call("get_monte") as Node3D
 	var domus_fate := _missione.call("get_domus_fate") as Node3D
@@ -134,16 +137,32 @@ func _test_inizio_e_capanna() -> void:
 		_fail("Monte Pulchiana mancante")
 	if domus_fate == null or domus_interno == null:
 		_fail("seconda domus o grotta interna mancante")
+	# fuoco domus: spento di giorno, acceso di notte (all'avvio c'e' l'alba di 4 s)
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
 	if fuoco == null or not (fuoco is FaloNuragico):
 		_fail("fuoco accanto alla domus mancante o non e' un FaloNuragico")
-	elif not bool(fuoco.get("_acceso")):
-		_fail("fuoco accanto alla domus non acceso")
+	elif bool(fuoco.get("_acceso")):
+		_fail("il fuoco accanto alla domus deve essere spento di giorno")
 	if accensione == null or not accensione.is_in_group("fonti_fuoco"):
 		_fail("punto per accendere la torcia accanto alla domus mancante")
 	if domus_fate != null and fuoco != null:
 		var df := Vector2(domus_fate.global_position.x - fuoco.global_position.x, domus_fate.global_position.z - fuoco.global_position.z).length()
 		if df > 8.0:
 			_fail("fuoco troppo lontano dalla seconda domus: %.2f m" % df)
+	if ciclo == null:
+		_fail("CicloGiornoNotte mancante")
+	elif fuoco != null:
+		ciclo.call("imposta_tempo", 440.0)
+		await _processa(4)
+		if not bool(fuoco.get("_acceso")):
+			_fail("il fuoco accanto alla domus non si accende di notte")
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
+		if bool(fuoco.get("_acceso")):
+			_fail("il fuoco accanto alla domus non si spegne di giorno")
 	if pozzo == null or pozzo_interno == null:
 		_fail("Pozzo di Santa Cristina o suo interno mancante")
 	else:
@@ -158,7 +177,64 @@ func _test_inizio_e_capanna() -> void:
 		var fonte := pozzo_interno.get_node_or_null("AcquaVascaPozzo") as WaterSourceComponent
 		if fonte == null or not fonte.is_spring:
 			_fail("acqua della vasca del Pozzo non configurata come sorgente")
-	_ok("inizio: tracker FIND_HUT, capanna, seconda domus con fuoco e grotta, Pozzo in vetta")
+	# fuoco sempre acceso vicino al Pozzo di Santa Cristina
+	var fuoco_pozzo := _missione.call("get_fuoco_pozzo") as Node3D
+	if fuoco_pozzo == null or not (fuoco_pozzo is FaloNuragico):
+		_fail("fuoco sempre acceso vicino al Pozzo mancante")
+	else:
+		if not bool(fuoco_pozzo.get("_acceso")):
+			_fail("il fuoco vicino al Pozzo non e' sempre acceso")
+		if fuoco_pozzo.global_position.distance_to(pozzo.global_position) > 15.0:
+			_fail("fuoco del Pozzo troppo lontano dal pozzo")
+		if ciclo != null:
+			ciclo.call("imposta_tempo", 10.0)
+			await _processa(4)
+			if not bool(fuoco_pozzo.get("_acceso")):
+				_fail("il fuoco del Pozzo deve restare acceso anche di giorno")
+	# vaso nella camera della seconda domus (in un angolo)
+	var vaso_cam := _missione.call("get_vaso_camera") as ToolComponent
+	if vaso_cam == null:
+		_fail("vaso nuragico nella camera della seconda domus mancante")
+	else:
+		if vaso_cam.tool_id != "vaso" or vaso_cam.get_parent() != domus_interno:
+			_fail("vaso nuragico non e' nella camera della seconda domus")
+		var lv := vaso_cam.position
+		if absf(lv.x) < 2.0 or absf(lv.z) < 2.0:
+			_fail("vaso nuragico non posizionato in un angolo della camera: %s" % str(lv))
+	# bastone vicino alla prima domus
+	var bastone := _missione.call("get_bastone") as ToolComponent
+	var domus_inizio: Node3D = (monte.get_node_or_null("Domus_inizio") as Node3D) if monte != null else null
+	if bastone == null or bastone.tool_id != "bastone":
+		_fail("bastone raccoglibile vicino alla prima domus mancante")
+	elif domus_inizio != null:
+		var db := Vector2(domus_inizio.global_position.x - bastone.global_position.x, domus_inizio.global_position.z - bastone.global_position.z).length()
+		if db > 9.0:
+			_fail("bastone troppo lontano dalla prima domus: %.2f m" % db)
+	# animali indipendenti lungo il cammino della montagna: 5 cinghiali, 2 mufloni, 2 cervi
+	var conta_animali := {"cinghiale": 0, "muflone": 0, "cervo": 0}
+	var animali_montagna: Array = []
+	if monte != null:
+		for n in monte.get_children():
+			if n is AnimalActor and String(n.name).begins_with("AnimaleMontagna_"):
+				var aa := n as AnimalActor
+				if conta_animali.has(aa.animal_id):
+					conta_animali[aa.animal_id] += 1
+				animali_montagna.append(aa)
+				if aa.wander_radius <= 1.0 or aa.move_speed <= 0.2:
+					_fail("animale montagna non indipendente/in movimento: " + String(aa.name))
+	if animali_montagna.size() != 9 or int(conta_animali["cinghiale"]) != 5 or int(conta_animali["muflone"]) != 2 or int(conta_animali["cervo"]) != 2:
+		_fail("animali montagna errati: totale=%d cinghiali=%d mufloni=%d cervi=%d" % [animali_montagna.size(), int(conta_animali["cinghiale"]), int(conta_animali["muflone"]), int(conta_animali["cervo"])])
+	var case_iniziali: Array = []
+	for aa in animali_montagna:
+		case_iniziali.append((aa as AnimalActor).global_position)
+	await _fisica(130)
+	var mossi := 0
+	for i in range(animali_montagna.size()):
+		if (animali_montagna[i] as AnimalActor).global_position.distance_to(case_iniziali[i]) > 0.08:
+			mossi += 1
+	if mossi < 2:
+		_fail("gli animali della montagna non si muovono in modo indipendente (mossi=%d)" % mossi)
+	_ok("inizio: tracker FIND_HUT, capanna, fuochi giorno/notte, vaso in camera, bastone, 5 cinghiali/2 mufloni/2 cervi, Pozzo")
 
 	# aiuto dopo 50 secondi con indicatore luminoso
 	Quests.set("_hint_timer", 55.0)
@@ -176,7 +252,7 @@ func _test_inizio_e_capanna() -> void:
 	var dentro := _capanna.to_global(Vector3(0.0, 0.1, 1.9))
 	_posa(dentro, _capanna.rotation.y + PI, -0.05)
 	await _fisica(12)
-	await _processa(12)
+	await _processa(30)
 	var popup := Ui.get("_popup") as PanelContainer
 	if popup == null or not popup.visible:
 		_fail("dialogo automatico del Capotribu non mostrato all'ingresso")
@@ -184,6 +260,15 @@ func _test_inizio_e_capanna() -> void:
 		_fail("il Capotribu non si e' alzato all'ingresso")
 	if anim != null and anim.current_animation != "talk" and anim.current_animation != "saluta":
 		_fail("animazione del Capotribu dopo essersi alzato non valida: " + anim.current_animation)
+	# il Capotribu deve guardare il giocatore (rotazione calcolata anche con la capanna ruotata)
+	var vis_capo := capo.get("_visual") as Node3D
+	if vis_capo != null:
+		var d_capo := _player.global_position - capo.global_position
+		d_capo.y = 0.0
+		var target_capo := atan2(-d_capo.x, -d_capo.z) - capo.global_rotation.y
+		var err_vis := absf(wrapf(vis_capo.rotation.y - target_capo, -PI, PI))
+		if err_vis > 0.35:
+			_fail("il Capotribu non guarda il giocatore (errore=%.2f rad)" % err_vis)
 	if not _premi_bottone("accetta"):
 		_fail("pulsante Accetta la missione mancante nella capanna")
 	await _processa(4)
@@ -228,14 +313,16 @@ func _test_oggetti_e_mano() -> void:
 		if fx != null and fx.visible:
 			visto_fx = true
 		await _processa(16)
-		if GameState.has_tool("torcia") and GameState.has_tool("vaso") and GameState.has_tool("corda") and GameState.has_tool("tavola"):
+		if GameState.has_tool("torcia") and GameState.has_tool("corda") and GameState.has_tool("tavola"):
 			break
-	if not (GameState.has_tool("torcia") and GameState.has_tool("vaso")):
-		_fail("torcia/vaso non raccolti con il pulsante MANO")
+	if not (GameState.has_tool("torcia") and GameState.has_tool("tavola")):
+		_fail("torcia/tavola non raccolte con il pulsante MANO nella capanna")
+	if GameState.has_tool("vaso"):
+		_fail("il vaso non deve potersi prendere nella capanna")
 	if not visto_fx:
 		_fail("animazione della mano che prende non visibile")
 	if Quests.get_main_quest_state() != "EQUIPMENT_READY":
-		_fail("stato atteso EQUIPMENT_READY dopo torcia+vaso, trovato " + Quests.get_main_quest_state())
+		_fail("stato atteso EQUIPMENT_READY dopo la torcia, trovato " + Quests.get_main_quest_state())
 	# la torcia NON si accende lontano dal fuoco della domus (es. nella capanna)
 	_player.call("equip_tool", "torcia")
 	await _fisica(8)
@@ -247,7 +334,49 @@ func _test_oggetti_e_mano() -> void:
 	var anim := _player.get("_anim") as AnimationPlayer
 	if anim == null:
 		_fail("AnimationPlayer del player mancante")
-	_ok("pulsanti AZIONE/MANO: oggetti presi, mano animata, torcia spenta lontano dal fuoco")
+	_ok("pulsanti AZIONE/MANO: torcia e tavola prese in capanna, vaso NON in capanna, mano animata, torcia spenta lontano dal fuoco")
+
+
+func _test_ponte_rotto() -> void:
+	var ponte := _world.get_node_or_null("AmbienteEsteso/PonteLegno1") as Node3D
+	var slot: PlankBridgeSlot = null
+	if ponte != null:
+		slot = ponte.get_node_or_null("SlotTavolaPonte") as PlankBridgeSlot
+	if ponte == null or slot == null:
+		_fail("ponte antico rotto o slot della tavola mancante")
+		return
+	if slot.is_placed():
+		_fail("ponte antico: la tavola risulta gia' posizionata")
+	# senza tavola il centro del ponte non ha collisione (varco): verifica collisione assente
+	# posiziona la tavola con il pulsante AZIONE e attraversa a piedi
+	var dir := ponte.global_transform.basis.z
+	dir.y = 0.0
+	dir = dir.normalized()
+	var partenza := slot.global_position - dir * 3.2 + Vector3(0.0, 0.30, 0.0)
+	_posa(partenza, atan2(-dir.x, -dir.z), -0.05)
+	await _fisica(16)
+	await _processa(8)
+	_player.call("equip_tool", "tavola")
+	await _fisica(8)
+	Ui.call("_on_action_button")
+	await _processa(5)
+	await _fisica(8)
+	if not slot.is_placed():
+		_fail("ponte antico: la tavola non e' stata posizionata con AZIONE (pos=%s)" % str(_player.global_position))
+		return
+	Input.action_press("move_forward")
+	for i in range(170):
+		await get_tree().physics_frame
+		var rel := _player.global_position - slot.global_position
+		if rel.dot(dir) > 2.0:
+			break
+	Input.action_release("move_forward")
+	await _fisica(8)
+	var rel_fin := _player.global_position - slot.global_position
+	if rel_fin.dot(dir) <= 1.4 or _player.global_position.y < 0.15:
+		_fail("ponte antico: attraversamento con la tavola non riuscito (rel=%.2f y=%.2f)" % [rel_fin.dot(dir), _player.global_position.y])
+	else:
+		_ok("ponte antico rotto: tavola posata con AZIONE e attraversamento riuscito")
 
 
 func _test_percorso_missione() -> void:
@@ -260,6 +389,25 @@ func _test_percorso_missione() -> void:
 	if monte == null or domus_fate == null or domus_interno == null or fuoco == null or pozzo == null or pozzo_interno == null:
 		_fail("elementi missione mancanti per il percorso")
 		return
+
+	# --- 0. bastone vicino alla prima domus: raccolta con MANO
+	var bastone := _missione.call("get_bastone") as ToolComponent
+	if bastone != null:
+		var pos_b := bastone.global_position + Vector3(1.2, 0.10, 0.8)
+		_posa(pos_b, 0.0, -0.05)
+		await _fisica(14)
+		await _processa(8)
+		for i in range(6):
+			Ui.call("_on_hand_button")
+			await _processa(3)
+			if GameState.has_tool("bastone"):
+				break
+		if not GameState.has_tool("bastone"):
+			_fail("bastone vicino alla prima domus non raccolto con MANO")
+		else:
+			_ok("bastone vicino alla prima domus raccolto e aggiunto agli strumenti")
+	else:
+		_fail("bastone vicino alla prima domus mancante")
 
 	# --- 1. fuoco accanto alla seconda domus: accendi la torcia con AZIONE
 	var fuoco_pos: Vector3 = _missione.call("get_fuoco_pos")
@@ -304,16 +452,40 @@ func _test_percorso_missione() -> void:
 		_fail("stato atteso CAVE_REACHED, trovato " + Quests.get_main_quest_state())
 	_ok("grotta della seconda domus: ingresso registrato, stato CAVE_REACHED")
 
+	# --- 2b. vaso nuragico nell'angolo della camera: raccolta con MANO
+	var vaso_cam := _missione.call("get_vaso_camera") as ToolComponent
+	if vaso_cam == null:
+		_fail("vaso nuragico nella camera mancante")
+	else:
+		var pos_v := vaso_cam.global_position + Vector3(-1.25, 0.10, 0.45)
+		_posa(pos_v, 0.0, 0.0)
+		await _fisica(14)
+		await _processa(8)
+		for i in range(8):
+			Ui.call("_on_hand_button")
+			await _processa(3)
+			if GameState.has_tool("vaso"):
+				break
+		if not GameState.has_tool("vaso"):
+			_fail("vaso nuragico non raccolto nella camera della seconda domus con MANO")
+		if Quests.get_progress("prova_capotribu", "prendi_vaso") < 1:
+			_fail("obiettivo prendi_vaso non registrato")
+		await _fisica(12)
+		await _processa(8)
+		if Quests.get_main_quest_state() != "BRAZIER_LIT":
+			_fail("stato atteso BRAZIER_LIT dopo il vaso, trovato " + Quests.get_main_quest_state())
+		_ok("vaso nuragico: raccolto nell'angolo della camera, stato BRAZIER_LIT")
+
 	# --- 3. arrivo al Pozzo di Santa Cristina in cima al sentiero
 	var fuori_pozzo := pozzo.global_position + Vector3(0.0, 0.20, 5.6)
 	_posa(fuori_pozzo, 0.0, -0.05)
 	await _fisica(14)
 	await _processa(10)
-	if Quests.get_progress("prova_capotribu", "accendi_braciere") < 1:
-		_fail("obiettivo raggiungi il Pozzo non registrato (pos=%s)" % str(_player.global_position))
-	if Quests.get_main_quest_state() != "BRAZIER_LIT":
-		_fail("stato atteso BRAZIER_LIT al Pozzo, trovato " + Quests.get_main_quest_state())
-	_ok("Pozzo di Santa Cristina: arrivo in vetta registrato, stato BRAZIER_LIT")
+	if Quests.get_progress("prova_capotribu", "risolvi_enigma") < 1:
+		_fail("obiettivo discesa nel Pozzo non registrato (pos=%s)" % str(_player.global_position))
+	if Quests.get_main_quest_state() != "PUZZLE_SOLVED":
+		_fail("stato atteso PUZZLE_SOLVED al Pozzo, trovato " + Quests.get_main_quest_state())
+	_ok("Pozzo di Santa Cristina: arrivo in vetta registrato, stato PUZZLE_SOLVED")
 
 	# --- 4. discesa reale la scala fino alla camera a tholos davanti alla vasca
 	# (nessun teletrasporto: si cammina dal portale giu' per la rampa)
@@ -327,8 +499,6 @@ func _test_percorso_missione() -> void:
 	await _processa(10)
 	if not bool(_missione.call("is_nella_camera_vasca", _player.global_position)):
 		_fail("discesa nel Pozzo: il giocatore non e' arrivato alla camera della vasca (pos=%s)" % str(_player.global_position))
-	if Quests.get_progress("prova_capotribu", "risolvi_enigma") < 1:
-		_fail("obiettivo discesa nel Pozzo non registrato")
 	if Quests.get_progress("prova_capotribu", "scopri_sorgente") < 1:
 		_fail("scoperta dell'acqua del Pozzo non registrata")
 	if Quests.get_main_quest_state() != "SPRING_DISCOVERED":

@@ -176,3 +176,11 @@ Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
 
 Verifiche UI/menu (GUT): scelta vista obbligatoria per nuova partita, Continua
 e Missione 1; pulsante AZIONE sopra MANO/PARLA/SALTA e coda azione.
+
+Terza revisione (22/12/2026): il test verifica inoltre fuoco domus spento di
+giorno/acceso di notte, fuoco del Pozzo sempre acceso, vaso nella camera della
+seconda domus, bastone vicino alla prima domus, 5 cinghiali + 2 mufloni + 2
+cervi indipendenti sul monte, ponte antico rotto attraversato solo dopo aver
+posato la Tavola con AZIONE, Capotribu in piedi e rivolto al giocatore.
+Screenshot di verifica in `C:\\llm\\out\\vis\\` (domus/fuoco giorno e notte,
+Pozzo con fuoco, ponte rotto, bastone, vaso in camera, animale).

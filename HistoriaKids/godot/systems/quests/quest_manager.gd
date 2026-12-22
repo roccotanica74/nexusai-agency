@@ -32,39 +32,39 @@ const FASI_MAIN := {
 	},
 	"ACCEPTED": {
 		"fase": 1, "totale": 7,
-		"obiettivo": "Recupera l'equipaggiamento: torcia e vaso nuragico",
-		"hint1": "Gli oggetti sono qui nella capanna del Capotribu: cerca sul tavolo vicino al fuoco.",
-		"hint2": "Avvicinati agli oggetti e usa il pulsante MANO (o E) per prendere torcia e vaso.",
+		"obiettivo": "Recupera l'equipaggiamento: prendi la torcia nella capanna del Capotribu",
+		"hint1": "La torcia e' sul tavolo della capanna del Capotribu, vicino al fuoco.",
+		"hint2": "Avvicinati alla torcia e usa il pulsante MANO (o E). Prendi anche la tavola: serve per il ponte rotto.",
 	},
 	"EQUIPMENT_READY": {
 		"fase": 2, "totale": 7,
-		"obiettivo": "Raggiungi la seconda domus sul Monte Pulchiana e accendi la torcia al fuoco accanto alla domus",
-		"hint1": "Esci dalla capanna e prendi il sentiero verso est: segui le indicazioni per il Monte Pulchiana.",
-		"hint2": "Lungo il sentiero del monte, la seconda domus ha un fuoco acceso accanto: avvicinati e usa AZIONE (o E) per accendere la torcia.",
+		"obiettivo": "Attraversa il ponte rotto con la tavola e raggiungi la seconda domus; accendi la torcia al fuoco accanto alla domus",
+		"hint1": "Esci dalla capanna e segui il sentiero verso est: sul ponte antico rotto al centro posa la tavola con R (o AZIONE).",
+		"hint2": "Superato il ponte, raggiungi la seconda domus sul monte: avvicinati al fuoco accanto alla domus e usa AZIONE (o E) per accendere la torcia.",
 	},
 	"RIVER_CROSSED": {
 		"fase": 3, "totale": 7,
 		"obiettivo": "Entra nella grotta vicino alla seconda domus",
 		"hint1": "Accanto alla facciata della seconda domus c'e' il portello basso della grotta: avvicinati e striscia dentro.",
-		"hint2": "La torcia accesa ti fara' luce nella grotta; esci dallo stesso portello per riprendere il sentiero.",
+		"hint2": "La torcia accesa ti fara' luce nella grotta: cerca il vaso nuragico in un angolo della camera.",
 	},
 	"CAVE_REACHED": {
 		"fase": 4, "totale": 7,
-		"obiettivo": "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina",
-		"hint1": "Dal portello della grotta riprendi il sentiero a tornanti: in cima al monte si trova il Pozzo di Santa Cristina.",
-		"hint2": "Entra nel recinto del pozzo e scendi la scala di pietra fino alla camera con la vasca.",
+		"obiettivo": "Prendi il vaso nuragico nell'angolo della camera della seconda domus",
+		"hint1": "Nella camera sepolcrale della seconda domus, in un angolo, c'e' il vaso nuragico da prendere.",
+		"hint2": "Avvicinati al vaso e usa il pulsante MANO (o E) per prenderlo.",
 	},
 	"BRAZIER_LIT": {
 		"fase": 5, "totale": 7,
-		"obiettivo": "Scendi nel Pozzo di Santa Cristina fino alla vasca",
-		"hint1": "Oltrepassa il portale del pozzo e scendi i gradini di pietra fino alla camera circolare.",
-		"hint2": "La vasca d'acqua turchese e' sul fondo della camera a tholos.",
+		"obiettivo": "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina",
+		"hint1": "Dal portello della grotta riprendi il sentiero a tornanti: in cima al monte si trova il Pozzo di Santa Cristina.",
+		"hint2": "Entra nel recinto del pozzo, accanto al fuoco sempre acceso, e scendi la scala di pietra.",
 	},
 	"PUZZLE_SOLVED": {
 		"fase": 6, "totale": 7,
-		"obiettivo": "Scopri l'acqua del Pozzo di Santa Cristina",
-		"hint1": "Avvicinati alla vasca sul fondo del pozzo.",
-		"hint2": "L'acqua del Pozzo di Santa Cristina e' davanti a te.",
+		"obiettivo": "Scendi nel Pozzo di Santa Cristina fino alla vasca",
+		"hint1": "Oltrepassa il portale del pozzo e scendi i gradini di pietra fino alla camera circolare.",
+		"hint2": "La vasca d'acqua turchese e' sul fondo della camera a tholos.",
 	},
 	"SPRING_DISCOVERED": {
 		"fase": 6, "totale": 7,
@@ -286,12 +286,15 @@ func _stato_calcolato(id: String) -> String:
 		return "COMPLETED"
 	if not is_active(id):
 		return "NOT_STARTED"
-	if not (GameState.has_tool("torcia") and GameState.has_tool("vaso")):
+	# La torcia si prende nella capanna; il vaso nella camera della seconda domus.
+	if not GameState.has_tool("torcia"):
 		return "ACCEPTED"
 	if get_progress(id, "supera_torrente") < 1:
 		return "EQUIPMENT_READY"
 	if get_progress(id, "raggiungi_grotta") < 1:
 		return "RIVER_CROSSED"
+	if not GameState.has_tool("vaso") or get_progress(id, "prendi_vaso") < 1:
+		return "CAVE_REACHED"
 	if get_progress(id, "accendi_braciere") < 1:
 		return "CAVE_REACHED"
 	if get_progress(id, "risolvi_enigma") < 1:
@@ -360,19 +363,19 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 			pass
 		"EQUIPMENT_READY":
 			if Ui != null:
-				Ui.show_toast("Equipaggiamento pronto: raggiungi la seconda domus sul monte e accendi la torcia al fuoco accanto alla domus.")
+				Ui.show_toast("Torcia presa! Attraversa il ponte rotto con la tavola e raggiungi la seconda domus.")
 		"RIVER_CROSSED":
 			if Ui != null:
 				Ui.show_toast("Torcia accesa! Entra nella grotta vicino alla seconda domus.")
 		"CAVE_REACHED":
 			if Ui != null:
-				Ui.show_toast("Sei nella grotta: ora raggiungi il Pozzo di Santa Cristina in cima al sentiero.")
+				Ui.show_toast("Sei nella grotta: prendi il vaso nuragico nell'angolo della camera.")
 		"BRAZIER_LIT":
 			if Ui != null:
-				Ui.show_toast("Sei al Pozzo di Santa Cristina: scendi fino alla vasca.")
+				Ui.show_toast("Vaso preso! Ora raggiungi il Pozzo di Santa Cristina in cima al sentiero.")
 		"PUZZLE_SOLVED":
 			if Ui != null:
-				Ui.show_toast("Sei nella camera della vasca: avvicinati all'acqua del Pozzo di Santa Cristina.")
+				Ui.show_toast("Sei al Pozzo di Santa Cristina: scendi fino alla vasca.")
 		"SPRING_DISCOVERED":
 			AudioManager.play_music_stinger("scoperta")
 			var nuova_scheda := GameState.discover_content("content.acqua_nuragica")

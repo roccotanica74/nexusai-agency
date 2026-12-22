@@ -693,8 +693,8 @@ func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
 	capo.quest_offer_id = "prova_capotribu"
 	capo.seated_animation = &"seduto"
 	capo.auto_explain_on_enter = true
-	capo.explain_radius = 3.05
-	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e il vaso sul tavolo qui dentro. Segui il sentiero del monte fino alla seconda domus: accendi la torcia al fuoco accanto alla domus, entra nella grotta e poi sali fino al Pozzo. Riempi il vaso alla vasca e torna da me!"
+	capo.explain_radius = 4.9
+	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e la tavola sul tavolo qui dentro. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prendi il vaso nuragico nell'angolo della camera. Poi sali fino al Pozzo, riempi il vaso alla vasca e torna da me!"
 	capo.active_text = "Il Pozzo di Santa Cristina si trova in cima al sentiero del Monte Pulchiana."
 	capo.delivery_text = "Hai riportato l'acqua del Pozzo di Santa Cristina! Consegnala a me: il villaggio tornera' a vivere."
 	capo.completed_text = "Grazie, Custode dell'acqua! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
@@ -740,11 +740,11 @@ func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
 			gamba.material_override = legno
 			gamba.position = Vector3(sx, 0.26, sz)
 			tavolo.add_child(gamba)
+	# Il vaso nuragico non e' piu' qui: si prende nella camera della seconda domus.
 	var oggetti := [
 		{"id": "torcia", "nome": "Torcia", "pos": Vector3(1.27, 0.61, 0.84), "rot": Vector3(0.0, 0.0, -8.0)},
-		{"id": "vaso", "nome": "Vaso nuragico", "pos": Vector3(1.83, 0.61, 0.84), "rot": Vector3.ZERO},
-		{"id": "corda", "nome": "Corda", "pos": Vector3(1.27, 0.61, 1.10), "rot": Vector3.ZERO},
-		{"id": "tavola", "nome": "Tavola", "pos": Vector3(1.83, 0.61, 1.10), "rot": Vector3.ZERO},
+		{"id": "corda", "nome": "Corda", "pos": Vector3(1.83, 0.61, 0.84), "rot": Vector3.ZERO},
+		{"id": "tavola", "nome": "Tavola", "pos": Vector3(1.27, 0.61, 1.10), "rot": Vector3.ZERO},
 	]
 	for voce in oggetti:
 		var id: String = str(voce["id"])

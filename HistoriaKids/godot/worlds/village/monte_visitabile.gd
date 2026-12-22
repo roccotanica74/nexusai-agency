@@ -23,6 +23,9 @@ const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
 const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
 const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
+const ANIMALE_CINGHIALE := preload("res://assets/models/animali/ANI003_boar.glb")
+const ANIMALE_MUFLONE := preload("res://assets/models/animali/ANI002_mouflon.glb")
+const ANIMALE_CERVO := preload("res://assets/models/animali/ANI004_deer.glb")
 
 const CENTRO := Vector2(245.0, 130.0)
 const RAGGIO := 78.0
@@ -101,6 +104,7 @@ func _ready() -> void:
 	_costruisci_domus()
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
+	_costruisci_animali_montagna()
 	if village != null:
 		for p in _sentiero:
 			village.call("_occupa", Vector3(float(p["x"]), 0.0, float(p["z"])), 2.4)
@@ -1189,6 +1193,50 @@ func _mesh_mazzetto_fiori(colore: Color) -> ArrayMesh:
 			st.set_color(col_centro)
 			st.add_vertex(cima + Vector3(cos(a1b), 0.22, sin(a1b)) * 0.03)
 	return st.commit()
+
+
+func _pos_animale_montagna(t: float, lato: float, dist: float) -> Vector3:
+	var idx := clampi(int(round(t * float(PUNTI_SENTIERO))), 2, PUNTI_SENTIERO - 2)
+	var p: Dictionary = _sentiero[idx]
+	var prev: Dictionary = _sentiero[idx - 1]
+	var nxt: Dictionary = _sentiero[idx + 1]
+	var tx: float = float(nxt["x"]) - float(prev["x"])
+	var tz: float = float(nxt["z"]) - float(prev["z"])
+	var l := sqrt(tx * tx + tz * tz)
+	if l < 0.0001:
+		l = 1.0
+	var nx := tz / l
+	var nz := -tx / l
+	var x := float(p["x"]) + nx * lato * dist
+	var z := float(p["z"]) + nz * lato * dist
+	var y := _altezza_rete(x, z)
+	return Vector3(x, y + 0.03, z)
+
+
+func _costruisci_animali_montagna() -> void:
+	# Lungo il sentiero del monte: 5 cinghiali, 2 mufloni e 2 cervi,
+	# ognuno con il proprio punto di origine, raggio e velocita' indipendenti.
+	var elenco: Array = [
+		{"id": "cinghiale", "n": "Cinghiale1", "t": 0.16, "lato": -1.0, "dist": 4.4, "r": 4.2, "v": 0.70, "scena": ANIMALE_CINGHIALE},
+		{"id": "cinghiale", "n": "Cinghiale2", "t": 0.30, "lato": 1.0, "dist": 4.0, "r": 3.8, "v": 0.62, "scena": ANIMALE_CINGHIALE},
+		{"id": "cinghiale", "n": "Cinghiale3", "t": 0.44, "lato": -1.0, "dist": 4.8, "r": 4.6, "v": 0.74, "scena": ANIMALE_CINGHIALE},
+		{"id": "cinghiale", "n": "Cinghiale4", "t": 0.58, "lato": 1.0, "dist": 4.2, "r": 4.0, "v": 0.66, "scena": ANIMALE_CINGHIALE},
+		{"id": "cinghiale", "n": "Cinghiale5", "t": 0.71, "lato": -1.0, "dist": 4.6, "r": 4.4, "v": 0.72, "scena": ANIMALE_CINGHIALE},
+		{"id": "muflone", "n": "Muflone1", "t": 0.20, "lato": 1.0, "dist": 4.6, "r": 4.0, "v": 0.78, "scena": ANIMALE_MUFLONE},
+		{"id": "muflone", "n": "Muflone2", "t": 0.52, "lato": -1.0, "dist": 4.3, "r": 3.6, "v": 0.82, "scena": ANIMALE_MUFLONE},
+		{"id": "cervo", "n": "Cervo1", "t": 0.37, "lato": 1.0, "dist": 5.2, "r": 5.0, "v": 0.90, "scena": ANIMALE_CERVO},
+		{"id": "cervo", "n": "Cervo2", "t": 0.64, "lato": -1.0, "dist": 4.9, "r": 4.6, "v": 0.86, "scena": ANIMALE_CERVO},
+	]
+	for voce in elenco:
+		var a := AnimalActor.new()
+		a.name = "AnimaleMontagna_" + str(voce["n"])
+		a.animal_id = str(voce["id"])
+		a.model_scene = voce["scena"]
+		a.position = _pos_animale_montagna(float(voce["t"]), float(voce["lato"]), float(voce["dist"]))
+		a.wander_radius = float(voce["r"])
+		a.move_speed = float(voce["v"])
+		a.rotation.y = fposmod(float(voce["t"]) * 17.0, TAU)
+		add_child(a)
 
 
 func _costruisci_vetta() -> void:

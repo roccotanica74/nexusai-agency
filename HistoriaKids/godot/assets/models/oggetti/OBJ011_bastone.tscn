@@ -1,0 +1,48 @@
+[gd_scene load_steps=5 format=3]
+
+[sub_resource type="StandardMaterial3D" id="mat_legno_bastone"]
+albedo_color = Color(0.42, 0.27, 0.14, 1)
+roughness = 0.92
+metallic = 0.0
+
+[sub_resource type="CylinderMesh" id="mesh_fusto"]
+top_radius = 0.032
+bottom_radius = 0.05
+height = 1.38
+radial_segments = 10
+rings = 2
+
+[sub_resource type="SphereMesh" id="mesh_nodo"]
+radius = 0.06
+height = 0.12
+radial_segments = 8
+rings = 4
+
+[sub_resource type="CylinderMesh" id="mesh_corda"]
+top_radius = 0.042
+bottom_radius = 0.042
+height = 0.16
+radial_segments = 10
+rings = 1
+
+[node name="Bastone" type="Node3D"]
+
+[node name="Fusto" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.69, 0)
+mesh = SubResource("mesh_fusto")
+material_override = SubResource("mat_legno_bastone")
+
+[node name="NodoAlto" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.018, 1.31, 0)
+mesh = SubResource("mesh_nodo")
+material_override = SubResource("mat_legno_bastone")
+
+[node name="NodoBasso" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.022, 0.43, 0.01)
+mesh = SubResource("mesh_nodo")
+material_override = SubResource("mat_legno_bastone")
+
+[node name="Impugnatura" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0, 1.1, 0)
+mesh = SubResource("mesh_corda")
+material_override = SubResource("mat_legno_bastone")

@@ -271,6 +271,7 @@ func _ready() -> void:
 			"res://assets/models/oggetti/OBJ007_bow.glb",
 			"res://assets/models/oggetti/OBJ009_pouch.glb",
 			"res://assets/models/oggetti/OBJ010_torch.glb",
+			"res://assets/models/oggetti/OBJ011_bastone.tscn",
 			"res://assets/icons/strumenti/OBJ001_wooden_plank.png",
 			"res://assets/icons/strumenti/OBJ002_rope.png",
 			"res://assets/icons/strumenti/OBJ003_basket.png",
@@ -280,6 +281,7 @@ func _ready() -> void:
 			"res://assets/icons/strumenti/OBJ007_bow.png",
 			"res://assets/icons/strumenti/OBJ009_pouch.png",
 			"res://assets/icons/strumenti/OBJ010_torch.png",
+			"res://assets/icons/strumenti/OBJ011_bastone.png",
 			"res://assets/models/animali/ANI001_sheep.glb",
 			"res://assets/models/animali/ANI002_mouflon.glb",
 			"res://assets/models/animali/ANI003_boar.glb",
@@ -349,8 +351,8 @@ func _ready() -> void:
 		_fails.append("punteggi progressione non coerenti")
 	if Catalog.total_content() < 4:
 		_fails.append("contenuto enciclopedico del playground non in catalogo")
-	if ToolCatalog.ids().size() != 9:
-		_fails.append("catalogo strumenti: attesi 9 strumenti, trovati %d" % ToolCatalog.ids().size())
+	if ToolCatalog.ids().size() != 10:
+		_fails.append("catalogo strumenti: attesi 10 strumenti, trovati %d" % ToolCatalog.ids().size())
 	for id_str in ToolCatalog.ids():
 		var tool_info: Dictionary = ToolCatalog.get_tool(str(id_str))
 		for chiave in ["icon", "model"]:

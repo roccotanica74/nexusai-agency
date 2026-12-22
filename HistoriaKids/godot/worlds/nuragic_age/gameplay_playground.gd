@@ -50,6 +50,7 @@ const TOOL_PICKUPS := [
 	{"id": "corda", "pos": Vector3(-2.15, 0.57, 10.05), "rot": Vector3(0.0, 0.0, 0.0)},
 	{"id": "arco", "pos": Vector3(-4.25, 0.05, 9.95), "rot": Vector3(0.0, 0.0, 0.0)},
 	{"id": "tavola", "pos": Vector3(4.30, 0.06, 11.55), "rot": Vector3(0.0, 25.0, 0.0)},
+	{"id": "bastone", "pos": Vector3(4.30, 0.06, 12.40), "rot": Vector3(0.0, 25.0, 0.0)},
 ]
 const FIUME_SHADER := preload("res://worlds/village/fiume.gdshader")
 const TEX_GRASS := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")

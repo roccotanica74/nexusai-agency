@@ -61,6 +61,7 @@ animali + 10 personaggi + 5 props), 17 texture ambiente + 13 icone UI PNG,
 | Arco | `OBJ007_bow.glb` | `OBJ007_bow.png` | 7.564 | prova di precisione sul bersaglio |
 | Sacca | `OBJ009_pouch.glb` | `OBJ009_pouch.png` | 3.540 | inventario personale |
 | Torcia | `OBJ010_torch.glb` | `OBJ010_torch.png` | 11.500 | luce e accensione bracieri |
+| Bastone | `OBJ011_bastone.tscn` (procedurale) | `OBJ011_bastone.png` (512x512) | — | bastone da cammino vicino alla prima domus |
 
 ### Animali realistici (Rodin Gen-2 da `Desktop\animali2` + Blender pod, 22/12/2026)
 `assets/models/animali/` + icone in `assets/icons/animali/` (rese in Blender
