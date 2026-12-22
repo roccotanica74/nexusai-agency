@@ -188,3 +188,7 @@ Pozzo con fuoco, ponte rotto, bastone, vaso in camera, animale).
 ## Quarta revisione Missione 1 (22/12/2026)
 
 Verifiche aggiunte: animali del monte entro il corridoio del sentiero e sulla quota del terreno, movimento indipendente, fuga e sguardo al giocatore; 13 fuochi su 6 zone con almeno 2 per zona e ~30% sempre accesi; punto accensione torcia su ogni fuoco e sulla fucina; Capotribu lontano dal forno; nuovi modelli corda/tavola/torcia/vaso/ponte e file `.blend`; ponte antico attraversabile solo dopo la tavola. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.
+
+## Quinta revisione (22/12/2026)
+
+Test aggiornati: assenza rampe sul ponte antico, salto obbligatorio per salire, caduta camminando e saltando nel varco con ritorno a 10 secondi dal ponte, traversata solo con la tavola, Capotribu in piedi davanti al fuoco con animazione talk attiva. Output atteso: `TEST_MISSIONE_VILLAGGIO_OK`.

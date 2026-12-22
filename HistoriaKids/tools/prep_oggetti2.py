@@ -102,19 +102,81 @@ for img in bpy.data.images:
 os.makedirs(os.path.dirname(OUT_GLB), exist_ok=True)
 os.makedirs(os.path.dirname(OUT_BLEND), exist_ok=True)
 
-# salva il .blend sorgente (testo + mesh + materiali + texture)
-bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
-
-# esporta GLB per Godot
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.export_scene.gltf(
-    filepath=OUT_GLB,
-    export_format="GLB",
-    export_image_format="AUTO",
-    export_yup=True,
-    export_apply=False,
-    export_animations=False,
-)
+parti_info = []
+if TIPO == "ponte":
+    # Il ponte antico viene diviso nei due tronconi (lato Z positivo e lato Z
+    # negativo in glTF/Godot) con origine al centro di ciascun troncone e base
+    # a terra. In gioco i due tronconi vengono riposizionati per allargare il
+    # varco centrale e far salire il giocatore dal ciglio del fiume.
+    me = obj.data
+    xs = [v.co.x for v in me.vertices]
+    ys = [v.co.y for v in me.vertices]
+    asse_lungo = 0 if (max(xs) - min(xs)) >= (max(ys) - min(ys)) else 1
+    vals = xs if asse_lungo == 0 else ys
+    mid = (min(vals) + max(vals)) * 0.5
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for v in me.vertices:
+        c = v.co.x if asse_lungo == 0 else v.co.y
+        v.select = c >= mid
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="VERT")
+    bpy.ops.mesh.separate(type="SELECTED")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    parti = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    if len(parti) == 2:
+        # In Blender Y positivo corrisponde a Z negativo in glTF/Godot:
+        # obj (Y negativo) e' il troncone lato Z positivo; altra e' lato Z negativo.
+        obj.name = "PonteLatoPosZ"
+        altra = parti[0] if parti[1] == obj else parti[1]
+        altra.name = "PonteLatoNegZ"
+        for ob in [obj, altra]:
+            bpy.context.view_layer.objects.active = ob
+            bpy.ops.object.select_all(action="DESELECT")
+            ob.select_set(True)
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            m = ob.data
+            xs2 = [v.co.x for v in m.vertices]
+            ys2 = [v.co.y for v in m.vertices]
+            zs2 = [v.co.z for v in m.vertices]
+            cx = (min(xs2) + max(xs2)) * 0.5
+            cy = (min(ys2) + max(ys2)) * 0.5
+            zmin = min(zs2)
+            from mathutils import Matrix
+            m.transform(Matrix.Translation((-cx, -cy, -zmin)))
+            m.update()
+            ob.location = (0.0, 0.0, 0.0)
+            parti_info.append({"nome": ob.name, "dim": [
+                round(max(xs2) - min(xs2), 4), round(max(ys2) - min(ys2), 4), round(max(zs2) - min(zs2), 4)]})
+            ob["centro_originale"] = (cx, cy, 0.0)
+        # esporta il GLB con i due tronconi centrati sulla propria origine
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.export_scene.gltf(
+            filepath=OUT_GLB, export_format="GLB", export_image_format="AUTO",
+            export_yup=True, export_apply=False, export_animations=False)
+        # nel .blend sorgente rimetti i tronconi nella posizione originale
+        for ob in [obj, altra]:
+            co = ob.get("centro_originale")
+            if co is not None:
+                ob.location = (float(co[0]), float(co[1]), float(co[2]))
+        bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+else:
+    # salva il .blend sorgente (mesh + materiali + texture)
+    bpy.ops.wm.save_as_mainfile(filepath=OUT_BLEND)
+    # esporta GLB per Godot
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.export_scene.gltf(
+        filepath=OUT_GLB,
+        export_format="GLB",
+        export_image_format="AUTO",
+        export_yup=True,
+        export_apply=False,
+        export_animations=False,
+    )
 
 me = obj.data
 me.calc_loop_triangles()
@@ -127,6 +189,7 @@ print("OGGETTO2_JSON:" + json.dumps({
     "tris_prima": tris_before,
     "tris_dopo": len(me.loop_triangles),
     "dimensioni_m": [round(max(xs) - min(xs), 3), round(max(ys) - min(ys), 3), round(max(zs) - min(zs), 3)],
+    "parti": parti_info,
     "glb": OUT_GLB, "glb_byte": os.path.getsize(OUT_GLB),
     "blend": OUT_BLEND, "blend_byte": os.path.getsize(OUT_BLEND),
 }))

@@ -703,28 +703,11 @@ func _build_capanna_visitabile() -> void:
 
 
 func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
-	# Seduto davanti alla porta (guardando verso l'ingresso) e lontano dal forno:
-	# la seduta e' dietro di lui, cosi' gambe e piedi restano sempre visibili
-	# sia da seduto sia in piedi quando si gira verso il giocatore.
-	var pos_loc := Vector3(-0.55, 0.02, 1.35)
+	# Il Capotribu sta in piedi davanti al fuoco della capanna, rivolto verso
+	# l'ingresso: quando il giocatore entra si gira a guardarlo, si muove e parla.
+	# Posizione lontana dal forno e dal tavolo, gambe e piedi sempre visibili.
+	var pos_loc := Vector3(-1.25, 0.02, 1.15)
 	var yaw := PI
-	var avanti := Vector3(0.0, 0.0, 1.0)
-	var dietro := -avanti
-	# seduta in pietra dietro il Capotribu, vicino al fuoco
-	var panca := MeshInstance3D.new()
-	panca.name = "SedutaCapotribu"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.66, 0.30, 0.56)
-	panca.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.42, 0.36, 0.30)
-	mat.roughness = 0.95
-	panca.material_override = mat
-	var pos_seduta := pos_loc + dietro * 0.16
-	pos_seduta.y = 0.17
-	panca.position = pos_seduta
-	panca.rotation.y = yaw
-	corpo.add_child(panca)
 
 	var capo := QuestNPC.new()
 	capo.name = "CapoCapanna"
@@ -733,7 +716,7 @@ func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
 	capo.model_scene = PERSONAGGI_VILLAGGIO["Capotribu"]
 	capo.body_height = 1.62
 	capo.quest_offer_id = "prova_capotribu"
-	capo.seated_animation = &"seduto"
+	capo.seated_animation = &""
 	capo.auto_explain_on_enter = true
 	capo.explain_radius = 4.9
 	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e la tavola sul tavolo qui dentro. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prendi il vaso nuragico nell'angolo della camera. Poi sali fino al Pozzo, riempi il vaso alla vasca e torna da me!"

@@ -114,11 +114,13 @@ func _test_inizio_e_capanna() -> void:
 	if capo == null:
 		_fail("Capotribu della capanna mancante")
 		return
-	if not bool(capo.get("_seduto")):
-		_fail("Capotribu non parte seduto")
+	if bool(capo.get("_seduto")):
+		_fail("il Capotribu deve stare in piedi davanti al fuoco, non seduto")
+	if _capanna.get_node_or_null("SedutaCapotribu") != null:
+		_fail("la vecchia seduta del Capotribu non deve piu' esserci")
 	var anim := capo.get("_anim") as AnimationPlayer
-	if anim == null or not anim.has_animation("seduto"):
-		_fail("animazione seduto mancante sul Capotribu")
+	if anim == null or not anim.has_animation("idle") or not anim.has_animation("talk"):
+		_fail("animazioni idle/talk mancanti sul Capotribu")
 	if _capanna.get_node_or_null("FumoCapanna") == null:
 		_fail("fumo dal tetto della capanna mancante")
 	for id in ["torcia", "corda", "tavola"]:
@@ -263,10 +265,12 @@ func _test_inizio_e_capanna() -> void:
 	var acc_fucina := _capanna.get_node_or_null("FornoFucina/FuocoFucina/AccensioneTorciaFucina") as TorchIgnitionComponent
 	if acc_fucina == null or not acc_fucina.is_in_group("fonti_fuoco"):
 		_fail("la fucina della capanna non permette di accendere la torcia")
-	# gambe/piedi del Capotribu liberi dal forno di pietra
+	# Capotribu in piedi davanti al fuoco ma libero dal forno di pietra
 	var dist_forno := Vector2(capo.position.x - (-1.70), capo.position.z - (-0.40)).length()
 	if dist_forno < 1.55:
 		_fail("Capotribu troppo vicino al forno: gambe/piedi nascosti (%.2f m)" % dist_forno)
+	if dist_forno > 3.2:
+		_fail("Capotribu troppo lontano dal fuoco (%.2f m)" % dist_forno)
 	_ok("inizio: tracker FIND_HUT, capanna, fuochi per zona (~30%% sempre accesi), vaso in camera, bastone, animali, Pozzo")
 
 	# aiuto dopo 50 secondi con indicatore luminoso
@@ -290,9 +294,11 @@ func _test_inizio_e_capanna() -> void:
 	if popup == null or not popup.visible:
 		_fail("dialogo automatico del Capotribu non mostrato all'ingresso")
 	if bool(capo.get("_seduto")):
-		_fail("il Capotribu non si e' alzato all'ingresso")
+		_fail("il Capotribu deve restare in piedi")
 	if anim != null and anim.current_animation != "talk" and anim.current_animation != "saluta":
-		_fail("animazione del Capotribu dopo essersi alzato non valida: " + anim.current_animation)
+		_fail("animazione del Capotribu all'ingresso non valida: " + anim.current_animation)
+	if anim != null and not anim.is_playing():
+		_fail("il Capotribu non si muove (animazione ferma) all'ingresso")
 	# il Capotribu deve guardare il giocatore (rotazione calcolata anche con la capanna ruotata)
 	var vis_capo := capo.get("_visual") as Node3D
 	if vis_capo != null:
@@ -430,21 +436,95 @@ func _test_animali_montagna() -> void:
 
 func _test_ponte_rotto() -> void:
 	var ponte := _world.get_node_or_null("AmbienteEsteso/PonteLegno1") as Node3D
+	var ambiente := _world.get_node_or_null("AmbienteEsteso")
 	var slot: PlankBridgeSlot = null
 	if ponte != null:
 		slot = ponte.get_node_or_null("SlotTavolaPonte") as PlankBridgeSlot
-	if ponte == null or slot == null:
+	if ponte == null or slot == null or ambiente == null:
 		_fail("ponte antico rotto o slot della tavola mancante")
 		return
 	if slot.is_placed():
 		_fail("ponte antico: la tavola risulta gia' posizionata")
-	# senza tavola il centro del ponte non ha collisione (varco): verifica collisione assente
-	# posiziona la tavola con il pulsante AZIONE e attraversa a piedi
+	if ponte.get_node_or_null("StrutturaPonte") != null:
+		_fail("ponte antico: le vecchie rampe/struttura procedurale non devono esserci")
+	var modello := ponte.get_node_or_null("PonteAnticoModello") as Node3D
+	var parti_mod := 0
+	if modello != null:
+		for n in modello.find_children("*", "MeshInstance3D", true, false):
+			if String(n.name).contains("PonteLato"):
+				parti_mod += 1
+	if parti_mod != 2:
+		_fail("ponte antico: modello 3D con due tronconi mancante (parti=%d)" % parti_mod)
+	if slot.bridge_size.z < 6.0:
+		_fail("ponte antico: il varco centrale non e' stato allargato (tavola=%.2f m)" % slot.bridge_size.z)
 	var dir := ponte.global_transform.basis.z
 	dir.y = 0.0
 	dir = dir.normalized()
-	var partenza := slot.global_position - dir * 3.2 + Vector3(0.0, 0.30, 0.0)
-	_posa(partenza, atan2(-dir.x, -dir.z), -0.05)
+	var H := float(ambiente.get("_ponte_antico_H"))
+	var gap_half := float(ambiente.get("_ponte_antico_gap_half"))
+	var w := float(ambiente.get("_ponte_antico_w"))
+	var L_end := w + 7.4
+	var p_ret := ambiente.get("_punto_ritorno_ponte") as Vector3
+	var d_ret := Vector2(p_ret.x - ponte.global_position.x, p_ret.z - ponte.global_position.z).length()
+	if d_ret < 25.0 or d_ret > 60.0:
+		_fail("ponte antico: punto di ritorno non a ~10 secondi dal ponte (%.1f m)" % d_ret)
+	# 1. camminando dal ciglio NON si sale sul ponte (serve il salto)
+	var yaw_avanti := atan2(-dir.x, -dir.z)
+	_posa(ponte.to_global(Vector3(0.0, 0.12, -(L_end + 1.0))), yaw_avanti, -0.05)
+	await _fisica(16)
+	Input.action_press("move_forward")
+	await _fisica(45)
+	Input.action_release("move_forward")
+	await _fisica(8)
+	var lp_cam := ponte.to_local(_player.global_position)
+	if lp_cam.y > 0.45 or lp_cam.z > -(L_end - 0.25):
+		_fail("ponte antico: si sale camminando senza saltare (y=%.2f z=%.2f)" % [lp_cam.y, lp_cam.z])
+	# 2. con un salto dal ciglio si sale sul troncone
+	_posa(ponte.to_global(Vector3(0.0, 0.12, -(L_end + 0.8))), yaw_avanti, -0.05)
+	await _fisica(16)
+	Input.action_press("move_forward")
+	_player.call("richiedi_salto")
+	await _fisica(55)
+	Input.action_release("move_forward")
+	await _fisica(10)
+	var lp_salto := ponte.to_local(_player.global_position)
+	if lp_salto.y < H - 0.12 or lp_salto.z < -(L_end - 0.6) or lp_salto.z > -(gap_half + 0.2):
+		_fail("ponte antico: salto dal ciglio non riuscito (y=%.2f z=%.2f)" % [lp_salto.y, lp_salto.z])
+	# 3. camminando nel varco centrale si cade in acqua e si torna a 10 s dal ponte
+	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 0.8))), yaw_avanti, -0.05)
+	await _fisica(16)
+	Input.action_press("move_forward")
+	var tornato_cam := false
+	for i in range(140):
+		await get_tree().physics_frame
+		if _player.global_position.distance_to(p_ret) < 1.6:
+			tornato_cam = true
+			break
+	Input.action_release("move_forward")
+	await _fisica(8)
+	if not tornato_cam:
+		_fail("ponte antico: cadendo camminando nel varco non si torna a 10 s dal ponte (pos=%s)" % str(_player.global_position))
+	await _fisica(100)
+	# 4. tentando di attraversare il varco con un salto (anche in corsa) si cade e si torna indietro
+	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 0.5))), yaw_avanti, -0.05)
+	await _fisica(16)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	_player.call("richiedi_salto")
+	var tornato_salto := false
+	for i in range(180):
+		await get_tree().physics_frame
+		if _player.global_position.distance_to(p_ret) < 1.6:
+			tornato_salto = true
+			break
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	await _fisica(8)
+	if not tornato_salto:
+		_fail("ponte antico: saltando nel varco senza tavola non si cade/torna indietro (pos=%s)" % str(_player.global_position))
+	await _fisica(100)
+	# 5. con la tavola posata al centro si attraversa il varco a piedi
+	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 1.0))), yaw_avanti, -0.05)
 	await _fisica(16)
 	await _processa(8)
 	_player.call("equip_tool", "tavola")
@@ -456,18 +536,18 @@ func _test_ponte_rotto() -> void:
 		_fail("ponte antico: la tavola non e' stata posizionata con AZIONE (pos=%s)" % str(_player.global_position))
 		return
 	Input.action_press("move_forward")
-	for i in range(170):
+	for i in range(220):
 		await get_tree().physics_frame
-		var rel := _player.global_position - slot.global_position
-		if rel.dot(dir) > 2.0:
+		var lp := ponte.to_local(_player.global_position)
+		if lp.z > gap_half + 1.0:
 			break
 	Input.action_release("move_forward")
 	await _fisica(8)
-	var rel_fin := _player.global_position - slot.global_position
-	if rel_fin.dot(dir) <= 1.4 or _player.global_position.y < 0.15:
-		_fail("ponte antico: attraversamento con la tavola non riuscito (rel=%.2f y=%.2f)" % [rel_fin.dot(dir), _player.global_position.y])
+	var lp_fin := ponte.to_local(_player.global_position)
+	if lp_fin.z <= gap_half + 0.6 or lp_fin.y < H - 0.2:
+		_fail("ponte antico: attraversamento con la tavola non riuscito (y=%.2f z=%.2f)" % [lp_fin.y, lp_fin.z])
 	else:
-		_ok("ponte antico rotto: tavola posata con AZIONE e attraversamento riuscito")
+		_ok("ponte antico: solo con salto si sale, varco ampio, caduta in acqua con ritorno a 10 s, traversata solo con tavola")
 
 
 func _test_percorso_missione() -> void:

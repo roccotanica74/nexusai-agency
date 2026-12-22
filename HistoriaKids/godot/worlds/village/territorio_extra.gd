@@ -69,6 +69,10 @@ func _ready() -> void:
 	var punto_spiaggia_a := _catmull(ctrl_spiaggia_a, 2.4)
 	var punto_spiaggia_b := _catmull(ctrl_spiaggia_b, 2.4)
 	var punto_monte_a := _catmull(ctrl_monte_a, 2.4)
+	# punto di ritorno a 10 secondi di cammino dal ponte antico (3,6 m/s * 10 s)
+	if ambiente != null and ambiente.has_method("imposta_punto_ritorno_ponte"):
+		var ritorno_ponte := _punto_a_distanza_da_fine(punto_monte_a, 36.0)
+		ambiente.call("imposta_punto_ritorno_ponte", ritorno_ponte)
 	var spiaggia := SPIAGGIA.new() as Node3D
 	spiaggia.name = "Spiaggia"
 	var sentiero_spiaggia: Array = []
@@ -123,6 +127,19 @@ func _vicino_ponti(pos: Vector2, margine: float = 2.0) -> bool:
 		if perp <= 5.0 + margine and lungo <= w + 18.0 + margine:
 			return true
 	return false
+
+
+func _punto_a_distanza_da_fine(punti: Array, distanza: float) -> Vector2:
+	var acc := 0.0
+	for i in range(punti.size() - 1, 0, -1):
+		var a: Vector2 = punti[i]
+		var b: Vector2 = punti[i - 1]
+		var seg := a.distance_to(b)
+		if acc + seg >= distanza:
+			var t := (distanza - acc) / maxf(seg, 0.001)
+			return a.lerp(b, t)
+		acc += seg
+	return punti[0]
 
 
 func _catmull(ctrl: Array, passo: float) -> Array:

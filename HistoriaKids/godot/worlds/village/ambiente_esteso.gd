@@ -45,6 +45,19 @@ var _corsi: Array = []
 var _indici_ponti: Array = []
 var _ponti_info: Array = []
 var _mat_legno_ponte: StandardMaterial3D
+## Ponte antico (est): dati per caduta in acqua e ritorno a 10 secondi dal ponte.
+var _ponte_antico_centro := Vector2.ZERO
+var _ponte_antico_n := Vector2(1.0, 0.0)
+var _ponte_antico_t := Vector2(0.0, 1.0)
+var _ponte_antico_w := 5.0
+var _ponte_antico_H := 0.66
+var _ponte_antico_gap_half := 2.8
+var _ponte_antico_attivo := false
+var _ponte_antico_slot: PlankBridgeSlot = null
+var _punto_ritorno_ponte := Vector3.ZERO
+var _ha_punto_ritorno_ponte := false
+var _player_ponte: Node3D = null
+var _respawn_ponte_cd := 0.0
 
 
 func _ready() -> void:
@@ -428,6 +441,13 @@ func _costruisci_ponti() -> void:
 		ponte.position = Vector3(p.x, 0.0, p.y)
 		ponte.rotation.y = atan2(n.x, n.y)
 		add_child(ponte)
+		if k == 1:
+			_costruisci_ponte_antico(ponte, p, n, t, w)
+			_ponti_info.append({
+				"centro": p, "normale": n, "tangente": t, "w": w,
+				"inizio": p - n * (w + 7.4), "fine": p + n * (w + 7.4), "quota": 0.66,
+			})
+			continue
 		var L_flat := w + 2.2
 		var L_tot := w + 9.0
 		var H := 0.90
@@ -585,6 +605,119 @@ func _costruisci_ponti() -> void:
 			"centro": p, "normale": n, "tangente": t, "w": w,
 			"inizio": p_in, "fine": p_out, "quota": H,
 		})
+
+
+func _costruisci_ponte_antico(ponte: Node3D, p: Vector2, n: Vector2, t: Vector2, w: float) -> void:
+	# Ponte antico da immagine (Desktop\oggetti2): SOLO modello 3D, senza rampe
+	# procedurali. I due tronconi sono separati e posizionati dal ciglio del
+	# fiume; al centro c'e' un varco ampio 5,6 m che si attraversa solo con la
+	# Tavola. Il piano del ponte e' a H=0.66 m: dal prato si sale con un salto.
+	var H := 0.66
+	var gap_half := 2.8
+	var L_end := w + 7.4
+	var half_len := L_end - gap_half
+	var larghezza := 3.1
+	var altezza_mod := 1.30
+	_ponte_antico_centro = p
+	_ponte_antico_n = n
+	_ponte_antico_t = t
+	_ponte_antico_w = w
+	_ponte_antico_H = H
+	_ponte_antico_gap_half = gap_half
+	_ponte_antico_attivo = true
+	var antico := PONTE_ANTICO.instantiate() as Node3D
+	antico.name = "PonteAnticoModello"
+	ponte.add_child(antico)
+	# tronconi normalizzati in Blender: X 0.4822 (larghezza), Y 0.393 (altezza),
+	# Z 0.475 (lunghezza), base a terra e centro XZ sull'origine.
+	var sx := larghezza / 0.4822
+	var sy := altezza_mod / 0.393
+	var sz := half_len / 0.475
+	for nodo in antico.find_children("*", "MeshInstance3D", true, false):
+		var mi := nodo as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var nome := String(mi.name)
+		if nome.contains("NegZ"):
+			mi.position = Vector3(0.0, 0.0, -(gap_half + half_len * 0.5))
+		elif nome.contains("PosZ"):
+			mi.position = Vector3(0.0, 0.0, gap_half + half_len * 0.5)
+		mi.scale = Vector3(sx, sy, sz)
+		for si in range(mi.mesh.get_surface_count()):
+			var mat_a := mi.get_active_material(si) as BaseMaterial3D
+			if mat_a != null:
+				var m2 := mat_a.duplicate() as BaseMaterial3D
+				m2.albedo_color = Color(0.50, 0.40, 0.30, 1.0)
+				m2.metallic = 0.0
+				m2.roughness = 0.95
+				mi.set_surface_override_material(si, m2)
+	# collisione solo sui due tronconi (niente rampe): piano a quota H
+	for seg in [-1.0, 1.0]:
+		var sg: float = seg
+		_ponte_col(ponte, Vector3(0.0, H - 0.10, sg * (gap_half + half_len * 0.5)), Vector3(2.8, 0.20, half_len))
+	# punto per posare la Tavola: il varco centrale e' largo 5,6 m, la tavola
+	# (allungata) lo copre e collega i due tronconi.
+	var slot := PlankBridgeSlot.new()
+	slot.name = "SlotTavolaPonte"
+	slot.plank_scene = PLANK_SCENE
+	slot.bridge_size = Vector3(1.35, 0.10, 6.2)
+	slot.bridge_y_offset = 0.02
+	slot.reward_xp = 100
+	slot.position = Vector3(0.0, H - 0.04, 0.0)
+	var cs_slot := CollisionShape3D.new()
+	cs_slot.name = "Shape"
+	var bs_slot := BoxShape3D.new()
+	bs_slot.size = Vector3(2.4, 2.4, 8.5)
+	cs_slot.shape = bs_slot
+	cs_slot.position = Vector3(0.0, 0.8, 0.0)
+	slot.add_child(cs_slot)
+	ponte.add_child(slot)
+	_ponte_antico_slot = slot
+
+
+func imposta_punto_ritorno_ponte(pos_xz: Vector2) -> void:
+	# punto sicuro sul sentiero a 10 secondi di cammino dal ponte (3,6 m/s * 10 s = 36 m)
+	_punto_ritorno_ponte = Vector3(pos_xz.x, 0.25, pos_xz.y)
+	_ha_punto_ritorno_ponte = true
+
+
+func _physics_process(delta: float) -> void:
+	if _respawn_ponte_cd > 0.0:
+		_respawn_ponte_cd -= delta
+	if not _ponte_antico_attivo:
+		return
+	if _player_ponte == null or not is_instance_valid(_player_ponte):
+		_player_ponte = get_tree().get_first_node_in_group("player") as Node3D
+	if _player_ponte == null:
+		return
+	var pos := _player_ponte.global_position
+	var d := Vector2(pos.x - _ponte_antico_centro.x, pos.z - _ponte_antico_centro.y)
+	var lungo := absf(d.dot(_ponte_antico_n))
+	var late := absf(d.dot(_ponte_antico_t))
+	# caduto nell'acqua del fiume sotto o attorno al ponte antico
+	if _respawn_ponte_cd <= 0.0 and late <= 5.2 and lungo <= _ponte_antico_w + 1.4 and pos.y < _ponte_antico_H - 0.38:
+		_respawn_ponte_cd = 1.5
+		var destinazione := _punto_ritorno_ponte
+		if not _ha_punto_ritorno_ponte:
+			# fallback: 36 m indietro lungo il lato villaggio del ponte
+			var q := _ponte_antico_centro - _ponte_antico_n * (_ponte_antico_w + 7.6 + 36.0)
+			destinazione = Vector3(q.x, 0.25, q.y)
+		_player_ponte.global_position = destinazione
+		if _player_ponte is CharacterBody3D:
+			(_player_ponte as CharacterBody3D).velocity = Vector3.ZERO
+		var dir := Vector3(_ponte_antico_centro.x - destinazione.x, 0.0, _ponte_antico_centro.y - destinazione.z)
+		if dir.length() > 0.01:
+			dir = dir.normalized()
+			var yaw := atan2(-dir.x, -dir.z)
+			_player_ponte.set("yaw", yaw)
+			var piv := _player_ponte.get_node_or_null("CameraPivot") as Node3D
+			if piv != null:
+				piv.rotation.y = yaw
+			var vis := _player_ponte.get_node_or_null("Visual") as Node3D
+			if vis != null:
+				vis.rotation.y = yaw
+		if Ui != null:
+			Ui.show_toast("Sei caduto nell'acqua! Torna al sentiero, a 10 secondi dal ponte.")
 
 
 # ================================================================ vegetazione sulle rive

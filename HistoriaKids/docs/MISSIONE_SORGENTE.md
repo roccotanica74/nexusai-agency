@@ -129,3 +129,11 @@ Mappatura eventi nella missione:
   - Tutti i GLB sono stati normalizzati (base a terra, centro XZ), decimati (14k tris strumenti, 28k ponte), texture ridotte a 1024 px; i file `.blend` sorgente sono in `HistoriaKids/source_assets/blend/` e in `Desktop\HistoriaKids-3D-oggetti2\3-FINITI`.
   - Nuove icone 512x512 RGBA ricavate dalle immagini `oggetti2` per corda, tavola, torcia, vaso.
   - `PlankBridgeSlot` aggiornato alle dimensioni della nuova tavola (1.80 x 0.391 x 0.089 m) e il modello del ponte antico ha materiale scurito per integrarsi con l'ambiente.
+
+### Aggiornamento 22/12/2026 (quinta revisione) - Ponte antico senza rampe e Capotribu in piedi
+
+- **Ponte antico (sentiero est)**: rimosse completamente le rampe procedurali (grafica e collisione). Resta solo il modello 3D da `oggetti2`, diviso in due tronconi (`PonteLatoNegZ` / `PonteLatoPosZ`) posizionati dal ciglio del fiume (`L_end = w + 7.4`) con piano a `H = 0.66 m`: dal prato si sale solo con un **salto** (gradino 0.32 m).
+- **Varco centrale ampio**: `gap_half = 2.8 m` (varco 5,6 m) per impedire il salto anche in corsa; la tavola posata dallo `SlotTavolaPonte` è lunga 6,2 m e collega i due tronconi. Senza tavola, camminando o saltando nel varco si cade nell'acqua.
+- **Caduta in acqua e ritorno**: `AmbienteEsteso` rileva la caduta nel fiume presso il ponte antico e riposiziona il giocatore sul sentiero a **10 secondi di cammino** dal ponte (36 m indietro lungo il percorso verso il villaggio, calcolato da `TerritorioExtra`) con messaggio a schermo.
+- **Capotribu**: non è più seduto; sta **in piedi davanti al fuoco** (posizione locale `(-1.25, 0.02, 1.15)`), rivolto verso l'ingresso. Quando il giocatore entra nella capanna si gira a guardarlo, si muove (animazione `talk`) e parla; gambe e piedi sono sempre visibili.
+- **Test**: `test_missione_villaggio` verifica niente rampe, due tronconi del modello, salto obbligatorio per salire, caduta camminando e saltando con ritorno al punto a 10 s dal ponte, traversata solo con la tavola, Capotribu in piedi davanti al fuoco con animazione attiva.

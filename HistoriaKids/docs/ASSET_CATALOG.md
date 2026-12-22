@@ -231,3 +231,7 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `assets/models/env/PonteAntico_v01.glb`: ponte antico spezzato (due tronconi, piloni in pietra, cordame) 0,48 x 0,39 x 1,00 m normalizzato, 28.139 tris, texture 1024; sorgente `source_assets/blend/ponte.blend`; in gioco scalato a coprire il tratto piano del ponte est.
 - Nuove icone 512x512 RGBA in `assets/icons/strumenti/` ricavate dalle immagini `oggetti2`.
 - Generazione: Replicate `hyper3d/rodin` Gen-2 (5 run, qualita' medium, mesh Quad, PBR) + Blender 4.5.9 sul pod (`tools/prep_oggetti2.py`).
+
+### Aggiornamento 22/12/2026 - Ponte antico in due tronconi
+
+- `assets/models/env/PonteAntico_v01.glb` rigenerato da `ponte.blend` con due mesh separate `PonteLatoNegZ` e `PonteLatoPosZ` (28.139 tris totali, texture 1024): ciascun troncone ha origine al proprio centro e base a terra; in gioco vengono posizionati dal ciglio del fiume con varco centrale di 5,6 m. Sorgente `source_assets/blend/ponte.blend` aggiornata con i due tronconi affiancati.

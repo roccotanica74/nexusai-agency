@@ -858,3 +858,21 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - screenshot ispezionati in `C:\llm\out\vis\` (ponte antico con nuovo modello, Capotribu seduto con gambe/piedi visibili, tavolo con nuovi modelli, vaso in camera, pozzo/fuoco, animali).
 - **Verifica completa**: **APK 254,6 MB** -> `Desktop\HistoriaKids-test-20261222-1921.apk` (266.951.820 byte).
 - **Costi**: **~2,00 $ Replicate (stima 5 run Rodin)** + **~0,57 $ Vast** (credito 4,72 -> 4,15 $; pod 67295400 acceso, incluso il periodo offline). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 22/12/2026 (quinta revisione) - Ponte antico senza rampe e Capotribu in piedi
+
+- **Ponte antico (sentiero est)**: rimosse tutte le rampe procedurali (grafica e collisione). Resta solo il modello 3D da `oggetti2`, diviso in due tronconi `PonteLatoNegZ` / `PonteLatoPosZ` posizionati dal ciglio del fiume (`L_end = w + 7.4`) con piano a `H = 0.66 m`. Dal prato si sale solo con un **salto** (gradino massimo 0.32 m). Varco centrale allargato a **5,6 m** (`gap_half = 2.8`); la tavola e' lunga 6,2 m e collega i due tronconi. Senza tavola, camminando o saltando nel varco si cade nell'acqua.
+- **Caduta in acqua e ritorno**: `AmbienteEsteso` rileva la caduta nel fiume presso il ponte antico e riposiziona il giocatore sul sentiero a **10 secondi di cammino** dal ponte (36 m indietro lungo il percorso verso il villaggio, calcolato da `TerritorioExtra._punto_a_distanza_da_fine`), con messaggio a schermo.
+- **Capotribu**: non e' piu' seduto; sta **in piedi davanti al fuoco** (`(-1.25, 0.02, 1.15)`), rivolto verso l'ingresso. Quando il giocatore entra nella capanna si gira a guardarlo, si muove (animazione `talk`) e parla; gambe e piedi sempre visibili.
+- **Asset**: `PonteAntico_v01.glb` rigenerato in due mesh separate (28.139 tris totali), `source_assets/blend/ponte.blend` e `3-FINITI` aggiornati; `tools/prep_oggetti2.py` divide automaticamente i tronconi.
+- **Test reali**:
+  - `test_missione_villaggio.tscn`: **`TEST_MISSIONE_VILLAGGIO_OK`** (niente rampe, due tronconi, salto obbligatorio per salire, caduta camminando e saltando con ritorno a 10 s dal ponte, traversata solo con tavola, Capotribu in piedi con animazione attiva);
+  - Gut: **5 script, 36 test, 610 assert, tutti verdi**;
+  - `test_phase1`: **PASS - 13 gruppi**;
+  - `test_playground` legacy: **`TEST_PLAYGROUND_OK`**;
+  - `check_godot_project.py`: **0 errori / 1 warning noto** su **782 file**; `check_scripts_compile.gd`: **167 script / 0 rotti**;
+  - import pulito; smoke `village_demo` exit=0; `SHOT_RESULT: 0 size=(1280, 720)`; screenshot aggiornati in `C:\llm\out\vis\` (ponte antico in due tronconi, Capotribu in piedi davanti al fuoco).
+- **Verifica completa**: **APK 254,6 MB** -> `Desktop\HistoriaKids-test-20261222-2028.apk` (266.955.916 byte).
+- **Costi**: nessun nuovo costo Replicate; **~0,40 $ Vast** (credito 4,15 -> 3,75 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.

@@ -293,3 +293,7 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Fuochi**: ogni `FaloNuragico` aggiunge automaticamente `AccensioneTorcia` (torcia accendibile da tutti i fuochi, fucina della capanna inclusa). `CicloGiornoNotte` aggiorna tutti i nodi in gruppo `fuochi`: `sempre_acceso` resta acceso, gli altri seguono giorno/notte. 13 fuochi su 6 zone (2+ per zona), 4 sempre accesi (~31%): villaggio centro, area remota, spiaggia, Pozzo.
 - **Capotribu**: posizione seduta davanti alla porta, panca dietro, lontano dal forno: gambe e piedi visibili; si alza e guarda il giocatore.
 - **Asset oggetti2**: corda, tavola, torcia, vaso e ponte generati con Rodin Gen-2, puliti in Blender (`tools/prep_oggetti2.py`), GLB + `.blend` salvati; ponte antico usato nel mondo al posto delle assi centrali procedurali.
+
+### Quinta revisione (22/12/2026) - Ponte antico senza rampe, caduta in acqua e Capotribu in piedi
+
+- Ponte antico: solo modello 3D in due tronconi, nessuna rampa; piano a 0.66 m raggiungibile solo con salto; varco centrale 5.6 m; tavola 6.2 m; caduta in acqua con ritorno a 10 s di cammino dal ponte (36 m sul sentiero). Capotribu in piedi davanti al fuoco, si gira, si muove e parla all'ingresso del giocatore.

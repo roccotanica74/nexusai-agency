@@ -186,3 +186,7 @@ giocatore quando entra. Dettagli in docs/MISSIONE_SORGENTE.md.
 ### Quarta revisione (22/12/2026)
 
 Animali del monte vincolati a sentiero/bordi e terreno con reazione al passaggio del giocatore (fuga breve + sguardo); sistema fuochi con 2+ fuochi per zona e ~30% sempre accesi, torcia accendibile da tutti i fuochi; Capotribu seduto davanti alla porta con gambe/piedi visibili; nuovi modelli 3D e file Blender da `Desktop\oggetti2` per corda, tavola, torcia, vaso e ponte antico.
+
+### Quinta revisione (22/12/2026)
+
+Ponte antico ripulito dalle rampe procedurali: resta solo il modello da `oggetti2` in due tronconi, con piano rialzato da raggiungere saltando, varco centrale allargato a 5,6 m e tavola da 6,2 m obbligatoria; chi cade in acqua torna sul sentiero a 10 secondi dal ponte. Capotribu in piedi davanti al fuoco, si gira a guardare il giocatore, si muove e parla.

@@ -101,35 +101,29 @@ func _ready() -> void:
 	var anim := monte.get_node_or_null("AnimaleMontagna_Cinghiale1") as Node3D
 	if anim != null:
 		await _scatta_cam(anim.global_position + Vector3(6.0, 3.5, 6.0), anim.global_position + Vector3(0, 0.8, 0), "/work/vis_animale_montagna.png")
-	# Capotribu nella capanna: gambe e piedi visibili (seduto e in piedi)
+	# Capotribu nella capanna: in piedi davanti al fuoco, gambe/piedi visibili
 	var capanna := _world.get_node_or_null("CapannaVisitabile") as Node3D
 	if capanna != null:
+		var cam_capo := capanna.to_global(Vector3(0.65, 1.25, 3.0))
+		var tgt_capo := capanna.to_global(Vector3(-1.15, 0.82, 1.15))
+		await _scatta_cam(cam_capo, tgt_capo, "/work/vis_capo_piedi.png")
 		var capo := capanna.get_node_or_null("CapoCapanna") as Node3D
-		if capo != null:
-			var cam_capo := capanna.to_global(Vector3(0.45, 1.25, 3.0))
-			var tgt_capo := capanna.to_global(Vector3(-0.55, 0.48, 1.35))
-			await _scatta_cam(cam_capo, tgt_capo, "/work/vis_capo_seduto.png")
-			var player_c := get_tree().get_first_node_in_group("player") as Node3D
-			if player_c != null:
-				player_c.global_position = capanna.to_global(Vector3(0.45, 0.12, 2.65))
-				player_c.velocity = Vector3.ZERO
-				for i in range(20):
-					await get_tree().process_frame
-				Ui.hide_all()
-			var tgt_piedi := capanna.to_global(Vector3(-0.55, 0.80, 1.35))
-			await _scatta_cam(cam_capo, tgt_piedi, "/work/vis_capo_in_piedi.png")
-			if player_c != null:
-				var pv := player_c.get_node_or_null("Visual") as Node3D
-				if pv != null:
-					pv.visible = false
-				var cam_chiaro := capanna.to_global(Vector3(1.05, 1.20, 2.95))
-				var tgt_chiaro := capanna.to_global(Vector3(-0.55, 0.82, 1.35))
-				await _scatta_cam(cam_chiaro, tgt_chiaro, "/work/vis_capo_gambe.png")
-				if pv != null:
-					pv.visible = true
-			var cam_tav := capanna.to_global(Vector3(1.55, 1.25, 2.55))
-			var tgt_tav := capanna.to_global(Vector3(1.55, 0.66, 0.92))
-			await _scatta_cam(cam_tav, tgt_tav, "/work/vis_tavolo_capanna.png")
+		var player_c := get_tree().get_first_node_in_group("player") as Node3D
+		if capo != null and player_c != null:
+			player_c.global_position = capanna.to_global(Vector3(0.35, 0.12, 2.65))
+			player_c.velocity = Vector3.ZERO
+			for i in range(24):
+				await get_tree().process_frame
+			Ui.hide_all()
+			var pv := player_c.get_node_or_null("Visual") as Node3D
+			if pv != null:
+				pv.visible = false
+			await _scatta_cam(cam_capo, tgt_capo, "/work/vis_capo_parla.png")
+			if pv != null:
+				pv.visible = true
+		var cam_tav := capanna.to_global(Vector3(1.55, 1.25, 2.55))
+		var tgt_tav := capanna.to_global(Vector3(1.55, 0.66, 0.92))
+		await _scatta_cam(cam_tav, tgt_tav, "/work/vis_tavolo_capanna.png")
 	print("MSHOT_OK")
 	get_tree().quit(0)
 

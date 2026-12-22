@@ -271,3 +271,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 | 22/12/2026 | Quarta revisione: animali su sentiero/terreno con fuga e sguardo, 13 fuochi su 6 zone (4 sempre accesi ~31%), torcia da tutti i fuochi, Capotribu con gambe/piedi visibili, asset 3D+blend da oggetti2 (corda, tavola, torcia, vaso, ponte antico) + verifica/APK | ~2,00 $ Replicate (5 run Rodin, stima) + ~0,57 $ Vast (credito 4,72 -> 4,15 $; pod 67295400 acceso) |
 
+| 22/12/2026 | Quinta revisione: ponte antico solo modello 3D senza rampe, salto per salire, varco 5,6 m con tavola 6,2 m, caduta in acqua e ritorno a 10 s dal ponte, Capotribu in piedi davanti al fuoco che si gira/muove/parla + verifica/APK | nessun nuovo costo Replicate + ~0,40 $ Vast (credito 4,15 -> 3,75 $; pod 67295400 acceso) |
+
