@@ -237,3 +237,7 @@ Test aggiornati/aggiunti in `test_missione_villaggio`:
 - Catture `tests/capture_novita.gd`: tavolo grande/tavolino, tessitrice, giaciglio, vasi angolo, contadino zappa/cammina, capanna, Santu camera1/porte corridoi/cortile, notte contadino al fuoco, erba secca.
 
 Output attesi: `TEST_MISSIONE_VILLAGGIO_OK` (28 `MV_OK`), `TEST_INGRESSO Santu/Losa entrato=true`, `TEST_RESULT: PASS - 13 gruppi`, GUT verdi, checker 0 errori, smoke exit=0.
+
+### Tredicesima revisione (23/12/2026) - Ottimizzazione risorse
+
+Pipeline di verifica aggiornata: dopo il primo import viene eseguito `tools/ottimizza_import.py` (texture VRAM compresse + 512/1024 px), secondo import e export release. Misure: avvio `village_demo` 21,3 -> 7,15 s, picco RAM 1136 -> 394 MB, texture 248,5 -> 93,4 MB, APK 337,5 -> 181,0 MB. Tutti i test restano verdi: `TEST_MISSIONE_VILLAGGIO_OK`, `TEST_INGRESSO Santu/Losa entrato=true`, `TEST_RESULT: PASS - 13 gruppi`, GUT 36/36, checker 0 errori/1 warning su 896 file, 178 script/0 rotti, smoke exit=0, screenshot `SHOT_RESULT: 0`. Catture di confronto qualità in `C:\llm\out\vis\novita_opt\`.

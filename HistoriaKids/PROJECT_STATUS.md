@@ -988,3 +988,15 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Screenshot in gioco** (`C:\llm\out\vis\novita2\`): `nv_tavolo_grande`, `nv_tavolino`, `nv_tessitrice`, `nv_giaciglio`, `nv_vasi_angolo`, `nv_contadino_zappa`, `nv_contadino_cammina`, `nv_capanna_fumo`, `nv_santu_camera1_davanti/retro`, `nv_santu_porte_corridoi`, `nv_santu_cortile`, `nv_notte_contadino_fuoco`, `nv_erba_secca`; catture QA animazioni in `C:\llm\out\vis\qa_anim*\`.
 - **Verifica completa finale**: **APK 337,5 MB** (353.886.109 byte) -> `Desktop\HistoriaKids-test-20261223-2002.apk`.
 - **Costi**: **~3,60 $ Replicate** (9 run Rodin: 7 modelli cibo + 2 T-pose scartati perche' hanno mantenuto la posa; rig/animazioni fatti in Blender sul pod) + **~0,80 $ Vast** (spesa totale -25,52 -> -26,32 $; credito 3,68 $; pod 67572043 acceso).
+
+---
+
+### Tredicesima revisione (23/12/2026) - Fix crash su telefono: ottimizzazione memoria/texture e avvio villaggio
+
+- **Sintomo**: il gioco partiva ma dopo ~20 s di cammino andava in crash con schermo nero. Misure sul pod: avvio villaggio in **21,3 s** e picco **RAM 1136 MB**; 255 texture tutte **lossless** (248,5 MB di `.ctex`), costruzione erba/cespugli in **12,1 s**.
+- **Ottimizzazione texture** (`tools/ottimizza_import.py`, integrato in `pod_verifica.ps1` dopo il primo import): `compress/mode=2` (VRAM compressa S3TC/ETC2), `compress/normal_map=1` per le 77 normal map, `process/size_limit=1024` per 68 texture principali (nuraghi, pozzi, tombe, capanne, casa, terreno, personaggi principali) e **512 px per le altre 187**. Texture `.ctex` da **248,5 -> 93,4 MB** (−155 MB), APK da 337,5 a **181,0 MB**.
+- **Ottimizzazione costruzione villaggio** (`village_demo.gd`): `_occupa`/`_libero` con griglia spaziale 4 m al posto della scansione lineare di tutti gli occupati; `_crea_erba` con tentativi ridotti, salto rapido dei set senza zona valida e quantita' erba secca ridotte (da 6350 a 4250 ciuffi); cespugli lontani ridotti (122 istanze). Avvio villaggio **21,3 s -> 7,15 s** e picco RAM **1136 -> 394 MB** (−65%). Verifica visiva con `capture_novita` invariata.
+- **Export**: `pod_verifica.ps1` ora esporta in **release** (`--export-release "Android"`, fallback debug) con la stessa firma.
+- **Verifica completa**: import pulito; `OTTIMIZZA_IMPORT: 255 texture | 68 a 1024 px | 187 a 512 px | 77 normal map | compress/mode=2`; checker **0 errori / 1 warning noto su 896 file**; **178 script / 0 rotti**; GUT **36/36**; `test_phase1` **PASS 13 gruppi**; `TEST_MISSIONE_VILLAGGIO_OK`; `TEST_INGRESSO` Santu/Losa entrato=true; smoke exit=0; screenshot player `SHOT_RESULT: 0`.
+- **APK 181,0 MB** (189.760.185 byte) -> `Desktop\HistoriaKids-test-20261223-2109.apk` (contiene 93,4 MB di texture ETC2/S3TC, 59,8 MB di mesh, 22,8 MB di librerie native release).
+- **Costi**: 0 $ Replicate + **~0,47 $ Vast** (spesa totale -26,32 -> -26,79 $; credito 3,21 $; pod 67572043 acceso).

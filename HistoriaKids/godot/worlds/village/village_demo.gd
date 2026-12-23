@@ -160,8 +160,13 @@ const FUOCHI_EXTRA := [
 ]
 
 var _player: Node3D
-## zone occupate da edifici e punti d'interesse: {"x": float, "z": float, "r": float}
-var _occupati: Array[Dictionary] = []
+## zone occupate da edifici e punti d'interesse: griglia spaziale (griglia 4 m)
+## per un controllo _libero rapido anche con migliaia di oggetti.
+const OCC_CELL := 4.0
+var _occ_x := PackedFloat32Array()
+var _occ_z := PackedFloat32Array()
+var _occ_r := PackedFloat32Array()
+var _occ_grid: Dictionary = {}
 ## Posizione/orientamento del Pozzo di Santa Cristina (impostati dal Monte Pulchiana).
 var _pozzo_sc_pos := Vector3(245.0, 64.0, 130.0)
 var _pozzo_sc_rot := 0.0
@@ -233,16 +238,36 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- occupazione
 func _occupa(pos: Vector3, raggio: float) -> void:
-	_occupati.append({"x": pos.x, "z": pos.z, "r": raggio})
+	var idx := _occ_x.size()
+	_occ_x.append(pos.x)
+	_occ_z.append(pos.z)
+	_occ_r.append(raggio)
+	var ext := int(ceil(raggio / OCC_CELL))
+	var cx := int(floor(pos.x / OCC_CELL))
+	var cz := int(floor(pos.z / OCC_CELL))
+	for gx in range(cx - ext, cx + ext + 1):
+		for gz in range(cz - ext, cz + ext + 1):
+			var key := Vector2i(gx, gz)
+			var lst: Array = _occ_grid.get(key, [])
+			if lst.is_empty():
+				_occ_grid[key] = lst
+			lst.append(idx)
 
 
 func _libero(x: float, z: float, raggio: float) -> bool:
-	for o in _occupati:
-		var dx: float = x - float(o["x"])
-		var dz: float = z - float(o["z"])
-		var rr: float = raggio + float(o["r"])
-		if dx * dx + dz * dz < rr * rr:
-			return false
+	var cx := int(floor(x / OCC_CELL))
+	var cz := int(floor(z / OCC_CELL))
+	for gx in range(cx - 1, cx + 2):
+		for gz in range(cz - 1, cz + 2):
+			var lst = _occ_grid.get(Vector2i(gx, gz), null)
+			if lst == null:
+				continue
+			for i in lst:
+				var dx: float = x - _occ_x[i]
+				var dz: float = z - _occ_z[i]
+				var rr: float = raggio + _occ_r[i]
+				if dx * dx + dz * dz < rr * rr:
+					return false
 	return true
 
 
@@ -1238,18 +1263,18 @@ func _build_vegetazione_remota() -> void:
 	for i in range(38):
 		_piazza_scena("ArbustoRemoto_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 42.0)
 	# cespugli e arbusti sparsi e in macchie nelle zone lontane da nuraghi e case
-	for i in range(48):
+	for i in range(28):
 		_piazza_scena("CespuglioLontano_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.25, true, Vector3.ZERO, 105.0, 1)
-	for i in range(38):
+	for i in range(22):
 		_piazza_scena("ArbustoLontano_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.7, 0.9, true, Vector3.ZERO, 105.0, 1)
 	var centri_lontani := [Vector3(55.0, 0.0, 15.0), Vector3(0.0, 0.0, 95.0), Vector3(95.0, 0.0, 18.0), Vector3(-95.0, 0.0, -30.0)]
 	var idx_cl := 0
 	for c_lont_v in centri_lontani:
 		var c_lont: Vector3 = c_lont_v
-		for i in range(18):
+		for i in range(10):
 			idx_cl += 1
 			_piazza_scena("CespuglioLontano_%d" % idx_cl, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.25, true, c_lont, 26.0, 1)
-		for i in range(14):
+		for i in range(8):
 			idx_cl += 1
 			_piazza_scena("ArbustoLontano_%d" % idx_cl, ENV_ARBUSTO, rng, 1.0, 1.7, 0.9, true, c_lont, 26.0, 1)
 	# felci e fiori
@@ -1406,12 +1431,34 @@ func _build_erba() -> void:
 	rngs.seed = 31337
 	var secca1 := _mesh_ciuffo_erba(16, 0.70, 1.30, 0.030, 0.055, Color(0.46, 0.38, 0.16), Color(0.88, 0.78, 0.42))
 	var secca2 := _mesh_ciuffo_erba(14, 0.60, 1.10, 0.028, 0.050, Color(0.42, 0.35, 0.15), Color(0.82, 0.73, 0.38))
-	_crea_erba("ErbaSeccaAlta", secca1, 2000, rngs, 0.8, 1.5, Vector3.ZERO, 105.0, 0.55, mat, 1)
-	_crea_erba("ErbaSeccaAlta2", secca2, 1400, rngs, 0.8, 1.45, Vector3.ZERO, 105.0, 0.55, mat, 1)
-	_crea_erba("ErbaSeccaAlta_Bosco", secca1, 900, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
-	_crea_erba("ErbaSeccaAlta2_Bosco", secca2, 650, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
-	_crea_erba("ErbaSeccaAlta_Remota", secca1, 800, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
-	_crea_erba("ErbaSeccaAlta2_Remota", secca2, 600, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta", secca1, 1300, rngs, 0.8, 1.5, Vector3.ZERO, 105.0, 0.55, mat, 1)
+	_crea_erba("ErbaSeccaAlta2", secca2, 900, rngs, 0.8, 1.45, Vector3.ZERO, 105.0, 0.55, mat, 1)
+	_crea_erba("ErbaSeccaAlta_Bosco", secca1, 650, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta2_Bosco", secca2, 450, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta_Remota", secca1, 550, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta2_Remota", secca2, 400, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
+
+
+func _area_ha_zone(centro: Vector3, estensione: float, vicine: bool) -> bool:
+	# vero se nel quadrato di campionamento esiste almeno un punto vicino (o lontano)
+	if vicine:
+		for s in ZONE_VICINE:
+			var c: Vector3 = s["c"]
+			var r: float = float(s["r"])
+			var dxf := maxf(absf(c.x - centro.x) - estensione, 0.0)
+			var dzf := maxf(absf(c.z - centro.z) - estensione, 0.0)
+			if dxf * dxf + dzf * dzf < r * r:
+				return true
+		return false
+	# esiste almeno un punto lontano? no se tutto il quadrato e' dentro una zona vicina
+	for s in ZONE_VICINE:
+		var c2: Vector3 = s["c"]
+		var r2: float = float(s["r"])
+		var dx := absf(c2.x - centro.x) + estensione
+		var dz := absf(c2.z - centro.z) + estensione
+		if dx * dx + dz * dz <= r2 * r2:
+			return false
+	return true
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D, filtro: int = 0) -> void:
@@ -1421,7 +1468,23 @@ func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGen
 	mm.mesh = mesh
 	var posizioni: Array[Transform3D] = []
 	var colori: Array[Color] = []
-	var tentativi := 9000 if filtro == 0 else 16000
+	if filtro < 0 and not _area_ha_zone(centro, estensione, true):
+		mm.instance_count = 0
+		var inst_vuota := MultiMeshInstance3D.new()
+		inst_vuota.name = nome
+		inst_vuota.multimesh = mm
+		inst_vuota.material_override = mat
+		add_child(inst_vuota)
+		return
+	if filtro > 0 and not _area_ha_zone(centro, estensione, false):
+		mm.instance_count = 0
+		var inst_piena := MultiMeshInstance3D.new()
+		inst_piena.name = nome
+		inst_piena.multimesh = mm
+		inst_piena.material_override = mat
+		add_child(inst_piena)
+		return
+	var tentativi := 9000 if filtro == 0 else mini(12000, maxi(1200, quanti * 8))
 	for tentativo in tentativi:
 		if posizioni.size() >= quanti:
 			break
