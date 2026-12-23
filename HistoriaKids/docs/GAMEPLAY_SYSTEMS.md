@@ -330,3 +330,15 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Nuraghe Santu Antine**: 4 camere visitabili (moduli camera a tholos con scala) collegate da 3 corridoi in pietra (grandi conci arrotondati, volta a ogiva a corbelle, pavimento in terra battuta, portali in pietra alle estremita'). Percorso: ingresso dalla porta -> Camera 1 -> Corridoio 1 -> Camera 2 -> scala -> Corridoio 2 -> Camera 3 (primo piano) -> scala -> Corridoio 3 -> Camera 4 (secondo piano) -> scala -> terrazza sommitale grande con parapetto merlato, portale e panorama. Transizioni bidirezionali; collisioni dedicate per camere, corridoi e terrazza; luci giorno/notte (di notte buio, serve la torcia).
 - **Nuraghe Losa**: 2 camere visitabili con scala interna -> terrazza sommitale grande esterna con panorama; collisione esterna ad anello sul profilo della facciata con vestibolo d'ingresso; luci giorno/notte.
 - **Modelli**: riuso di `NuragheInterno_v01.glb` e `NuragheTerrazza_v01.glb`; nuovi `NuragheCorridoio_v01.glb` e `NuragheTerrazzaGrande_v01.glb`; terrazze posizionate sopra le sommita' originali (nessun taglio dei modelli esterni per i complessi e per i monotorre 2/12).
+
+
+---
+
+### Undicesima revisione (23/12/2026) - Ingresso Santu Antine, salto doppio, contadino, oggetti casa, fumo capanna, spirali/ocra
+
+- **Salto doppio** (`player.gd`): un tocco del salto = salto normale; due tocchi entro `DOUBLE_TAP_WINDOW = 0.32 s` = salto di altezza doppia (velocita' calcolata per apice doppio `JUMP_FORCE^2 / GRAVITY`), si azzera atterrando; vale anche per il pulsante touch (`Ui.consume_jump()`).
+- **Ingresso Santu Antine e Losa**: varco della collisione, trigger e normale esterna sulla porta vera del modello (`porta_model`, Santu Antine `(-10.5, 6.97)` sul bastione sinistro verso la capanna del Capotribu; Losa `(0.0, 12.62)`). Lo scalino resta; si entra camminando o saltando.
+- **Nuovo contadino con zappa**: `ContadinoZappatore.glb` fuori dalla casa del pastore, corpo e zappa separati con animazione procedurale (colpo di zappa, busto, passo); il vecchio contadino e' l'NPC "Aiuto contadino" in piazza a (9, 0, 9) con `AiutoContadino.glb`.
+- **Casa del pastore**: 6 oggetti 3D nuovi al posto dei vecchi oggetti bianchi/procedurali: focolare nuragico, baule in legno e bronzo, vaso grande, vaso decorato, macina in granito, telaio in legno.
+- **Capanna del Capotribu**: niente colonna/luce gialla sul tetto (solo etichetta con il nome); fumo del tetto denso e visibile da lontano.
+- **Santu Antine prima camera**: pietre rosso ocra e 6 spirali neolitiche bianche (2 grandi, 4 piccole).

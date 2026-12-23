@@ -69,8 +69,10 @@ var _zones: Dictionary = {}
 var _ordine_zone: Array = []
 var _zona_finale := ""
 var _materiali_int: Dictionary = {}
+var _materiali_cam1: Dictionary = {}
 var _materiali_terr: Dictionary = {}
 var _tinte_base: Dictionary = {}
+var _tinte_base_cam1: Dictionary = {}
 var _mat_terra_corridoio: StandardMaterial3D = null
 var _tinta_terra_corr := Color(0.62, 0.48, 0.33)
 var _mat_finestra: StandardMaterial3D = null
@@ -104,7 +106,7 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------- materiali
-func _crea_set_materiali() -> Dictionary:
+func _crea_set_materiali(ocra: bool = false) -> Dictionary:
 	var res := {}
 	var tints := {
 		"PietraA": Color(0.86, 0.80, 0.71),
@@ -112,6 +114,14 @@ func _crea_set_materiali() -> Dictionary:
 		"PietraC": Color(0.74, 0.68, 0.59),
 		"PietraD": Color(0.62, 0.56, 0.49),
 	}
+	if ocra:
+		# prima camera di Santu Antine: pietre tinte di rosso ocra
+		tints = {
+			"PietraA": Color(0.86, 0.43, 0.25),
+			"PietraB": Color(0.80, 0.37, 0.21),
+			"PietraC": Color(0.70, 0.33, 0.19),
+			"PietraD": Color(0.58, 0.27, 0.16),
+		}
 	for nome in tints:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = TEX_ROCCIA
@@ -148,9 +158,11 @@ func _crea_set_materiali() -> Dictionary:
 
 func _crea_materiali() -> void:
 	_materiali_int = _crea_set_materiali()
+	_materiali_cam1 = _crea_set_materiali(true)
 	_materiali_terr = _crea_set_materiali()
 	for nome in ["PietraA", "PietraB", "PietraC", "PietraD", "Terra"]:
 		_tinte_base[nome] = (_materiali_int[nome] as StandardMaterial3D).albedo_color
+		_tinte_base_cam1[nome] = (_materiali_cam1[nome] as StandardMaterial3D).albedo_color
 	_mat_terra_corridoio = StandardMaterial3D.new()
 	_mat_terra_corridoio.albedo_texture = _crea_tex_terra_corridoio()
 	_mat_terra_corridoio.albedo_color = Color(1.0, 0.97, 0.92)
@@ -617,10 +629,13 @@ func _costruisci_zone() -> void:
 			var mod := MODELLO_CAMERA.instantiate() as Node3D
 			mod.name = "CameraModulo"
 			root.add_child(mod)
-			_applica_materiali(mod, _materiali_int)
+			var ocra := (id == "camera1" and tipo == "santuantine")
+			_applica_materiali(mod, _materiali_cam1 if ocra else _materiali_int)
 			_costruisci_collisione_camera(body)
 			_costruisci_vedute_camera(root, id, body)
 			_costruisci_luci_camera(root, id)
+			if ocra:
+				_costruisci_spirali_camera1(root)
 		else:
 			var mod := MODELLO_CORRIDOIO.instantiate() as Node3D
 			mod.name = "CorridoioModulo"
@@ -645,6 +660,89 @@ func _costruisci_vedute_camera(root: Node3D, id: String, body: StaticBody3D) -> 
 	_nuovo_quad(root, "FondoScala", Vector2(1.70, 2.35),
 		Vector3(0.0, STAIR_H + 0.98, -(STAIR_S_BACK + 0.62)),
 		Vector3(0.0, 180.0, 0.0), _mat_fondo_scala)
+
+
+func _raggio_camera_interno(y: float) -> float:
+	if y <= 2.2:
+		return 2.85 - (2.85 - 2.74) * (y / 2.2)
+	var t := clampf((y - 2.2) / (5.18 - 2.2), 0.0, 1.0)
+	return 2.74 * pow(cos(t * PI * 0.5), 0.80)
+
+
+func _crea_spirale_camera1(root: Node3D, nome: String, phi_c: float, y_c: float,
+		raggio: float, giri: float, larghezza: float, mat: Material) -> void:
+	# simbolo neolitico a spirale dipinto di bianco sulla parete della camera
+	var passi := 110
+	var centri: Array = []
+	for i in range(passi + 1):
+		var t := float(i) / float(passi) * giri * TAU
+		var rr := raggio * (1.0 - 0.93 * float(i) / float(passi))
+		centri.append(Vector2(rr * cos(t), rr * sin(t)))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var left_pts: Array = []
+	var right_pts: Array = []
+	for i in range(passi + 1):
+		var p: Vector2 = centri[i]
+		var p_prev: Vector2 = centri[maxi(0, i - 1)]
+		var p_next: Vector2 = centri[mini(passi, i + 1)]
+		var tang := (p_next - p_prev)
+		if tang.length() < 0.0001:
+			tang = Vector2(1.0, 0.0)
+		tang = tang.normalized()
+		var norm := Vector2(-tang.y, tang.x)
+		for side_v in [-1.0, 1.0]:
+			var off: Vector2 = p + norm * (larghezza * 0.5 * float(side_v))
+			var yy := y_c + off.y
+			var rad := _raggio_camera_interno(yy) - 0.10
+			var ang := phi_c + off.x / maxf(rad, 0.5)
+			var pos := Vector3(sin(ang) * rad, yy, cos(ang) * rad)
+			if side_v < 0.0:
+				left_pts.append(pos)
+			else:
+				right_pts.append(pos)
+	for i in range(passi):
+		var l0: Vector3 = left_pts[i + 1]
+		var l1: Vector3 = left_pts[i]
+		var r0: Vector3 = right_pts[i + 1]
+		var r1: Vector3 = right_pts[i]
+		for v in [l0, l1, r0, l1, r1, r0]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var mesh := st.commit()
+	var mi := MeshInstance3D.new()
+	mi.name = nome
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+
+
+func _costruisci_spirali_camera1(root: Node3D) -> void:
+	# Disegni piccoli e grandi con spirali neolitiche bianche sulle pareti
+	# libere della prima camera (tra nicchie, porta e scala).
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.93, 0.86)
+	mat.roughness = 1.0
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.05
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.emission_enabled = true
+	mat.emission = Color(0.95, 0.92, 0.84)
+	mat.emission_energy_multiplier = 0.06
+	mat.name = "PitturaBiancaSpirali"
+	var disegni := [
+		{"n": "Spirale_grande_1", "phi": deg_to_rad(112.0), "y": 1.50, "r": 0.44, "giri": 2.3, "w": 0.055},
+		{"n": "Spirale_grande_2", "phi": deg_to_rad(-118.0), "y": 1.45, "r": 0.38, "giri": 2.1, "w": 0.050},
+		{"n": "Spirale_piccola_1", "phi": deg_to_rad(92.0), "y": 2.0, "r": 0.19, "giri": 1.8, "w": 0.040},
+		{"n": "Spirale_piccola_2", "phi": deg_to_rad(-96.0), "y": 2.0, "r": 0.17, "giri": 1.8, "w": 0.038},
+		{"n": "Spirale_piccola_3", "phi": deg_to_rad(138.0), "y": 0.88, "r": 0.18, "giri": 1.6, "w": 0.038},
+		{"n": "Spirale_piccola_4", "phi": deg_to_rad(-142.0), "y": 0.88, "r": 0.20, "giri": 1.7, "w": 0.040},
+	]
+	for d_v in disegni:
+		var d: Dictionary = d_v
+		_crea_spirale_camera1(root, str(d["n"]), float(d["phi"]), float(d["y"]),
+			float(d["r"]), float(d["giri"]), float(d["w"]), mat)
 
 
 func _costruisci_vedute_corridoio(root: Node3D) -> void:
@@ -832,9 +930,15 @@ func _aggiorna_luci_notte(n: float) -> void:
 		var mi := _materiali_int.get(nome) as StandardMaterial3D
 		if mi != null:
 			mi.albedo_color = (_tinte_base[nome] as Color) * fatt
+		var mc := _materiali_cam1.get(nome) as StandardMaterial3D
+		if mc != null:
+			mc.albedo_color = (_tinte_base_cam1[nome] as Color) * fatt
 	var mt := _materiali_int.get("Terra") as StandardMaterial3D
 	if mt != null:
 		mt.albedo_color = (_tinte_base["Terra"] as Color) * lerpf(1.0, 0.35, k)
+	var mt1 := _materiali_cam1.get("Terra") as StandardMaterial3D
+	if mt1 != null:
+		mt1.albedo_color = (_tinte_base_cam1["Terra"] as Color) * lerpf(1.0, 0.35, k)
 	if _mat_terra_corridoio != null:
 		_mat_terra_corridoio.albedo_color = Color(1.0, 0.97, 0.92) * fatt
 	var attiva := _modo == "interno"

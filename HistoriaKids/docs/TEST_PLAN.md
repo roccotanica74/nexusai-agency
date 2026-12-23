@@ -210,3 +210,16 @@ Test aggiunti in `test_missione_villaggio`: scena del contadino con `ContadinoZa
 ### Decima revisione (23/12/2026)
 
 Test aggiunti in `test_missione_villaggio`: `nuraghi monotorre 2 e 12` (modello interno e terrazza, quote sommita', collisione ad anello, ingresso, passaggio terrazza, discesa, uscita, prima persona); `complessi visitabili` per Santu Antine (`NuragheSantuAntine`: 4 camere, 3 corridoi, terrazza grande, modello corridoio con geometria, luci per zona, ingresso/uscita camera1, percorso completo camera1 -> corridoio1 -> camera2 -> corridoio2 -> camera3 -> corridoio3 -> camera4 -> terrazza, discesa, ritorno camera2 -> corridoio1 -> camera1) e Losa (`NuragheLosa`: 2 camere, terrazza grande, collisione sul profilo, ingresso/uscita, percorso camera1 -> camera2 -> terrazza, discesa, luci giorno/notte). Output attesi: `TEST_MISSIONE_VILLAGGIO_OK`; `test_phase1` PASS 13 gruppi; `test_playground` OK; `test_caricamento` OK.
+
+
+### Undicesima revisione (23/12/2026)
+
+Test aggiunti in `test_missione_villaggio`:
+- `salto doppio`: salto singolo (atteso 0,50-1,15 m) e doppio tocco ravvicinato entro 0,32 s (atteso 1,40-2,30 m e almeno 1,55 volte il singolo); misurato 0,89 m contro 1,64 m.
+- `casa pastore`: fumo del tetto denso (`amount >= 80`, `lifetime >= 8 s`, scala massima >= 2,0); indicatore capanna visibile dopo 50 s senza nodo `ColonnaLuce`; nuovo contadino `ContadinoZappatore.glb` con nodo `Zappa` separato e riferimento `_cont_zappa`; NPC `Personaggio_AiutoContadino` con nome "Aiuto contadino", modello `AiutoContadino.glb` e posizione nel centro del villaggio (9, 0, 9); comportamento invariato (zappa/entra/esce, "Chi e'?", si gira verso il giocatore).
+- `casa pastore interno`: presenza di `FocolareNuragico`, `BauleLegnoBronzo`, `VasoGrandeTerracotta`, `VasoDecoratoTerracotta`, `MacinaGranito`, `TelaioLegno` con mesh; assenza dei vecchi oggetti procedurali (`PietraFocolare*`, `CenereFocolare`, `Pentola*`, `PellePanca`, `VasoMensola*`, `Cesta*`, `CiotolaLegno`, `FascioErbe`, `StuoiaPaglia`, `Anfora*`); panche in legno (`GambaPanca_*`, `TronchettoPanca_*`, `TelaioPanca_*`).
+- `complessi visitabili`: per Santu Antine, prima camera con almeno 6 mesh `Spirale_*` e materiale bianco, e pietre della camera con override materiale rosso ocra.
+- Nuovo test `tests/test_santu_ingresso.tscn` (`test_santu_ingresso.gd`): ingresso reale camminando dall'esterno (6 m davanti alla porta, input `move_forward`) in Santu Antine e in Losa; output `TEST_INGRESSO Santu entrato=true ...` e `TEST_INGRESSO Losa entrato=true ...`.
+- Nuovo strumento di cattura `tests/capture_novita.tscn` (`capture_novita.gd`): screenshot di casa con i 6 oggetti, contadino (fronte, zappa alzata, zappa a terra), Aiuto contadino, capanna con fumo, prima camera Santu Antine (davanti, retro, lato).
+
+Output attesi: `TEST_MISSIONE_VILLAGGIO_OK`, `TEST_INGRESSO Santu entrato=true`, `TEST_INGRESSO Losa entrato=true`, `TEST_PLAYGROUND_OK`, `TEST_CARICAMENTO_OK`, `test_phase1` PASS 13 gruppi, GUT tutti verdi, smoke `village_demo` exit=0.

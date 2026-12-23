@@ -1,17 +1,21 @@
 extends Node3D
 
-## Interno visitabile della Casa del pastore (dall'immagine
-## "Capanna prenuragica sarda con focolare"): sala rettangolare con travi e
+## Interno visitabile della Casa del pastore: sala rettangolare con travi e
 ## tetto di canne, pilastro centrale dipinto con simboli rossi, focolare in
-## pietra con pentola sospesa, due panche con pelli, mensole con vasi,
-## stuoino, cesti e anfore. Si entra dalla porta esterna della casa (vicino
-## alla porta del portico rotondo) e si esce camminando verso l'uscita.
+## pietra, panche in legno, mensole; arredi 3D generati da Replicate dalle
+## immagini Desktop\oggetti: focolare nuragico, baule in legno e bronzo,
+## grande vaso in terracotta, vaso decorato, macina in granito e telaio.
+## Si entra dalla porta esterna della casa e si esce camminando verso l'uscita.
 
 const TEX_TERRA := preload("res://assets/textures/ground/dirt_path.png")
 const TEX_ROCCIA := preload("res://assets/textures/spiaggia/roccia_rosata.jpg")
 const FIAMMA := preload("res://assets/textures/fx/fiamma.png")
-const VASO := preload("res://assets/models/oggetti/OBJ004_nuragic_vase.glb")
-const CESTA := preload("res://assets/models/oggetti/OBJ003_basket.glb")
+const FOCOLARE := preload("res://assets/models/casa_pastore/FocolareNuragico.glb")
+const BAULE := preload("res://assets/models/casa_pastore/BauleLegnoBronzo.glb")
+const VASO_GRANDE := preload("res://assets/models/casa_pastore/VasoGrandeTerracotta.glb")
+const VASO_DECORATO := preload("res://assets/models/casa_pastore/VasoDecoratoTerracotta.glb")
+const MACINA := preload("res://assets/models/casa_pastore/MacinaGranito.glb")
+const TELAIO := preload("res://assets/models/casa_pastore/TelaioLegno.glb")
 
 const X0 := -4.2
 const X1 := 4.2
@@ -209,20 +213,10 @@ func _gable(nome: String, z: float, guarda_avanti: bool) -> void:
 	add_child(mi)
 
 
-func _metti_vaso(nome: String, pos: Vector3, scala: float, rot_y: float = 0.0) -> Node3D:
-	var sc := VASO.instantiate() as Node3D
-	if sc == null:
+func _metti_oggetto(nome: String, scena: PackedScene, pos: Vector3, rot_y: float = 0.0, scala: float = 1.0) -> Node3D:
+	if scena == null:
 		return null
-	sc.name = nome
-	sc.position = pos
-	sc.rotation_degrees = Vector3(0.0, rot_y, 0.0)
-	sc.scale = Vector3.ONE * scala
-	add_child(sc)
-	return sc
-
-
-func _metti_cesta(nome: String, pos: Vector3, scala: float, rot_y: float = 0.0) -> Node3D:
-	var sc := CESTA.instantiate() as Node3D
+	var sc := scena.instantiate() as Node3D
 	if sc == null:
 		return null
 	sc.name = nome
@@ -239,10 +233,6 @@ func _costruisci_pavimento() -> void:
 	var zl := (Z1 + 1.3) - (Z0 - 0.4)
 	_box("PavimentoTerra", Vector3(0.0, -0.08, zc), Vector3(X1 - X0 + 0.9, 0.16, zl), _mat_pav)
 	_col_box(Vector3(0.0, -0.08, zc), Vector3(X1 - X0 + 0.9, 0.16, zl))
-	# stuoia di paglia sul lato destro della sala
-	_box("StuoiaPaglia", Vector3(2.95, 0.025, -0.35), Vector3(1.8, 0.035, 1.9), _mat_paglia)
-	# sottile bordo scuro della stuoia
-	_box("Bordostuoia", Vector3(2.95, 0.012, -0.35), Vector3(1.92, 0.02, 2.02), _mat_legno_scuro)
 
 
 func _muro_due_toni(nome: String, centro: Vector3, size: Vector3) -> void:
@@ -403,32 +393,18 @@ func _costruisci_pilastro() -> void:
 	_col_cil(Vector3(PILLAR_X, 1.6, PILLAR_Z), 0.38, 2.6)
 
 
-# ================================================================ focolare e pentola
+# ================================================================ focolare nuragico (modello 3D)
 func _costruisci_focolare() -> void:
 	var cx := HEARTH_X
 	var cz := HEARTH_Z
+	# focolare in pietra generato da Replicate dall'immagine Desktop\oggetti
+	_metti_oggetto("FocolareNuragico", FOCOLARE, Vector3(cx, 0.01, cz), 0.0, 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7731
-	var mat_pietra_chiara := _mat(Color(0.50, 0.47, 0.43), 1.0, TEX_ROCCIA, 1.1)
-	# cerchio di pietre
-	for i in range(11):
-		var ang := TAU * float(i) / 11.0 + rng.randf_range(-0.08, 0.08)
-		var r := 0.90 + rng.randf_range(-0.04, 0.04)
-		var s := _sfera("PietraFocolare%d" % i, Vector3(cx + cos(ang) * r, 0.11, cz + sin(ang) * r), Vector3(rng.randf_range(0.42, 0.56), rng.randf_range(0.26, 0.33), rng.randf_range(0.36, 0.46)), mat_pietra_chiara if i % 2 == 0 else _mat_pietra, Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), 10)
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# cenere e braci
-	_cil("CenereFocolare", Vector3(cx, 0.025, cz), 0.62, 0.65, 0.05, _mat(Color(0.10, 0.08, 0.07), 1.0), Vector3.ZERO, 16)
-	var mat_brace := StandardMaterial3D.new()
-	mat_brace.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_brace.albedo_color = Color(1.0, 0.42, 0.10)
-	for i in range(7):
-		var a := rng.randf_range(0.0, TAU)
-		var rr := rng.randf_range(0.05, 0.38)
-		_sfera("Brace%d" % i, Vector3(cx + cos(a) * rr, 0.06, cz + sin(a) * rr), Vector3(0.09, 0.045, 0.09), mat_brace, Vector3.ZERO, 6)
-	# ciocchi di legna
+	# ciocchi di legna nel braciere
 	for i in range(5):
 		var ang2 := TAU * float(i) / 5.0 + 0.3
-		_cil("CioccoFocolare%d" % i, Vector3(cx + cos(ang2) * 0.10, 0.14 + 0.03 * float(i % 2), cz + sin(ang2) * 0.10), 0.055, 0.065, 0.82, _mat_legno_scuro if i % 2 == 0 else _mat_legno, Vector3(0.0, rad_to_deg(ang2) + 35.0, 86.0 - 8.0 * float(i % 2)), 7)
+		_cil("CioccoFocolare%d" % i, Vector3(cx + cos(ang2) * 0.10, 0.20 + 0.03 * float(i % 2), cz + sin(ang2) * 0.10), 0.055, 0.065, 0.72, _mat_legno_scuro if i % 2 == 0 else _mat_legno, Vector3(0.0, rad_to_deg(ang2) + 35.0, 86.0 - 8.0 * float(i % 2)), 7)
 	# fiamme animate (billboard additivo)
 	var mat_fiamma := StandardMaterial3D.new()
 	mat_fiamma.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -441,80 +417,58 @@ func _costruisci_focolare() -> void:
 	mat_fiamma.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in range(3):
 		var q := QuadMesh.new()
-		var sz := 0.62 - 0.14 * float(i)
+		var sz := 0.56 - 0.13 * float(i)
 		q.size = Vector2(sz, sz * 1.35)
 		q.material = mat_fiamma
 		var mi := MeshInstance3D.new()
 		mi.name = "FiammaFocolare%d" % i
 		mi.mesh = q
-		mi.position = Vector3(cx + (float(i) - 1.0) * 0.10, 0.48, cz + (float(i) - 1.0) * 0.04)
+		mi.position = Vector3(cx + (float(i) - 1.0) * 0.09, 0.52, cz + (float(i) - 1.0) * 0.04)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_fiamme.append({"nodo": mi, "y0": mi.position.y, "base": Vector3.ONE})
-	# pentola di terracotta sospesa sopra il fuoco
-	_cil("CordaPentola", Vector3(cx, 2.15, cz), 0.018, 0.018, 1.38, _mat_legno_scuro, Vector3.ZERO, 6)
-	_box("GancioPentola", Vector3(cx, 1.46, cz), Vector3(0.05, 0.14, 0.05), _mat_ferro)
-	_sfera("PentolaCorpo", Vector3(cx, 1.16, cz), Vector3(0.64, 0.55, 0.64), _mat_terracotta, Vector3.ZERO, 14)
-	_cil("PentolaBordo", Vector3(cx, 1.40, cz), 0.21, 0.19, 0.08, _mat_terracotta, Vector3.ZERO, 14)
-	_sfera("PentolaManicoSx", Vector3(cx - 0.31, 1.35, cz), Vector3(0.10, 0.16, 0.06), _mat_terracotta, Vector3.ZERO, 8)
-	_sfera("PentolaManicoDx", Vector3(cx + 0.31, 1.35, cz), Vector3(0.10, 0.16, 0.06), _mat_terracotta, Vector3.ZERO, 8)
 	# collisione bassa del focolare
-	_col_cil(Vector3(cx, 0.25, cz), 1.02, 0.5)
+	_col_cil(Vector3(cx, 0.28, cz), 0.86, 0.56)
 
 
 # ================================================================ arredi
-func _crea_panca(x: float, z: float, larghezza: float) -> void:
+func _crea_panca(x: float, z: float, larghezza: float, id_panca: String) -> void:
 	for lx_v in [-1.0, 1.0]:
 		for lz_v in [-1.0, 1.0]:
 			var lx: float = lx_v
 			var lz: float = lz_v
-			_cil("GambaPanca", Vector3(x + lx * (larghezza * 0.5 - 0.20), 0.30, z + lz * 0.22), 0.062, 0.075, 0.60, _mat_legno_scuro, Vector3.ZERO, 8)
-			_box("TraversaPanca", Vector3(x, 0.20, z + lz * 0.22), Vector3(larghezza - 0.28, 0.09, 0.09), _mat_legno_scuro)
+			_cil("GambaPanca_%s_%d_%d" % [id_panca, int(lx), int(lz)], Vector3(x + lx * (larghezza * 0.5 - 0.20), 0.30, z + lz * 0.22), 0.062, 0.075, 0.60, _mat_legno_scuro, Vector3.ZERO, 8)
+			_box("TraversaPanca_%s_%d" % [id_panca, int(lz)], Vector3(x, 0.20, z + lz * 0.22), Vector3(larghezza - 0.28, 0.09, 0.09), _mat_legno_scuro)
 	# piano di tronchetti affiancati
 	for k in range(4):
 		var zz := z - 0.25 + float(k) * 0.165
-		_cil("TronchettoPanca", Vector3(x, 0.63, zz), 0.075, 0.075, larghezza, _mat_legno_chiaro if k % 2 == 0 else _mat_legno, Vector3(0.0, 0.0, 90.0), 8)
+		_cil("TronchettoPanca_%s_%d" % [id_panca, k], Vector3(x, 0.63, zz), 0.075, 0.075, larghezza, _mat_legno_chiaro if k % 2 == 0 else _mat_legno, Vector3(0.0, 0.0, 90.0), 8)
 	# traversine di sostegno
-	_box("TelaioPanca", Vector3(x, 0.55, z), Vector3(larghezza + 0.10, 0.08, 0.14), _mat_legno_scuro)
-	# pelli morbide stese sopra
-	_sfera("PellePanca", Vector3(x + 0.08, 0.695, z + 0.02), Vector3(larghezza * 0.82, 0.09, 0.58), _mat_pelo, Vector3(0.0, 8.0, 0.0), 12)
-	_sfera("PelleMacchia", Vector3(x - larghezza * 0.18, 0.70, z - 0.10), Vector3(larghezza * 0.36, 0.075, 0.36), _mat_pelo_scuro, Vector3(0.0, 24.0, 0.0), 10)
-	# cuscino di pelo in fondo
-	_sfera("CuscinoPanca", Vector3(x + larghezza * 0.24, 0.76, z - 0.14), Vector3(0.46, 0.14, 0.34), _mat_pelo, Vector3(0.0, -15.0, 0.0), 10)
+	_box("TelaioPanca_" + id_panca, Vector3(x, 0.55, z), Vector3(larghezza + 0.10, 0.08, 0.14), _mat_legno_scuro)
 	_col_box(Vector3(x, 0.36, z), Vector3(larghezza + 0.12, 0.72, 0.78))
 
 
 func _costruisci_arredi() -> void:
-	_crea_panca(-2.35, -2.95, 2.15)
-	_crea_panca(1.65, -2.95, 2.15)
-	# mensole sulla parete di fondo con vasi e cesti
+	_crea_panca(-2.35, -2.95, 2.15, "Sx")
+	_crea_panca(1.65, -2.95, 2.15, "Dx")
+	# mensole in legno sulla parete di fondo
 	for i in range(2):
 		var y := 1.55 + float(i) * 0.45
 		_box("MensolaTronco%d" % i, Vector3(-2.30, y, Z0 + 0.20), Vector3(2.05, 0.065, 0.32), _mat_legno_chiaro)
 		_box("MensolaSupporto%d" % i, Vector3(-2.30, y - 0.08, Z0 + 0.10), Vector3(1.85, 0.06, 0.10), _mat_legno_scuro)
-	_metti_vaso("VasoMensola1", Vector3(-2.95, 1.585, Z0 + 0.22), 0.36, 10.0)
-	_metti_vaso("VasoMensola2", Vector3(-2.45, 1.585, Z0 + 0.22), 0.42, -25.0)
-	_metti_vaso("VasoMensola3", Vector3(-1.90, 1.585, Z0 + 0.22), 0.34, 40.0)
-	_metti_vaso("VasoMensola4", Vector3(-2.75, 2.035, Z0 + 0.22), 0.32, -15.0)
-	_metti_cesta("CestaMensola", Vector3(-2.15, 2.03, Z0 + 0.22), 0.36, 20.0)
-	_metti_vaso("VasoMensola5", Vector3(-1.60, 2.035, Z0 + 0.22), 0.38, 60.0)
-	# anfore e cesti sul pavimento vicino al focolare e alla stuoia
-	_metti_vaso("AnforaGrande", Vector3(1.52, 0.02, 0.05), 0.85, 15.0)
-	_metti_vaso("AnforaMedia", Vector3(1.12, 0.02, 1.62), 0.58, -30.0)
-	_metti_vaso("AnforaPiccola", Vector3(1.92, 0.02, 1.10), 0.46, 50.0)
-	_metti_cesta("CestaPavimento", Vector3(3.05, 0.02, -1.95), 0.62, 12.0)
-	_metti_cesta("CestaPiccola", Vector3(2.65, 0.02, -1.60), 0.40, -35.0)
-	# ciotola di legno sulla stuoia
-	_cil("CiotolaLegno", Vector3(3.15, 0.10, -0.35), 0.24, 0.19, 0.14, _mat_legno_chiaro, Vector3.ZERO, 14)
-	_cil("CiotolaInterno", Vector3(3.15, 0.16, -0.35), 0.21, 0.18, 0.04, _mat_legno_scuro, Vector3.ZERO, 14)
-	# fascio di erbe aromatiche appeso vicino al pilastro
-	_cil("CordaErbe", Vector3(-1.65, 2.45, 0.75), 0.014, 0.014, 0.85, _mat_legno_scuro, Vector3.ZERO, 6)
-	_cil("FascioErbe", Vector3(-1.65, 1.90, 0.75), 0.035, 0.12, 0.55, _mat_verde, Vector3.ZERO, 8)
-	# collisioni di anfore e cesti principali
-	_col_cil(Vector3(1.52, 0.35, 0.05), 0.26, 0.70)
-	_col_cil(Vector3(3.05, 0.30, -1.95), 0.24, 0.60)
-	# supporto mensole
 	_box("CavicchioMensola", Vector3(-2.30, 1.42, Z0 + 0.34), Vector3(0.08, 0.22, 0.08), _mat_legno_scuro)
+	# nuovi arredi 3D (generati da Replicate dalle immagini Desktop\oggetti):
+	# baule in legno e bronzo, vasi in terracotta, macina in granito, telaio.
+	_metti_oggetto("BauleLegnoBronzo", BAULE, Vector3(3.52, 0.01, 1.45), -90.0, 1.0)
+	_col_box(Vector3(3.52, 0.30, 1.45), Vector3(0.62, 0.60, 1.08))
+	_metti_oggetto("VasoGrandeTerracotta", VASO_GRANDE, Vector3(-2.65, 0.01, 0.55), 20.0, 1.0)
+	_col_cil(Vector3(-2.65, 0.32, 0.55), 0.30, 0.62)
+	_metti_oggetto("VasoDecoratoTerracotta", VASO_DECORATO, Vector3(-3.68, 0.01, -2.15), -30.0, 1.0)
+	_col_cil(Vector3(-3.68, 0.24, -2.15), 0.22, 0.48)
+	_metti_oggetto("MacinaGranito", MACINA, Vector3(3.15, 0.01, -2.42), 30.0, 1.0)
+	_col_cil(Vector3(3.15, 0.16, -2.42), 0.28, 0.32)
+	_metti_oggetto("TelaioLegno", TELAIO, Vector3(-3.80, 0.01, -0.95), 90.0, 1.0)
+	_col_box(Vector3(-3.80, 0.75, -0.95), Vector3(0.62, 1.50, 1.45))
 
 
 func _costruisci_luci() -> void:

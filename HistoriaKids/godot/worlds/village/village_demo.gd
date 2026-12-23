@@ -20,6 +20,7 @@ const PERSONAGGI_VILLAGGIO := {
 	"Sacerdotessa": preload("res://assets/models/personaggi/Sacerdotessa_nuragica.glb"),
 	"Suonatore": preload("res://assets/models/personaggi/Suonatore_sardo.glb"),
 	"DonnaOfferente": preload("res://assets/models/personaggi/Donna_offerente.glb"),
+	"AiutoContadino": preload("res://assets/models/personaggi/AiutoContadino.glb"),
 }
 const ANIMALI_VILLAGGIO := {
 	"pecora": preload("res://assets/models/animali/ANI001_sheep.glb"),
@@ -553,12 +554,15 @@ func _build_nuraghe() -> void:
 		NURAGHE2_RAGGIO_COLLISIONE, 11.16, 999.0, Vector3(1.25, 1.12, 1.25), Vector2(-0.12, -2.55))
 	# Complessi visitabili: Santu Antine (4 camere, 3 corridoi, 2 scale + terrazza)
 	# e Losa (2 camere, scala + terrazza), con collisione ad anello sul profilo.
+	# Santu Antine: la porta e' sul bastione sinistro rivolto verso la capanna
+	# del Capotribu (coordinate modello x=-10.5, z=+6.97, normale esterna ruotata).
 	_costruisci_complesso_visitabile("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0,
-		NURAGHE_SCALA_GRANDE, SANTUANTINE_RAGGIO_COLLISIONE, "santuantine", PROF_SANTU, 0.04265,
-		25.10, 999.0, 18.70, Vector2(0.40, -8.21))
+		NURAGHE_SCALA_GRANDE, SANTUANTINE_RAGGIO_COLLISIONE, "santuantine", PROF_SANTU,
+		Vector2(-10.5, 6.97), 0.060, 25.10, 999.0, Vector2(0.40, -8.21))
+	# Losa: porta incassata al centro del fronte (x=0, z=+12.62).
 	_costruisci_complesso_visitabile("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0,
-		NURAGHE_SCALA_GRANDE, LOSA_RAGGIO_COLLISIONE, "losa", PROF_LOSA, 0.1016,
-		21.95, 999.0, 12.62, Vector2(0.55, -0.58))
+		NURAGHE_SCALA_GRANDE, LOSA_RAGGIO_COLLISIONE, "losa", PROF_LOSA,
+		Vector2(0.0, 12.62), 0.072, 21.95, 999.0, Vector2(0.55, -0.58))
 	# Fuochi notturni in cima alle torri: piccoli sui monotorre, medio su
 	# Santu Antine, grande su Nuraghe Losa.
 	_aggiungi_fuoco_torre("Nuraghe", Vector3(0.15, 10.55, -0.10), NURAGHE_SCALA, 0.55)
@@ -632,8 +636,8 @@ func _raggio_profilo(prof: Array, gradi: float) -> float:
 
 
 func _costruisci_complesso_visitabile(nome: String, scena: PackedScene, pos: Vector3, rot_y: float,
-		scala: float, raggio: float, tipo: String, prof: Array, gap_half: float,
-		sommita_modello: float, taglio: float, porta_model_z: float, offset_terrazza: Vector2) -> void:
+		scala: float, raggio: float, tipo: String, prof: Array, porta_model: Vector2, gap_half: float,
+		sommita_modello: float, taglio: float, offset_terrazza: Vector2) -> void:
 	var corpo := StaticBody3D.new()
 	corpo.name = nome
 	corpo.position = pos
@@ -646,11 +650,13 @@ func _costruisci_complesso_visitabile(nome: String, scena: PackedScene, pos: Vec
 	_rimuovi_balaustra_sommita(modello, taglio)
 	corpo.add_child(modello)
 	# collisione ad anello che segue il profilo della facciata, con varco porta
+	# centrato nella direzione reale della porta (porta_model: x,z nel modello)
+	var ang_porta := atan2(porta_model.x, porta_model.y)
 	var n_seg := 72
 	var span := TAU - 2.0 * gap_half
 	for i in range(n_seg):
-		var a0 := gap_half + span * float(i) / float(n_seg)
-		var a1 := gap_half + span * float(i + 1) / float(n_seg)
+		var a0 := ang_porta + gap_half + span * float(i) / float(n_seg)
+		var a1 := ang_porta + gap_half + span * float(i + 1) / float(n_seg)
 		var am := (a0 + a1) * 0.5
 		var r := _raggio_profilo(prof, rad_to_deg(am)) * scala
 		var chord := 2.0 * r * sin((a1 - a0) * 0.5) * 1.12
@@ -658,12 +664,13 @@ func _costruisci_complesso_visitabile(nome: String, scena: PackedScene, pos: Vec
 	if tipo == "losa":
 		# ali del vestibolo d'ingresso (la porta di Losa e' incassata)
 		for side in [-1.0, 1.0]:
-			_aggiungi_col_box(corpo, Vector3(side * 3.0, 2.0, 25.2), Vector3(0.6, 4.0, 4.8))
+			_aggiungi_col_box(corpo, Vector3(side * 2.45, 2.0, 25.2), Vector3(0.7, 4.0, 4.8))
 	add_child(corpo)
 	var interno := NURAGHE_COMPLESSO.new() as Node3D
 	interno.name = "NuragheInterno"
-	var porta_w := corpo.to_global(Vector3(0.0, 0.05, porta_model_z * scala))
-	var fronte_w := corpo.global_transform.basis.z.normalized()
+	var porta_w := corpo.to_global(Vector3(porta_model.x * scala, 0.05, porta_model.y * scala))
+	var dir_loc := Vector3(porta_model.x, 0.0, porta_model.y).normalized()
+	var fronte_w := (corpo.global_transform.basis * dir_loc).normalized()
 	interno.set("tipo", tipo)
 	interno.set("esterno_x", porta_w.x)
 	interno.set("esterno_z", porta_w.z)
@@ -997,36 +1004,38 @@ func _aggiungi_fumo_capanna(corpo: StaticBody3D) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var quad := QuadMesh.new()
-	quad.size = Vector2(1.25, 1.25)
+	quad.size = Vector2(1.9, 1.9)
 	quad.material = mat
 	var fumo := CPUParticles3D.new()
 	fumo.name = "FumoCapanna"
 	fumo.mesh = quad
-	fumo.amount = 44
-	fumo.lifetime = 5.6
-	fumo.preprocess = 2.8
+	fumo.amount = 96
+	fumo.lifetime = 10.5
+	fumo.preprocess = 5.5
 	fumo.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	fumo.emission_sphere_radius = 0.42
-	fumo.direction = Vector3(0.0, 1.0, 0.0)
-	fumo.spread = 9.0
-	fumo.gravity = Vector3(0.20, 0.28, 0.0)
-	fumo.initial_velocity_min = 0.40
-	fumo.initial_velocity_max = 0.85
-	fumo.scale_amount_min = 0.75
-	fumo.scale_amount_max = 1.6
+	fumo.emission_sphere_radius = 0.50
+	fumo.direction = Vector3(0.05, 1.0, 0.0)
+	fumo.spread = 11.0
+	fumo.gravity = Vector3(0.42, 0.55, 0.08)
+	fumo.initial_velocity_min = 0.55
+	fumo.initial_velocity_max = 1.20
+	fumo.scale_amount_min = 1.0
+	fumo.scale_amount_max = 2.2
 	var curva := Curve.new()
-	curva.add_point(Vector2(0.0, 0.40))
-	curva.add_point(Vector2(0.4, 1.1))
-	curva.add_point(Vector2(1.0, 2.6))
+	curva.add_point(Vector2(0.0, 0.55))
+	curva.add_point(Vector2(0.25, 1.25))
+	curva.add_point(Vector2(0.65, 3.0))
+	curva.add_point(Vector2(1.0, 5.8))
 	fumo.scale_amount_curve = curva
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.76, 0.77, 0.80, 0.0))
-	ramp.set_color(1, Color(0.60, 0.62, 0.66, 0.0))
-	ramp.add_point(0.14, Color(0.84, 0.85, 0.88, 0.72))
-	ramp.add_point(0.65, Color(0.64, 0.66, 0.70, 0.42))
+	ramp.set_color(0, Color(0.80, 0.81, 0.84, 0.0))
+	ramp.set_color(1, Color(0.66, 0.68, 0.72, 0.0))
+	ramp.add_point(0.10, Color(0.92, 0.93, 0.96, 0.88))
+	ramp.add_point(0.55, Color(0.78, 0.80, 0.84, 0.68))
+	ramp.add_point(0.82, Color(0.68, 0.70, 0.74, 0.32))
 	fumo.color_ramp = ramp
 	fumo.emitting = true
-	fumo.position = Vector3(0.0, 5.0, 0.0)
+	fumo.position = Vector3(0.0, 5.1, 0.0)
 	corpo.add_child(fumo)
 
 
@@ -1436,6 +1445,8 @@ func _build_personaggi_nuragici() -> void:
 			"testo": "Le mie pecore e i mufloni pascolano qui vicino. Avvicinati piano e ti guarderanno curiosi."},
 		{"n": "Contadino", "id": "contadino", "nome": "Contadino nuragico", "pos": Vector3(8.5, 0.0, 4.5), "h": 1.55,
 			"testo": "La zappa e il grano sono il pane del villaggio. Con l'acqua del torrente crescono le spighe."},
+		{"n": "AiutoContadino", "id": "aiuto_contadino", "nome": "Aiuto contadino", "pos": Vector3(9.0, 0.0, 9.0), "h": 1.55,
+			"testo": "Per ora mi fermo qui in piazza con gli altri abitanti, in attesa del nuovo contadino che lavorera' la terra."},
 		{"n": "Arciere", "id": "arciere", "nome": "Arciere mediterraneo", "pos": Vector3(8.5, 0.0, -6.5), "h": 1.58,
 			"testo": "Tengo d'occhio il sentiero: chi arriva dal bosco incontra prima me!"},
 	]

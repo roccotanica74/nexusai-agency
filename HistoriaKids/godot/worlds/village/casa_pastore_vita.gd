@@ -11,10 +11,11 @@ extends Node3D
 ## Il nodo e' figlio della casa (coordinate locali della casa all'esterno);
 ## gli attori interni sono figli dell'interno (coordinate locali dell'interno).
 
-## Contadino con zappa in mano (dall'immagine Desktop
-## "Contadino sardo stilizzato con zappa-7.png"), riggato e animato con
-## l'animazione dedicata "zappa".
-const CONTADINO := preload("res://assets/models/personaggi/ContadinoZappa.glb")
+## Nuovo contadino con zappa (dalle immagini Desktop\personaggi
+## "contadino zappa.png" e "contadino zappa 2.png", generato con Replicate):
+## corpo e zappa sono due mesh separate, la zappa ruota dal manico per
+## simulare il colpo di zappa (animazione procedurale).
+const CONTADINO := preload("res://assets/models/personaggi/ContadinoZappatore.glb")
 const MADRE_BAMBINO := preload("res://assets/models/personaggi/MadreBambino.glb")
 
 const MADRE_INIZIO := Vector3(-1.35, 0.04, 5.05)
@@ -42,6 +43,9 @@ var _cont_est: Node3D = null
 var _cont_int: Node3D = null
 var _cont_modello_est: Node3D = null
 var _cont_zappa: Node3D = null
+var _cont_zappa_rot_base := Vector3.ZERO
+var _cont_zappa_int: Node3D = null
+var _cont_modello_int: Node3D = null
 var _cont_bubble: Label3D = null
 var _cont_stato := "zappa"
 var _cont_wp := 0
@@ -303,14 +307,13 @@ func _crea_contadino() -> void:
 	_cont_est.rotation.y = PI
 	add_child(_cont_est)
 	_cont_modello_est = _cont_est.get_node_or_null("Modello") as Node3D
-	# il rig umanoide normalizza a 1,30 m: riporto il contadino a ~1,55 m.
-	# Questo modello guarda verso +Z: ruoto il figlio di 180 gradi cosi' il fronte
-	# segue la convenzione -Z usata da _guarda e dagli altri personaggi.
+	# modello gia' alto 1,55 m e rivolto verso -Z (convenzione del gioco)
 	if _cont_modello_est != null:
-		_cont_modello_est.scale = Vector3.ONE * 1.19
-		_cont_modello_est.rotation_degrees.y = 180.0
-	# la zappa e' gia' nel modello 3D del personaggio: niente zappa procedurale
-	_cont_zappa = null
+		_cont_modello_est.scale = Vector3.ONE
+		_cont_modello_est.rotation_degrees.y = 0.0
+		_cont_zappa = _cont_modello_est.find_child("Zappa", true, false) as Node3D
+		if _cont_zappa != null:
+			_cont_zappa_rot_base = _cont_zappa.rotation_degrees
 	_cont_bubble = Label3D.new()
 	_cont_bubble.name = "FumettoChiE"
 	_cont_bubble.text = "Chi è?"
@@ -325,10 +328,11 @@ func _crea_contadino() -> void:
 	_cont_int = _crea_personaggio(CONTADINO)
 	_cont_int.name = "ContadinoInCasa"
 	_cont_int.visible = false
-	var mod_cont_int := _cont_int.get_node_or_null("Modello") as Node3D
-	if mod_cont_int != null:
-		mod_cont_int.scale = Vector3.ONE * 1.19
-		mod_cont_int.rotation_degrees.y = 180.0
+	_cont_modello_int = _cont_int.get_node_or_null("Modello") as Node3D
+	if _cont_modello_int != null:
+		_cont_modello_int.scale = Vector3.ONE
+		_cont_modello_int.rotation_degrees.y = 0.0
+		_cont_zappa_int = _cont_modello_int.find_child("Zappa", true, false) as Node3D
 	if interno != null:
 		interno.add_child(_cont_int)
 		_cont_int.position = INTERNO_CONTADINO
@@ -336,6 +340,18 @@ func _crea_contadino() -> void:
 		_cont_int.rotation.y = atan2(-d.x, -d.z)
 	_cont_stato = "zappa"
 	_cont_timer = _rng.randf_range(13.0, 21.0)
+
+
+func _anima_passo_contadino(mod: Node3D, zappa: Node3D) -> void:
+	if mod == null:
+		return
+	# camminata procedurale del nuovo contadino (mesh senza scheletro):
+	# dondolio e saltello del corpo, zappa in posizione di riposo
+	mod.position.y = absf(sin(_tempo * 8.5)) * 0.035
+	mod.rotation.z = deg_to_rad(2.5) * sin(_tempo * 8.5)
+	mod.rotation.x = deg_to_rad(2.0)
+	if zappa != null:
+		zappa.rotation_degrees = _cont_zappa_rot_base
 
 
 func _cont_entra_in_casa() -> void:
@@ -402,6 +418,12 @@ func _aggiorna_contadino(delta: float) -> void:
 		# si gira verso il giocatore e resta in attesa che si allontani
 		if _player != null and is_instance_valid(_player):
 			_guarda(_cont_est, _player.global_position, delta, 9.0)
+		if _cont_modello_est != null:
+			_cont_modello_est.rotation.x = 0.0
+			_cont_modello_est.rotation.z = 0.0
+			_cont_modello_est.position.y = sin(_tempo * 2.2) * 0.008
+		if _cont_zappa != null:
+			_cont_zappa.rotation_degrees = _cont_zappa_rot_base
 		if _cont_bubble != null and _cont_bubble.visible:
 			_cont_bubble.position.y = 2.05 + sin(_tempo * 3.0) * 0.04
 		return
@@ -411,26 +433,26 @@ func _aggiorna_contadino(delta: float) -> void:
 
 	# routine normale: zappa / va in casa / in casa / esce
 	if _cont_stato == "zappa":
-		var anim_c := _cont_est.find_child("AnimationPlayer", true, false) as AnimationPlayer
-		if anim_c != null and anim_c.has_animation("zappa"):
-			_anim(_cont_est, "zappa")
-			if _cont_modello_est != null:
-				_cont_modello_est.rotation.x = 0.0
+		_anim(_cont_est, "idle")
+		# colpo di zappa procedurale: la zappa ruota dal manico e il busto si piega
+		_cont_hoe += delta * 1.05
+		var p := fmod(_cont_hoe, 1.0)
+		var f := 0.0
+		if p < 0.46:
+			f = p / 0.46
+			f = f * f * (3.0 - 2.0 * f)
 		else:
-			_anim(_cont_est, "idle")
-			_cont_hoe += delta * 1.15
-			var p := fmod(_cont_hoe, 1.0)
-			var f := 0.0
-			if p < 0.42:
-				f = p / 0.42
-				f = f * f
-			else:
-				f = 1.0 - (p - 0.42) / 0.58
-				f = f * f * (3.0 - 2.0 * f)
-			if _cont_zappa != null:
-				_cont_zappa.rotation.x = deg_to_rad(118.0 - 92.0 * f)
-			if _cont_modello_est != null:
-				_cont_modello_est.rotation.x = -deg_to_rad(2.0 + 13.0 * f)
+			f = 1.0 - (p - 0.46) / 0.54
+			f = clampf(f, 0.0, 1.0)
+			f = f * f * (3.0 - 2.0 * f)
+		if _cont_zappa != null:
+			# solleva la zappa lateralmente/avanti e la cala a terra
+			# (mantenendo la rotazione base del nodo importato da glTF)
+			_cont_zappa.rotation_degrees = _cont_zappa_rot_base + Vector3(-12.0 * f, 0.0, 34.0 * f)
+		if _cont_modello_est != null:
+			_cont_modello_est.rotation.x = -deg_to_rad(1.5 + 7.0 * f)
+			_cont_modello_est.rotation.z = 0.0
+			_cont_modello_est.position.y = 0.0
 		_cont_timer -= delta
 		if _cont_timer <= 0.0:
 			_cont_stato = "va_in_casa"
@@ -438,12 +460,11 @@ func _aggiorna_contadino(delta: float) -> void:
 			if _cont_modello_est != null:
 				_cont_modello_est.rotation.x = 0.0
 			if _cont_zappa != null:
-				_cont_zappa.rotation.x = deg_to_rad(78.0)
+				_cont_zappa.rotation_degrees = _cont_zappa_rot_base
 			_anim(_cont_est, "walk")
 	elif _cont_stato == "va_in_casa":
 		_anim(_cont_est, "walk")
-		if _cont_zappa != null:
-			_cont_zappa.rotation.x = deg_to_rad(78.0)
+		_anima_passo_contadino(_cont_modello_est, _cont_zappa)
 		var target := DOOR_FRONT if _cont_wp == 0 else DOOR_POINT
 		if _verso_punto(_cont_est, target, 1.6, delta):
 			if _cont_wp == 0:
@@ -452,12 +473,13 @@ func _aggiorna_contadino(delta: float) -> void:
 				_cont_entra_in_casa()
 	elif _cont_stato == "in_casa":
 		_cont_timer -= delta
+		if _cont_modello_int != null:
+			_cont_modello_int.position.y = sin(_tempo * 1.8) * 0.008
 		if _cont_timer <= 0.0:
 			_cont_esce_da_casa()
 	elif _cont_stato == "esce":
 		_anim(_cont_est, "walk")
-		if _cont_zappa != null:
-			_cont_zappa.rotation.x = deg_to_rad(78.0)
+		_anima_passo_contadino(_cont_modello_est, _cont_zappa)
 		var target := DOOR_FRONT if _cont_wp == 0 else CAMPO
 		if _verso_punto(_cont_est, target, 1.6, delta):
 			if _cont_wp == 0:
@@ -466,6 +488,12 @@ func _aggiorna_contadino(delta: float) -> void:
 				_cont_stato = "zappa"
 				_cont_timer = _rng.randf_range(14.0, 22.0)
 				_cont_est.rotation.y = PI
+				if _cont_modello_est != null:
+					_cont_modello_est.rotation.x = 0.0
+					_cont_modello_est.rotation.z = 0.0
+					_cont_modello_est.position.y = 0.0
+				if _cont_zappa != null:
+					_cont_zappa.rotation_degrees = _cont_zappa_rot_base
 				_anim(_cont_est, "idle")
 
 

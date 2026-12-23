@@ -28,6 +28,13 @@ TARGET = {
     "casa": ("max_horiz", 8.50),
     # mano + avambraccio con bracciale: lunghezza reale ~46 cm
     "mano": ("max_dim", 0.46),
+    # oggetti per l'interno della casa del pastore
+    "focolare": ("max_horiz", 1.65),
+    "baule": ("max_horiz", 1.05),
+    "vaso_grande": ("height", 0.62),
+    "macina": ("max_horiz", 0.52),
+    "telaio": ("height", 1.85),
+    "vaso_decorato": ("height", 0.46),
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

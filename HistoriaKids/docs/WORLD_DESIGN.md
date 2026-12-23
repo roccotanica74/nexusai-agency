@@ -93,6 +93,7 @@ e una ricompensa. Il Playground è il modello di riferimento per questa struttur
 1. Collegare il Playground al villaggio come area raggiungibile (portale o
    sentiero) e aggiungere un obiettivo narrativo del capotribù.
 2. ~~Costruire il **nuraghe monotorre visitabile** (interno a tholos, scala e terrazza con panorama)~~ **Fatto** (23/12/2026): camera a tholos con lastre, portale, finestrino, nicchie con panche, scala in pietra senza corridoi e terrazza sommitale con parapetto merlato e panorama. I corridoi restano per un nuraghe successivo.
+   - **Undicesima revisione (23/12/2026)**: ingresso di Santu Antine e Losa spostato sulla porta reale del modello (Santu Antine sul bastione sinistro verso la capanna del Capotribu); prima camera di Santu Antine con pietre rosso ocra e 6 spirali neolitiche bianche. Nuovo contadino con zappa davanti alla casa del pastore; "Aiuto contadino" in piazza a (9, 0, 9); capanna del Capotribu senza colonna/fiamma gialla sul tetto e con fumo piu' visibile.
 3. Trasformare il torrente del Playground in un ostacolo del mondo principale
    (zona 03/04) con gli stessi componenti.
 4. Definire le zone 02, 05, 09 con almeno una missione e una scoperta ciascuna.

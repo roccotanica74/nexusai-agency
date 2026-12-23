@@ -212,3 +212,10 @@ Nuraghe monotorre visitabile: camera a tholos con lastre di pietra, portale, fin
 ### Decima revisione (23/12/2026)
 
 Tutti i nuraghi sono visitabili: Nuraghe 1, 2 e 12 con camera a tholos, scala e terrazza sommitale con panorama; Santu Antine con 4 camere collegate da 3 corridoi in pietra, scale verso il primo e secondo piano e terrazza sommitale; Losa con 2 camere, scala e terrazza sommitale esterna.
+
+
+---
+
+### Undicesima revisione (23/12/2026)
+
+Ingresso del Santu Antine corretto sulla porta vera (bastione sinistro verso la capanna del Capotribu), con scalino superabile camminando o saltando; salto doppio con doppio tocco ravvicinato (altezza doppia, anche su touch). Nuovo contadino con zappa generato da due immagini e animato proceduralmente davanti alla casa del pastore; il vecchio contadino e' ora l'"Aiuto contadino" in piazza. La casa del pastore ha 6 oggetti 3D nuovi (focolare nuragico, baule, vaso grande, vaso decorato, macina, telaio) al posto dei vecchi oggetti procedurali bianchi. Capanna del Capotribu: rimossa la fiamma/colonna gialla sul tetto, fumo piu' visibile. Prima camera del Santu Antine con pietre rosso ocra e spirali neolitiche bianche.

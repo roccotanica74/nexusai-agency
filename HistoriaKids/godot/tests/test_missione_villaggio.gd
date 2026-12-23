@@ -45,6 +45,7 @@ func _ready() -> void:
 	await _test_oggetti_e_mano()
 	await _test_camminata_e_mano()
 	await _test_animali_montagna()
+	await _test_salto_doppio()
 	await _test_casa_pastore_vita()
 	await _test_casa_pastore_pecore()
 	await _test_casa_pastore_interno()
@@ -130,8 +131,11 @@ func _test_inizio_e_capanna() -> void:
 	var anim := capo.get("_anim") as AnimationPlayer
 	if anim == null or not anim.has_animation("idle") or not anim.has_animation("talk"):
 		_fail("animazioni idle/talk mancanti sul Capotribu")
-	if _capanna.get_node_or_null("FumoCapanna") == null:
+	var fumo_cap := _capanna.get_node_or_null("FumoCapanna") as CPUParticles3D
+	if fumo_cap == null:
 		_fail("fumo dal tetto della capanna mancante")
+	elif fumo_cap.amount < 80 or fumo_cap.lifetime < 8.0 or fumo_cap.scale_amount_max < 2.0:
+		_fail("fumo della capanna poco visibile da lontano (amount=%d lifetime=%.1f scala=%.1f)" % [fumo_cap.amount, fumo_cap.lifetime, fumo_cap.scale_amount_max])
 	for id in ["torcia", "corda", "tavola"]:
 		if _capanna.get_node_or_null("OggettoCapanna_" + id) == null:
 			_fail("oggetto capanna mancante: " + id)
@@ -289,6 +293,8 @@ func _test_inizio_e_capanna() -> void:
 	var beacon := _missione.call("get_indicatore") as Node3D
 	if beacon == null or not beacon.visible:
 		_fail("indicatore capanna non visibile dopo 50 secondi")
+	elif beacon.find_child("ColonnaLuce", true, false) != null:
+		_fail("capanna: la colonna/fiamma gialla sul tetto non deve esserci")
 	var hint := Ui.get("_quest_hint") as Label
 	if hint == null or not hint.visible or not hint.text.contains("indicatore"):
 		_fail("suggerimento forte dopo 50 secondi mancante")
@@ -859,6 +865,52 @@ func _test_pozzo_notte_luna() -> void:
 	_ok("Pozzo di notte: camera interna buia, torcia necessaria e luna piena visibile dall'oculo")
 
 
+func _test_salto_doppio() -> void:
+	var nf := _fails.size()
+	# zona aperta e pianeggiante vicino allo spawn del villaggio
+	_posa(Vector3(0.0, 0.8, 16.0), 0.0, -0.05)
+	await _fisica(35)
+	if not _player.is_on_floor():
+		_fail("salto doppio: il giocatore non e' a terra per il test (y=%.2f)" % _player.global_position.y)
+		return
+	var y0 := _player.global_position.y
+	# salto singolo
+	Input.action_press("jump")
+	await _fisica(2)
+	Input.action_release("jump")
+	var h1 := 0.0
+	for i in range(90):
+		await get_tree().physics_frame
+		h1 = maxf(h1, _player.global_position.y - y0)
+		if i > 12 and _player.is_on_floor():
+			break
+	await _fisica(25)
+	# doppio tocco ravvicinato: salto di altezza doppia
+	y0 = _player.global_position.y
+	Input.action_press("jump")
+	await _fisica(2)
+	Input.action_release("jump")
+	await _fisica(4)
+	Input.action_press("jump")
+	await _fisica(2)
+	Input.action_release("jump")
+	var h2 := 0.0
+	for i in range(140):
+		await get_tree().physics_frame
+		h2 = maxf(h2, _player.global_position.y - y0)
+		if i > 18 and _player.is_on_floor():
+			break
+	await _fisica(15)
+	if h1 < 0.50 or h1 > 1.15:
+		_fail("salto singolo: altezza inattesa %.2f m" % h1)
+	if h2 < 1.40 or h2 > 2.30:
+		_fail("salto doppio: altezza inattesa %.2f m (attesa circa il doppio di %.2f)" % [h2, h1])
+	if h2 < h1 * 1.55:
+		_fail("salto doppio non raddoppia l'altezza (singolo %.2f m, doppio %.2f m)" % [h1, h2])
+	if _fails.size() == nf:
+		_ok("salto: singolo %.2f m, doppio tocco ravvicinato %.2f m (circa doppia altezza)" % [h1, h2])
+
+
 func _test_casa_pastore_vita() -> void:
 	var monte := _missione.call("get_monte") as Node3D
 	var casa := monte.get_node_or_null("CasaPastore") as Node3D if monte != null else null
@@ -886,14 +938,46 @@ func _test_casa_pastore_vita() -> void:
 	if madre == null or cont == null or madre_int == null or cont_int == null:
 		_fail("casa pastore: madre/bambino o contadino mancanti (fuori=%s/%s dentro=%s/%s)" % [str(madre != null), str(cont != null), str(madre_int != null), str(cont_int != null)])
 		return
+	# ripristina lo stato iniziale del contadino (il timer puo' essere scaduto
+	# durante i test precedenti, piu' lunghi con il salto doppio)
+	vita.set("_cont_stato", "zappa")
+	vita.set("_cont_timer", 40.0)
+	vita.set("_cont_parla", false)
+	vita.set("_cont_bubble_timer", 0.0)
+	cont.position = Vector3(-3.35, 0.04, 4.05)
+	cont.rotation.y = PI
+	cont.visible = true
+	cont_int.visible = false
+	var bubble_cont := cont.get_node_or_null("FumettoChiE") as Label3D
+	if bubble_cont != null:
+		bubble_cont.visible = false
 	if madre_int.visible or cont_int.visible:
 		_fail("casa pastore: personaggi interni visibili prima di entrare")
 	var mod_cont := cont.get_node_or_null("Modello") as Node3D
-	var anim_cont := cont.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	if mod_cont == null or not mod_cont.scene_file_path.contains("ContadinoZappa"):
-		_fail("casa pastore: il contadino con zappa (ContadinoZappa.glb) non e' in uso")
-	if anim_cont == null or not anim_cont.has_animation("zappa"):
-		_fail("casa pastore: animazione 'zappa' del contadino mancante")
+	if mod_cont == null or not mod_cont.scene_file_path.contains("ContadinoZappatore"):
+		_fail("casa pastore: il nuovo contadino (ContadinoZappatore.glb) non e' in uso")
+	if mod_cont != null and mod_cont.find_child("Zappa", true, false) == null:
+		_fail("casa pastore: zappa separata del nuovo contadino mancante")
+	if vita.get("_cont_zappa") == null:
+		_fail("casa pastore: riferimento alla zappa del contadino mancante")
+	if mod_cont != null:
+		mod_cont.rotation = Vector3.ZERO
+		mod_cont.position.y = 0.0
+		var zappa_c := mod_cont.find_child("Zappa", true, false) as Node3D
+		if zappa_c != null:
+			var base_rot_c: Vector3 = vita.get("_cont_zappa_rot_base")
+			zappa_c.rotation_degrees = base_rot_c
+	# Aiuto contadino (vecchio contadino) spostato in piazza vicino agli altri
+	var aiuto := _world.get_node_or_null("Personaggio_AiutoContadino") as QuestNPC
+	if aiuto == null:
+		_fail("aiuto contadino mancante in piazza")
+	else:
+		if aiuto.display_name != "Aiuto contadino":
+			_fail("aiuto contadino: nome errato (%s)" % aiuto.display_name)
+		if aiuto.model_scene == null or not aiuto.model_scene.resource_path.ends_with("AiutoContadino.glb"):
+			_fail("aiuto contadino: modello AiutoContadino.glb non in uso")
+		if aiuto.position.distance_to(Vector3(9.0, 0.0, 9.0)) > 1.6:
+			_fail("aiuto contadino: non e' nel centro del villaggio (%s)" % str(aiuto.position))
 	# la madre e' fuori vicino a una pecora
 	var pecora_vicina := false
 	for n in monte.get_children():
@@ -989,12 +1073,21 @@ func _test_casa_pastore_interno() -> void:
 		_fail("casa pastore interno: pilastro centrale mancante")
 	if interno.get_node_or_null("LuceFocolare") == null:
 		_fail("casa pastore interno: luce del focolare mancante")
-	if interno.find_children("PietraFocolare*", "MeshInstance3D", true, false).size() < 9:
-		_fail("casa pastore interno: cerchio di pietre del focolare incompleto")
+	# nuovi 6 oggetti 3D (Replicate da Desktop\oggetti) dentro la casa
+	for nome_ogg in ["FocolareNuragico", "BauleLegnoBronzo", "VasoGrandeTerracotta",
+			"VasoDecoratoTerracotta", "MacinaGranito", "TelaioLegno"]:
+		var ogg := interno.get_node_or_null(nome_ogg) as Node3D
+		if ogg == null:
+			_fail("casa pastore interno: oggetto mancante " + nome_ogg)
+		elif ogg.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("casa pastore interno: oggetto senza mesh " + nome_ogg)
+	# niente piu' oggetti bianchi/procedurali del passato
+	for vecchio in ["PietraFocolare*", "CenereFocolare", "Pentola*", "PellePanca", "VasoMensola*",
+			"Cesta*", "CiotolaLegno", "FascioErbe", "StuoiaPaglia", "Anfora*"]:
+		if not interno.find_children(vecchio, "", true, false).is_empty():
+			_fail("casa pastore interno: vecchio oggetto procedurale ancora presente: " + vecchio)
 	if interno.find_children("*Panca*", "MeshInstance3D", true, false).size() < 6:
-		_fail("casa pastore interno: panche con pelli mancanti")
-	if interno.find_children("VasoMensola*", "", true, false).size() < 5:
-		_fail("casa pastore interno: vasi sulle mensole mancanti")
+		_fail("casa pastore interno: panche in legno mancanti")
 	if interno.find_children("FiammaFocolare*", "MeshInstance3D", true, false).size() < 2:
 		_fail("casa pastore interno: fiamme del focolare mancanti")
 	# il giocatore cammina fino alla porta esterna e entra
@@ -1363,6 +1456,33 @@ func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_a
 				_fail("complesso: %s corridoio %s collisione incompleta" % [nome, id])
 	if n_cam != camere_att or n_cor != corridoi_att:
 		_fail("complesso: %s attese %d camere e %d corridoi, trovati %d e %d" % [nome, camere_att, corridoi_att, n_cam, n_cor])
+	if tipo == "santuantine":
+		# prima camera: pareti in pietra rosso ocra e spirali neolitiche bianche
+		var zr_c1 := (zones["camera1"] as Dictionary)["node"] as Node3D
+		var spirali := zr_c1.find_children("Spirale_*", "MeshInstance3D", true, false)
+		if spirali.size() < 6:
+			_fail("complesso: Santu Antine prima camera senza spirali neolitiche sufficienti (%d)" % spirali.size())
+		var bianca := false
+		for sp_v in spirali:
+			var smi := sp_v as MeshInstance3D
+			var msp := smi.material_override as StandardMaterial3D
+			if msp != null and msp.albedo_color.r > 0.85 and msp.albedo_color.g > 0.80 and msp.albedo_color.b > 0.70:
+				bianca = true
+		if not bianca:
+			_fail("complesso: Santu Antine spirali non dipinte di bianco")
+		var mod_c1 := zr_c1.get_node_or_null("CameraModulo") as Node3D
+		var ocra_ok := false
+		if mod_c1 != null:
+			for nm_v in mod_c1.find_children("*", "MeshInstance3D", true, false):
+				var mmi := nm_v as MeshInstance3D
+				if mmi == null or not (mmi.mesh is ArrayMesh):
+					continue
+				for si in range(mmi.mesh.get_surface_count()):
+					var smat := mmi.get_surface_override_material(si) as StandardMaterial3D
+					if smat != null and smat.albedo_color.r > smat.albedo_color.g * 1.25:
+						ocra_ok = true
+		if not ocra_ok:
+			_fail("complesso: Santu Antine prima camera non ha le pietre colorate rosso ocra")
 	var terrazza := interno.get_node_or_null("Terrazza") as Node3D
 	if terrazza == null or not terrazza.scene_file_path.ends_with("NuragheTerrazzaGrande_v01.glb"):
 		_fail("complesso: %s terrazza grande mancante" % nome)

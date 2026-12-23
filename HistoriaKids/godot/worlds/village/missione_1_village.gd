@@ -147,20 +147,8 @@ func _costruisci_indicatore_capanna() -> void:
 	_beacon.position = HUT_POS + Vector3(0.0, 6.2, 0.0)
 	_beacon.visible = false
 	add_child(_beacon)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.86, 0.35, 0.85)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var col := MeshInstance3D.new()
-	col.name = "ColonnaLuce"
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.14
-	cyl.bottom_radius = 0.32
-	cyl.height = 5.5
-	col.mesh = cyl
-	col.material_override = mat
-	col.position = Vector3(0.0, 0.0, 0.0)
-	_beacon.add_child(col)
+	# Niente colonna ne' luce gialla sul tetto: l'indicatore e' solo l'etichetta
+	# con il nome della capanna, per non sembrare una fiamma sul tetto.
 	var label := Label3D.new()
 	label.name = "Etichetta"
 	label.text = "Capanna del Capotribu"
@@ -168,15 +156,8 @@ func _costruisci_indicatore_capanna() -> void:
 	label.outline_size = 12
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = Color(1.0, 0.92, 0.55)
-	label.position = Vector3(0.0, 3.1, 0.0)
+	label.position = Vector3(0.0, 0.2, 0.0)
 	_beacon.add_child(label)
-	var luce := OmniLight3D.new()
-	luce.name = "LuceIndicatore"
-	luce.light_color = Color(1.0, 0.85, 0.45)
-	luce.light_energy = 2.0
-	luce.omni_range = 9.0
-	luce.shadow_enabled = false
-	_beacon.add_child(luce)
 
 
 func _on_help_triggered(quest_id: String) -> void:

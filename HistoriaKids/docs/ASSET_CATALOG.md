@@ -270,3 +270,19 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `tools/crea_corridoio_nuragico.py`: generatore Blender del modulo corridoio.
 - `NuragheInterno_v01.glb` e `NuragheTerrazza_v01.glb` riusati anche per Nuraghe 2 e Nuraghe 12 con scala/offset terrazza configurabili (`nuraghe_interno.gd`).
 - `worlds/village/village_demo.gd`: collisione ad anello con varco porta per tutti i nuraghi; per Santu Antine e Losa collisione sul profilo della facciata (`PROF_SANTU`, `PROF_LOSA`) e costruzione dei complessi visitabili.
+
+
+### Undicesima revisione (23/12/2026)
+
+- `assets/models/casa_pastore/FocolareNuragico.glb` (3,77 MB): focolare circolare in pietra con bracieri/tronchi, da `Desktop\oggetti` (Replicate `hyper3d/rodin` + `tools/prep_oggetti2.py`, tipo `focolare`, 14k triangoli). Sostituisce il vecchio focolare procedurale.
+- `assets/models/casa_pastore/BauleLegnoBronzo.glb` (3,61 MB): baule in legno con borchie e cerniere in bronzo (tipo `baule`).
+- `assets/models/casa_pastore/VasoGrandeTerracotta.glb` (3,58 MB): grande vaso in terracotta (tipo `vaso_grande`).
+- `assets/models/casa_pastore/VasoDecoratoTerracotta.glb` (3,66 MB): vaso in terracotta decorato con motivi geometrici (tipo `vaso_decorato`, 14.070 triangoli, 0,52 x 0,52 x 0,46 m).
+- `assets/models/casa_pastore/MacinaGranito.glb` (4,29 MB): macina in granito (tipo `macina`).
+- `assets/models/casa_pastore/TelaioLegno.glb` (3,69 MB): telaio in legno con tela appesa (tipo `telaio`).
+- `assets/models/personaggi/ContadinoZappatore.glb` (4,35 MB): nuovo contadino con zappa da `Desktop\personaggi\contadino zappa.png` e `contadino zappa 2.png` (Replicate `hyper3d/rodin`; 18.008 vertici, 32.160 triangoli, 1 materiale con 3 texture): mesh `Corpo` (1,55 m) e `Zappa` separata con origine all'impugnatura; nessuno scheletro, animazione procedurale in `casa_pastore_vita.gd`.
+- `assets/models/personaggi/AiutoContadino.glb` (4,55 MB): copia del vecchio `ContadinoZappa.glb`, ora NPC "Aiuto contadino" in piazza a `(9, 0, 9)`.
+- `tools/prep_oggetti2.py`: aggiunti i tipi `focolare`, `baule`, `vaso_grande`, `macina`, `telaio`, `vaso_decorato`.
+- `worlds/village/nuraghe_complesso.gd`: prima camera Santu Antine con set materiali ocra (`_materiali_cam1`, `_crea_set_materiali`) e 6 spirali bianche procedurali (`Spirale_grande_1/2`, `Spirale_piccola_1..4`).
+- `worlds/village/casa_pastore_interno.gd`: preload e posizionamento dei 6 nuovi oggetti; rimossi pelli, cuscini, vasi/brocche OBJ, ciotole, fascio d'erbe, pentola, stuoia e vecchio focolare.
+- `worlds/village/missione_1_village.gd`: rimosso `ColonnaLuce` (colonna/fiamma gialla) e luce gialla dall'indicatore della capanna del Capotribu; resta l'etichetta con il nome.

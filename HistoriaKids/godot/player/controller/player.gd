@@ -21,6 +21,7 @@ const JUMP_FORCE := 5.2
 const GRAVITY := 16.0
 const JUMP_BUFFER := 0.14
 const COYOTE_TIME := 0.12
+const DOUBLE_TAP_WINDOW := 0.32
 const STEP_HEIGHT := 0.32
 const FALL_THRESHOLD := -60.0
 const SPRING_BASE := 4.2
@@ -99,6 +100,11 @@ var _look_last := Vector2.ZERO
 
 var _coyote := 0.0
 var _jump_buffer := 0.0
+var _tempo_salto := 0.0
+var _ultimo_tap_salto := -10.0
+var _salto_in_corso := false
+var _y_partenza_salto := 0.0
+var _super_salto_pronto := true
 var _respawn_position := Vector3.ZERO
 var _respawn_yaw := 0.0
 var _ha_checkpoint := false
@@ -432,13 +438,34 @@ func _physics_process(delta: float) -> void:
 	_check_fall()
 
 	# timer salto
+	_tempo_salto += delta
 	if is_on_floor():
 		_coyote = COYOTE_TIME
+		# atterrato: il salto doppio torna disponibile
+		if velocity.y <= 0.05:
+			_salto_in_corso = false
+			_super_salto_pronto = true
 	else:
 		_coyote = maxf(_coyote - delta, 0.0)
 	_jump_buffer = maxf(_jump_buffer - delta, 0.0)
 	if Input.is_action_just_pressed("jump") or Ui.consume_jump():
-		_jump_buffer = JUMP_BUFFER
+		var doppio_tap := (_tempo_salto - _ultimo_tap_salto) <= DOUBLE_TAP_WINDOW
+		_ultimo_tap_salto = _tempo_salto
+		if doppio_tap and _salto_in_corso and not is_on_floor() and _super_salto_pronto \
+				and not crawling and not abbassato and grabbed_prop == null:
+			# doppio tocco ravvicinato del salto: raddoppia l'altezza del salto
+			# (velocita' calcolata per raggiungere il doppio dell'apice normale)
+			var altezza_apice := JUMP_FORCE * JUMP_FORCE / (2.0 * GRAVITY)
+			var altezza_attuale := maxf(0.0, global_position.y - _y_partenza_salto)
+			var restante := maxf(0.05, 2.0 * altezza_apice - altezza_attuale)
+			velocity.y = sqrt(2.0 * GRAVITY * restante)
+			_super_salto_pronto = false
+			_salto_in_corso = false
+			_jump_buffer = 0.0
+			if _coyote > 0.0:
+				_coyote = 0.0
+		else:
+			_jump_buffer = JUMP_BUFFER
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
@@ -476,6 +503,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = JUMP_FORCE
 		_jump_buffer = 0.0
 		_coyote = 0.0
+		_salto_in_corso = true
+		_y_partenza_salto = global_position.y
+		_super_salto_pronto = true
 
 	move_and_slide()
 
