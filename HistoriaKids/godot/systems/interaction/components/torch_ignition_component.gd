@@ -32,8 +32,24 @@ func _giocatore() -> Node:
 	return get_tree().get_first_node_in_group("player")
 
 
+func fuoco_acceso() -> bool:
+	# La torcia si accende solo a un fuoco acceso: controlla lo stato del
+	# falò (FaloNuragico.is_acceso), del braciere (FlammableComponent.lit) o
+	# di una fiamma sempre accesa (es. fucina della capanna).
+	var n: Node = get_parent()
+	while n != null:
+		if n.has_method("is_acceso"):
+			return bool(n.call("is_acceso"))
+		if n is FlammableComponent:
+			return (n as FlammableComponent).lit
+		n = n.get_parent()
+	return true
+
+
 func can_interact() -> bool:
 	if not super.can_interact():
+		return false
+	if not fuoco_acceso():
 		return false
 	var p := _giocatore()
 	if p != null and p.has_method("is_torch_lit") and bool(p.call("is_torch_lit")):
@@ -42,12 +58,19 @@ func can_interact() -> bool:
 
 
 func get_prompt() -> String:
+	if not fuoco_acceso():
+		return "Fuoco spento: accendilo prima"
 	return "Accendi la torcia al " + fuel_name
 
 
 func interact() -> void:
 	var p := _giocatore()
 	if p == null:
+		return
+	if not fuoco_acceso():
+		if Ui != null:
+			Ui.show_toast("Il fuoco e' spento: la torcia non si accende")
+		AudioManager.play_ui("ui_error", -4.0)
 		return
 	if not GameState.has_tool("torcia"):
 		if Ui != null:

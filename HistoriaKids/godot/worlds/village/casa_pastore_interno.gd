@@ -447,6 +447,13 @@ func _costruisci_focolare() -> void:
 		_fiamme.append({"nodo": mi, "y0": mi.position.y, "base": Vector3.ONE})
 	# collisione bassa del focolare
 	_col_cil(Vector3(cx, 0.28, cz), 0.86, 0.56)
+	# Nel fuoco del focolare (sempre acceso) si puo' accendere la torcia.
+	var acc_f := TorchIgnitionComponent.new()
+	acc_f.name = "AccensioneTorciaFocolare"
+	acc_f.fuel_name = "focolare della casa del pastore"
+	acc_f.area_radius = 1.65
+	acc_f.position = Vector3(cx, 0.58, cz)
+	add_child(acc_f)
 
 
 # ================================================================ arredi
@@ -602,6 +609,11 @@ func _costruisci_luci() -> void:
 
 
 # ================================================================ ingresso / uscita
+func is_acceso() -> bool:
+	# Il focolare della casa del pastore e' sempre acceso: qui si accende la torcia.
+	return true
+
+
 func contiene_player(pos_globale: Vector3) -> bool:
 	var p := to_local(pos_globale)
 	return p.x > X0 - 0.3 and p.x < X1 + 0.3 and p.z > Z0 - 0.3 and p.z < Z1 + 0.4 and p.y > -1.0 and p.y < H_EAVE

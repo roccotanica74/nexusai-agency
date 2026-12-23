@@ -75,9 +75,13 @@ var _energia_title: Label = null
 var _energia_bar: ProgressBar = null
 var _energia_fill: StyleBoxFlat = null
 var _energia_warning: Label = null
+const ENERGIA_RIPOSO_SEC := 10.0
+const ENERGIA_RIPOSO_RECUPERO := 20.0
+const ENERGIA_RIPOSO_COOLDOWN := 300.0
 var _energia := 100.0
 var _energia_timer_sforzo := 0.0
 var _energia_timer_riposo := 0.0
+var _energia_riposo_cooldown := 0.0
 var _energia_bassa := false
 
 
@@ -356,17 +360,30 @@ func _build_hud() -> void:
 	evb.add_child(_energia_bar)
 	_energia_warning = Label.new()
 	_energia_warning.name = "AvvisoEnergia"
-	_energia_warning.text = "Attenzione, devi riposare e mangiare"
+	_energia_warning.text = "Attenzione, energia bassa: riposa 10 s, mangia un cibo (+70%) o clicca una fonte nuragica (+30%)"
 	_energia_warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_energia_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_energia_warning.custom_minimum_size = Vector2(304, 0)
-	_energia_warning.add_theme_font_size_override("font_size", 16)
+	_energia_warning.add_theme_font_size_override("font_size", 15)
 	_energia_warning.add_theme_color_override("font_color", Color(1.0, 0.42, 0.24))
 	_energia_warning.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.01, 0.95))
 	_energia_warning.add_theme_constant_override("outline_size", 4)
 	_energia_warning.visible = false
 	_energia_warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	evb.add_child(_energia_warning)
+	# suggerimento sempre visibile sotto la barra Energia
+	var sugg_energia := Label.new()
+	sugg_energia.name = "SuggerimentoEnergia"
+	sugg_energia.text = "Ricarica: fonte +30% - cibo +70% - riposo 10 s +20% - giaciglio 100%"
+	sugg_energia.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sugg_energia.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sugg_energia.custom_minimum_size = Vector2(304, 0)
+	sugg_energia.add_theme_font_size_override("font_size", 11)
+	sugg_energia.add_theme_color_override("font_color", Color(0.82, 0.86, 0.82, 0.95))
+	sugg_energia.add_theme_color_override("font_outline_color", Color(0.05, 0.07, 0.09, 0.9))
+	sugg_energia.add_theme_constant_override("outline_size", 3)
+	sugg_energia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	evb.add_child(sugg_energia)
 
 	var inv_btn := Button.new()
 	inv_btn.name = "PulsanteStrumenti"
@@ -627,6 +644,7 @@ func _aggiorna_progressi_pausa() -> void:
 			ris.append("%s x%d" % [str(rid).capitalize(), q])
 	if not ris.is_empty():
 		righe.append("Risorse: " + " · ".join(ris))
+	righe.append("Energia: camminata -9% / 5 s, corsa massima -16% / 5 s; da fermo 10 s +20% (poi 5 min); cibo +70%; fonte nuragica +30%; giaciglio 100%; a 0% la missione riparte dall'inizio.")
 	righe.append("Missioni attive:")
 	if GameState.active_quests.is_empty():
 		righe.append("- Nessuna missione attiva")
@@ -1061,7 +1079,9 @@ func _build_inventory() -> void:
 	vb.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F/R torcia e strumento, I inventario. Su touch usa il pulsante AZIONE."
+	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F/R torcia e strumento, I inventario. Su touch usa AZIONE. I cibi danno +70% energia; clicca una fonte nuragica per +30%."
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.custom_minimum_size = Vector2(820, 0)
 	subtitle.add_theme_font_size_override("font_size", 15)
 	subtitle.add_theme_color_override("font_color", Color(0.80, 0.84, 0.88))
 	vb.add_child(subtitle)
@@ -1089,6 +1109,7 @@ func _refresh_inventory() -> void:
 	if _inventory_grid == null:
 		return
 	for c in _inventory_grid.get_children():
+		_inventory_grid.remove_child(c)
 		c.queue_free()
 	var player := get_tree().get_first_node_in_group("player")
 	var equipaggiato := ""
@@ -1191,6 +1212,27 @@ func _equip_from_inventory(id: String) -> void:
 	if not GameState.has_tool(id):
 		AudioManager.play_ui("ui_error", -4.0)
 		show_toast("Non hai ancora: " + ToolCatalog.display_name(id))
+		return
+	# Cibi (pagnotta, formaggio, banchetto, borraccia): selezionandoli in
+	# Strumenti e inventario si consumano e ricaricano l'energia (+70%).
+	var info_cibo: Dictionary = ToolCatalog.get_tool(id)
+	var ricarica := float(info_cibo.get("energia", 0.0))
+	if ricarica > 0.0:
+		if _energia >= 99.5:
+			AudioManager.play_ui("ui_error", -4.0)
+			show_toast("Energia gia' al massimo: conserva " + ToolCatalog.display_name(id))
+			_refresh_inventory()
+			return
+		AudioManager.play_ui("ui_select", -3.0)
+		GameState.remove_tool(id)
+		_energia = clampf(_energia + ricarica, 0.0, 100.0)
+		_aggiorna_visual_energia()
+		var player_c := get_tree().get_first_node_in_group("player")
+		if player_c != null and str(player_c.get("equipped_tool")) == id and player_c.has_method("disequipaggia"):
+			player_c.call("disequipaggia")
+		_refresh_inventory()
+		show_toast("Hai consumato " + ToolCatalog.display_name(id) + ": Energia +%d%% (ora %d%%)" % [int(ricarica), int(round(_energia))])
+		close_inventory()
 		return
 	AudioManager.play_ui("ui_select", -3.0)
 	var player := get_tree().get_first_node_in_group("player")
@@ -1322,6 +1364,7 @@ func reset_energia() -> void:
 	_energia = 100.0
 	_energia_timer_sforzo = 0.0
 	_energia_timer_riposo = 0.0
+	_energia_riposo_cooldown = 0.0
 	_energia_bassa = false
 	if AudioManager != null and AudioManager.has_method("set_energia_bassa"):
 		AudioManager.call("set_energia_bassa", false)
@@ -1330,7 +1373,35 @@ func reset_energia() -> void:
 
 func imposta_energia(valore: float) -> void:
 	_energia = clampf(valore, 0.0, 100.0)
+	_energia_timer_sforzo = 0.0
+	_energia_timer_riposo = 0.0
+	_energia_riposo_cooldown = 0.0
 	_aggiorna_visual_energia()
+
+
+func aggiungi_energia(quantita: float) -> float:
+	_energia = clampf(_energia + quantita, 0.0, 100.0)
+	_aggiorna_visual_energia()
+	return _energia
+
+
+func danneggia_energia(quantita: float) -> float:
+	# Danno diretto (es. urto del cinghiale): se scende a 0 si azzerano i progressi.
+	if quantita <= 0.0:
+		return _energia
+	_energia = maxf(0.0, _energia - quantita)
+	_aggiorna_visual_energia()
+	if _energia <= 0.0:
+		_azzera_progressi_energia_zero()
+	return _energia
+
+
+func energia_attuale() -> float:
+	return _energia
+
+
+func cooldown_riposo_attuale() -> float:
+	return _energia_riposo_cooldown
 
 
 func aggiorna_energia(delta: float) -> void:
@@ -1341,25 +1412,92 @@ func aggiorna_energia(delta: float) -> void:
 		return
 	if pl is PlayerController and (pl as PlayerController).frozen:
 		return
+	var dt_riposo := delta
+	if _energia_riposo_cooldown > 0.0:
+		if delta >= _energia_riposo_cooldown:
+			dt_riposo = delta - _energia_riposo_cooldown
+			_energia_riposo_cooldown = 0.0
+		else:
+			_energia_riposo_cooldown -= delta
+			dt_riposo = 0.0
 	var sp := Vector2(pl.velocity.x, pl.velocity.z).length()
 	if sp > 0.35:
 		_energia_timer_riposo = 0.0
 		_energia_timer_sforzo += delta
 		while _energia_timer_sforzo >= 5.0:
 			_energia_timer_sforzo -= 5.0
-			# 15% ogni 5 s di camminata, 25% ogni 5 s correndo alla massima velocita'
+			# 9% ogni 5 s di camminata, 16% ogni 5 s correndo alla massima velocita'
 			if sp >= 5.4:
-				_energia = maxf(0.0, _energia - 25.0)
+				_energia = maxf(0.0, _energia - 16.0)
 			else:
-				_energia = maxf(0.0, _energia - 15.0)
+				_energia = maxf(0.0, _energia - 9.0)
+			if _energia <= 0.0:
+				_azzera_progressi_energia_zero()
+				return
 	else:
 		_energia_timer_sforzo = 0.0
-		_energia_timer_riposo += delta
-		while _energia_timer_riposo >= 10.0:
-			_energia_timer_riposo -= 10.0
-			# 5% di recupero ogni 10 s da fermo
-			_energia = minf(100.0, _energia + 5.0)
+		# Da fermo: 10 s di riposo recuperano il 20% di energia; poi servono
+		# 5 minuti prima che questa possibilita' si riattivi.
+		if _energia_riposo_cooldown <= 0.0 and _energia < 99.5:
+			_energia_timer_riposo += dt_riposo
+			while _energia_timer_riposo >= ENERGIA_RIPOSO_SEC and _energia_riposo_cooldown <= 0.0:
+				_energia_timer_riposo -= ENERGIA_RIPOSO_SEC
+				_energia = minf(100.0, _energia + ENERGIA_RIPOSO_RECUPERO)
+				_energia_riposo_cooldown = ENERGIA_RIPOSO_COOLDOWN
+				show_toast("Riposo: Energia +%d%% (ora %d%%)" % [int(ENERGIA_RIPOSO_RECUPERO), int(round(_energia))])
+		else:
+			_energia_timer_riposo = 0.0
 	_aggiorna_visual_energia()
+
+
+func _azzera_progressi_energia_zero() -> void:
+	# Energia a 0%: si azzerano i progressi della missione e si riparte dal
+	# punto di inizio gioco (mondo, oggetti e diario ripristinati).
+	var era_missione := GameState.missione_1_attiva or Quests.is_active("prova_capotribu") or Quests.is_completed("prova_capotribu")
+	var personaggio := GameState.selected_character
+	var scena := get_tree().current_scene
+	if scena != null:
+		for n_v in scena.find_children("*", "ToolComponent", true, false):
+			var tc := n_v as ToolComponent
+			if tc != null:
+				tc.ripristina()
+	for n_v in get_tree().get_nodes_in_group("plank_slots"):
+		var ps := n_v as PlankBridgeSlot
+		if ps != null and ps.is_placed():
+			ps.rimuovi_ponte()
+	if scena != null:
+		for n_v in scena.find_children("*", "PuzzleManager", true, false):
+			var pm := n_v as PuzzleManager
+			if pm != null:
+				pm.reset_puzzle()
+	# riporta gli interni visitabili allo stato "fuori" (la telecamera torna libera)
+	for grp in ["limite_camera_domus", "limite_camera_pozzo", "interno_ambienti"]:
+		for n_v in get_tree().get_nodes_in_group(String(grp)):
+			if n_v == null:
+				continue
+			if "_dentro" in n_v:
+				n_v.set("_dentro", false)
+			if "_modo" in n_v:
+				n_v.set("_modo", "fuori")
+	GameState.new_game(personaggio)
+	if Quests != null:
+		Quests.reset_all()
+		if era_missione:
+			Quests.start_mission_1()
+	GameState.save_game()
+	var pl := get_tree().get_first_node_in_group("player")
+	if pl is PlayerController:
+		(pl as PlayerController).riavvia_posizione_inizio()
+	_energia = 100.0
+	_energia_timer_sforzo = 0.0
+	_energia_timer_riposo = 0.0
+	_energia_riposo_cooldown = 0.0
+	if _panel_inventory != null and _panel_inventory.visible:
+		close_inventory()
+	_aggiorna_visual_energia()
+	show_reward("Energia esaurita! Progressi della missione azzerati: riparti dall'inizio.")
+	if AudioManager != null:
+		AudioManager.play_ui("ui_error", -3.0)
 
 
 func _aggiorna_visual_energia() -> void:

@@ -34,6 +34,19 @@ extends Node3D
 @export var flee_time_max: float = 2.8
 ## Se true resta sul sentiero e ai bordi, seguendo la quota del terreno.
 @export var stay_on_path: bool = false
+## Cinghiale aggressivo: se vede il giocatore lo avvicina e lo tocca togliendo
+## energia; dopo ogni tocco aspetta un cooldown prima di riavvicinarsi.
+@export var aggressivo: bool = false
+@export var danno_energia: float = 5.0
+@export var cooldown_tocco: float = 10.0
+@export var raggio_vista: float = 16.0
+@export var distanza_tocco: float = 1.25
+@export var velocita_attacco: float = 2.6
+@export var distanza_fuga_protetta: float = 11.0
+## Se true (cinghiali notturni) segue in loop continuo il proprio path_points
+## quando non sta inseguendo il giocatore.
+@export var loop_percorso: bool = false
+@export var velocita_percorso: float = 1.25
 ## Cortile rettangolare orientato in cui l'animale resta (es. attorno alla casa).
 @export var use_yard: bool = false
 @export var yard_center: Vector3 = Vector3.ZERO
@@ -67,6 +80,9 @@ var _flee_time := 0.0
 var _flee_cooldown := 0.0
 var _rng := RandomNumberGenerator.new()
 var _specie := "sheep"
+var _tocco_cd := 0.0
+var _tocchi_count := 0
+var _idx_percorso := 0
 
 
 func _ready() -> void:
@@ -169,6 +185,12 @@ func _physics_process(delta: float) -> void:
 		if animal_id != "" and _meet_timer <= 0.0 and dist_player <= meet_radius:
 			_meet_timer = 0.6
 			Quests.notify_event("meet_animal", animal_id)
+
+	# --- cinghiale aggressivo: avvicina e tocca il giocatore (energia -5%);
+	# torcia accesa o bastone equipaggiato lo allontanano e non tocca.
+	if aggressivo:
+		_aggiorna_aggressivo(delta, dist_player, to_player, player_fermo)
+		return
 
 	# --- fuga: se il giocatore si avvicina troppo e l'animale e' diffidente
 	if dist_player < flee_radius and not player_fermo and _flee_cooldown <= 0.0 and _state != "flee":
@@ -470,6 +492,140 @@ func _scegli_attivita() -> void:
 	else:
 		_state = "walk"
 		_state_timer = _rng.randf_range(3.0, 7.0)
+
+
+func _giocatore_protetto() -> bool:
+	if _player == null:
+		return false
+	if _player.has_method("is_torch_lit") and bool(_player.call("is_torch_lit")):
+		return true
+	if str(_player.get("equipped_tool")) == "bastone":
+		return true
+	return false
+
+
+func _aggiorna_aggressivo(delta: float, dist_player: float, to_player: Vector3, player_fermo: bool) -> void:
+	_tocco_cd = maxf(0.0, _tocco_cd - delta)
+	if _player == null or player_fermo:
+		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.0)
+		_avvia_anim("idle", 1.0, anim_crossfade)
+		_applica_vincolo_terreno()
+		return
+	var dy := absf(_player.global_position.y - global_position.y)
+	var vede := dist_player <= raggio_vista and dy <= 3.5
+	if not vede:
+		_torna_a_casa_aggressivo(delta)
+		return
+	if _giocatore_protetto():
+		# Torcia accesa o bastone: il cinghiale si allontana e non tocca.
+		if dist_player < distanza_fuga_protetta:
+			var via := -to_player / maxf(dist_player, 0.001)
+			_steer_and_move(via, maxf(run_speed, 2.8), delta, 1.4)
+			_avvia_anim("run", 1.15, anim_crossfade)
+			_aggiorna_sguardo_animazione()
+		else:
+			_speed = move_toward(_speed, 0.0, acceleration * delta * 2.5)
+			_avvia_anim("idle", 1.0, anim_crossfade)
+			_applica_vincolo_terreno()
+		return
+	if _tocco_cd > 0.0:
+		# Dopo il tocco aspetta il cooldown (10 s) prima di riavvicinarsi.
+		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.5)
+		_avvia_anim("idle", 1.0, anim_crossfade)
+		_applica_vincolo_terreno()
+		return
+	if dist_player <= distanza_tocco:
+		_tocca_giocatore()
+		return
+	var dir := to_player / maxf(dist_player, 0.001)
+	_steer_and_move(dir, velocita_attacco, delta, 1.2)
+	_avvia_anim("trot", 1.25, anim_crossfade)
+	_aggiorna_sguardo_animazione()
+
+
+func _segui_percorso_loop(delta: float) -> void:
+	# Percorso chiuso del cinghiale: avanza continuamente lungo il proprio giro.
+	var n := path_points.size()
+	if n < 2:
+		return
+	if _idx_percorso < 0 or _idx_percorso >= n:
+		_idx_percorso = 0
+	# riallinea al punto piu' vicino del proprio percorso
+	var migliore := _idx_percorso
+	var md := 1.0e18
+	for i in range(n):
+		var q: Vector2 = path_points[i]
+		var dx := global_position.x - q.x
+		var dz := global_position.z - q.y
+		var d2 := dx * dx + dz * dz
+		if d2 < md:
+			md = d2
+			migliore = i
+	if md < 4.0:
+		_idx_percorso = migliore
+	var tgt: Vector2 = path_points[(_idx_percorso + 1) % n]
+	var verso := Vector3(tgt.x - global_position.x, 0.0, tgt.y - global_position.z)
+	if verso.length() < 1.1:
+		_idx_percorso = (_idx_percorso + 1) % n
+		tgt = path_points[(_idx_percorso + 1) % n]
+		verso = Vector3(tgt.x - global_position.x, 0.0, tgt.y - global_position.z)
+	_steer_and_move(verso.normalized(), velocita_percorso, delta, 1.15)
+	_avvia_anim("walk", clampf(_speed / maxf(velocita_percorso, 0.2), 0.6, 1.5), anim_crossfade)
+	_aggiorna_sguardo_animazione()
+
+
+func _torna_a_casa_aggressivo(delta: float) -> void:
+	# Se ha un percorso ad anello (cinghiali notturni) lo segue di continuo.
+	if loop_percorso and path_points.size() >= 2:
+		_segui_percorso_loop(delta)
+		return
+	# Senza il giocatore nel campo visivo, il cinghiale torna verso la propria
+	# zona e vaga li' attorno.
+	var verso := _home - global_position
+	verso.y = 0.0
+	if verso.length() > maxf(wander_radius, 1.5) + 1.0:
+		_steer_and_move(verso.normalized(), maxf(move_speed * 2.4, 1.8), delta, 1.0)
+		_avvia_anim("walk", 1.1, anim_crossfade)
+		_aggiorna_sguardo_animazione()
+		return
+	if _state == "idle" or _state == "graze":
+		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.2)
+		_state_timer -= delta
+		if _state_timer <= 0.0:
+			_scegli_attivita()
+		_avvia_anim(_state if _anim != null and _anim.has_animation(_state) else "idle", 1.0, anim_crossfade)
+	elif _state == "walk":
+		_state_timer -= delta
+		var verso_t := _wander_target - global_position
+		verso_t.y = 0.0
+		if verso_t.length() < 0.22 or _state_timer <= 0.0:
+			_state = "idle"
+			_state_timer = _rng.randf_range(1.0, 2.6)
+		else:
+			_steer_and_move(verso_t.normalized(), move_speed, delta, 1.0)
+			var vel_anim := clampf(_speed / maxf(move_speed, 0.15) * 0.95, 0.5, 1.5)
+			_avvia_anim("walk", vel_anim, anim_crossfade)
+	else:
+		_state = "idle"
+		_state_timer = _rng.randf_range(0.8, 1.8)
+	_avanza_lentamente(delta)
+	_aggiorna_sguardo_animazione()
+
+
+func _tocca_giocatore() -> void:
+	_tocco_cd = cooldown_tocco
+	_tocchi_count += 1
+	_speed = 0.0
+	_avvia_anim("idle", 1.0, anim_crossfade)
+	if Ui != null and Ui.has_method("danneggia_energia"):
+		Ui.call("danneggia_energia", danno_energia)
+		Ui.show_toast("Il cinghiale ti ha urtato: Energia -%d%%" % int(danno_energia))
+	if AudioManager != null:
+		AudioManager.play_sfx_3d("animal_cinghiale", global_position, "Animals", 2, 0.1, -1.0)
+
+
+func get_tocchi_count() -> int:
+	return _tocchi_count
 
 
 func _avvia_anim(nome: String, velocita: float = 1.0, blend: float = -1.0) -> void:

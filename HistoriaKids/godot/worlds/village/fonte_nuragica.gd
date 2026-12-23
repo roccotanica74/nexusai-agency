@@ -1,0 +1,61 @@
+class_name FonteNuragica
+extends Interactable
+
+## Fonte nuragica in pietra: cliccando/interagendo (pulsante MANO o E) il
+## giocatore recupera +30% di energia (fino al 100%).
+
+const RICARICA_ENERGIA := 30.0
+
+@export var area_radius: float = 2.4
+@export var area_height: float = 1.2
+
+
+func _ready() -> void:
+	collision_layer = 1
+	collision_mask = 0
+	monitoring = true
+	prompt_text = "Fonte nuragica: ricarica Energia +30%"
+	add_to_group("fonti_nuragiche")
+	_assicura_forma()
+
+
+func _assicura_forma() -> void:
+	if get_node_or_null("Shape") != null:
+		return
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var s := SphereShape3D.new()
+	s.radius = area_radius
+	cs.shape = s
+	cs.position = Vector3(0.0, area_height, 0.0)
+	add_child(cs)
+
+
+func can_interact() -> bool:
+	return enabled and is_visible_in_tree()
+
+
+func get_prompt() -> String:
+	# clic/interazione: clic sulla fonte = pulsante MANO (o E)
+	if Ui != null and Ui.has_method("energia_attuale") and float(Ui.call("energia_attuale")) >= 99.5:
+		return "Fonte nuragica: energia gia' al massimo (ricarica +30%)"
+	return prompt_text
+
+
+func interact() -> void:
+	if Ui == null or not Ui.has_method("aggiungi_energia"):
+		return
+	var attuale := float(Ui.call("energia_attuale"))
+	if attuale >= 99.5:
+		if Ui.has_method("show_toast"):
+			Ui.show_toast("Energia gia' al massimo: conserva la fonte per dopo")
+		if AudioManager != null:
+			AudioManager.play_ui("ui_error", -4.0)
+		return
+	var nuova := float(Ui.call("aggiungi_energia", RICARICA_ENERGIA))
+	if AudioManager != null:
+		AudioManager.play_sfx("water_fill", -2.0)
+	if Ui.has_method("show_toast"):
+		Ui.show_toast("Fonte nuragica: Energia +%d%% (ora %d%%)" % [int(RICARICA_ENERGIA), int(round(nuova))])
+	if Quests != null:
+		Quests.notify_event("use_fountain", "fonte_nuragica")

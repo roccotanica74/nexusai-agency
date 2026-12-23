@@ -94,6 +94,7 @@ const MUSIC_FILES := {
 	"villaggio": "music/mus_villaggio.ogg",
 	"mistero": "music/mus_mistero.ogg",
 	"pericolo": "music/mus_pericolo.ogg",
+	"notte": "music/mus_notte.ogg",
 	"ricompensa": "music/mus_ricompensa.ogg",
 	## Stinger breve di scoperta (riusa il brano di ricompensa senza loop).
 	"scoperta": "music/mus_ricompensa.ogg",
@@ -103,6 +104,7 @@ const AMBIENCE_FILES := {
 	"prato": "ambience/amb_prato.ogg",
 	"torrente": "ambience/amb_torrente.ogg",
 	"grotta": "ambience/amb_grotta.ogg",
+	"notte": "ambience/amb_notte.ogg",
 }
 
 

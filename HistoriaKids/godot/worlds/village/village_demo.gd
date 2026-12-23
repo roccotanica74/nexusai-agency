@@ -59,6 +59,18 @@ const TOMBA_RAGGIO_COLLISIONE := 8.6
 const FUOCO_TORRE := preload("res://worlds/village/fuoco_torre.gd")
 const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
 const NURAGHE12_POS := Vector3(62.0, 0.0, -62.0)
+## Clone della casa del pastore (con oggetti interni) vicino al fiume e al Nuraghe 12.
+const CASA_FIUME_POS := Vector3(62.0, 0.0, -112.0)
+const CASA_FIUME := preload("res://worlds/village/casa_pastore_fiume.gd")
+const FAUNA_VILLAGGIO := preload("res://worlds/village/fauna_villaggio.gd")
+## Tre fonti nuragiche in pietra (modello da Desktop\nuraghe\Fonte Nuragica in Pietra Antica.png).
+const FONTE_NURAGICA := preload("res://assets/models/env/FonteNuragica.glb")
+const FONTE_NURAGICA_SCRIPT := preload("res://worlds/village/fonte_nuragica.gd")
+const FONTI_POS := {
+	"Nuraghe12": Vector3(52.0, 0.0, -68.0),
+	"Losa": Vector3(31.0, 0.0, 61.0),
+	"FiumeNO": Vector3(-128.0, 0.0, 128.0),
+}
 const NURAGHE12_ALTEZZA := 14.0
 const NURAGHE12_RAGGIO_COLLISIONE := 4.5
 
@@ -187,6 +199,8 @@ func _ready() -> void:
 	_build_nuraghe()
 	_build_tomba()
 	_build_area_remota()
+	_build_casa_pastore_fiume()
+	_build_fonti_nuragiche()
 	_build_huts()
 	_build_capanna_visitabile()
 	var extra := TERRITORIO_EXTRA.new() as Node3D
@@ -210,6 +224,7 @@ func _ready() -> void:
 	for p in FALO_POS:
 		_occupa(p, 2.1)
 	_build_personaggi_nuragici()
+	_build_fauna_villaggio()
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -556,16 +571,50 @@ func _build_pozzo_santa_cristina() -> void:
 	# pilastri del varco frontale (passaggio 1,5 m)
 	_aggiungi_col_box(radice, Vector3(-1.6, 1.2, 9.0), Vector3(1.7, 2.4, 1.2))
 	_aggiungi_col_box(radice, Vector3(1.6, 1.2, 9.0), Vector3(1.7, 2.4, 1.2))
-	# muri laterali della casa-vestibolo
-	_aggiungi_col_box(radice, Vector3(-1.85, 1.7, 2.45), Vector3(0.75, 3.4, 5.0))
-	_aggiungi_col_box(radice, Vector3(1.85, 1.7, 2.45), Vector3(0.75, 3.4, 5.0))
+	# muri laterali della casa-vestibolo (estesi fino all'innesto con la torre)
+	_aggiungi_col_box(radice, Vector3(-1.80, 1.7, 1.95), Vector3(0.60, 3.4, 6.0))
+	_aggiungi_col_box(radice, Vector3(1.80, 1.7, 1.95), Vector3(0.60, 3.4, 6.0))
 	# facciata frontale ai lati del portale (apertura utile 1,24 m)
 	_aggiungi_col_box(radice, Vector3(-1.42, 1.7, 4.90), Vector3(1.6, 3.4, 0.62))
 	_aggiungi_col_box(radice, Vector3(1.42, 1.7, 4.90), Vector3(1.6, 3.4, 0.62))
 	# muro di raccordo tra casa e recinto sul lato destro
 	_aggiungi_col_box(radice, Vector3(3.7, 1.15, 2.9), Vector3(3.4, 2.3, 0.9))
-	# torre sopra la camera (piena sopra il piano di calpestio)
-	_aggiungi_col_cil(radice, Vector3(0.0, 3.0, -3.44), 3.15, 6.0)
+	# torre: collisione prismatica sagomata sul profilo esterno reale del modello
+	# (il cilindro centrato a z=-3.44 lasciava scoperti il retro e le spalle della
+	# torre, dove il giocatore entrava nei muri visibili). Contorno ricavato dai
+	# vertici del modello alla quota del giocatore, estruso da y=0 a y=6.
+	var contorno := [
+		Vector2(-3.12, -3.52), Vector2(-3.11, -3.83), Vector2(-3.07, -4.14),
+		Vector2(-3.02, -4.42), Vector2(-2.93, -4.78), Vector2(-2.83, -5.08),
+		Vector2(-2.70, -5.35), Vector2(-2.56, -5.63), Vector2(-2.37, -5.87),
+		Vector2(-2.15, -6.09), Vector2(-1.93, -6.30), Vector2(-1.67, -6.47),
+		Vector2(-1.40, -6.64), Vector2(-1.10, -6.76), Vector2(-0.78, -6.84),
+		Vector2(-0.46, -6.89), Vector2(-0.12, -6.93), Vector2(0.22, -6.91),
+		Vector2(0.56, -6.88), Vector2(0.87, -6.82), Vector2(1.18, -6.72),
+		Vector2(1.46, -6.59), Vector2(1.73, -6.44), Vector2(1.98, -6.27),
+		Vector2(2.18, -6.06), Vector2(2.38, -5.84), Vector2(2.55, -5.59),
+		Vector2(2.69, -5.32), Vector2(2.84, -5.03), Vector2(2.95, -4.71),
+		Vector2(3.04, -4.40), Vector2(3.10, -3.80), Vector2(3.10, -3.42),
+		Vector2(3.06, -3.09), Vector2(3.02, -2.81), Vector2(2.94, -2.48),
+		Vector2(2.85, -2.17), Vector2(2.71, -1.85), Vector2(2.59, -1.60),
+		Vector2(2.44, -1.32), Vector2(2.41, -1.28), Vector2(2.20, -1.02),
+		Vector2(2.14, -0.96), Vector2(2.01, -0.86), Vector2(-2.10, -0.92),
+		Vector2(-2.16, -0.95), Vector2(-2.22, -1.01), Vector2(-2.38, -1.21),
+		Vector2(-2.55, -1.46), Vector2(-2.57, -1.49), Vector2(-2.69, -1.75),
+		Vector2(-2.80, -2.00), Vector2(-2.92, -2.30), Vector2(-2.99, -2.58),
+		Vector2(-3.05, -2.89),
+	]
+	var punti := PackedVector3Array()
+	for p in contorno:
+		var pv: Vector2 = p
+		punti.append(Vector3(pv.x, 0.0, pv.y))
+		punti.append(Vector3(pv.x, 6.0, pv.y))
+	var forma_torre := ConvexPolygonShape3D.new()
+	forma_torre.points = punti
+	var col_torre := CollisionShape3D.new()
+	col_torre.name = "CollisioneTorreBase"
+	col_torre.shape = forma_torre
+	radice.add_child(col_torre)
 	add_child(radice)
 
 
@@ -768,6 +817,60 @@ func _build_area_remota() -> void:
 	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_POS, -25.0, TOMBA2_ALTEZZA, TOMBA2_RAGGIO_COLLISIONE)
 
 
+func _build_fonti_nuragiche() -> void:
+	# Una fonte nuragica vicino al Nuraghe 12, una vicino al Nuraghe Losa e
+	# una vicino al fiume a nord-ovest.
+	var rotazioni := {"Nuraghe12": 35.0, "Losa": 270.0, "FiumeNO": 135.0}
+	for chiave in FONTI_POS.keys():
+		var k := str(chiave)
+		var pos: Vector3 = FONTI_POS[k]
+		var radice := Node3D.new()
+		radice.name = "FonteNuragica_" + k
+		radice.position = pos
+		radice.rotation_degrees.y = float(rotazioni.get(k, 0.0))
+		add_child(radice)
+		var modello := FONTE_NURAGICA.instantiate() as Node3D
+		modello.name = "Modello"
+		radice.add_child(modello)
+		# collisione scatolare della fonte (ingombro pietra + vasca)
+		var corpo := StaticBody3D.new()
+		corpo.name = "CollisioneFonte"
+		corpo.collision_layer = 1
+		corpo.collision_mask = 0
+		radice.add_child(corpo)
+		var forma := BoxShape3D.new()
+		forma.size = Vector3(2.9, 2.2, 2.2)
+		var col := CollisionShape3D.new()
+		col.shape = forma
+		col.position = Vector3(0.0, 1.1, 0.0)
+		corpo.add_child(col)
+		# cliccando/interagendo sulla fonte si recupera +30% di energia
+		var inter := FONTE_NURAGICA_SCRIPT.new() as Interactable
+		inter.name = "FonteInteragibile"
+		radice.add_child(inter)
+		_occupa(pos, 3.8)
+
+
+func _build_fauna_villaggio() -> void:
+	# 6 pecore sparse nel villaggio (di giorno) e 15 cinghiali notturni
+	# lungo il perimetro del gioco; le pecore di notte non si vedono.
+	var fauna := FAUNA_VILLAGGIO.new() as Node3D
+	fauna.name = "FaunaVillaggio"
+	fauna.set("village", self)
+	add_child(fauna)
+
+
+func _build_casa_pastore_fiume() -> void:
+	# Clone della casa del pastore con interni, recinto (8 pecore dentro) e
+	# 5 pecore fuori attorno alla casa; vicino al fiume e al Nuraghe 12.
+	_occupa(CASA_FIUME_POS, 8.5)
+	_occupa(CASA_FIUME_POS + Vector3(-9.6, 0.0, 7.4), 8.0)
+	var casa := CASA_FIUME.new() as Node3D
+	casa.name = "CasaPastoreFiume"
+	casa.position = CASA_FIUME_POS
+	add_child(casa)
+
+
 func _build_huts() -> void:
 	# 3 capanne tipo 1 vicino al nuraghe 1 (spostate per il nuraghe +30%), orientate diversamente
 	var capanne1 := [
@@ -939,7 +1042,7 @@ func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
 	capo.seated_animation = &""
 	capo.auto_explain_on_enter = true
 	capo.explain_radius = 4.9
-	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e la tavola sul tavolo qui dentro. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prendi il vaso nuragico nell'angolo della camera. Poi sali fino al Pozzo, riempi il vaso alla vasca e torna da me!"
+	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e il vaso sul tavolo qui dentro. Nella camera del nuraghe monotorre troverai la tavola per il ponte antico. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prosegui verso il Pozzo; riempi il vaso alla vasca e torna da me! Se ti stanchi, riposa 10 secondi, mangia un cibo o clicca una fonte nuragica: recuperi energia (+30%)."
 	capo.active_text = "Il Pozzo di Santa Cristina si trova in cima al sentiero del Monte Pulchiana."
 	capo.delivery_text = "Hai riportato l'acqua del Pozzo di Santa Cristina! Consegnala a me: il villaggio tornera' a vivere."
 	capo.completed_text = "Grazie, Custode dell'acqua! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
@@ -985,11 +1088,11 @@ func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
 			gamba.material_override = legno
 			gamba.position = Vector3(sx, 0.26, sz)
 			tavolo.add_child(gamba)
-	# Il vaso nuragico non e' piu' qui: si prende nella camera della seconda domus.
+	# Nella capanna del Capotribu si possono prendere: torcia e vaso.
+	# La tavola (e la pagnotta) sono nella camera del nuraghe monotorre.
 	var oggetti := [
 		{"id": "torcia", "nome": "Torcia", "pos": Vector3(1.27, 0.61, 0.84), "rot": Vector3(0.0, 0.0, -8.0)},
-		{"id": "corda", "nome": "Corda", "pos": Vector3(1.83, 0.61, 0.84), "rot": Vector3.ZERO},
-		{"id": "tavola", "nome": "Tavola", "pos": Vector3(1.27, 0.61, 1.10), "rot": Vector3.ZERO},
+		{"id": "vaso", "nome": "Vaso nuragico", "pos": Vector3(1.84, 0.61, 0.86), "rot": Vector3(0.0, 25.0, 0.0)},
 	]
 	for voce in oggetti:
 		var id: String = str(voce["id"])
@@ -1000,9 +1103,6 @@ func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
 		tc.position = voce["pos"]
 		tc.visual_rotation_deg = voce["rot"]
 		tc.area_height = 0.45
-		if id == "tavola":
-			# la tavola reale e' lunga 1,8 m: sul tavolo della capanna e' ridotta
-			tc.visual_scale = 0.42
 		corpo.add_child(tc)
 
 
@@ -1352,6 +1452,10 @@ const ZONE_VICINE := [
 	{"c": LOSA_POS, "r": 36.0},
 	{"c": TOMBA_POS, "r": 22.0},
 	{"c": NURAGHE12_POS, "r": 26.0},
+	{"c": CASA_FIUME_POS, "r": 26.0},
+	{"c": Vector3(52.0, 0.0, -68.0), "r": 14.0},
+	{"c": Vector3(31.0, 0.0, 61.0), "r": 14.0},
+	{"c": Vector3(-128.0, 0.0, 128.0), "r": 14.0},
 	{"c": POZZO_POS, "r": 20.0},
 	{"c": TOMBA2_POS, "r": 20.0},
 	{"c": CAP_VIS_POS, "r": 16.0},

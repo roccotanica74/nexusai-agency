@@ -97,6 +97,15 @@ func _costruisci_visual() -> void:
 	_visual.add_child(brace)
 
 
+func ripristina() -> void:
+	# Riporta l'oggetto nel mondo (usato quando l'energia arriva a 0 e si ricomincia).
+	taken = false
+	enabled = true
+	visible = true
+	if _visual != null and is_instance_valid(_visual):
+		_visual.visible = true
+
+
 func can_interact() -> bool:
 	return enabled and not taken and is_visible_in_tree()
 

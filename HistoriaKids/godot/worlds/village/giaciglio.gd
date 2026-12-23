@@ -46,7 +46,7 @@ func interact() -> void:
 	var c := _ciclo()
 	if c == null or not e_notte():
 		if Ui != null:
-			Ui.show_toast("Non hai sonno: torna di notte per dormire sul giaciglio")
+			Ui.show_toast("Non hai sonno: torna di notte per dormire sul giaciglio (oppure mangia un cibo +70% o clicca una fonte +30%)")
 		return
 	if c.has_method("imposta_tempo"):
 		# mattino (0..300 s = giorno nel ciclo giorno/notte)
@@ -54,6 +54,6 @@ func interact() -> void:
 	if Ui != null:
 		if Ui.has_method("reset_energia"):
 			Ui.call("reset_energia")
-		Ui.show_toast("Ti riposi sul giaciglio fino al mattino: energia recuperata")
+		Ui.show_toast("Ti riposi sul giaciglio fino al mattino: energia recuperata al 100%")
 	if Quests != null:
 		Quests.notify_event("dormi_giaciglio", "giaciglio")

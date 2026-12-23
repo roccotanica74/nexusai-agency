@@ -107,6 +107,31 @@ func _ready() -> void:
 	_costruisci_collisione_terrazza()
 	_costruisci_vedute()
 	_costruisci_luci()
+	# il nuraghe monotorre principale ha nella camera la tavola e la pagnotta
+	if get_parent() != null and get_parent().name == "Nuraghe":
+		_aggiungi_oggetti_camera()
+
+
+func _aggiungi_oggetti_camera() -> void:
+	# oggetti raccoglibili nella camera a tholos del nuraghe monotorre
+	var tavola := ToolComponent.new()
+	tavola.name = "OggettoNuraghe_tavola"
+	tavola.tool_id = "tavola"
+	tavola.display_name = "Tavola"
+	tavola.position = Vector3(-1.35, 0.16, 0.55)
+	tavola.visual_rotation_deg = Vector3(0.0, 65.0, 84.0)
+	tavola.visual_scale = 0.62
+	tavola.area_height = 0.25
+	add_child(tavola)
+	var pagnotta := ToolComponent.new()
+	pagnotta.name = "OggettoNuraghe_pagnotta"
+	pagnotta.tool_id = "pagnotta"
+	pagnotta.display_name = "Pagnotta"
+	pagnotta.position = Vector3(1.15, 0.07, 0.95)
+	pagnotta.visual_rotation_deg = Vector3(0.0, 20.0, 0.0)
+	pagnotta.visual_scale = 1.0
+	pagnotta.area_height = 0.2
+	add_child(pagnotta)
 
 
 # ---------------------------------------------------------------- materiali

@@ -208,6 +208,10 @@ func _aggiorna_tutto(delta: float) -> void:
 		tramonto = 0.0
 		elev = -15.0
 	_notte_corrente = notte
+	# Audio coerente con la notte visiva: musica paurosa e ambiente notturno
+	# (niente uccellini) quando e' notte.
+	if AudioManager != null and AudioManager.has_method("set_notte"):
+		AudioManager.call("set_notte", notte > 0.52)
 
 	# ---------- luci direzionali ----------
 	var az_sole := -40.0

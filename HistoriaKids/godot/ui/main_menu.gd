@@ -73,7 +73,7 @@ func _build() -> void:
 	_button("Esci", func() -> void: get_tree().quit())
 
 	var note := Label.new()
-	note.text = "Missione 1 - villaggio nuragico, capanna del Capotribu e mistero della sorgente"
+	note.text = "Missione 1 - villaggio nuragico, capanna del Capotribu e mistero della sorgente | Energia: clicca le fonti nuragiche (+30%), mangia cibi (+70%), riposa 10 s (+20%)"
 	note.add_theme_font_size_override("font_size", 15)
 	note.add_theme_color_override("font_color", Color(0.55, 0.60, 0.65))
 	note.position = Vector2(84, 690)

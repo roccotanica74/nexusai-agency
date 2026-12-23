@@ -45,9 +45,13 @@ func _ready() -> void:
 	await _test_oggetti_e_mano()
 	await _test_camminata_e_mano()
 	await _test_animali_montagna()
+	await _test_fauna_villaggio()
+	await _test_fonti_nuragiche()
+	await _test_focolari_esterni()
 	await _test_salto_doppio()
 	await _test_casa_pastore_vita()
 	await _test_casa_pastore_pecore()
+	await _test_casa_pastore_fiume()
 	await _test_casa_notte()
 	await _test_casa_pastore_interno()
 	await _test_trasparenza_uscite()
@@ -56,8 +60,11 @@ func _ready() -> void:
 	await _test_nuraghe_complessi()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
+	await _test_cinghiale_domus()
+	await _test_pozzo_muri_esterni()
 	await _test_pozzo_notte_luna()
 	await _test_fuochi_torri_nuraghes()
+	await _test_energia_riposo_e_zero()
 	_finisci()
 
 
@@ -138,11 +145,22 @@ func _test_inizio_e_capanna() -> void:
 		_fail("fumo dal tetto della capanna mancante")
 	elif fumo_cap.amount < 80 or fumo_cap.lifetime < 8.0 or fumo_cap.scale_amount_max < 2.0:
 		_fail("fumo della capanna poco visibile da lontano (amount=%d lifetime=%.1f scala=%.1f)" % [fumo_cap.amount, fumo_cap.lifetime, fumo_cap.scale_amount_max])
-	for id in ["torcia", "corda", "tavola"]:
+	for id in ["torcia", "vaso"]:
 		if _capanna.get_node_or_null("OggettoCapanna_" + id) == null:
 			_fail("oggetto capanna mancante: " + id)
-	if _capanna.get_node_or_null("OggettoCapanna_vaso") != null:
-		_fail("il vaso non deve piu' essere nella capanna del Capotribu")
+	for id_no in ["tavola", "corda"]:
+		if _capanna.get_node_or_null("OggettoCapanna_" + id_no) != null:
+			_fail("nella capanna del Capotribu non deve esserci: " + id_no)
+	# nella camera del nuraghe monotorre ci sono tavola e pagnotta
+	var nur_int := _world.get_node_or_null("Nuraghe/NuragheInterno") as Node3D
+	if nur_int != null:
+		for coppia in [["OggettoNuraghe_tavola", "tavola"], ["OggettoNuraghe_pagnotta", "pagnotta"]]:
+			var cp: Array = coppia
+			var og := nur_int.get_node_or_null(String(cp[0])) as ToolComponent
+			if og == null or og.tool_id != String(cp[1]):
+				_fail("nuraghe monotorre: oggetto mancante nella camera: " + String(cp[1]))
+	else:
+		_fail("nuraghe monotorre: NuragheInterno mancante per il controllo oggetti camera")
 	# elementi esistenti della missione: seconda domus, fuoco, grotta, Pozzo Santa Cristina
 	var monte := _missione.call("get_monte") as Node3D
 	var domus_fate := _missione.call("get_domus_fate") as Node3D
@@ -209,16 +227,9 @@ func _test_inizio_e_capanna() -> void:
 			await _processa(4)
 			if not bool(fuoco_pozzo.get("_acceso")):
 				_fail("il fuoco del Pozzo deve restare acceso anche di giorno")
-	# vaso nella camera della seconda domus (in un angolo)
-	var vaso_cam := _missione.call("get_vaso_camera") as ToolComponent
-	if vaso_cam == null:
-		_fail("vaso nuragico nella camera della seconda domus mancante")
-	else:
-		if vaso_cam.tool_id != "vaso" or vaso_cam.get_parent() != domus_interno:
-			_fail("vaso nuragico non e' nella camera della seconda domus")
-		var lv := vaso_cam.position
-		if absf(lv.x) < 2.0 or absf(lv.z) < 2.0:
-			_fail("vaso nuragico non posizionato in un angolo della camera: %s" % str(lv))
+	# il vaso nuragico non e' piu' nella camera della seconda domus: si prende in capanna
+	if _missione.call("get_vaso_camera") != null or domus_interno.get_node_or_null("VasoCameraSecondaDomus") != null:
+		_fail("il vaso nuragico non deve piu' essere nella camera della seconda domus (ora e' nella capanna)")
 	# bastone vicino alla prima domus
 	var bastone := _missione.call("get_bastone") as ToolComponent
 	var domus_inizio: Node3D = (monte.get_node_or_null("Domus_inizio") as Node3D) if monte != null else null
@@ -286,7 +297,7 @@ func _test_inizio_e_capanna() -> void:
 		_fail("Capotribu troppo vicino al forno: gambe/piedi nascosti (%.2f m)" % dist_forno)
 	if dist_forno > 3.2:
 		_fail("Capotribu troppo lontano dal fuoco (%.2f m)" % dist_forno)
-	_ok("inizio: tracker FIND_HUT, capanna, fuochi per zona (~30%% sempre accesi), vaso in camera, bastone, animali, Pozzo")
+	_ok("inizio: tracker FIND_HUT, capanna (torcia+vaso), nuraghe monotorre (tavola+pagnotta), fuochi per zona (~30%% sempre accesi), bastone, animali, Pozzo")
 
 	# aiuto dopo 50 secondi con indicatore luminoso
 	Quests.set("_hint_timer", 55.0)
@@ -407,14 +418,14 @@ func _test_oggetti_e_mano() -> void:
 	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
 	Ui.call("aggiorna_energia", 5.0)
 	var e_walk := float(Ui.get("_energia"))
-	if absf(e_walk - 85.0) > 0.05:
-		_fail("ENERGIA: dopo 5 s di camminata attesa 85%%, trovato %.2f%%" % e_walk)
+	if absf(e_walk - 91.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di camminata attesa 91%%, trovato %.2f%%" % e_walk)
 	Ui.call("reset_energia")
 	_player.set("velocity", Vector3(6.5, 0.0, 0.0))
 	Ui.call("aggiorna_energia", 5.0)
 	var e_run := float(Ui.get("_energia"))
-	if absf(e_run - 75.0) > 0.05:
-		_fail("ENERGIA: dopo 5 s di corsa massima attesa 75%%, trovato %.2f%%" % e_run)
+	if absf(e_run - 84.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di corsa massima attesa 84%%, trovato %.2f%%" % e_run)
 	_player.set("velocity", Vector3.ZERO)
 	Ui.call("reset_energia")
 	var c100: Color = Ui.call("colore_energia", 100.0)
@@ -423,20 +434,32 @@ func _test_oggetti_e_mano() -> void:
 		_fail("ENERGIA: colori barra errati (100=%s, 0=%s)" % [str(c100), str(c0)])
 	Ui.call("imposta_energia", 30.0)
 	await _processa(2)
-	if warn_en == null or not warn_en.visible or not warn_en.text.contains("riposare e mangiare"):
-		_fail("ENERGIA: avviso 'Attenzione, devi riposare e mangiare' non visibile al 30%%")
+	if warn_en == null or not warn_en.visible or not warn_en.text.contains("fonte") or not warn_en.text.contains("riposa"):
+		_fail("ENERGIA: avviso con indicazioni fonte/cibo/riposo non visibile al 30%%")
+	var pannello_en := Ui.get("_energia_panel") as Node
+	var sugg_en := pannello_en.find_child("SuggerimentoEnergia", true, false) as Label if pannello_en != null else null
+	if sugg_en == null or not sugg_en.text.contains("fonte +30%") or not sugg_en.text.contains("cibo +70%"):
+		_fail("ENERGIA: suggerimento permanente su fonte +30%% / cibo +70%% mancante nell'HUD")
 	if not bool(AudioManager.get("_energia_bassa")) or String(AudioManager.call("get_desired_music_state")) != "pericolo":
 		_fail("ENERGIA: audio drammatico non attivo al 30%%")
 	Ui.call("imposta_energia", 29.0)
 	_player.set("velocity", Vector3.ZERO)
-	Ui.call("aggiorna_energia", 10.0)
+	Ui.call("aggiorna_energia", 9.8)
+	var e_quasi := float(Ui.get("_energia"))
+	if absf(e_quasi - 29.0) > 0.05:
+		_fail("ENERGIA: prima di 10 s da fermo non deve esserci recupero (trovato %.2f%%)" % e_quasi)
+	Ui.call("aggiorna_energia", 0.3)
 	var e_rec := float(Ui.get("_energia"))
-	if absf(e_rec - 34.0) > 0.05:
-		_fail("ENERGIA: dopo 10 s da fermo atteso +5%% (34%%), trovato %.2f%%" % e_rec)
+	if absf(e_rec - 49.0) > 0.05:
+		_fail("ENERGIA: dopo 10 s da fermo atteso +20%% (49%%), trovato %.2f%%" % e_rec)
 	if warn_en != null and warn_en.visible:
 		_fail("ENERGIA: avviso ancora visibile sopra il 30%%")
 	if bool(AudioManager.get("_energia_bassa")):
 		_fail("ENERGIA: audio drammatico ancora attivo sopra il 30%%")
+	Ui.call("aggiorna_energia", 10.0)
+	var e_cd := float(Ui.get("_energia"))
+	if absf(e_cd - 49.0) > 0.05:
+		_fail("ENERGIA: il recupero da fermo non deve riattivarsi prima di 5 minuti (trovato %.2f%%)" % e_cd)
 	Ui.call("reset_energia")
 	_player.set("velocity", Vector3.ZERO)
 	await _fisica(2)
@@ -466,12 +489,12 @@ func _test_oggetti_e_mano() -> void:
 		if fx != null and fx.visible:
 			visto_fx = true
 		await _processa(16)
-		if GameState.has_tool("torcia") and GameState.has_tool("corda") and GameState.has_tool("tavola"):
+		if GameState.has_tool("torcia") and GameState.has_tool("vaso"):
 			break
-	if not (GameState.has_tool("torcia") and GameState.has_tool("tavola")):
-		_fail("torcia/tavola non raccolte con il pulsante MANO nella capanna")
-	if GameState.has_tool("vaso"):
-		_fail("il vaso non deve potersi prendere nella capanna")
+	if not (GameState.has_tool("torcia") and GameState.has_tool("vaso")):
+		_fail("torcia/vaso non raccolte con il pulsante MANO nella capanna")
+	if GameState.has_tool("tavola"):
+		_fail("la tavola non deve potersi prendere nella capanna (sta nella camera del nuraghe)")
 	if not visto_fx:
 		_fail("animazione della mano che prende non visibile")
 	if Quests.get_main_quest_state() != "EQUIPMENT_READY":
@@ -489,10 +512,88 @@ func _test_oggetti_e_mano() -> void:
 	await _fisica(4)
 	if bool(_player.call("is_torch_lit")):
 		_fail("la torcia si e' accesa senza essere vicino a un fuoco")
+	# la torcia non si accende a un fuoco spento: solo con fuochi accesi
+	var ciclo_f := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo_f != null:
+		ciclo_f.call("imposta_tempo", 10.0)
+		await _processa(4)
+	var falo_spento: FaloNuragico = null
+	for nf in get_tree().get_nodes_in_group("fuochi"):
+		var fl := nf as FaloNuragico
+		if fl != null and not fl.is_acceso() and absf(fl.global_position.y) < 5.0 and Vector2(fl.global_position.x, fl.global_position.z).length() < 80.0:
+			falo_spento = fl
+			break
+	if falo_spento == null:
+		_fail("TORCIA: nessun falo spento vicino al villaggio per il test")
+	else:
+		var ign_f := falo_spento.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
+		if ign_f == null:
+			_fail("TORCIA: AccensioneTorcia mancante sul falo spento")
+		else:
+			if bool(ign_f.call("can_interact")):
+				_fail("TORCIA: il punto di accensione di un falo spento non deve essere interagibile")
+			var base_f := falo_spento.global_position
+			var ia := _player.get("interaction_area") as Area3D
+			var vicino_ign := false
+			for off in [Vector3(0.0, 0.25, 1.05), Vector3(1.05, 0.25, 0.0), Vector3(0.0, 0.25, -1.05), Vector3(-1.05, 0.25, 0.0)]:
+				_posa(base_f + (off as Vector3), PI, -0.05)
+				await _fisica(10)
+				await _processa(3)
+				if ia != null:
+					for a in ia.get_overlapping_areas():
+						if a == ign_f:
+							vicino_ign = true
+				if vicino_ign:
+					break
+			_player.call("equip_tool", "torcia")
+			_player.call("set_torch_active", false)
+			await _fisica(4)
+			Ui.call("_on_action_button")
+			await _processa(4)
+			await _fisica(4)
+			if bool(_player.call("is_torch_lit")):
+				_fail("TORCIA: la torcia non deve accendersi a un falo spento (vicino=%s)" % str(vicino_ign))
+			ign_f.call("interact")
+			await _processa(3)
+			if bool(_player.call("is_torch_lit")):
+				_fail("TORCIA: la torcia non deve accendersi con l'interazione diretta su un falo spento")
+			# ora un falo ACCESO (sempre acceso vicino al villaggio): la torcia si accende
+			var falo_acceso: FaloNuragico = null
+			for nf2 in get_tree().get_nodes_in_group("fuochi"):
+				var fl2 := nf2 as FaloNuragico
+				if fl2 != null and fl2 != falo_spento and fl2.is_acceso() and absf(fl2.global_position.y) < 5.0 and Vector2(fl2.global_position.x, fl2.global_position.z).length() < 80.0:
+					falo_acceso = fl2
+					break
+			if falo_acceso == null:
+				_fail("TORCIA: nessun falo acceso vicino al villaggio per il test")
+			else:
+				var ign_a := falo_acceso.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
+				if ign_a == null:
+					_fail("TORCIA: AccensioneTorcia mancante sul falo acceso")
+				else:
+					var base_a := falo_acceso.global_position
+					for off2 in [Vector3(0.0, 0.25, 1.05), Vector3(1.05, 0.25, 0.0), Vector3(0.0, 0.25, -1.05), Vector3(-1.05, 0.25, 0.0)]:
+						_posa(base_a + (off2 as Vector3), PI, -0.05)
+						await _fisica(10)
+						await _processa(3)
+						if bool(ign_a.call("can_interact")):
+							break
+					if not bool(ign_a.call("can_interact")):
+						_fail("TORCIA: il punto di accensione di un falo acceso deve essere interagibile")
+					_player.call("equip_tool", "torcia")
+					_player.call("set_torch_active", false)
+					await _fisica(4)
+					Ui.call("_on_action_button")
+					await _processa(4)
+					await _fisica(4)
+					if not bool(_player.call("is_torch_lit")):
+						_fail("TORCIA: la torcia non si e' accesa al falo acceso")
+					_player.call("set_torch_active", false)
+					await _processa(2)
 	var anim := _player.get("_anim") as AnimationPlayer
 	if anim == null:
 		_fail("AnimationPlayer del player mancante")
-	_ok("pulsanti AZIONE/MANO: torcia e tavola prese in capanna, vaso NON in capanna, mano animata, torcia spenta lontano dal fuoco")
+	_ok("pulsanti AZIONE/MANO: torcia e vaso presi in capanna (tavola nella camera del nuraghe), mano animata, torcia spenta lontano dai fuochi e a fuochi spenti")
 
 
 func _test_camminata_e_mano() -> void:
@@ -577,6 +678,128 @@ func _test_camminata_e_mano() -> void:
 	_posa(pos_orig, yaw_orig, -0.05)
 	await _fisica(6)
 	_ok("camminata: %.2f m/s base, %.2f m/s dopo 4 s di avanti, camera su/giu' e mano con oggetto mossa dal passo" % [v_iniziale, v_dopo])
+
+
+func _test_casa_pastore_fiume() -> void:
+	var nf := _fails.size()
+	var casa := _world.get_node_or_null("CasaPastoreFiume") as Node3D
+	if casa == null:
+		_fail("casa pastore clonata vicino al fiume/Nuraghe 12 mancante")
+		return
+	# posizione: tra il Nuraghe 12 e il fiume (a sud del nuraghe, vicino alla sponda)
+	var d_nur := Vector2(casa.global_position.x - 62.0, casa.global_position.z - (-62.0)).length()
+	if d_nur > 60.0 or d_nur < 20.0:
+		_fail("casa pastore fiume: distanza dal Nuraghe 12 errata (%.1f m)" % d_nur)
+	if casa.global_position.z > -95.0 or casa.global_position.z < -135.0:
+		_fail("casa pastore fiume: non e' vicino al fiume (z=%.1f)" % casa.global_position.z)
+	if casa.get_node_or_null("Modello") == null or casa.get_node_or_null("CollisioneCasaPastoreFiume") == null:
+		_fail("casa pastore fiume: modello o collisione mancanti")
+	# interno clonato con gli oggetti
+	var dentro := casa.get_node_or_null("CasaPastoreInternoFiume") as Node3D
+	if dentro == null:
+		_fail("casa pastore fiume: interno visitabile mancante")
+	else:
+		for nome in ["FocolareNuragico", "BauleLegnoBronzo", "VasoGrandeTerracotta",
+				"VasoDecoratoTerracotta", "MacinaGranito", "TelaioLegno", "TessitriceAlTelaio",
+				"TavoloNuragico", "TavolinoRustico", "GiaciglioInteragibile", "LuceFocolare",
+				"CiboTavolo_Banchetto", "CiboTavolo_Pagnotta", "CiboTavolo_Borraccia", "CiboTavolo_Formaggio"]:
+			if dentro.get_node_or_null(nome) == null:
+				_fail("casa pastore fiume: oggetto interno clonato mancante: " + nome)
+	# recinto con 8 pecore dentro e 5 fuori attorno alla casa
+	var recinto := casa.get_node_or_null("RecintoPecoreFiume") as Node3D
+	if recinto == null:
+		_fail("casa pastore fiume: recinto mancante")
+		return
+	if recinto.get_node_or_null("CollisioneRecintoFiume") == null:
+		_fail("casa pastore fiume: collisione recinto mancante")
+	var dentro_pec: Array = []
+	var fuori_pec: Array = []
+	for ch in casa.get_children():
+		if ch is AnimalActor:
+			var aa := ch as AnimalActor
+			if String(aa.name).begins_with("PecoraFiume_Dentro"):
+				dentro_pec.append(aa)
+			elif String(aa.name).begins_with("PecoraFiume_Fuori"):
+				fuori_pec.append(aa)
+	if dentro_pec.size() != 8:
+		_fail("casa pastore fiume: attese 8 pecore nel recinto, trovate %d" % dentro_pec.size())
+	if fuori_pec.size() != 5:
+		_fail("casa pastore fiume: attese 5 pecore fuori, trovate %d" % fuori_pec.size())
+	for pv in dentro_pec:
+		var pd := pv as AnimalActor
+		var lp := recinto.to_local(pd.global_position)
+		if pd.animal_id != "pecora":
+			_fail("casa pastore fiume: pecora con id errato nel recinto")
+		if absf(lp.x) > 4.9 or absf(lp.z) > 4.3:
+			_fail("casa pastore fiume: pecora %s fuori dal recinto (loc=%s)" % [String(pd.name), str(lp)])
+	for pv in fuori_pec:
+		var pf := pv as AnimalActor
+		if pf.animal_id != "pecora":
+			_fail("casa pastore fiume: pecora con id errato fuori")
+		var d_c := Vector2(pf.global_position.x - casa.global_position.x, pf.global_position.z - casa.global_position.z).length()
+		if d_c < 4.5 or d_c > 14.5:
+			_fail("casa pastore fiume: pecora %s non attorno alla casa (%.2f m)" % [String(pf.name), d_c])
+	# notte: le pecore fuori non si vedono; quelle nel recinto restano visibili
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo == null:
+		_fail("casa pastore fiume: ciclo giorno/notte mancante")
+	else:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(6)
+		for pv in fuori_pec:
+			if not (pv as Node3D).visible:
+				_fail("casa pastore fiume: di giorno le pecore fuori devono essere visibili")
+		ciclo.call("imposta_tempo", 440.0)
+		await _processa(8)
+		for pv in fuori_pec:
+			if (pv as Node3D).visible:
+				_fail("casa pastore fiume: di notte le pecore fuori non devono vedersi")
+		for pv in dentro_pec:
+			if not (pv as Node3D).visible:
+				_fail("casa pastore fiume: di notte le pecore nel recinto restano visibili")
+		await _fisica(40)
+		for pv in dentro_pec:
+			var lp2 := recinto.to_local((pv as Node3D).global_position)
+			if absf(lp2.x) > 4.9 or absf(lp2.z) > 4.3:
+				_fail("casa pastore fiume: pecora del recinto uscita dal recinto (loc=%s)" % str(lp2))
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(8)
+		for pv in fuori_pec:
+			if not (pv as Node3D).visible:
+				_fail("casa pastore fiume: di giorno le pecore fuori devono tornare visibili")
+	# ingresso/uscita dalla casa clonata
+	if dentro != null:
+		var ex := float(dentro.get("esterno_x"))
+		var ez := float(dentro.get("esterno_z"))
+		var ey := float(dentro.get("esterno_y"))
+		var fx := float(dentro.get("esterno_fx"))
+		var fz := float(dentro.get("esterno_fz"))
+		_posa(Vector3(ex + fx * 1.9, ey + 0.12, ez + fz * 1.9), atan2(fx, fz), -0.05)
+		await _fisica(14)
+		await _processa(6)
+		Input.action_press("move_forward")
+		var entrato := false
+		for i in range(120):
+			await get_tree().physics_frame
+			if bool(dentro.get("_dentro")):
+				entrato = true
+				break
+		Input.action_release("move_forward")
+		await _fisica(8)
+		await _processa(4)
+		if not entrato:
+			_fail("casa pastore fiume: non si entra dalla porta (pos=%s)" % str(_player.global_position))
+		elif not bool(dentro.call("contiene_player", _player.global_position)):
+			_fail("casa pastore fiume: dopo l'ingresso il giocatore non e' dentro l'interno clonato")
+		else:
+			await _fisica(45)
+			_posa(dentro.to_global(Vector3(2.6, 0.08, 2.85)), 0.0, 0.0)
+			await _fisica(10)
+			await _processa(8)
+			if bool(dentro.get("_dentro")):
+				_fail("casa pastore fiume: non si esce dalla porta dell'interno clonato")
+	if _fails.size() == nf:
+		_ok("casa pastore clonata tra fiume e Nuraghe 12 con oggetti interni, recinto con 8 pecore dentro e 5 fuori (nascoste di notte), ingresso/uscita funzionanti")
 
 
 func _test_animali_montagna() -> void:
@@ -865,6 +1088,237 @@ func _test_pozzo_notte_luna() -> void:
 	if we.environment.ambient_light_energy < 0.3:
 		_fail("pozzo notte: ambiente non ripristinato dopo l'uscita (%.2f)" % we.environment.ambient_light_energy)
 	_ok("Pozzo di notte: camera interna buia, torcia necessaria e luna piena visibile dall'oculo")
+
+
+func _test_fauna_villaggio() -> void:
+	var nf := _fails.size()
+	var fauna := _world.get_node_or_null("FaunaVillaggio") as Node3D
+	if fauna == null:
+		_fail("FAUNA VILLAGGIO: nodo FaunaVillaggio mancante")
+		return
+	var pecore: Array = fauna.call("get_pecore")
+	var cinghiali: Array = fauna.call("get_cinghiali")
+	if pecore.size() != 6:
+		_fail("FAUNA VILLAGGIO: attese 6 pecore sparse nel villaggio, trovate %d" % pecore.size())
+	if cinghiali.size() != 15:
+		_fail("FAUNA VILLAGGIO: attesi 15 cinghiali notturni, trovati %d" % cinghiali.size())
+	# 6 pecore sparse nel villaggio (quadranti diversi attorno alla piazza)
+	var q_p := {0: 0, 1: 0, 2: 0, 3: 0}
+	for pv in pecore:
+		var a := pv as AnimalActor
+		if a == null or a.animal_id != "pecora":
+			_fail("FAUNA VILLAGGIO: pecora con id errato")
+			continue
+		var px := a.global_position.x
+		var pz := a.global_position.z
+		var dc := Vector2(px, pz - 10.0).length()
+		if dc < 8.0 or dc > 48.0:
+			_fail("FAUNA VILLAGGIO: pecora %s non sparsa nel villaggio (dist=%.1f)" % [String(a.name), dc])
+		var q := (0 if px >= 0.0 else 1) + (0 if pz >= 10.0 else 2)
+		q_p[q] = int(q_p[q]) + 1
+	for k in q_p.keys():
+		if int(q_p[k]) < 1:
+			_fail("FAUNA VILLAGGIO: pecore non distribuite in tutti i quadranti del villaggio (%s)" % str(q_p))
+	# 15 cinghiali: ognuno ha il proprio percorso ad anello che copre tutto il perimetro
+	var q_c := {0: 0, 1: 0, 2: 0, 3: 0}
+	var inizi: Array = []
+	for cv in cinghiali:
+		var c := cv as AnimalActor
+		if c == null or c.animal_id != "cinghiale":
+			_fail("FAUNA VILLAGGIO: cinghiale notturno con id errato")
+			continue
+		var rx := c.global_position.x / 116.0
+		var rz := c.global_position.z / 124.0
+		var rr := Vector2(rx, rz).length()
+		if rr < 0.72 or rr > 1.2:
+			_fail("FAUNA VILLAGGIO: cinghiale %s fuori dal perimetro (r=%.2f)" % [String(c.name), rr])
+		var ang := atan2(c.global_position.z, c.global_position.x)
+		var qc := int(floor(fposmod(ang, TAU) / (PI * 0.5))) % 4
+		q_c[qc] = int(q_c[qc]) + 1
+		if not c.loop_percorso or c.path_points.size() < 32:
+			_fail("FAUNA VILLAGGIO: %s senza percorso ad anello continuo" % String(c.name))
+		else:
+			var qp := {0: 0, 1: 0, 2: 0, 3: 0}
+			for pv2 in c.path_points:
+				var pp2: Vector2 = pv2
+				var ap := atan2(pp2.y, pp2.x)
+				var qpp := int(floor(fposmod(ap, TAU) / (PI * 0.5))) % 4
+				qp[qpp] = int(qp[qpp]) + 1
+				var rp := Vector2(pp2.x / 116.0, pp2.y / 124.0).length()
+				if rp < 0.72 or rp > 1.25:
+					_fail("FAUNA VILLAGGIO: percorso di %s fuori dal perimetro (r=%.2f)" % [String(c.name), rp])
+					break
+			for k in qp.keys():
+				if int(qp[k]) < 15:
+					_fail("FAUNA VILLAGGIO: il percorso di %s non gira per tutto il perimetro (%s)" % [String(c.name), str(qp)])
+			var p_in: Vector2 = c.path_points[0]
+			if Vector2(c.global_position.x - p_in.x, c.global_position.z - p_in.y).length() > 5.0:
+				_fail("FAUNA VILLAGGIO: %s non parte dal proprio percorso" % String(c.name))
+			for altra in inizi:
+				var pa: Vector2 = altra
+				if absf(p_in.x - pa.x) < 0.5 and absf(p_in.y - pa.y) < 0.5:
+					_fail("FAUNA VILLAGGIO: due cinghiali hanno lo stesso percorso")
+			inizi.append(p_in)
+	for k in q_c.keys():
+		if int(q_c[k]) < 3:
+			_fail("FAUNA VILLAGGIO: cinghiali non distribuiti su tutto il perimetro (%s)" % str(q_c))
+	# lontano dai cinghiali, al centro del villaggio
+	_posa(Vector3(0.0, 0.30, 12.0), 0.0, -0.05)
+	await _fisica(10)
+	await _processa(4)
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo == null:
+		_fail("FAUNA VILLAGGIO: ciclo giorno/notte mancante")
+	else:
+		# giorno: pecore visibili, cinghiali assenti
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(10)
+		await _fisica(4)
+		for pv in pecore:
+			if not (pv as Node3D).visible:
+				_fail("FAUNA VILLAGGIO: di giorno le pecore devono essere visibili")
+		for cv in cinghiali:
+			if (cv as Node3D).visible or (cv as Node3D).is_physics_processing():
+				_fail("FAUNA VILLAGGIO: di giorno i cinghiali non devono esserci")
+		# notte: pecore nascoste, 15 cinghiali visibili e in giro per il perimetro
+		ciclo.call("imposta_tempo", 440.0)
+		await _processa(10)
+		await _fisica(6)
+		for pv in pecore:
+			if (pv as Node3D).visible or (pv as Node3D).is_physics_processing():
+				_fail("FAUNA VILLAGGIO: di notte le pecore del villaggio non si devono vedere")
+		for cv in cinghiali:
+			if not (cv as Node3D).visible:
+				_fail("FAUNA VILLAGGIO: di notte i cinghiali devono essere visibili")
+			elif not (cv as Node3D).is_physics_processing():
+				_fail("FAUNA VILLAGGIO: di notte i cinghiali devono muoversi")
+		var pos_iniz: Array = []
+		for cv in cinghiali:
+			pos_iniz.append((cv as Node3D).global_position)
+		await _fisica(150)
+		var mossi := 0
+		for i in range(cinghiali.size()):
+			var cb := cinghiali[i] as AnimalActor
+			var p_dopo := cb.global_position
+			if p_dopo.distance_to(pos_iniz[i]) > 0.5:
+				mossi += 1
+			# dopo qualche secondo ogni cinghiale e' ancora lungo il proprio percorso
+			var d_min := 9999.0
+			for pv2 in cb.path_points:
+				var pp2: Vector2 = pv2
+				d_min = minf(d_min, Vector2(p_dopo.x - pp2.x, p_dopo.z - pp2.y).length())
+			if d_min > 5.0:
+				_fail("FAUNA VILLAGGIO: %s si e' allontanato dal proprio percorso (%.2f m)" % [String(cb.name), d_min])
+		if mossi < 12:
+			_fail("FAUNA VILLAGGIO: i cinghiali notturni non percorrono il proprio giro sul perimetro (mossi=%d/15)" % mossi)
+		# ritorno al giorno: pecore di nuovo visibili, cinghiali nascosti
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(10)
+		await _fisica(4)
+		for pv in pecore:
+			if not (pv as Node3D).visible:
+				_fail("FAUNA VILLAGGIO: di giorno le pecore devono tornare visibili")
+		for cv in cinghiali:
+			if (cv as Node3D).visible:
+				_fail("FAUNA VILLAGGIO: di giorno i cinghiali devono sparire")
+	if _fails.size() == nf:
+		_ok("Fauna villaggio: 6 pecore sparse nel villaggio (visibili di giorno, nascoste di notte) e 15 cinghiali notturni con 15 percorsi ad anello distinti che girano di continuo su tutto il perimetro")
+
+
+func _test_fonti_nuragiche() -> void:
+	var nf := _fails.size()
+	var attese := {
+		"FonteNuragica_Nuraghe12": Vector2(52.0, -68.0),
+		"FonteNuragica_Losa": Vector2(31.0, 61.0),
+		"FonteNuragica_FiumeNO": Vector2(-128.0, 128.0),
+	}
+	for nome in attese.keys():
+		var n := _world.get_node_or_null(String(nome)) as Node3D
+		if n == null:
+			_fail("FONTI: manca " + String(nome))
+			continue
+		var mod := n.get_node_or_null("Modello") as Node3D
+		if mod == null or mod.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("FONTI: modello 3D mancante in " + String(nome))
+		if n.get_node_or_null("CollisioneFonte") == null:
+			_fail("FONTI: collisione mancante in " + String(nome))
+		var fi := n.get_node_or_null("FonteInteragibile") as FonteNuragica
+		if fi == null or not fi.is_in_group("fonti_nuragiche"):
+			_fail("FONTI: interazione cliccabile mancante in " + String(nome))
+		elif not fi.get_prompt().contains("+30%"):
+			_fail("FONTI: prompt senza ricarica +30%% in " + String(nome))
+		var att: Vector2 = attese[nome]
+		var p := Vector2(n.global_position.x, n.global_position.z)
+		if p.distance_to(att) > 0.5:
+			_fail("FONTI: %s nella posizione sbagliata (%s)" % [String(nome), str(n.global_position)])
+	# vicinanza ai luoghi richiesti
+	var f12 := _world.get_node_or_null("FonteNuragica_Nuraghe12") as Node3D
+	var flosa := _world.get_node_or_null("FonteNuragica_Losa") as Node3D
+	var ffiume := _world.get_node_or_null("FonteNuragica_FiumeNO") as Node3D
+	if f12 != null:
+		var d12 := Vector2(f12.global_position.x - 62.0, f12.global_position.z - (-62.0)).length()
+		if d12 < 5.0 or d12 > 18.0:
+			_fail("FONTI: fonte non vicino al Nuraghe 12 (%.1f m)" % d12)
+	if flosa != null:
+		var dl := Vector2(flosa.global_position.x - 70.2, flosa.global_position.z - 65.0).length()
+		if dl < 30.0 or dl > 46.0:
+			_fail("FONTI: fonte non vicino al Nuraghe Losa (%.1f m)" % dl)
+	if ffiume != null:
+		# angolo nord-ovest del fiume ad anello: centro arco (-106,106), raggio 46
+		var df := Vector2(ffiume.global_position.x + 106.0, ffiume.global_position.z - 106.0).length()
+		if ffiume.global_position.x > -105.0 or ffiume.global_position.z < 105.0:
+			_fail("FONTI: fonte non a nord-ovest (%s)" % str(ffiume.global_position))
+		elif df < 20.0 or df > 39.0:
+			_fail("FONTI: fonte non vicina al fiume a nord-ovest (dist=%.1f)" % df)
+	# cliccando sulla fonte (pulsante MANO) il giocatore recupera +30% di energia
+	if f12 != null:
+		var fi12 := f12.get_node_or_null("FonteInteragibile") as FonteNuragica
+		if fi12 != null:
+			Ui.call("imposta_energia", 40.0)
+			Ui.set("_energia_riposo_cooldown", 999.0)
+			var p_f := f12.global_position + Vector3(2.6, 0.0, 0.0)
+			_posa(p_f + Vector3(0.0, 0.25, 0.0), 0.0, -0.05)
+			await _fisica(14)
+			await _processa(8)
+			Ui.call("_on_hand_button")
+			await _processa(5)
+			await _fisica(4)
+			var e_dopo := float(Ui.call("energia_attuale"))
+			if absf(e_dopo - 70.0) > 0.1:
+				_fail("FONTI: cliccando sulla fonte atteso +30%% (40 -> 70%%), trovato %.2f%%" % e_dopo)
+			fi12.interact()
+			await _processa(2)
+			if absf(float(Ui.call("energia_attuale")) - 100.0) > 0.1:
+				_fail("FONTI: seconda ricarica alla fonte attesa 100%%, trovato %.2f%%" % float(Ui.call("energia_attuale")))
+			fi12.interact()
+			await _processa(2)
+			if absf(float(Ui.call("energia_attuale")) - 100.0) > 0.1:
+				_fail("FONTI: la ricarica non deve superare il 100%%")
+	Ui.call("reset_energia")
+	Ui.set("_energia_riposo_cooldown", 0.0)
+	if _fails.size() == nf:
+		_ok("Fonti nuragiche: 3 fonti in pietra 3D vicino a Nuraghe 12, Nuraghe Losa e al fiume a nord-ovest, con collisione e ricarica +30% cliccando sulla fonte (tetto 100%)")
+
+
+func _test_focolari_esterni() -> void:
+	var nf := _fails.size()
+	var conta := 0
+	for n in get_tree().get_nodes_in_group("fuochi"):
+		var f := n as FaloNuragico
+		if f == null:
+			continue
+		conta += 1
+		var mod := f.get_node_or_null("ModelloFocolare") as Node3D
+		if mod == null or mod.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("FOCOLARI: modello 3D FocolareRustico mancante in " + String(f.name))
+		if f.get_node_or_null("PietraFalo0") != null or f.get_node_or_null("Ciocco0") != null or f.get_node_or_null("Cenere") != null:
+			_fail("FOCOLARI: vecchio focolare procedurale ancora presente in " + String(f.name))
+		if f.get_node_or_null("FiammaFalo") == null or f.get_node_or_null("AccensioneTorcia") == null:
+			_fail("FOCOLARI: fiamma o accensione torcia mancante in " + String(f.name))
+	if conta < 13:
+		_fail("FOCOLARI: attesi almeno 13 focolari esterni, trovati %d" % conta)
+	if _fails.size() == nf:
+		_ok("Focolari esterni: tutti i %d falo' usano il nuovo modello 3D FocolareRustico (niente PietraFalo/Ciocco/Cenere procedurali), con fiamma e accensione torcia" % conta)
 
 
 func _test_salto_doppio() -> void:
@@ -1298,12 +1752,15 @@ func _test_casa_pastore_interno() -> void:
 		_fail("casa pastore interno: giaciglio interagibile mancante")
 	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
 	if giac != null and ciclo != null:
+		Ui.call("imposta_energia", 20.0)
 		ciclo.call("imposta_tempo", 520.0)
 		await _processa(3)
 		giac.call("interact")
 		await _processa(3)
 		if bool(ciclo.call("e_notte")):
 			_fail("casa pastore interno: dormendo sul giaciglio di notte non si arriva al mattino")
+		if absf(float(Ui.call("energia_attuale")) - 100.0) > 0.05:
+			_fail("casa pastore interno: dormendo sul giaciglio l'energia deve tornare al 100%% (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
 		ciclo.call("imposta_tempo", 10.0)
 		await _processa(2)
 	# il giocatore cammina fino alla porta esterna e entra
@@ -1365,6 +1822,44 @@ func _test_casa_pastore_interno() -> void:
 				_fail("casa pastore interno: slot inventario mancante per il cibo %s" % String(co[1]))
 	Ui.call("close_inventory")
 	await _processa(2)
+	# recupero energia selezionando un cibo in Strumenti e inventario (+70%)
+	Ui.call("imposta_energia", 15.0)
+	Ui.call("open_inventory")
+	await _processa(3)
+	var griglia_cibo := Ui.get("_inventory_grid") as Node
+	var slot_pag := griglia_cibo.get_node_or_null("Slot_pagnotta") as Button if griglia_cibo != null else null
+	if slot_pag == null:
+		_fail("ENERGIA cibo: slot pagnotta non trovato in inventario")
+	else:
+		slot_pag.emit_signal("pressed")
+		await _processa(3)
+		var ep := float(Ui.call("energia_attuale"))
+		if absf(ep - 85.0) > 0.05:
+			_fail("ENERGIA cibo: selezionando la pagnotta attesa energia 85%%, trovato %.2f%%" % ep)
+		if GameState.has_tool("pagnotta"):
+			_fail("ENERGIA cibo: la pagnotta consumata deve sparire da Strumenti e inventario")
+		elif griglia_cibo != null:
+			var slot_dopo := griglia_cibo.get_node_or_null("Slot_pagnotta")
+			if slot_dopo == null:
+				_fail("ENERGIA cibo: slot pagnotta mancante in inventario dopo il consumo")
+			else:
+				var mostra_non_posseduto := false
+				for ch in slot_dopo.get_children():
+					if ch is Label and ((ch as Label).text.contains("???") or (ch as Label).text.contains("Non posseduto")):
+						mostra_non_posseduto = true
+				if not mostra_non_posseduto:
+					_fail("ENERGIA cibo: lo slot pagnotta mostra ancora posseduto dopo il consumo")
+	Ui.call("imposta_energia", 80.0)
+	Ui.call("_equip_from_inventory", "formaggio")
+	await _processa(3)
+	var ef := float(Ui.call("energia_attuale"))
+	if absf(ef - 100.0) > 0.05:
+		_fail("ENERGIA cibo: il recupero non deve superare il 100%% (trovato %.2f%%)" % ef)
+	Ui.call("_equip_from_inventory", "banchetto")
+	await _processa(2)
+	if not GameState.has_tool("banchetto"):
+		_fail("ENERGIA cibo: il banchetto non doveva essere consumato con energia al 100%%")
+	Ui.call("reset_energia")
 	# uscita camminando verso la porta interna (attesa fine cooldown ingresso)
 	await _fisica(45)
 	var loc := interno.to_local(_player.global_position)
@@ -1546,6 +2041,22 @@ func _test_nuraghe_visitabile() -> void:
 	await _processa(2)
 	if fp_mat != null and fp_mat.albedo_color.a < 0.8:
 		_fail("nuraghe monotorre: pannello FondoPorta non opaco lontano dall'uscita (alpha=%.2f)" % fp_mat.albedo_color.a)
+	# raccolta della tavola e della pagnotta nella camera del nuraghe monotorre
+	for id_og in ["tavola", "pagnotta"]:
+		var og_c := interno.get_node_or_null("OggettoNuraghe_" + id_og) as ToolComponent
+		if og_c == null:
+			_fail("nuraghe monotorre: oggetto mancante nella camera: " + id_og)
+			continue
+		_posa(interno.to_global(og_c.position + Vector3(0.55, 0.20, 0.55)), 0.0, -0.10)
+		await _fisica(8)
+		await _processa(5)
+		for k in range(8):
+			Ui.call("_on_hand_button")
+			await _processa(3)
+			if GameState.has_tool(id_og):
+				break
+		if not GameState.has_tool(id_og):
+			_fail("nuraghe monotorre: %s non raccolta nella camera" % id_og)
 	# salita a piedi lungo la scala fino alla terrazza sommitale
 	interno.set("_cooldown", 0.0)
 	_posa(interno.to_global(Vector3(0.0, 0.12, -1.75)), 0.0, 0.0)
@@ -2240,6 +2751,14 @@ func _test_percorso_missione() -> void:
 	_posa(Vector3(p_vicino.x, y_terr + 0.10, p_vicino.y), 0.0, -0.05)
 	await _fisica(16)
 	await _processa(10)
+	# il fuoco accanto alla domus e' acceso solo di notte: si accende la torcia di notte
+	var ciclo_pp := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo_pp != null:
+		ciclo_pp.call("imposta_tempo", 440.0)
+		await _processa(6)
+		await _fisica(4)
+	if fuoco is FaloNuragico and not (fuoco as FaloNuragico).is_acceso():
+		_fail("TORCIA: il fuoco accanto alla domus deve essere acceso di notte per il test")
 	_player.call("equip_tool", "torcia")
 	await _fisica(8)
 	if bool(_player.call("is_torch_lit")):
@@ -2267,9 +2786,12 @@ func _test_percorso_missione() -> void:
 		_fail("posizione di test non riconosciuta dentro la grotta della seconda domus (pos=%s)" % str(_player.global_position))
 	if Quests.get_progress("prova_capotribu", "raggiungi_grotta") < 1:
 		_fail("obiettivo raggiungi_grotta non registrato entrando nella grotta")
-	if Quests.get_main_quest_state() != "CAVE_REACHED":
-		_fail("stato atteso CAVE_REACHED, trovato " + Quests.get_main_quest_state())
-	_ok("grotta della seconda domus: ingresso registrato, stato CAVE_REACHED")
+	# il vaso e' gia' stato preso in capanna: entrando nella grotta si passa a BRAZIER_LIT
+	if Quests.get_progress("prova_capotribu", "accendi_braciere") < 1:
+		_fail("obiettivo accendi_braciere non registrato entrando nella grotta")
+	if Quests.get_main_quest_state() != "BRAZIER_LIT":
+		_fail("stato atteso BRAZIER_LIT dopo la grotta (vaso preso in capanna), trovato " + Quests.get_main_quest_state())
+	_ok("grotta della seconda domus: ingresso registrato, vaso gia' in inventario, stato BRAZIER_LIT")
 
 	# --- 2a. camere interne delle domus buie: senza luci fisse, serve la torcia accesa
 	var primo_int := monte.get_node_or_null("DomusInternoInizio") as Node3D
@@ -2306,29 +2828,16 @@ func _test_percorso_missione() -> void:
 			_fail("torcia non riaccesa nella domus")
 		_ok("camere domus buie senza luci fisse: visibili solo con la torcia accesa (luce torcia attiva)")
 
-	# --- 2b. vaso nuragico nell'angolo della camera: raccolta con MANO
-	var vaso_cam := _missione.call("get_vaso_camera") as ToolComponent
-	if vaso_cam == null:
-		_fail("vaso nuragico nella camera mancante")
-	else:
-		var pos_v := vaso_cam.global_position + Vector3(-1.25, 0.10, 0.45)
-		_posa(pos_v, 0.0, 0.0)
-		await _fisica(14)
-		await _processa(8)
-		for i in range(8):
-			Ui.call("_on_hand_button")
-			await _processa(3)
-			if GameState.has_tool("vaso"):
-				break
-		if not GameState.has_tool("vaso"):
-			_fail("vaso nuragico non raccolto nella camera della seconda domus con MANO")
-		if Quests.get_progress("prova_capotribu", "prendi_vaso") < 1:
-			_fail("obiettivo prendi_vaso non registrato")
-		await _fisica(12)
-		await _processa(8)
-		if Quests.get_main_quest_state() != "BRAZIER_LIT":
-			_fail("stato atteso BRAZIER_LIT dopo il vaso, trovato " + Quests.get_main_quest_state())
-		_ok("vaso nuragico: raccolto nell'angolo della camera, stato BRAZIER_LIT")
+	# --- 2b. il vaso e' nella capanna del Capotribu (raccolto con torcia in _test_oggetti_e_mano)
+	if Quests.get_progress("prova_capotribu", "prendi_vaso") < 1 or not GameState.has_tool("vaso"):
+		_fail("vaso nuragico: deve essere preso nella capanna del Capotribu")
+	if _missione.call("get_vaso_camera") != null:
+		_fail("vaso nuragico: non deve esserci un secondo vaso nella domus")
+	# torna di giorno prima del controllo ambiente e del Pozzo
+	if ciclo_pp != null:
+		ciclo_pp.call("imposta_tempo", 10.0)
+		await _processa(6)
+		await _fisica(4)
 
 	# --- 3. arrivo al Pozzo di Santa Cristina in cima al sentiero
 	var fuori_pozzo := pozzo.global_position + Vector3(0.0, 0.20, 5.6)
@@ -2397,6 +2906,295 @@ func _test_percorso_missione() -> void:
 	if bool(_player.get("vaso_pieno")):
 		_fail("consegna missione: vaso non svuotato dopo la consegna")
 	_ok("consegna al Capotribu: missione COMPLETED e distintivo Custode della sorgente")
+
+
+func _test_cinghiale_domus() -> void:
+	var nf := _fails.size()
+	var monte := _missione.call("get_monte") as Node3D
+	var domus_fate := _missione.call("get_domus_fate") as Node3D
+	if monte == null:
+		_fail("CINGHIALE: monte mancante")
+		return
+	var boar := monte.get_node_or_null("CinghialeDomusFate") as AnimalActor
+	if boar == null:
+		_fail("CINGHIALE: cinghiale vicino alla seconda domus mancante")
+		return
+	if not boar.aggressivo:
+		_fail("CINGHIALE: il cinghiale della seconda domus deve essere aggressivo")
+	if absf(boar.danno_energia - 5.0) > 0.1 or absf(boar.cooldown_tocco - 10.0) > 0.1:
+		_fail("CINGHIALE: danno/cooldown errati (danno=%.1f cooldown=%.1f)" % [boar.danno_energia, boar.cooldown_tocco])
+	if domus_fate != null:
+		var d_df := Vector2(boar.global_position.x - domus_fate.global_position.x, boar.global_position.z - domus_fate.global_position.z).length()
+		if d_df > 12.0:
+			_fail("CINGHIALE: troppo lontano dalla seconda domus (%.2f m)" % d_df)
+	# posizione di partenza del cinghiale (davanti alla domus) e del giocatore a 3 m
+	var b_home: Vector3 = boar.call("get_home")
+	boar.global_position = b_home
+	boar.set("_tocco_cd", 0.0)
+	GameState.add_tool("torcia")
+	GameState.add_tool("bastone")
+	_player.call("set_torch_active", false)
+	_player.call("disequipaggia")
+	Ui.call("reset_energia")
+	var px := b_home + Vector3(3.0, 0.0, 0.0)
+	var py := float(monte.call("_altezza_rete", px.x, px.z))
+	_posa(Vector3(px.x, py + 0.10, px.z), 0.0, -0.05)
+	await _fisica(10)
+	await _processa(4)
+	Ui.call("imposta_energia", 80.0)
+	Ui.set("_energia_riposo_cooldown", 999.0)
+	var tocchi_prima := boar.get_tocchi_count()
+	var toccato := false
+	for i in range(300):
+		await get_tree().physics_frame
+		if float(Ui.call("energia_attuale")) < 79.6:
+			toccato = true
+			break
+	if not toccato:
+		_fail("CINGHIALE: non si avvicina e non tocca il giocatore (dist=%.2f)" % boar.global_position.distance_to(_player.global_position))
+	else:
+		var e1 := float(Ui.call("energia_attuale"))
+		if absf(e1 - 75.0) > 0.1:
+			_fail("CINGHIALE: il tocco deve togliere 5%% (da 80 a 75), trovato %.2f%%" % e1)
+		if boar.get_tocchi_count() != tocchi_prima + 1:
+			_fail("CINGHIALE: contatore tocchi errato dopo il primo urto")
+		# dopo il tocco aspetta 10 s prima di riavvicinarsi e toccare di nuovo
+		var secondo := false
+		var frame_dopo := 0
+		for i in range(780):
+			await get_tree().physics_frame
+			frame_dopo += 1
+			var en_c := float(Ui.call("energia_attuale"))
+			if frame_dopo >= 500 and frame_dopo <= 550 and en_c < 74.8:
+				_fail("CINGHIALE: secondo tocco prima di 10 s (frame=%d, energia=%.1f)" % [frame_dopo, en_c])
+				break
+			if en_c < 74.8:
+				secondo = true
+				break
+		if not secondo:
+			_fail("CINGHIALE: dopo il primo tocco non torna a toccare il giocatore")
+		else:
+			if frame_dopo < 570:
+				_fail("CINGHIALE: il secondo tocco e' avvenuto troppo presto (frame=%d < 570)" % frame_dopo)
+			var e2 := float(Ui.call("energia_attuale"))
+			if absf(e2 - 70.0) > 0.1:
+				_fail("CINGHIALE: al secondo tocco attesa energia 70%%, trovato %.2f%%" % e2)
+	# --- difesa: torcia accesa allontana il cinghiale e non fa toccare
+	Ui.call("reset_energia")
+	Ui.call("imposta_energia", 80.0)
+	Ui.set("_energia_riposo_cooldown", 999.0)
+	boar.global_position = b_home
+	boar.set("_tocco_cd", 0.0)
+	var tocchi_a := boar.get_tocchi_count()
+	_player.call("equip_tool", "torcia")
+	_player.call("set_torch_active", true)
+	var d_inizio := boar.global_position.distance_to(_player.global_position)
+	for i in range(100):
+		await get_tree().physics_frame
+	var e_t := float(Ui.call("energia_attuale"))
+	var d_fine := boar.global_position.distance_to(_player.global_position)
+	if absf(e_t - 80.0) > 0.1:
+		_fail("CINGHIALE: con la torcia accesa non deve togliere energia (trovato %.2f%%)" % e_t)
+	if boar.get_tocchi_count() != tocchi_a:
+		_fail("CINGHIALE: con la torcia accesa il cinghiale non deve toccare")
+	if d_fine < d_inizio + 0.8:
+		_fail("CINGHIALE: con la torcia accesa il cinghiale non si allontana (%.2f -> %.2f m)" % [d_inizio, d_fine])
+	# --- difesa: bastone equipaggiato allontana il cinghiale e non fa toccare
+	_player.call("set_torch_active", false)
+	_player.call("equip_tool", "bastone")
+	boar.global_position = b_home
+	boar.set("_tocco_cd", 0.0)
+	var tocchi_b := boar.get_tocchi_count()
+	var d_inizio_b := boar.global_position.distance_to(_player.global_position)
+	for i in range(100):
+		await get_tree().physics_frame
+	var e_b := float(Ui.call("energia_attuale"))
+	var d_fine_b := boar.global_position.distance_to(_player.global_position)
+	if absf(e_b - 80.0) > 0.1:
+		_fail("CINGHIALE: con il bastone non deve togliere energia (trovato %.2f%%)" % e_b)
+	if boar.get_tocchi_count() != tocchi_b:
+		_fail("CINGHIALE: con il bastone il cinghiale non deve toccare")
+	if d_fine_b < d_inizio_b + 0.8:
+		_fail("CINGHIALE: con il bastone il cinghiale non si allontana (%.2f -> %.2f m)" % [d_inizio_b, d_fine_b])
+	_player.call("disequipaggia")
+	# --- soluzione: fuoco dentro la casa del pastore per accendere la torcia
+	var interno := monte.get_node_or_null("CasaPastoreInterno") as Node3D
+	if interno == null:
+		_fail("CINGHIALE: interno casa del pastore mancante per il fuoco")
+	else:
+		var acc := interno.get_node_or_null("AccensioneTorciaFocolare") as TorchIgnitionComponent
+		if acc == null or not acc.is_in_group("fonti_fuoco"):
+			_fail("CINGHIALE: punto per accendere la torcia nel focolare della casa mancante")
+		elif not bool(acc.call("fuoco_acceso")):
+			_fail("CINGHIALE: il focolare dentro la casa deve essere acceso")
+		else:
+			_player.call("equip_tool", "torcia")
+			_player.call("set_torch_active", false)
+			_posa(interno.to_global(Vector3(0.35, 0.10, 1.78)), 0.0, -0.05)
+			await _fisica(14)
+			await _processa(8)
+			Ui.call("_on_action_button")
+			await _processa(5)
+			await _fisica(5)
+			if not bool(_player.call("is_torch_lit")):
+				_fail("CINGHIALE: la torcia non si accende al fuoco dentro la casa del pastore (pos=%s)" % str(_player.global_position))
+			_player.call("set_torch_active", false)
+			_player.call("disequipaggia")
+	Ui.call("reset_energia")
+	Ui.set("_energia_riposo_cooldown", 0.0)
+	if _fails.size() == nf:
+		_ok("Cinghiale seconda domus: avvicina e tocca (-5%% energia), aspetta 10 s prima del nuovo tocco; torcia accesa e bastone lo allontanano; torcia accendibile al focolare dentro la casa del pastore")
+
+
+func _dentro_poligono(poly: PackedVector2Array, p: Vector2) -> bool:
+	var dentro := false
+	var n := poly.size()
+	var j := n - 1
+	for i in range(n):
+		var a := poly[i]
+		var b := poly[j]
+		if ((a.y > p.y) != (b.y > p.y)) and (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x):
+			dentro = not dentro
+		j = i
+	return dentro
+
+
+func _test_pozzo_muri_esterni() -> void:
+	var pozzo := _missione.call("get_pozzo") as Node3D
+	if pozzo == null:
+		_fail("POZZO_MURI: Pozzo di Santa Cristina mancante")
+		return
+	var col := pozzo.get_node_or_null("CollisioneTorreBase") as CollisionShape3D
+	if col == null or not (col.shape is ConvexPolygonShape3D):
+		_fail("POZZO_MURI: collisione sagomata della torre mancante")
+		return
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
+	var forma := col.shape as ConvexPolygonShape3D
+	var pts := PackedVector2Array()
+	for q in forma.points:
+		if q.y < 0.1:
+			pts.append(Vector2(q.x, q.z))
+	if pts.size() < 12:
+		_fail("POZZO_MURI: contorno collisione torre incompleto (%d punti)" % pts.size())
+		return
+	var centro := Vector2.ZERO
+	for p in pts:
+		centro += p
+	centro /= float(pts.size())
+	var coppie: Array = []
+	for p in pts:
+		coppie.append([atan2(p.y - centro.y, p.x - centro.x), p])
+	coppie.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
+	var poly := PackedVector2Array()
+	for c in coppie:
+		var cv: Array = c
+		poly.append(cv[1] as Vector2)
+	var prove := [
+		[Vector2(0.0, -8.2), Vector2(0.0, -5.6)],
+		[Vector2(3.6, -6.3), Vector2(1.4, -5.6)],
+		[Vector2(-3.6, -6.3), Vector2(-1.4, -5.6)],
+		[Vector2(4.45, -3.5), Vector2(2.6, -3.5)],
+		[Vector2(-4.45, -3.5), Vector2(-2.6, -3.5)],
+		[Vector2(3.4, 1.2), Vector2(2.0, -0.5)],
+		[Vector2(-3.4, 1.2), Vector2(-2.0, -0.5)],
+	]
+	var nf := _fails.size()
+	for pv in prove:
+		var pp: Array = pv
+		var s_loc: Vector2 = pp[0]
+		var t_loc: Vector2 = pp[1]
+		var s_w := pozzo.global_position + Vector3(s_loc.x, 0.20, s_loc.y)
+		var t_w := pozzo.global_position + Vector3(t_loc.x, 0.20, t_loc.y)
+		var d := t_w - s_w
+		d.y = 0.0
+		var dir := d.normalized()
+		_posa(s_w, atan2(-dir.x, -dir.z), -0.05)
+		await _fisica(16)
+		await _processa(4)
+		var p_start := _player.global_position
+		Input.action_press("move_forward")
+		for i in range(110):
+			await get_tree().physics_frame
+		Input.action_release("move_forward")
+		await _fisica(8)
+		await _processa(4)
+		var lp := pozzo.to_local(_player.global_position)
+		var p2 := Vector2(lp.x, lp.z)
+		if _dentro_poligono(poly, p2):
+			_fail("POZZO_MURI: il giocatore entra nei muri della torre da %s (pos locale=%s)" % [str(s_loc), str(lp)])
+		if lp.z > -1.05 and lp.z < 4.9 and absf(lp.x) < 2.06:
+			_fail("POZZO_MURI: il giocatore entra nei muri della casa-vestibolo da %s (pos locale=%s)" % [str(s_loc), str(lp)])
+		if _player.global_position.distance_to(p_start) < 0.35:
+			_fail("POZZO_MURI: il giocatore non avanza verso il muro del pozzo da %s" % str(s_loc))
+	if _fails.size() == nf:
+		_ok("Pozzo Santa Cristina: dall'esterno il giocatore sbatte e si ferma contro torre e muri del pozzo (retro, lati e spalle), senza entrarci")
+
+
+func _test_energia_riposo_e_zero() -> void:
+	var nf := _fails.size()
+	Ui.call("reset_energia")
+	Ui.call("imposta_energia", 50.0)
+	_player.set("velocity", Vector3.ZERO)
+	Ui.call("aggiorna_energia", 9.8)
+	if absf(float(Ui.call("energia_attuale")) - 50.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: recupero prima di 10 s da fermo")
+	Ui.call("aggiorna_energia", 0.3)
+	if absf(float(Ui.call("energia_attuale")) - 70.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: dopo 10 s da fermo atteso +20%% (70%%), trovato %.2f%%" % float(Ui.call("energia_attuale")))
+	# servono 5 minuti di attesa e poi altri 10 s da fermo prima del nuovo recupero
+	Ui.call("aggiorna_energia", 299.0)
+	if absf(float(Ui.call("energia_attuale")) - 70.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: recupero riattivato prima dei 5 minuti (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
+	Ui.call("aggiorna_energia", 1.0)
+	Ui.call("aggiorna_energia", 9.0)
+	if absf(float(Ui.call("energia_attuale")) - 70.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: dopo 5 minuti servono ancora 10 s da fermo (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
+	Ui.call("aggiorna_energia", 1.2)
+	if absf(float(Ui.call("energia_attuale")) - 90.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: passati i 5 minuti e 10 s da fermo atteso +20%% (90%%), trovato %.2f%%" % float(Ui.call("energia_attuale")))
+	# muovendosi il conteggio dei 10 s da fermo riparte da zero
+	Ui.call("reset_energia")
+	Ui.call("imposta_energia", 50.0)
+	_player.set("velocity", Vector3.ZERO)
+	Ui.call("aggiorna_energia", 5.0)
+	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
+	Ui.call("aggiorna_energia", 0.2)
+	_player.set("velocity", Vector3.ZERO)
+	Ui.call("aggiorna_energia", 9.0)
+	if absf(float(Ui.call("energia_attuale")) - 50.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: muovendosi il conteggio dei 10 s da fermo deve azzerarsi (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
+	Ui.call("aggiorna_energia", 1.2)
+	if absf(float(Ui.call("energia_attuale")) - 70.0) > 0.05:
+		_fail("ENERGIA_RIPOSO: dopo 10 s effettivi da fermo atteso 70%%, trovato %.2f%%" % float(Ui.call("energia_attuale")))
+	# energia a 0%: progressi missione azzerati e ripartenza dal punto di inizio gioco
+	Ui.call("reset_energia")
+	var tool_pick := _capanna.get_node_or_null("OggettoCapanna_torcia") as ToolComponent
+	if tool_pick != null:
+		tool_pick.taken = true
+		tool_pick.enabled = false
+		tool_pick.visible = false
+	GameState.add_tool("torcia")
+	Ui.call("imposta_energia", 9.0)
+	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
+	Ui.call("aggiorna_energia", 5.0)
+	if absf(float(Ui.call("energia_attuale")) - 100.0) > 0.05:
+		_fail("ENERGIA_ZERO: dopo lo svenimento l'energia deve tornare al 100%% (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
+	if Quests.get_main_quest_state() != "FIND_HUT" or GameState.is_quest_completed("prova_capotribu"):
+		_fail("ENERGIA_ZERO: i progressi della missione non sono stati azzerati (stato=%s)" % Quests.get_main_quest_state())
+	if GameState.has_tool("torcia") or GameState.has_tool("vaso") or GameState.has_tool("tavola"):
+		_fail("ENERGIA_ZERO: gli strumenti devono essere azzerati al riavvio")
+	if tool_pick != null and (tool_pick.taken or not tool_pick.visible or not tool_pick.enabled):
+		_fail("ENERGIA_ZERO: la torcia nella capanna deve tornare raccoglibile")
+	var d_start := Vector2(_player.global_position.x - 0.0, _player.global_position.z - 16.0).length()
+	if d_start > 3.0:
+		_fail("ENERGIA_ZERO: il giocatore non e' ripartito dal punto di inizio gioco (pos=%s)" % str(_player.global_position))
+	if _player.velocity.length() > 0.2:
+		_fail("ENERGIA_ZERO: il giocatore deve ripartire fermo")
+	if _fails.size() == nf:
+		_ok("ENERGIA: riposo da fermo 10 s = +20%% con ricarica dopo 5 minuti; a 0%% progressi missione azzerati, oggetti ripristinati e ripartenza dal punto di inizio")
 
 
 func _finisci() -> void:

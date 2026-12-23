@@ -197,6 +197,15 @@ func add_tool(tool_id: String) -> bool:
 	return true
 
 
+func remove_tool(tool_id: String) -> bool:
+	if not (tool_id in unlocked_tools):
+		return false
+	unlocked_tools.erase(tool_id)
+	inventory_changed.emit()
+	progression_changed.emit()
+	return true
+
+
 func has_tool(tool_id: String) -> bool:
 	return tool_id in unlocked_tools
 

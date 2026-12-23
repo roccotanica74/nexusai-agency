@@ -238,6 +238,23 @@ Test aggiornati/aggiunti in `test_missione_villaggio`:
 
 Output attesi: `TEST_MISSIONE_VILLAGGIO_OK` (28 `MV_OK`), `TEST_INGRESSO Santu/Losa entrato=true`, `TEST_RESULT: PASS - 13 gruppi`, GUT verdi, checker 0 errori, smoke exit=0.
 
+### Quattordicesima revisione (23/12/2026) - Energia/riposo, torcia, oggetti, clone casa, fauna, cinghiali, audio notte, Pozzo
+
+Test aggiornati/aggiunti in `test_missione_villaggio` (34 `MV_OK`):
+- **Energia**: camminata -9%/5 s (91%), corsa massima -16%/5 s (84%); da fermo 10 s = +20% (29 -> 49) con blocco prima di 10 s e cooldown di 5 minuti; test dedicato `_test_energia_riposo_e_zero` con 5 minuti + 10 s da fermo, azzeramento conteggio muovendosi, energia a 0% -> missione azzerata (`FIND_HUT`), strumenti rimossi, torcia in capanna di nuovo raccoglibile, player al punto di inizio gioco ed energia 100%. Cibo in inventario (+70%, tetto 100%, consumo e slot "Non posseduto", nessun consumo a energia piena) e giaciglio (100% + mattino).
+- **Torcia**: non si accende lontano dai fuochi ne' a un falo spento (ne' con AZIONE ne' con interazione diretta); si accende a un falo acceso; il fuoco della seconda domus resta spento di giorno/acceso di notte.
+- **Oggetti**: capanna con torcia+vaso (no tavola/corda), camera del nuraghe monotorre con tavola+pagnotta raccolte con MANO; nessun vaso nella domus.
+- **Clone casa fiume**: `CasaPastoreFiume` a `(62,-112)` vicino a fiume e Nuraghe 12, interno `CasaPastoreInternoFiume` con 15 oggetti (focolare, baule, vasi, macina, telaio, tessitrice, tavoli, 4 cibi, giaciglio, luci), recinto `RecintoPecoreFiume` con collisione, 8 pecore dentro (restano dentro), 5 fuori attorno alla casa, nascoste di notte e visibili di giorno, ingresso/uscita dalla porta.
+- **Fauna villaggio**: 6 pecore sparse nel villaggio in tutti i quadranti (visibili di giorno, nascoste e ferme di notte), 15 cinghiali notturni con 15 percorsi ad anello distinti che coprono tutto il perimetro (verifica movimento e vicinanza al proprio percorso), nascosti e disattivati di giorno.
+- **Cinghiale seconda domus**: vicino a `Domus_fate`, tocco -5% energia (80 -> 75), attesa 10 s (nessun tocco prima, secondo tocco a 70%), torcia accesa e bastone equipaggiato lo allontanano senza toccare; `AccensioneTorciaFocolare` accende la torcia con AZIONE dentro la casa del pastore.
+- **Pozzo muri esterni**: 7 avvicinamenti reali (retro, angoli, lati, spalle) contro torre e casa-vestibolo: il giocatore avanza, sbatte e resta fuori dal contorno sagomato.
+- **Fonti nuragiche**: 3 fonti (`FonteNuragica_Nuraghe12`, `FonteNuragica_Losa` a ovest fuori dall'ingombro del complesso, `FonteNuragica_FiumeNO`) con modello 3D, collisione, interazione `FonteInteragibile` (`FonteNuragica`, gruppo `fonti_nuragiche`, prompt +30%), posizioni vicine a Nuraghe 12 / Nuraghe Losa / fiume nord-ovest; ricarica reale con pulsante MANO (40% -> 70%), seconda ricarica a 100%, tetto 100% e nessun eccesso; avviso HUD e riga `SuggerimentoEnergia` verificati.
+- **Focolari esterni**: tutti i focolari (`FaloNuragico`, gruppo `fuochi`) hanno `ModelloFocolare` (mesh 3D `FocolareRustico.glb`), nessun vecchio nodo procedurale `PietraFalo*`/`Ciocco*`/`Cenere`, e mantengono `FiammaFalo` e `AccensioneTorcia`.
+- **Audio/GUT** (`test_audio.gd`): di notte stato musica `notte`, ambienza `notte` al posto di `prato` (niente uccellini), ritorno a `prato`/musica giorno di giorno; catalogo verifica esistenza di `mus_notte.ogg` e `amb_notte.ogg`.
+- Catture QA `tests/capture_novita3.gd/.tscn`: casa clone esterno/recinto/pecore fuori/interno/notte, nuova madre fuori e in casa, capanna con torcia+vaso, camera nuraghe con tavola+pagnotta.
+
+Output verificati: `TEST_MISSIONE_VILLAGGIO_OK` (34 `MV_OK`), GUT tutti verdi, `TEST_RESULT: PASS - 13 gruppi`, 183 script/0 rotti.
+
 ### Tredicesima revisione (23/12/2026) - Ottimizzazione risorse
 
 Pipeline di verifica aggiornata: dopo il primo import viene eseguito `tools/ottimizza_import.py` (texture VRAM compresse + 512/1024 px), secondo import e export release. Misure: avvio `village_demo` 21,3 -> 7,15 s, picco RAM 1136 -> 394 MB, texture 248,5 -> 93,4 MB, APK 337,5 -> 181,0 MB. Tutti i test restano verdi: `TEST_MISSIONE_VILLAGGIO_OK`, `TEST_INGRESSO Santu/Losa entrato=true`, `TEST_RESULT: PASS - 13 gruppi`, GUT 36/36, checker 0 errori/1 warning su 896 file, 178 script/0 rotti, smoke exit=0, screenshot `SHOT_RESULT: 0`. Catture di confronto qualità in `C:\llm\out\vis\novita_opt\`.

@@ -17,7 +17,7 @@ script = ExtResource("2_qo")
 id = "prendi_vaso"
 type = "collect_tool"
 target_id = "vaso"
-description = "Prendi il vaso nuragico nell'angolo della camera della seconda domus"
+description = "Prendi il vaso nuragico nella capanna del Capotribu"
 required = 1
 optional = false
 
@@ -26,7 +26,7 @@ script = ExtResource("2_qo")
 id = "supera_torrente"
 type = "checkpoint"
 target_id = "playground_sponda_nord"
-description = "Attraversa il ponte rotto con la tavola e accendi la torcia al fuoco accanto alla seconda domus"
+description = "Prendi la tavola nella camera del nuraghe monotorre, attraversa il ponte rotto e accendi la torcia al fuoco acceso accanto alla seconda domus"
 required = 1
 optional = false
 
@@ -44,7 +44,7 @@ script = ExtResource("2_qo")
 id = "accendi_braciere"
 type = "light"
 target_id = "braciere_grotta"
-description = "Prendi il vaso nuragico nell'angolo della camera della seconda domus"
+description = "Entra nella grotta accanto alla seconda domus e prosegui verso il Pozzo"
 required = 1
 optional = false
 

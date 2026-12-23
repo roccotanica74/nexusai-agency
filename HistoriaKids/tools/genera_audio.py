@@ -544,6 +544,128 @@ def animali(out):
     save_ogg(out, "animal_cervo_1", finalize_loop(stereo(bellow(0.70, 145, 0.45, 8), bellow(0.70, 145, 0.45, 8) * 0.9), 0.66))
 
 
+def musica_notte(out):
+    """Musica notturna piu' paurosa: drone grave, accordi dissonanti, rintocchi
+    lontani, sussurri di vento e battito lento (loop 32 s)."""
+    dur = 32.0
+    n = int(dur * SR)
+    tt = t_axis(n)
+    L = np.zeros(n)
+    R = np.zeros(n)
+    # drone grave con battimento lento
+    drone_f = midi(26)  # D1
+    drone = (np.sin(2 * np.pi * drone_f * tt)
+             + 0.45 * np.sin(2 * np.pi * (drone_f + 0.35) * tt)
+             + 0.30 * np.sin(2 * np.pi * drone_f * 2.0 * tt)
+             + 0.12 * np.sin(2 * np.pi * drone_f * 3.02 * tt)) * 0.16
+    drone *= 0.78 + 0.22 * np.sin(2 * np.pi * 0.0625 * tt)
+    L += drone
+    R += drone * 0.94
+    # accordi minori/dissonanti scuri (seconda minore e tritono)
+    chords = [
+        [26, 38, 39, 45, 50],
+        [25, 37, 38, 44, 49],
+        [26, 38, 44, 45, 51],
+        [24, 36, 42, 47, 48],
+    ]
+    for i, ch in enumerate(chords):
+        p = pad_chord(ch, 8.0, amp=0.34, attack=2.0, release=2.4, bright=0.12, seed=700 + i)
+        add_wrap(L, int(i * 8.0 * SR), p)
+        add_wrap(R, int(i * 8.0 * SR), p * 0.82)
+    # rintocchi lontani e stonati (campana cupa)
+    toll_times = [2.0, 6.5, 10.2, 14.8, 19.0, 22.6, 26.2, 29.5]
+    toll_notes = [50, 49, 45, 50, 44, 49, 45, 50]
+    for i, (bt, m) in enumerate(zip(toll_times, toll_notes)):
+        nd = int(4.0 * SR)
+        tb = t_axis(nd)
+        f = midi(m - 12)
+        sig = (np.sin(2 * np.pi * f * tb) * np.exp(-tb * 1.1)
+               + 0.45 * np.sin(2 * np.pi * f * 2.02 * tb) * np.exp(-tb * 2.1)
+               + 0.30 * np.sin(2 * np.pi * f * 2.76 * tb) * np.exp(-tb * 3.0)
+               + 0.18 * np.sin(2 * np.pi * f * 5.4 * tb) * np.exp(-tb * 4.5)) * 0.13
+        pan = 0.2 + 0.6 * ((i % 2) * 0.85)
+        add_wrap(L, int(bt * SR), sig * (1 - pan))
+        add_wrap(R, int(bt * SR), sig * pan)
+    # battito lento e cupo (tensione)
+    for i in range(16):
+        nd = int(0.45 * SR)
+        tb = t_axis(nd)
+        thump = np.sin(2 * np.pi * 44.0 * tb * (1.0 - 0.25 * tb)) * np.exp(-tb * 12.0) * 0.11
+        add_wrap(L, int(i * 2.0 * SR), thump)
+        add_wrap(R, int(i * 2.0 * SR), thump * 0.96)
+    # sussurri di vento e respiro (frange medie)
+    susL = band_noise(n, 250, 1600, seed=71) * (0.35 + 0.25 * np.sin(2 * np.pi * 0.0625 * tt))
+    susR = band_noise(n, 250, 1600, seed=72) * (0.35 + 0.25 * np.sin(2 * np.pi * 0.0625 * tt + 0.9))
+    L += susL * 0.075
+    R += susR * 0.075
+    # filo teso acuto e leggermente stonato
+    for i in range(8):
+        t0 = (i * 4.0 + 1.0) * SR
+        nd = int(3.0 * SR)
+        tb = t_axis(nd)
+        f1, f2 = midi(86), midi(87)
+        sig = (np.sin(2 * np.pi * f1 * tb) + np.sin(2 * np.pi * f2 * tb)) * 0.5
+        env = ad_env(nd, 1.0, 0.5, 0.5, 1.4)
+        sig = sig * env * 0.035
+        add_wrap(L, int(t0), sig * 0.8)
+        add_wrap(R, int(t0), sig)
+    save_ogg(out, "mus_notte", finalize_loop(stereo(L, R), 0.74))
+
+
+def amb_notte(out):
+    """Ambiente notturno senza uccellini: grilli, vento leggero e gufi lontani."""
+    dur = 24.0
+    n = int(dur * SR)
+    tt = t_axis(n)
+    # vento notturno morbido
+    wL = band_noise(n, 90, 650, seed=31) * (0.50 + 0.22 * np.sin(2 * np.pi * 0.083 * tt) + 0.12 * np.sin(2 * np.pi * 0.19 * tt + 0.7))
+    wR = band_noise(n, 90, 650, seed=32) * (0.50 + 0.22 * np.sin(2 * np.pi * 0.083 * tt + 0.8) + 0.12 * np.sin(2 * np.pi * 0.19 * tt + 1.4))
+    L = wL * 0.14
+    R = wR * 0.14
+    # letto di grilli (pulsazioni ritmiche acute, nessun glissando da uccello)
+    r = np.random.default_rng(909)
+    for voce in range(6):
+        base_f = r.uniform(4100.0, 5200.0)
+        period = r.uniform(0.42, 0.72)
+        pulse_rate = r.uniform(24.0, 34.0)
+        pan = r.uniform(0.12, 0.88)
+        t_cursor = r.uniform(0.0, period)
+        while t_cursor < dur:
+            # treno di 3-5 impulsi ravvicinati
+            n_p = int(r.integers(3, 6))
+            for k in range(n_p):
+                start = t_cursor + float(k) / pulse_rate
+                nd = int(0.018 * SR)
+                tc = t_axis(nd)
+                env = np.sin(np.pi * tc / 0.018) ** 1.2
+                sig = np.sin(2 * np.pi * base_f * tc) * env * 0.022
+                add_wrap(L, int(start * SR), sig * (1.0 - pan))
+                add_wrap(R, int(start * SR), sig * pan)
+            t_cursor += period * r.uniform(0.85, 1.25)
+    # gufi lontani: due richiami "hu-hu" gravi e morbidi
+    def gufo(t_start, freq, pan):
+        for rep in range(2):
+            t0 = t_start + rep * 0.62
+            nd = int(0.55 * SR)
+            tb = t_axis(nd)
+            f = freq * (1.0 - 0.06 * tb)
+            vib = 1.0 + 0.02 * np.sin(2 * np.pi * 5.0 * tb)
+            ph = 2 * np.pi * np.cumsum(f * vib) / SR
+            sig = (np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.10 * np.sin(3 * ph))
+            env = np.sin(np.pi * np.clip(tb / 0.55, 0.0, 1.0)) ** 1.4
+            sig = sig * env * 0.075
+            add_wrap(L, int(t0 * SR), sig * (1.0 - pan))
+            add_wrap(R, int(t0 * SR), sig * pan)
+    gufo(4.2, 285.0, 0.28)
+    gufo(14.6, 250.0, 0.74)
+    # fruscio di foglie/insetti molto tenue
+    insL = band_noise(n, 1800, 3600, seed=33) * 0.010 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.25 * tt))
+    insR = band_noise(n, 1800, 3600, seed=34) * 0.010 * (0.6 + 0.4 * np.sin(2 * np.pi * 0.25 * tt + 1.1))
+    L += insL
+    R += insR
+    save_ogg(out, "amb_notte", finalize_loop(stereo(L, R), 0.50))
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "/work/audio_gen"
     for sub in ("music", "ambience", "sfx", "animals"):
@@ -553,9 +675,11 @@ def main():
     musica_mistero(os.path.join(out, "music"))
     musica_pericolo(os.path.join(out, "music"))
     musica_ricompensa(os.path.join(out, "music"))
+    musica_notte(os.path.join(out, "music"))
     amb_prato(os.path.join(out, "ambience"))
     amb_torrente(os.path.join(out, "ambience"))
     amb_grotta(os.path.join(out, "ambience"))
+    amb_notte(os.path.join(out, "ambience"))
     sfx_fire_ignite(os.path.join(out, "sfx"))
     sfx_fire_out(os.path.join(out, "sfx"))
     sfx_water_fill(os.path.join(out, "sfx"))

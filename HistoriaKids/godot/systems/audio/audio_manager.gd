@@ -47,6 +47,8 @@ var _reverb_buses: Array[int] = []
 
 var _zona: String = "playground"
 var _ora: float = 10.0
+var _notte: bool = false
+var _ambience_base: String = "prato"
 var _interno: bool = false
 var _pericolo_timer: float = 0.0
 var _energia_bassa: bool = false
@@ -75,7 +77,7 @@ func _ready() -> void:
 	apply_settings()
 	_apply_reverb()
 	_aggiorna_musica()
-	ambience.set_ambiente("prato", 1.0)
+	set_ambience("prato", 1.0)
 
 
 func _process(delta: float) -> void:
@@ -400,11 +402,28 @@ func set_time_of_day(ora: float) -> void:
 	if absf(nuova - _ora) < 0.01:
 		return
 	_ora = nuova
+	var notte_ora := _ora >= 20.0 or _ora < 6.0
+	if notte_ora != _notte:
+		_notte = notte_ora
+		_aggiorna_ambiente()
 	_aggiorna_musica()
 
 
 func get_time_of_day() -> float:
 	return _ora
+
+
+func set_notte(attivo: bool) -> void:
+	# Impostato dal ciclo giorno/notte (allineato a e_notte()).
+	if _notte == attivo:
+		return
+	_notte = attivo
+	_aggiorna_ambiente()
+	_aggiorna_musica()
+
+
+func is_notte_audio() -> bool:
+	return _notte
 
 
 func set_interno(attivo: bool) -> void:
@@ -415,9 +434,25 @@ func set_interno(attivo: bool) -> void:
 	_aggiorna_musica()
 
 
+func _ambience_effettivo(id: String) -> String:
+	# Di notte il prato (con gli uccellini) lascia il posto ai suoni notturni.
+	if _notte and id == "prato":
+		return "notte"
+	return id
+
+
+func _aggiorna_ambiente(fade: float = 1.8) -> void:
+	if ambience == null:
+		return
+	var eff := _ambience_effettivo(_ambience_base)
+	if ambience.get_ambiente() != eff:
+		ambience.set_ambiente(eff, fade)
+
+
 func set_ambience(id: String, fade: float = 2.5) -> void:
+	_ambience_base = id
 	if ambience != null:
-		ambience.set_ambiente(id, fade)
+		ambience.set_ambiente(_ambience_effettivo(id), fade)
 
 
 func flash_pericolo(durata: float = 1.6) -> void:
@@ -444,18 +479,21 @@ func _calcola_stato_musica() -> String:
 		return "pericolo"
 	if _interno:
 		return "nessuna"
+	if _zona == "silenzio":
+		return "nessuna"
+	if _notte:
+		# Di notte musica piu' paurosa (drone, dissonanze, rintocchi).
+		return "notte"
 	var giorno := _ora >= 6.0 and _ora < 20.0
 	match _zona:
 		"villaggio":
-			return "villaggio" if giorno else "mistero"
+			return "villaggio" if giorno else "notte"
 		"foresta", "costa", "playground", "esplorazione":
-			return "esplorazione" if giorno else "mistero"
+			return "esplorazione" if giorno else "notte"
 		"nuraghe", "mistero":
 			return "mistero"
-		"silenzio":
-			return "nessuna"
 		_:
-			return "esplorazione" if giorno else "mistero"
+			return "esplorazione" if giorno else "notte"
 
 
 func _aggiorna_musica() -> void:

@@ -352,7 +352,88 @@ def build_tessitrice():
     return actions
 
 
-actions = build_zappatore() if PROFILE == "zappatore" else build_tessitrice()
+def build_madre():
+    actions = []
+
+    def idle_pose(ph):
+        a = 2 * math.pi * ph
+        b = math.sin(a)
+        b2 = math.sin(a + 0.7)
+        return {
+            "Hips": {"rot": [("Y", 0.8 * b), ("Z", 0.5 * b)], "loc": (0.005 * b, 0.0, 0.003 * math.sin(2 * a))},
+            "Spine": {"rot": [("X", 0.6 * b), ("Z", 0.6 * b2)]},
+            "Chest": {"rot": [("X", 1.2 * b), ("Z", 0.8 * b2)]},
+            "Neck": {"rot": [("X", -0.6 * b2)]},
+            "Head": {"rot": [("X", -0.6 * b2), ("Z", 1.6 * b)]},
+            "ShoulderL": {"rot": [("X", 0.8 * b)]},
+            "UpperArmL": {"rot": [("X", 1.0 * b2)]},
+            "LowerArmL": {"rot": [("X", 0.8 * b)]},
+            "HandL": {"rot": [("X", 1.0 * b2)]},
+            "ShoulderR": {"rot": [("X", 0.8 * b)]},
+            "UpperArmR": {"rot": [("X", 1.0 * b2)]},
+            "LowerArmR": {"rot": [("X", 0.8 * b)]},
+            "HandR": {"rot": [("X", 1.0 * b2)]},
+            "UpperLegL": {"rot": [("X", 0.5 * b)]},
+            "UpperLegR": {"rot": [("X", -0.5 * b)]},
+            "LowerLegL": {"rot": [("X", -1.0 - 0.4 * b)]},
+            "LowerLegR": {"rot": [("X", -1.0 + 0.4 * b)]},
+        }
+    actions.append(make_action("idle", [(f, idle_pose(f / 60.0)) for f in range(0, 61, 4)]))
+
+    def walk_pose(ph):
+        a = 2 * math.pi * ph
+        sw = math.sin(a)
+        bob = 0.010 * (0.5 - 0.5 * math.cos(2 * a))
+        return {
+            "Hips": {"rot": [("X", -1.5), ("Z", -2.5 * sw), ("Y", 1.8 * math.sin(a + 1.1))], "loc": (0.008 * sw, 0.0, bob)},
+            "Spine": {"rot": [("X", -1.5), ("Z", 1.5 * sw)]},
+            "Chest": {"rot": [("X", -1.0), ("Z", 2.5 * sw)]},
+            "Head": {"rot": [("X", 0.5), ("Z", -1.8 * sw)]},
+            "UpperLegL": {"rot": [("X", 15.0 * sw + 0.5)]},
+            "UpperLegR": {"rot": [("X", -15.0 * sw + 0.5)]},
+            "LowerLegL": {"rot": [("X", -(2.0 + 18.0 * max(0.0, math.sin(a - 1.15))))]},
+            "LowerLegR": {"rot": [("X", -(2.0 + 18.0 * max(0.0, math.sin(a - 1.15 + math.pi))))]},
+            "FootL": {"rot": [("X", 6.0 * math.sin(a + 0.35))]},
+            "FootR": {"rot": [("X", -6.0 * math.sin(a + 0.35))]},
+            "ShoulderL": {"rot": [("X", -0.6 * sw)]},
+            "UpperArmL": {"rot": [("X", 1.0 * sw)]},
+            "LowerArmL": {"rot": [("X", 0.8 * sw)]},
+            "HandL": {"rot": [("X", 0.8 * sw)]},
+            "ShoulderR": {"rot": [("X", 0.6 * sw)]},
+            "UpperArmR": {"rot": [("X", -1.0 * sw)]},
+            "LowerArmR": {"rot": [("X", -0.8 * sw)]},
+            "HandR": {"rot": [("X", -0.8 * sw)]},
+        }
+    actions.append(make_action("walk", [(f, walk_pose(f / 30.0)) for f in range(0, 31, 2)]))
+
+    def talk_pose(ph):
+        a = 2 * math.pi * ph
+        s = math.sin(a)
+        s2 = math.sin(2 * a + 0.4)
+        return {
+            "Hips": {"rot": [("Z", 0.6 * s)]},
+            "Spine": {"rot": [("X", 0.6 * s2), ("Z", 1.0 * s)]},
+            "Chest": {"rot": [("X", 0.8 * s2), ("Z", 2.0 * s)]},
+            "Neck": {"rot": [("X", -0.8 - 1.2 * s2)]},
+            "Head": {"rot": [("X", -0.8 - 2.0 * s2), ("Z", 4.0 * s), ("Y", 1.6 * math.cos(a))]},
+            "ShoulderL": {"rot": [("X", 0.8 * s)]},
+            "UpperArmL": {"rot": [("X", 1.4 * s), ("Z", 1.0 * s2)]},
+            "LowerArmL": {"rot": [("X", 1.2 * s2)]},
+            "HandL": {"rot": [("X", 1.6 * s2)]},
+            "ShoulderR": {"rot": [("X", 0.8 * s2)]},
+            "UpperArmR": {"rot": [("X", 1.2 * s2), ("Z", 1.0 * s)]},
+            "LowerArmR": {"rot": [("X", 1.0 * s)]},
+            "HandR": {"rot": [("X", 1.4 * s2)]},
+            "UpperLegL": {"rot": [("X", 0.5)]},
+            "UpperLegR": {"rot": [("X", -0.5)]},
+            "LowerLegL": {"rot": [("X", -1.0)]},
+            "LowerLegR": {"rot": [("X", -1.0)]},
+        }
+    actions.append(make_action("talk", [(f, talk_pose(f / 45.0)) for f in range(0, 46, 3)]))
+    return actions
+
+
+actions = build_zappatore() if PROFILE == "zappatore" else (build_tessitrice() if PROFILE == "tessitrice" else build_madre())
 print("[anim] azioni create:", [(a.name, tuple(round(v, 1) for v in a.frame_range)) for a in actions])
 
 # NLA tracks
@@ -400,6 +481,8 @@ if QA:
         shots = [("idle", 15, "idle"), ("walk", 6, "walk_a"), ("walk", 14, "walk_b"),
                  ("walk", 22, "walk_c"), ("zappa", 14, "zappa_up"), ("zappa", 20, "zappa_top"),
                  ("zappa", 36, "zappa_hit"), ("talk", 10, "talk")]
+    elif PROFILE == "madre":
+        shots = [("idle", 15, "idle"), ("walk", 8, "walk_a"), ("walk", 16, "walk_b"), ("talk", 10, "talk")]
     else:
         shots = [("idle", 15, "idle"), ("walk", 8, "walk_a"), ("tessere", 8, "tess_a"),
                  ("tessere", 20, "tess_b"), ("tessere", 34, "tess_c"), ("tessere", 50, "tess_d"),

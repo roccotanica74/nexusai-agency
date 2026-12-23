@@ -112,6 +112,8 @@ var _y_partenza_salto := 0.0
 var _super_salto_pronto := true
 var _respawn_position := Vector3.ZERO
 var _respawn_yaw := 0.0
+var _start_position := Vector3.ZERO
+var _start_yaw := 0.0
 var _ha_checkpoint := false
 var _checkpoint_id := ""
 var _torch_anchor: Node3D = null
@@ -163,6 +165,8 @@ func _ready() -> void:
 	_applica_vista_camera()
 	_respawn_position = global_position
 	_respawn_yaw = yaw
+	_start_position = global_position
+	_start_yaw = yaw
 	_ha_checkpoint = true
 	call_deferred("_aggiorna_stato_ui")
 	if not _touch_mode and not OS.has_feature("headless"):
@@ -795,6 +799,15 @@ func equip_tool(tool_id: String) -> bool:
 	return true
 
 
+func disequipaggia() -> void:
+	equipped_tool = ""
+	torch_active = false
+	_aggiorna_modello_strumento()
+	_applica_torcia()
+	_aggiorna_visibilita_mano()
+	_aggiorna_stato_ui()
+
+
 func _aggiorna_visibilita_mano() -> void:
 	var ha_oggetto := equipped_tool != ""
 	if _held_hand != null and is_instance_valid(_held_hand):
@@ -905,6 +918,9 @@ func _near_ignition_source() -> bool:
 		return false
 	for a in interaction_area.get_overlapping_areas():
 		if a != null and is_instance_valid(a) and a.is_in_group("fonti_fuoco"):
+			# solo un fuoco acceso permette di accendere la torcia
+			if a.has_method("fuoco_acceso") and not bool(a.call("fuoco_acceso")):
+				continue
 			return true
 	return false
 
@@ -919,10 +935,10 @@ func toggle_torch() -> void:
 		_aggiorna_modello_strumento()
 		torch_active = false
 	if not torch_active:
-		# La torcia si accende solo a un fuoco esistente (es. fuoco accanto alla domus).
+		# La torcia si accende solo a un fuoco acceso.
 		if not _near_ignition_source():
 			if Ui != null:
-				Ui.show_toast("Serve un fuoco acceso: avvicinati al fuoco accanto alla domus")
+				Ui.show_toast("Serve un fuoco acceso: la torcia non si accende a un fuoco spento")
 			AudioManager.play_ui("ui_error", -4.0)
 			return
 		torch_active = true
@@ -1158,6 +1174,37 @@ func _check_fall() -> void:
 		respawn_at_checkpoint()
 		if Ui != null:
 			Ui.show_toast("Sei tornato al checkpoint")
+
+
+func riavvia_posizione_inizio() -> void:
+	# Energia a 0: il giocatore riparte dal punto di inizio gioco, senza strumenti.
+	if grabbed_prop != null:
+		rilascia_oggetto_afferrato()
+	if carried_prop != null:
+		lascia_oggetto()
+	disequipaggia()
+	vaso_pieno = false
+	vaso_da_sorgente = false
+	imposta_prima_persona(false)
+	if has_method("imposta_strisciamento"):
+		call("imposta_strisciamento", false)
+	if has_method("imposta_abbassato"):
+		call("imposta_abbassato", false)
+	global_position = _start_position + Vector3(0.0, 0.05, 0.0)
+	velocity = Vector3.ZERO
+	yaw = _start_yaw
+	pitch = -0.1
+	if pivot != null:
+		pivot.rotation.y = yaw
+	if spring != null:
+		spring.rotation.x = pitch
+	if visual != null:
+		visual.rotation.y = yaw
+	_respawn_position = _start_position
+	_respawn_yaw = _start_yaw
+	_ha_checkpoint = true
+	_checkpoint_id = ""
+	_aggiorna_stato_ui()
 
 
 # ---------------------------------------------------------------- stati corporali

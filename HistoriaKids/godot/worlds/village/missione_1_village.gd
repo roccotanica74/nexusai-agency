@@ -119,16 +119,8 @@ func _collega_seconda_domus() -> void:
 	if _fuoco_domus != null:
 		_fuoco_pos = _fuoco_domus.global_position
 		_punto_accensione = _fuoco_domus.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
-	# Vaso nuragico da prendere in un angolo della camera della seconda domus
-	if _domus_interno != null:
-		_vaso_camera = ToolComponent.new()
-		_vaso_camera.name = "VasoCameraSecondaDomus"
-		_vaso_camera.tool_id = "vaso"
-		_vaso_camera.display_name = "Vaso nuragico"
-		_vaso_camera.position = Vector3(2.65, 0.02, -3.55)
-		_vaso_camera.visual_rotation_deg = Vector3(0.0, 35.0, 0.0)
-		_vaso_camera.area_height = 0.35
-		_domus_interno.add_child(_vaso_camera)
+	# Il vaso nuragico non e' piu' nella domus: si prende nella capanna del Capotribu,
+	# mentre tavola e pagnotta sono nella camera del nuraghe monotorre.
 
 
 func _ripristina_stato() -> void:
@@ -196,8 +188,8 @@ func _physics_process(_delta: float) -> void:
 	# 2. ingresso nella grotta (interno visitabile della seconda domus)
 	if Quests.get_progress(MAIN_QUEST, "raggiungi_grotta") < 1 and _in_grotta(p):
 		Quests.notify_event("enter_cave", "grotta_playground")
-	# 3. vaso raccolto nella camera: si prosegue verso il Pozzo
-	if Quests.get_progress(MAIN_QUEST, "prendi_vaso") >= 1 and Quests.get_progress(MAIN_QUEST, "accendi_braciere") < 1:
+	# 3. vaso gia' preso nella capanna: entrando nella grotta si prosegue verso il Pozzo
+	if _in_grotta(p) and Quests.get_progress(MAIN_QUEST, "prendi_vaso") >= 1 and Quests.get_progress(MAIN_QUEST, "accendi_braciere") < 1:
 		Quests.notify_event("light", "braciere_grotta")
 	# 4. arrivo al Pozzo di Santa Cristina in cima al sentiero
 	if Quests.get_progress(MAIN_QUEST, "accendi_braciere") >= 1 and Quests.get_progress(MAIN_QUEST, "risolvi_enigma") < 1 and _al_pozzo(p):

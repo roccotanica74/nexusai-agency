@@ -121,6 +121,7 @@ func _ready() -> void:
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
 	_costruisci_animali_montagna()
+	_costruisci_cinghiale_domus_fate()
 	if village != null:
 		for p in _sentiero:
 			village.call("_occupa", Vector3(float(p["x"]), 0.0, float(p["z"])), 2.4)
@@ -1494,6 +1495,46 @@ func _costruisci_animali_montagna() -> void:
 			pecora.avoid_half_front = 4.05
 			add_child(pecora)
 			_pecore_casa.append(pecora)
+
+
+func _costruisci_cinghiale_domus_fate() -> void:
+	# Cinghiale aggressivo vicino alla seconda domus (Tomba delle Fate): vede il
+	# giocatore, lo avvicina e lo urta togliendo il 5% di energia; poi aspetta
+	# 10 s prima di riavvicinarsi. Torcia accesa o bastone lo allontanano.
+	# La soluzione e' entrare nella casa del pastore e accendere la torcia al
+	# focolare acceso dentro la casa.
+	var spec: Dictionary = {}
+	for s_v in domus_specs:
+		var s: Dictionary = s_v
+		if String(s.get("tipo", "")) == "fate":
+			spec = s
+			break
+	if spec.is_empty():
+		return
+	var centro := Vector3(float(spec["x"]), float(spec["y"]), float(spec["z"]))
+	var front: Vector2 = spec["front"]
+	var lat := Vector2(front.y, -front.x)
+	var dim: Vector3 = spec["dim"]
+	var pos2 := Vector2(centro.x, centro.z) + front * (dim.z * 0.5 + 3.6) + lat * 2.6
+	var yq := _altezza_rete(pos2.x, pos2.y)
+	var a := AnimalActor.new()
+	a.name = "CinghialeDomusFate"
+	a.animal_id = "cinghiale"
+	a.model_scene = ANIMALE_CINGHIALE
+	a.position = Vector3(pos2.x, yq + 0.03, pos2.y)
+	a.rotation.y = atan2(-front.x, -front.y) + 0.5
+	a.wander_radius = 2.0
+	a.move_speed = 0.7
+	a.stay_on_path = false
+	a.terrain_node = self
+	a.aggressivo = true
+	a.danno_energia = 5.0
+	a.cooldown_tocco = 10.0
+	a.raggio_vista = 16.0
+	a.distanza_tocco = 1.25
+	a.velocita_attacco = 2.6
+	a.distanza_fuga_protetta = 11.0
+	add_child(a)
 
 
 func _process(_delta: float) -> void:

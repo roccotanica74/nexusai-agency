@@ -43,6 +43,10 @@ TARGET = {
     "banchetto": ("max_horiz", 0.62),
     "borraccia": ("height", 0.36),
     "giaciglio": ("max_horiz", 1.75),
+    # fonte nuragica in pietra (Desktop\nuraghe\Fonte Nuragica in Pietra Antica.png)
+    "fonte": ("max_horiz", 3.20),
+    # focolare rustico esterno (Desktop\oggetti\Focolare Rustico con Pietre e Fiamme.png)
+    "focolare_rustico": ("max_horiz", 1.90),
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

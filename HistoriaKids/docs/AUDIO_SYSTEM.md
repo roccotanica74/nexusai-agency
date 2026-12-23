@@ -58,8 +58,9 @@ stinger temporaneo che abbassa la musica di -14 dB e poi la ripristina.
 |---|---|---|
 | `esplorazione` | `mus_esplorazione.ogg` (32 s loop) | zone `playground`/`foresta`/`costa` di giorno (6-20) |
 | `villaggio` | `mus_villaggio.ogg` (24 s loop) | zona `villaggio` di giorno |
-| `mistero` | `mus_mistero.ogg` (32 s loop) | zona `mistero`/`nuraghe`, oppure di notte (20-6) |
-| `pericolo` | `mus_pericolo.ogg` (16 s loop) | `AudioManager.flash_pericolo()` (es. caduta nel torrente) |
+| `mistero` | `mus_mistero.ogg` (32 s loop) | zona `mistero`/`nuraghe` di giorno |
+| `notte` | `mus_notte.ogg` (32 s loop, sintetizzata da `tools/genera_audio.py`) | di notte all'aperto (drone grave, accordi dissonanti, rintocchi lontani, battito lento): piu' paurosa |
+| `pericolo` | `mus_pericolo.ogg` (16 s loop) | `AudioManager.flash_pericolo()` (es. caduta nel torrente) o energia <= 30% |
 | `nessuna` | — | ambienti interni (`set_interno(true)`): resta solo l'ambiente con riverbero |
 | `ricompensa` | `mus_ricompensa.ogg` (5,2 s stinger) | completamento missione (`Quests`) |
 
@@ -67,7 +68,12 @@ stinger temporaneo che abbassa la musica di -14 dB e poi la ripristina.
   Il Playground sceglie in base alla posizione: villaggio (z > 11), esplorazione
   (centro), mistero (oltre il torrente, z < -2.2), interno (grotta).
 - **Orario**: `AudioManager.set_time_of_day(ora)`; `ciclo_giorno_notte.gd`
-  aggiorna l'ora continuamente (giorno 6-18, tramonto 18-20, notte 20-6).
+  aggiorna l'ora continuamente (giorno 6-18, tramonto 18-20, notte 20-6) e
+  chiama `AudioManager.set_notte(notte > 0.52)` per allineare audio e notte visiva.
+- **Notte**: musica `notte` (`mus_notte.ogg`, piu' paurosa) e ambiente `notte`
+  (`amb_notte.ogg`: grilli, vento notturno, gufi lontani) al posto di `prato`
+  (che contiene gli uccellini); nessun suono di uccellini di notte. Gli interni
+  restano senza musica (`nessuna`) e con ambienza `grotta`.
 - **Missione/ricompensa**: `Quests` chiama `play_music_stinger("ricompensa")`
   alla chiusura di una missione.
 - **Stato del giocatore**: caduta nel torrente → `flash_pericolo(1.8)`;
@@ -79,9 +85,10 @@ Crossfade tra due player sul bus Ambience (loop OGG):
 
 | Id | File | Uso |
 |---|---|---|
-| `prato` | `amb_prato.ogg` (24 s) | esterno di default, villaggio |
+| `prato` | `amb_prato.ogg` (24 s) | esterno di giorno, villaggio (con uccellini) |
 | `torrente` | `amb_torrente.ogg` (20 s) | vicino al torrente del Playground |
 | `grotta` | `amb_grotta.ogg` (20 s) | interno grotta / Domus / Pozzo |
+| `notte` | `amb_notte.ogg` (24 s) | di notte al posto di `prato` (grilli, vento, gufi; niente uccellini) |
 
 ## 5. Passi (`FootstepManager`)
 
