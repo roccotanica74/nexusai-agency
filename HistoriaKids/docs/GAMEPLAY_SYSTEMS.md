@@ -320,3 +320,13 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Energia**: camminata -15% ogni 5 s, corsa massima -25% ogni 5 s; da fermo +5% ogni 10 s; avviso e musica drammatica al 30%.
 - **Inventario**: selezionando uno strumento nella schermata Strumenti e inventario la schermata si chiude da sola.
 - **Casa del pastore**: rimosso il piano di terra zappata; contadino con zappa animato piu' ampiamente; pecore costrette al cortile pianeggiante attorno alla casa.
+
+
+---
+
+### Decima revisione (23/12/2026) - Interni visitabili per tutti i nuraghi
+
+- **Nuraghe 2 e Nuraghe 12**: stesso interno visitabile del nuraghe monotorre (camera a tholos con lastre, portale, finestrino, nicchie con panche, scala in pietra di 25 gradini, terrazza sommitale con parapetto, merli, portale e panorama del mondo, luci giorno/notte). Terrazza adattata per dimensioni e posizione alla sommità di ciascuna torre; collisione esterna ad anello con varco porta.
+- **Nuraghe Santu Antine**: 4 camere visitabili (moduli camera a tholos con scala) collegate da 3 corridoi in pietra (grandi conci arrotondati, volta a ogiva a corbelle, pavimento in terra battuta, portali in pietra alle estremita'). Percorso: ingresso dalla porta -> Camera 1 -> Corridoio 1 -> Camera 2 -> scala -> Corridoio 2 -> Camera 3 (primo piano) -> scala -> Corridoio 3 -> Camera 4 (secondo piano) -> scala -> terrazza sommitale grande con parapetto merlato, portale e panorama. Transizioni bidirezionali; collisioni dedicate per camere, corridoi e terrazza; luci giorno/notte (di notte buio, serve la torcia).
+- **Nuraghe Losa**: 2 camere visitabili con scala interna -> terrazza sommitale grande esterna con panorama; collisione esterna ad anello sul profilo della facciata con vestibolo d'ingresso; luci giorno/notte.
+- **Modelli**: riuso di `NuragheInterno_v01.glb` e `NuragheTerrazza_v01.glb`; nuovi `NuragheCorridoio_v01.glb` e `NuragheTerrazzaGrande_v01.glb`; terrazze posizionate sopra le sommita' originali (nessun taglio dei modelli esterni per i complessi e per i monotorre 2/12).

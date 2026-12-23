@@ -205,3 +205,10 @@ Casa del pastore visitabile all'interno (focolare, pilastro dipinto, panche, men
 ### Nona revisione (23/12/2026)
 
 Nuraghe monotorre visitabile: camera a tholos con lastre di pietra, portale, finestrino e nicchie con panche; scala in pietra senza corridoi che porta alla terrazza sommitale lastricata con parapetto merlato, portale della scala e panorama del mondo dall'alto; discesa e uscita; luci giorno/notte. In Missione 1: niente piano di terra zappata, contadino con zappa animato, pecore nel cortile pianeggiante, Energia -15%/-25% ogni 5 s, inventario che si chiude alla selezione.
+
+
+---
+
+### Decima revisione (23/12/2026)
+
+Tutti i nuraghi sono visitabili: Nuraghe 1, 2 e 12 con camera a tholos, scala e terrazza sommitale con panorama; Santu Antine con 4 camere collegate da 3 corridoi in pietra, scale verso il primo e secondo piano e terrazza sommitale; Losa con 2 camere, scala e terrazza sommitale esterna.

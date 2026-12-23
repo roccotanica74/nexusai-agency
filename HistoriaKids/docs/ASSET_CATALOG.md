@@ -260,3 +260,13 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `assets/models/nuraghe_visitabile/NuragheTerrazza_v01.glb`: terrazza sommitale lastricata con parapetto ad anelli, 5 merli, portale della scala con architrave e gradini scuri, soglia; 9.750 vertici, 10.096 facce (0,58 MB).
 - `assets/models/personaggi/ContadinoZappa.glb` aggiornato: animazione `zappa` con braccio piu' ampio (`tools/aggiungi_zappa.py`).
 - `worlds/village/nuraghe_interno.gd`: logica ingresso/uscita, scala, terrazza, collisioni, luci giorno/notte, texture procedurali cielo/panorama/fondo porta.
+
+
+### Decima revisione (23/12/2026)
+
+- `assets/models/nuraghe_visitabile/NuragheCorridoio_v01.glb`: corridoio in pietra da immagini `Desktop\nuraghe` - grandi conci arrotondati, volta a ogiva a corbelle, pavimento in terra battuta (`Terra`), portali in pietra alle estremita', guscio scuro; 7.984 vertici, 7.696 facce (0,55 MB). Sorgente `tools/crea_corridoio_nuragico.py`. Usato 3 volte in Santu Antine.
+- `assets/models/nuraghe_visitabile/NuragheTerrazzaGrande_v01.glb`: terrazza sommitale grande (raggio 12,90 m, parapetto 12,55 m, 12 merli, portale scala, lastricato esteso, base scura) per Santu Antine e Losa; 32.008 vertici, 33.816 facce (1,83 MB). Generata da `tools/crea_nuraghe_interno.py`.
+- `worlds/village/nuraghe_complesso.gd`: gestore multi-zona per Santu Antine (4 camere + 3 corridoi + terrazza) e Losa (2 camere + terrazza), transizioni, collisioni, luci giorno/notte, sky/backdrop procedurali.
+- `tools/crea_corridoio_nuragico.py`: generatore Blender del modulo corridoio.
+- `NuragheInterno_v01.glb` e `NuragheTerrazza_v01.glb` riusati anche per Nuraghe 2 e Nuraghe 12 con scala/offset terrazza configurabili (`nuraghe_interno.gd`).
+- `worlds/village/village_demo.gd`: collisione ad anello con varco porta per tutti i nuraghi; per Santu Antine e Losa collisione sul profilo della facciata (`PROF_SANTU`, `PROF_LOSA`) e costruzione dei complessi visitabili.

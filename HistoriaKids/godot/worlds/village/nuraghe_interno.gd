@@ -42,8 +42,12 @@ const SUOLO_CAMERA := 0.055
 const TERR_R := 3.95
 const TERR_PARA_R := 3.72
 const TERR_SUOLO := 0.055
-const TERRAZZA_TOWER_Y := 10.085 * 1.3
-const TERRAZZA_LOCAL_Y := 30.0 + TERRAZZA_TOWER_Y - TERR_SUOLO
+
+# configurazione sommità (impostata da village_demo per ogni torre)
+var sommita_altezza := 10.085 * 1.3   # quota della terrazza rispetto alla base torre
+var terrazza_scala := Vector3.ONE
+var terrazza_offset := Vector2.ZERO  # spostamento orizzontale (x, z) della sommità
+var _terrazza_y := 0.0
 
 # configurazione esterna (posizione mondiale della soglia della porta)
 var esterno_x := 0.0
@@ -178,7 +182,9 @@ func _istanzia_modelli() -> void:
 	_applica_materiali(_modello, _materiali_int)
 	_terrazza = MODELLO_TERRAZZA.instantiate() as Node3D
 	_terrazza.name = "Terrazza"
-	_terrazza.position = Vector3(0.0, TERRAZZA_LOCAL_Y, 0.0)
+	_terrazza_y = 30.0 + sommita_altezza - TERR_SUOLO * terrazza_scala.y
+	_terrazza.position = Vector3(terrazza_offset.x, _terrazza_y, terrazza_offset.y)
+	_terrazza.scale = terrazza_scala
 	add_child(_terrazza)
 	_applica_materiali(_terrazza, _materiali_terr)
 	# fondo scuro della scala della terrazza (non si vede il vuoto oltre i gradini)
@@ -454,7 +460,8 @@ func _costruisci_arco_pareti(r_col: float, a_start: float, a_end: float, n_seg: 
 func _costruisci_collisione_terrazza() -> void:
 	_fisica_terrazza = StaticBody3D.new()
 	_fisica_terrazza.name = "CollisioneTerrazza"
-	_fisica_terrazza.position = Vector3(0.0, TERRAZZA_LOCAL_Y, 0.0)
+	_fisica_terrazza.position = Vector3(terrazza_offset.x, _terrazza_y, terrazza_offset.y)
+	_fisica_terrazza.scale = terrazza_scala
 	_fisica_terrazza.collision_layer = 1
 	_fisica_terrazza.collision_mask = 0
 	add_child(_fisica_terrazza)

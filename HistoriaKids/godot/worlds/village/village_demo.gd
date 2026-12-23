@@ -90,6 +90,17 @@ const CAP_VIS_ROT := 135.0
 const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
 const POZZO_INTERNO := preload("res://worlds/village/pozzo_interno.gd")
 const NURAGHE_INTERNO := preload("res://worlds/village/nuraghe_interno.gd")
+const NURAGHE_COMPLESSO := preload("res://worlds/village/nuraghe_complesso.gd")
+# Profili radiali (in unita' modello) della base di Santu Antine e Losa,
+# campionati a 15 gradi: servono per la collisione ad anello con varco porta.
+const PROF_SANTU := [[0, 18.68], [15, 18.33], [30, 16.6], [45, 13.87], [60, 12.99], [75, 14.41],
+	[90, 15.39], [105, 17.15], [120, 22.44], [135, 23.73], [150, 22.72], [165, 19.98],
+	[180, 18.73], [195, 20.03], [210, 22.61], [225, 23.84], [240, 22.01], [255, 17.01],
+	[270, 12.42], [285, 12.71], [300, 12.84], [315, 12.19], [330, 16.21], [345, 18.15]]
+const PROF_LOSA := [[0, 15.04], [15, 15.03], [30, 16.25], [45, 20.13], [60, 21.56], [75, 21.5],
+	[90, 20.24], [105, 18.79], [120, 20.93], [135, 21.09], [150, 19.12], [165, 16.42],
+	[180, 16.53], [195, 16.4], [210, 18.94], [225, 21.15], [240, 20.93], [255, 19.03],
+	[270, 20.32], [285, 21.57], [300, 21.61], [315, 19.97], [330, 16.17], [345, 15.28]]
 
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA_ALTEZZA := 3.8
@@ -535,30 +546,40 @@ func _build_pozzo_santa_cristina() -> void:
 func _build_nuraghe() -> void:
 	# Nuraghe 1 monotorre visitabile: interno a tholos sotto la torre, porta
 	# sul fronte (+Z) e varco nella collisione per entrarci camminando.
-	_costruisci_nuraghe_visitabile()
-	# Nuraghe 2 (senza interna, sulla parte opposta del villaggio): +30%
-	_costruisci_edificio("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS, 180.0, NURAGHE2_ALTEZZA, NURAGHE2_RAGGIO_COLLISIONE, NURAGHE_SCALA)
-	# Complesso di Santu Antine a Ovest e Nuraghe Losa a Est (+40%): ingressi rivolti verso il villaggio
-	_costruisci_edificio("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0, SANTUANTINE_ALTEZZA, SANTUANTINE_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
-	_costruisci_edificio("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0, LOSA_ALTEZZA, LOSA_RAGGIO_COLLISIONE, NURAGHE_SCALA_GRANDE)
+	_costruisci_nuraghe_visitabile("Nuraghe", NURAGHE_SCENE, NURAGHE_POS, 0.0, NURAGHE_SCALA,
+		NURAGHE_RAGGIO_COLLISIONE, 10.085, 10.10, Vector3.ONE, Vector2.ZERO)
+	# Nuraghe 2 monotorre visitabile: stesso interno, sommità più ampia e spostata
+	_costruisci_nuraghe_visitabile("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS, 180.0, NURAGHE_SCALA,
+		NURAGHE2_RAGGIO_COLLISIONE, 11.16, 999.0, Vector3(1.25, 1.12, 1.25), Vector2(-0.12, -2.55))
+	# Complessi visitabili: Santu Antine (4 camere, 3 corridoi, 2 scale + terrazza)
+	# e Losa (2 camere, scala + terrazza), con collisione ad anello sul profilo.
+	_costruisci_complesso_visitabile("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0,
+		NURAGHE_SCALA_GRANDE, SANTUANTINE_RAGGIO_COLLISIONE, "santuantine", PROF_SANTU, 0.04265,
+		25.10, 999.0, 18.70, Vector2(0.40, -8.21))
+	_costruisci_complesso_visitabile("NuragheLosa", LOSA_SCENE, LOSA_POS, -90.0,
+		NURAGHE_SCALA_GRANDE, LOSA_RAGGIO_COLLISIONE, "losa", PROF_LOSA, 0.1016,
+		21.95, 999.0, 12.62, Vector2(0.55, -0.58))
 	# Fuochi notturni in cima alle torri: piccoli sui monotorre, medio su
 	# Santu Antine, grande su Nuraghe Losa.
 	_aggiungi_fuoco_torre("Nuraghe", Vector3(0.15, 10.55, -0.10), NURAGHE_SCALA, 0.55)
-	_aggiungi_fuoco_torre("Nuraghe2", Vector3(-0.09, 10.55, -2.02), NURAGHE_SCALA, 0.55)
-	_aggiungi_fuoco_torre("NuragheSantuAntine", Vector3(0.30, 24.35, -4.55), NURAGHE_SCALA_GRANDE, 0.90)
-	_aggiungi_fuoco_torre("NuragheLosa", Vector3(0.30, 21.30, -0.32), NURAGHE_SCALA_GRANDE, 1.40)
+	_aggiungi_fuoco_torre("Nuraghe2", Vector3(-0.09, 11.54, -2.02), NURAGHE_SCALA, 0.55)
+	_aggiungi_fuoco_torre("NuragheSantuAntine", Vector3(0.30, 25.40, -4.55), NURAGHE_SCALA_GRANDE, 0.90)
+	_aggiungi_fuoco_torre("NuragheLosa", Vector3(0.30, 22.23, -0.32), NURAGHE_SCALA_GRANDE, 1.40)
 
 
-func _costruisci_nuraghe_visitabile() -> void:
+func _costruisci_nuraghe_visitabile(nome: String, scena: PackedScene, pos: Vector3, rot_y: float,
+		scala: float, raggio: float, sommita_modello: float, taglio_balaustra: float,
+		scala_terrazza: Vector3, offset_terrazza: Vector2) -> void:
 	var corpo := StaticBody3D.new()
-	corpo.name = "Nuraghe"
-	corpo.position = NURAGHE_POS
+	corpo.name = nome
+	corpo.position = pos
+	corpo.rotation_degrees.y = rot_y
 	corpo.collision_layer = 1
 	corpo.collision_mask = 0
-	var modello := NURAGHE_SCENE.instantiate() as Node3D
+	var modello := scena.instantiate() as Node3D
 	modello.name = "Modello"
-	modello.scale = Vector3.ONE * NURAGHE_SCALA
-	_rimuovi_balaustra_sommita(modello)
+	modello.scale = Vector3.ONE * scala
+	_rimuovi_balaustra_sommita(modello, taglio_balaustra)
 	corpo.add_child(modello)
 	# collisione ad anello (non un cilindro pieno) con varco sul fronte +Z
 	# allineato alla porta del modello: il giocatore puo' raggiungere la soglia
@@ -585,14 +606,80 @@ func _costruisci_nuraghe_visitabile() -> void:
 	interno.set("esterno_y", porta_w.y)
 	interno.set("esterno_fx", fronte_w.x)
 	interno.set("esterno_fz", fronte_w.z)
+	interno.set("sommita_altezza", sommita_modello * scala)
+	interno.set("terrazza_scala", scala_terrazza)
+	interno.set("terrazza_offset", offset_terrazza)
 	interno.position = Vector3(0.0, -30.0, 0.0)
 	corpo.add_child(interno)
-	_occupa(NURAGHE_POS, NURAGHE_RAGGIO_COLLISIONE * NURAGHE_SCALA + 0.8)
+	_occupa(pos, raggio * scala + 0.8)
 
 
-func _rimuovi_balaustra_sommita(modello: Node3D) -> void:
+func _raggio_profilo(prof: Array, gradi: float) -> float:
+	var deg := fposmod(gradi, 360.0)
+	for i in range(prof.size()):
+		var a0 := float(prof[i][0])
+		var r0 := float(prof[i][1])
+		var ni := (i + 1) % prof.size()
+		var a1 := float(prof[ni][0])
+		if a1 <= a0:
+			a1 += 360.0
+		var d := deg
+		if d < a0:
+			d += 360.0
+		if d >= a0 and d <= a1:
+			return lerpf(r0, float(prof[ni][1]), (d - a0) / maxf(a1 - a0, 0.001))
+	return float(prof[0][1])
+
+
+func _costruisci_complesso_visitabile(nome: String, scena: PackedScene, pos: Vector3, rot_y: float,
+		scala: float, raggio: float, tipo: String, prof: Array, gap_half: float,
+		sommita_modello: float, taglio: float, porta_model_z: float, offset_terrazza: Vector2) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.name = nome
+	corpo.position = pos
+	corpo.rotation_degrees.y = rot_y
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	var modello := scena.instantiate() as Node3D
+	modello.name = "Modello"
+	modello.scale = Vector3.ONE * scala
+	_rimuovi_balaustra_sommita(modello, taglio)
+	corpo.add_child(modello)
+	# collisione ad anello che segue il profilo della facciata, con varco porta
+	var n_seg := 72
+	var span := TAU - 2.0 * gap_half
+	for i in range(n_seg):
+		var a0 := gap_half + span * float(i) / float(n_seg)
+		var a1 := gap_half + span * float(i + 1) / float(n_seg)
+		var am := (a0 + a1) * 0.5
+		var r := _raggio_profilo(prof, rad_to_deg(am)) * scala
+		var chord := 2.0 * r * sin((a1 - a0) * 0.5) * 1.12
+		_aggiungi_col_box(corpo, Vector3(sin(am) * r, 4.0, cos(am) * r), Vector3(chord, 8.0, 1.6), am)
+	if tipo == "losa":
+		# ali del vestibolo d'ingresso (la porta di Losa e' incassata)
+		for side in [-1.0, 1.0]:
+			_aggiungi_col_box(corpo, Vector3(side * 3.0, 2.0, 25.2), Vector3(0.6, 4.0, 4.8))
+	add_child(corpo)
+	var interno := NURAGHE_COMPLESSO.new() as Node3D
+	interno.name = "NuragheInterno"
+	var porta_w := corpo.to_global(Vector3(0.0, 0.05, porta_model_z * scala))
+	var fronte_w := corpo.global_transform.basis.z.normalized()
+	interno.set("tipo", tipo)
+	interno.set("esterno_x", porta_w.x)
+	interno.set("esterno_z", porta_w.z)
+	interno.set("esterno_y", porta_w.y)
+	interno.set("esterno_fx", fronte_w.x)
+	interno.set("esterno_fz", fronte_w.z)
+	interno.set("sommita_altezza", sommita_modello * scala)
+	interno.set("terrazza_offset", offset_terrazza)
+	interno.position = Vector3(0.0, -30.0, 0.0)
+	corpo.add_child(interno)
+	_occupa(pos, raggio * scala + 0.8)
+
+
+func _rimuovi_balaustra_sommita(modello: Node3D, soglia: float = 10.10) -> void:
 	# La terrazza sommitale in pietra sostituisce la vecchia balaustra lignea:
-	# elimina i triangoli del modello esterno sopra la quota del solaio (10,10).
+	# elimina i triangoli del modello esterno sopra la quota indicata.
 	for n in modello.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null:
@@ -609,7 +696,7 @@ func _rimuovi_balaustra_sommita(modello: Node3D) -> void:
 					var a := src[t]
 					var b := src[t + 1]
 					var c := src[t + 2]
-					if verts[a].y > 10.10 and verts[b].y > 10.10 and verts[c].y > 10.10:
+					if verts[a].y > soglia and verts[b].y > soglia and verts[c].y > soglia:
 						continue
 					out.append(a)
 					out.append(b)
@@ -642,8 +729,9 @@ func _build_tomba() -> void:
 
 func _build_area_remota() -> void:
 	# Nuova area a sud-est, lontana da tutto il resto: tre monumenti immersi nel bosco
-	_costruisci_edificio("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE12_ALTEZZA, NURAGHE12_RAGGIO_COLLISIONE, NURAGHE_SCALA)
-	_aggiungi_fuoco_torre("Nuraghe12", Vector3(-0.04, 13.45, -0.47), NURAGHE_SCALA, 0.55)
+	_costruisci_nuraghe_visitabile("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS, -42.0, NURAGHE_SCALA,
+		NURAGHE12_RAGGIO_COLLISIONE, 14.15, 999.0, Vector3(1.08, 1.0, 1.08), Vector2(0.01, -0.56))
+	_aggiungi_fuoco_torre("Nuraghe12", Vector3(-0.04, 14.45, -0.47), NURAGHE_SCALA, 0.55)
 	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_POS, -45.0, POZZO_ALTEZZA, POZZO_RAGGIO_COLLISIONE)
 	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_POS, -25.0, TOMBA2_ALTEZZA, TOMBA2_RAGGIO_COLLISIONE)
 

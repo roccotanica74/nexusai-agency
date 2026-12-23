@@ -49,6 +49,8 @@ func _ready() -> void:
 	await _test_casa_pastore_pecore()
 	await _test_casa_pastore_interno()
 	await _test_nuraghe_visitabile()
+	await _test_nuraghe_monotorre_cloni()
+	await _test_nuraghe_complessi()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
 	await _test_pozzo_notte_luna()
@@ -902,7 +904,7 @@ func _test_casa_pastore_vita() -> void:
 	if not pecora_vicina:
 		_fail("casa pastore: la madre con il bambino non e' vicina a una pecora")
 	# il giocatore si avvicina alla madre: lei entra in casa vicino al fuoco
-	# (posizione scelta per non far scattare il "Chi Ã¨?" del contadino)
+	# (posizione scelta per non far scattare il "Chi ÃƒÂ¨?" del contadino)
 	var p_madre_loc := Vector3(1.2, 0.04, 5.3)
 	var p_madre := casa.to_global(p_madre_loc)
 	_posa(Vector3(p_madre.x, base_y + 0.12, p_madre.z), PI, -0.05)
@@ -924,7 +926,7 @@ func _test_casa_pastore_vita() -> void:
 		var d_fuoco := madre_int.global_position.distance_to(interno.to_global(Vector3(0.35, 0.02, 0.75)))
 		if d_fuoco > 2.6:
 			_fail("casa pastore: madre non vicina al fuoco (%.2f m)" % d_fuoco)
-	# il contadino: avvicinandosi si gira e dice "Chi Ã¨?"
+	# il contadino: avvicinandosi si gira e dice "Chi ÃƒÂ¨?"
 	var p_cont := casa.to_global(Vector3(-1.45, 0.04, 4.05))
 	_posa(Vector3(p_cont.x, base_y + 0.12, p_cont.z), 0.0, -0.05)
 	await _fisica(25)
@@ -933,7 +935,7 @@ func _test_casa_pastore_vita() -> void:
 		_fail("casa pastore: il contadino non reagisce all'avvicinarsi del giocatore")
 	var bubble := cont.get_node_or_null("FumettoChiE") as Label3D
 	if bubble == null or not bubble.visible or not bubble.text.contains("Chi"):
-		_fail("casa pastore: il contadino non dice 'Chi Ã¨?'")
+		_fail("casa pastore: il contadino non dice 'Chi ÃƒÂ¨?'")
 	var to_p := _player.global_position - cont.global_position
 	to_p.y = 0.0
 	if to_p.length() > 0.4:
@@ -970,7 +972,7 @@ func _test_casa_pastore_vita() -> void:
 		if not uscito_c or not cont.visible or cont_int.visible:
 			_fail("casa pastore: il contadino non esce di casa per tornare a zappare (stato=%s)" % str(vita.get("_cont_stato")))
 		else:
-			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi Ã¨?' avvicinandosi")
+			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi ÃƒÂ¨?' avvicinandosi")
 
 
 func _test_casa_pastore_interno() -> void:
@@ -1210,6 +1212,283 @@ func _test_nuraghe_visitabile() -> void:
 		await _processa(4)
 	if _fails.size() == nf:
 		_ok("nuraghe monotorre visitabile: camera a tholos fedele con lastre, portale, finestrino e nicchie; scala salibile fino alla terrazza sommitale con panorama; discesa, uscita e luce giorno/notte")
+
+
+func _test_nuraghe_monotorre_cloni() -> void:
+	var nf := _fails.size()
+	await _verifica_clone_monotorre("Nuraghe2", 11.16 * 1.3)
+	await _verifica_clone_monotorre("Nuraghe12", 14.15 * 1.3)
+	if _fails.size() == nf:
+		_ok("nuraghi monotorre 2 e 12: stesso interno visitabile del monotorre (camera, lastre, scala, terrazza con panorama, ingresso/uscita e luci)")
+
+
+func _verifica_clone_monotorre(nome: String, sommita_attesa: float) -> void:
+	var n := _world.get_node_or_null(nome) as StaticBody3D
+	if n == null:
+		_fail("clone monotorre: %s mancante" % nome)
+		return
+	var interno := n.get_node_or_null("NuragheInterno") as Node3D
+	if interno == null:
+		_fail("clone monotorre: %s senza NuragheInterno" % nome)
+		return
+	var modello := interno.get_node_or_null("Modello") as Node3D
+	if modello == null or not modello.scene_file_path.ends_with("NuragheInterno_v01.glb"):
+		_fail("clone monotorre: %s modello camera inatteso" % nome)
+	var terrazza := interno.get_node_or_null("Terrazza") as Node3D
+	if terrazza == null or not terrazza.scene_file_path.ends_with("NuragheTerrazza_v01.glb"):
+		_fail("clone monotorre: %s terrazza inattesa" % nome)
+		return
+	if terrazza.get_node_or_null("FondoPortaTerrazza") == null:
+		_fail("clone monotorre: %s fondo portale terrazza mancante" % nome)
+	if absf(float(interno.get("sommita_altezza")) - sommita_attesa) > 0.6:
+		_fail("clone monotorre: %s quota sommitÃ  errata (%.2f attesa %.2f)" % [nome, float(interno.get("sommita_altezza")), sommita_attesa])
+	var ha_cil := false
+	var n_box := 0
+	for cs_v in n.get_children():
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is CylinderShape3D:
+			ha_cil = true
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is BoxShape3D:
+			n_box += 1
+	if ha_cil or n_box < 10:
+		_fail("clone monotorre: %s collisione esterna non ad anello (box=%d)" % [nome, n_box])
+	if interno.get_node_or_null("CollisioneTerrazza") == null or interno.get_node_or_null("CollisioneNuragheInterno") == null:
+		_fail("clone monotorre: %s collisioni interne mancanti" % nome)
+	var ex := float(interno.get("esterno_x"))
+	var ez := float(interno.get("esterno_z"))
+	var ey := float(interno.get("esterno_y"))
+	var fx := float(interno.get("esterno_fx"))
+	var fz := float(interno.get("esterno_fz"))
+	_posa(Vector3(ex + fx * 0.12, ey + 0.06, ez + fz * 0.12), 0.0, -0.05)
+	interno.set("_cooldown", 0.0)
+	await _fisica(4)
+	await _processa(4)
+	if String(interno.get("_modo")) != "camera":
+		_fail("clone monotorre: %s ingresso non attivato (modo=%s)" % [nome, String(interno.get("_modo"))])
+		return
+	if _player.global_position.y > ey - 10.0:
+		_fail("clone monotorre: %s giocatore non nell'interno" % nome)
+	# cima della scala -> terrazza sommitale
+	interno.set("_cooldown", 0.0)
+	_player.global_position = interno.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "terrazza":
+		_fail("clone monotorre: %s passaggio alla terrazza non attivato (modo=%s)" % [nome, String(interno.get("_modo"))])
+		return
+	if absf(_player.global_position.y - sommita_attesa) > 1.2:
+		_fail("clone monotorre: %s terrazza a quota errata (y=%.2f attesa=%.2f)" % [nome, _player.global_position.y, sommita_attesa])
+	if bool(interno.call("contiene_player", _player.global_position)):
+		_fail("clone monotorre: %s terrazza trattata come ambiente chiuso" % nome)
+	if not bool(_player.get("prima_persona")):
+		_fail("clone monotorre: %s terrazza non in prima persona" % nome)
+	# discesa dalla terrazza al pianerottolo
+	interno.set("_cooldown", 0.0)
+	_player.global_position = terrazza.to_global(Vector3(0.0, 0.14, -3.12))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "camera":
+		_fail("clone monotorre: %s discesa non attivata" % nome)
+	elif _player.global_position.y < ey - 28.0 or _player.global_position.y > ey - 22.0:
+		_fail("clone monotorre: %s non sul pianerottolo dopo la discesa (y=%.2f)" % [nome, _player.global_position.y])
+	# uscita dalla porta
+	interno.set("_cooldown", 0.0)
+	_player.global_position = interno.to_global(Vector3(0.0, 0.12, 2.30))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "fuori":
+		_fail("clone monotorre: %s uscita non attivata" % nome)
+	elif _player.global_position.y < ey - 3.0:
+		_fail("clone monotorre: %s giocatore non tornato fuori" % nome)
+	elif bool(_player.get("prima_persona")):
+		_fail("clone monotorre: %s prima persona residua dopo l'uscita" % nome)
+
+
+func _test_nuraghe_complessi() -> void:
+	var nf := _fails.size()
+	await _verifica_complesso("NuragheSantuAntine", "santuantine", 4, 3, 25.10 * 1.82)
+	await _verifica_complesso("NuragheLosa", "losa", 2, 0, 21.95 * 1.82)
+	if _fails.size() == nf:
+		_ok("complessi visitabili: Santu Antine (4 camere, 3 corridoi, scale, terrazza con panorama) e Losa (2 camere, scala, terrazza), transizioni avanti/indietro e luci giorno/notte")
+
+
+func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_att: int, top_att: float) -> void:
+	var n := _world.get_node_or_null(nome) as StaticBody3D
+	if n == null:
+		_fail("complesso: %s mancante" % nome)
+		return
+	var interno := n.get_node_or_null("NuragheInterno") as Node3D
+	if interno == null:
+		_fail("complesso: %s senza NuragheInterno" % nome)
+		return
+	if String(interno.get("tipo")) != tipo:
+		_fail("complesso: %s tipo errato (%s)" % [nome, String(interno.get("tipo"))])
+	var zones: Dictionary = interno.get("_zones") as Dictionary
+	if zones == null or zones.is_empty():
+		_fail("complesso: %s zone mancanti" % nome)
+		return
+	var n_cam := 0
+	var n_cor := 0
+	for id_v in (interno.get("_ordine_zone") as Array):
+		var id := str(id_v)
+		var d: Dictionary = zones[id]
+		var zr := d["node"] as Node3D
+		var luci := d["lights"] as Array
+		if String(d["kind"]) == "camera":
+			n_cam += 1
+			var mod := zr.get_node_or_null("CameraModulo") as Node3D
+			if mod == null or not mod.scene_file_path.ends_with("NuragheInterno_v01.glb"):
+				_fail("complesso: %s camera %s con modello errato" % [nome, id])
+			if luci.size() < 5:
+				_fail("complesso: %s camera %s senza luci" % [nome, id])
+			var col := zr.get_node_or_null("Collisione_" + id) as StaticBody3D
+			if col == null or col.get_child_count() < 20:
+				_fail("complesso: %s camera %s collisione incompleta" % [nome, id])
+		else:
+			n_cor += 1
+			var mod := zr.get_node_or_null("CorridoioModulo") as Node3D
+			if mod == null or not mod.scene_file_path.ends_with("NuragheCorridoio_v01.glb"):
+				_fail("complesso: %s corridoio %s con modello errato" % [nome, id])
+			var verts_cor := 0
+			for nm in mod.find_children("*", "MeshInstance3D", true, false):
+				var mi := nm as MeshInstance3D
+				if mi != null and mi.mesh is ArrayMesh:
+					for s in range(mi.mesh.get_surface_count()):
+						verts_cor += int(mi.mesh.surface_get_array_len(s))
+			if verts_cor < 4000:
+				_fail("complesso: %s corridoio %s troppo povero (%d vertici)" % [nome, id, verts_cor])
+			if luci.size() < 3:
+				_fail("complesso: %s corridoio %s senza luci" % [nome, id])
+			var col := zr.get_node_or_null("Collisione_" + id) as StaticBody3D
+			if col == null or col.get_child_count() < 4:
+				_fail("complesso: %s corridoio %s collisione incompleta" % [nome, id])
+	if n_cam != camere_att or n_cor != corridoi_att:
+		_fail("complesso: %s attese %d camere e %d corridoi, trovati %d e %d" % [nome, camere_att, corridoi_att, n_cam, n_cor])
+	var terrazza := interno.get_node_or_null("Terrazza") as Node3D
+	if terrazza == null or not terrazza.scene_file_path.ends_with("NuragheTerrazzaGrande_v01.glb"):
+		_fail("complesso: %s terrazza grande mancante" % nome)
+		return
+	if terrazza.get_node_or_null("FondoPortaTerrazza") == null:
+		_fail("complesso: %s fondo portale terrazza mancante" % nome)
+	var col_t := interno.get_node_or_null("CollisioneTerrazza") as StaticBody3D
+	if col_t == null or col_t.get_child_count() < 20:
+		_fail("complesso: %s collisione terrazza incompleta" % nome)
+	if absf(float(interno.get("sommita_altezza")) - top_att) > 1.0:
+		_fail("complesso: %s quota terrazza errata (%.2f attesa %.2f)" % [nome, float(interno.get("sommita_altezza")), top_att])
+	var ha_cil := false
+	var n_box := 0
+	for cs_v in n.get_children():
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is CylinderShape3D:
+			ha_cil = true
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is BoxShape3D:
+			n_box += 1
+	if ha_cil or n_box < 50:
+		_fail("complesso: %s collisione esterna non ad anello sul profilo (box=%d)" % [nome, n_box])
+	var ex := float(interno.get("esterno_x"))
+	var ez := float(interno.get("esterno_z"))
+	var ey := float(interno.get("esterno_y"))
+	var fx := float(interno.get("esterno_fx"))
+	var fz := float(interno.get("esterno_fz"))
+	var davanti := Vector3(ex + fx * 0.12, ey + 0.06, ez + fz * 0.12)
+	_posa(davanti, 0.0, -0.05)
+	interno.set("_cooldown", 0.0)
+	await _fisica(3)
+	await _processa(5)
+	if String(interno.get("_modo")) != "interno" or String(interno.get("_zona")) != "camera1":
+		_fail("complesso: %s ingresso non attivato (modo=%s zona=%s)" % [nome, String(interno.get("_modo")), String(interno.get("_zona"))])
+		return
+	if _player.global_position.y > ey - 10.0:
+		_fail("complesso: %s giocatore non nell'interno" % nome)
+	# luci della zona attiva (camera1) di giorno e di notte, spente nelle zone inattive
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	var zr1 := zones["camera1"]["node"] as Node3D
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
+		var lf1 := zr1.get_node_or_null("LuceFinestra_camera1") as SpotLight3D
+		var lr1 := zr1.get_node_or_null("LuceRiempimento_camera1") as OmniLight3D
+		if lf1 == null or lf1.light_energy < 1.5 or lr1 == null or lr1.light_energy < 0.2:
+			_fail("complesso: %s luci diurne camera1 deboli" % nome)
+		for id_v in (interno.get("_ordine_zone") as Array):
+			var id := str(id_v)
+			if id != "camera1":
+				for lv in (zones[id]["lights"] as Array):
+					var node := (lv as Dictionary)["node"] as Light3D
+					if node != null and node.light_energy > 0.01:
+						_fail("complesso: %s luce attiva in zona inattiva %s" % [nome, id])
+						break
+		ciclo.call("imposta_tempo", 440.0)
+		await _processa(4)
+		if lf1 != null and lf1.light_energy > 0.4:
+			_fail("complesso: %s luce finestrino accesa di notte" % nome)
+		if lr1 != null and lr1.light_energy > 0.08:
+			_fail("complesso: %s luce riempimento accesa di notte" % nome)
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
+	# uscita dalla porta di camera1 e rientro
+	interno.set("_cooldown", 0.0)
+	_player.global_position = zr1.to_global(Vector3(0.0, 0.12, 2.30))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "fuori":
+		_fail("complesso: %s uscita da camera1 non attivata" % nome)
+	_posa(davanti, 0.0, -0.05)
+	interno.set("_cooldown", 0.0)
+	await _fisica(3)
+	await _processa(5)
+	if String(interno.get("_modo")) != "interno" or String(interno.get("_zona")) != "camera1":
+		_fail("complesso: %s rientro non riuscito" % nome)
+		return
+	# percorso completo attraverso camere, scale, corridoi e terrazza
+	var cammino: Array = ["camera1", "corridoio1", "camera2", "corridoio2", "camera3", "corridoio3", "camera4", "terrazza"] if tipo == "santuantine" else ["camera1", "camera2", "terrazza"]
+	for idx in range(cammino.size() - 1):
+		var cur := str(cammino[idx])
+		var nxt := str(cammino[idx + 1])
+		var d: Dictionary = zones[cur]
+		var zr := d["node"] as Node3D
+		interno.set("_cooldown", 0.0)
+		if String(d["kind"]) == "camera":
+			_player.global_position = zr.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
+		else:
+			_player.global_position = zr.to_global(Vector3(0.0, 0.14, 2.28))
+		_player.velocity = Vector3.ZERO
+		await _processa(5)
+		if nxt == "terrazza":
+			if String(interno.get("_modo")) != "terrazza":
+				_fail("complesso: %s passaggio %s -> terrazza non riuscito (modo=%s zona=%s)" % [nome, cur, String(interno.get("_modo")), String(interno.get("_zona"))])
+				return
+		elif String(interno.get("_zona")) != nxt:
+			_fail("complesso: %s passaggio %s -> %s non riuscito (zona=%s)" % [nome, cur, nxt, String(interno.get("_zona"))])
+			return
+	if absf(_player.global_position.y - top_att) > 1.5:
+		_fail("complesso: %s terrazza a quota errata (y=%.2f attesa=%.2f)" % [nome, _player.global_position.y, top_att])
+	if bool(interno.call("contiene_player", _player.global_position)):
+		_fail("complesso: %s terrazza trattata come ambiente chiuso" % nome)
+	if not bool(_player.get("prima_persona")):
+		_fail("complesso: %s terrazza non in prima persona" % nome)
+	# discesa dalla terrazza alla camera finale
+	interno.set("_cooldown", 0.0)
+	_player.global_position = terrazza.to_global(Vector3(0.0, 0.14, -(12.55 - 0.50)))
+	_player.velocity = Vector3.ZERO
+	await _processa(6)
+	var zona_finale := str(interno.get("_zona_finale"))
+	if String(interno.get("_modo")) != "interno" or String(interno.get("_zona")) != zona_finale:
+		_fail("complesso: %s discesa dalla terrazza non riuscita (modo=%s zona=%s)" % [nome, String(interno.get("_modo")), String(interno.get("_zona"))])
+	# ritorno indietro (Santu Antine): camera2 -> corridoio1 -> camera1
+	if tipo == "santuantine" and String(interno.get("_modo")) == "interno":
+		interno.call("_metti_in_zona", "camera2", Vector3(0.0, 0.12, 2.30), Vector3(0.0, 0.0, -1.0))
+		interno.set("_cooldown", 0.0)
+		await _processa(5)
+		if String(interno.get("_zona")) != "corridoio1":
+			_fail("complesso: Santu Antine ritorno da camera2 a corridoio1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+		else:
+			interno.set("_cooldown", 0.0)
+			_player.global_position = (zones["corridoio1"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, -2.25))
+			_player.velocity = Vector3.ZERO
+			await _processa(5)
+			if String(interno.get("_zona")) != "camera1":
+				_fail("complesso: Santu Antine ritorno da corridoio1 a camera1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+
+
 
 
 func _test_ponte_rotto() -> void:

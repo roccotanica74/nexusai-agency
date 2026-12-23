@@ -23,12 +23,13 @@ import sys
 from mathutils import Vector, Matrix
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-if len(argv) < 2:
-    raise SystemExit("uso: blender -b -P crea_nuraghe_interno.py -- interno.glb terrazza.glb [qa_dir] [tex_dir]")
+if len(argv) < 3:
+    raise SystemExit("uso: blender -b -P crea_nuraghe_interno.py -- interno.glb terrazza.glb terrazza_grande.glb [qa_dir] [tex_dir]")
 OUT = argv[0]
 OUT_TERR = argv[1]
-QA = argv[2] if len(argv) > 2 else ""
-TEXDIR = argv[3] if len(argv) > 3 else "/work/godot/assets/textures"
+OUT_TERR_GRANDE = argv[2]
+QA = argv[3] if len(argv) > 3 else ""
+TEXDIR = argv[4] if len(argv) > 4 else "/work/godot/assets/textures"
 
 TAU = math.pi * 2.0
 
@@ -443,19 +444,30 @@ def costruisci_ingresso_scala(B, rng):
 def lastre_cerchio(B, rng, r_max, center=(0.0, 0.0), z_top=0.055):
     """Lastre di pietra irregolari (blob appiattiti) disposte ad anelli."""
     rings = []
-    if r_max > 3.2:
-        rings = [(0.0, 1, 0.62, 0.62),
-                 (0.74, 6, 0.48, 0.40),
-                 (1.40, 9, 0.54, 0.45),
-                 (2.04, 12, 0.56, 0.44),
-                 (2.68, 15, 0.58, 0.42),
-                 (3.16, 18, 0.56, 0.34)]
-    else:
+    if r_max <= 3.2:
         rings = [(0.0, 1, 0.62, 0.62),
                  (0.72, 6, 0.47, 0.40),
                  (1.38, 9, 0.52, 0.44),
                  (2.02, 12, 0.54, 0.42),
                  (2.62, 16, 0.53, 0.34)]
+    elif r_max <= 6.0:
+        # terrazza media (Nuraghe 2 / Nuraghe 12)
+        rings = [(0.0, 1, 0.72, 0.72)]
+        rr = 0.86
+        while rr < r_max - 0.22:
+            n = max(5, int(round(TAU * rr / 1.05)))
+            rx = min(0.68, math.pi * rr / float(n) * 1.05)
+            rings.append((rr, n, rx, 0.44))
+            rr += 0.66
+    else:
+        # terrazza grande dei complessi (Santu Antine / Losa)
+        rings = [(0.0, 1, 0.85, 0.85)]
+        rr = 1.02
+        while rr < r_max - 0.28:
+            n = max(5, int(round(TAU * rr / 1.42)))
+            rx = min(0.92, math.pi * rr / float(n) * 1.05)
+            rings.append((rr, n, rx, 0.48))
+            rr += 0.82
     for (rr, n, rx, ry) in rings:
         for i in range(n):
             if rr == 0.0:
@@ -471,8 +483,9 @@ def lastre_cerchio(B, rng, r_max, center=(0.0, 0.0), z_top=0.055):
             sy = ry * rng.uniform(0.94, 1.06)
             zt = z_top + rng.uniform(-0.008, 0.008)
             mat = pick_mat(rng)
+            seeds = (10, 6) if r_max <= 6.0 else (8, 5)
             B.add_blob((cx, cy, zt - 0.042), (sx, sy, 0.042), mat,
-                       jitter=0.055, seeds=(10, 6), rot_z=a + rng.uniform(-0.25, 0.25),
+                       jitter=0.055, seeds=seeds, rot_z=a + rng.uniform(-0.25, 0.25),
                        flat_uv=1.3)
 
 
@@ -651,51 +664,52 @@ def costruisci_guscio(mats):
 
 
 # ================================================================== TERRRAZZA SOMMITALE
-def costruisci_terrazza(mats):
-    rng = random.Random(77219)
+def costruisci_terrazza(mats, r_terr=3.95, r_para=3.72, seed=77219):
+    rng = random.Random(seed)
     B_pav = Builder(tile=2.3, seed=1201)
     B_mura = Builder(tile=1.35, seed=1299)
+    grande = r_terr > 6.0
     # base scura + lastre
-    B_pav.add_disk((0.0, 0.0, 0.0), 4.02, 4, y_bottom=-0.16, y_top=-0.005, segs=56)
-    lastre_cerchio(B_pav, rng, 3.42, z_top=0.052)
+    B_pav.add_disk((0.0, 0.0, 0.0), r_terr + 0.07, 4, y_bottom=-0.16, y_top=-0.005, segs=64)
+    lastre_cerchio(B_pav, rng, r_terr - 0.53, z_top=0.052)
     # soglia della porta della scala sul fondo (+Y Blender = -Z Godot)
-    B_pav.add_plain_box((1.30, 1.2, 0.06), (0.0, 3.52, 0.0), 4)
+    B_pav.add_plain_box((1.30, 1.2, 0.06), (0.0, r_para - 0.20, 0.0), 4)
 
     # parapetto circolare con merli, interrotto sul fondo per il portale della scala
-    gap_half = math.asin(min(0.999, 1.28 / TERR_PARA_R))
-    blocchi_para = []
-    # due corsi + lastroni di copertura
-    for (z0, z1, depth, target, cap) in [(0.0, 0.38, 0.44, 0.64, False),
-                                         (0.37, 0.70, 0.42, 0.64, False),
-                                         (0.69, 0.87, 0.52, 0.80, True)]:
+    gap_half = math.asin(min(0.999, 1.28 / r_para))
+    target_base = 0.64 if not grande else 0.74
+    target_cap = 0.80 if not grande else 0.92
+    for (z0, z1, depth, target, cap) in [(0.0, 0.38, 0.44, target_base, False),
+                                         (0.37, 0.70, 0.42, target_base, False),
+                                         (0.69, 0.87, 0.52, target_cap, True)]:
         for (fa, fb) in _intervalli_anello(math.pi, gap_half):
-            arco = (fb - fa) * TERR_PARA_R
+            arco = (fb - fa) * r_para
             if arco < 0.12:
                 continue
             N = max(1, int(round(arco / target)))
             slot = (fb - fa) / float(N)
             for i in range(N):
                 phi = fa + (i + 0.5) * slot + rng.uniform(-0.008, 0.008)
-                chord = 2.0 * TERR_PARA_R * math.sin(slot * 0.5)
+                chord = 2.0 * r_para * math.sin(slot * 0.5)
                 W = chord * (1.03 if not cap else 0.93) * rng.uniform(0.96, 1.04)
                 H = (z1 - z0) * rng.uniform(1.03, 1.08)
                 D = depth * rng.uniform(0.94, 1.06)
-                M = tangent_matrix(phi, (z0 + z1) * 0.5, TERR_PARA_R, 0.0, rng.uniform(0.0, 0.03), D)
+                M = tangent_matrix(phi, (z0 + z1) * 0.5, r_para, 0.0, rng.uniform(0.0, 0.03), D)
                 B_mura.add_box((W, H, D), M, pick_mat(rng),
                                bevel=rng.uniform(0.05, 0.075), jitter=0.012, segs=2)
-    # merli rialzati (5) distribuiti sul lato opposto alla porta
-    for k in range(5):
-        phi = -math.pi * 0.75 + float(k) * (math.pi * 1.5 / 4.0)
-        # salta se vicino al varco
+    # merli rialzati distribuiti lungo il parapetto
+    n_merli = 12 if grande else 6
+    for k in range(n_merli):
+        phi = -math.pi + (float(k) + 0.5) * TAU / float(n_merli)
         if abs(wrap_angle(phi - math.pi)) < gap_half + 0.12:
             continue
-        M = tangent_matrix(phi, 0.96, TERR_PARA_R, 0.0, 0.02, 0.48)
+        M = tangent_matrix(phi, 0.96, r_para, 0.0, 0.02, 0.48)
         B_mura.add_box((0.58, 0.20, 0.48), M, pick_mat(rng), bevel=0.05, jitter=0.01, segs=2)
-        M = tangent_matrix(phi, 1.10, TERR_PARA_R, 0.0, 0.025, 0.54)
+        M = tangent_matrix(phi, 1.10, r_para, 0.0, 0.025, 0.54)
         B_mura.add_box((0.68, 0.10, 0.54), M, 1, bevel=0.045, jitter=0.008, segs=2)
 
     # portale della scala sul fondo: grossi stipiti a blocchi e architrave monolitico
-    R_AP = TERR_PARA_R
+    R_AP = r_para
     for side in (-1.0, 1.0):
         for yc in (0.22, 0.67, 1.12, 1.56):
             M = tangent_matrix(math.pi, yc, R_AP, side * 0.90, 0.04 + rng.uniform(0, 0.02), 0.88)
@@ -704,7 +718,7 @@ def costruisci_terrazza(mats):
     B_mura.add_box((2.62, 0.46, 0.98), M, 1, bevel=0.095, jitter=0.013, segs=2)
     # gradini scuri che scendono dentro l'apertura (solo visivi)
     for i in range(4):
-        zc = 3.58 + float(i) * 0.30
+        zc = r_para - 0.14 + float(i) * 0.30
         yc = -0.14 - float(i) * 0.19
         B_mura.add_plain_box((1.1, 0.32, 0.16), (0.0, zc, yc), 3)
     obj_pav = B_pav.to_object("TerrazzaPavimento", [mats[n] for n in ALL_MATS])
@@ -924,10 +938,10 @@ def main():
     if QA:
         render_qa_interno()
 
-    # ---------------- terrazza sommitale
+    # ---------------- terrazza sommitale standard (monotorre)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats2 = crea_materiali_export()
-    obj_tp, obj_tm = costruisci_terrazza(mats2)
+    obj_tp, obj_tm = costruisci_terrazza(mats2, 3.95, 3.72, 77219)
     tot_v2 = sum(len(o.data.vertices) for o in (obj_tp, obj_tm))
     tot_f2 = sum(len(o.data.polygons) for o in (obj_tp, obj_tm))
     print("[nuraghe] terrazza: vertici", tot_v2, "facce", tot_f2)
@@ -935,6 +949,15 @@ def main():
     if QA:
         prepara_materiali_qa()
         render_qa_terrazza()
+
+    # ---------------- terrazza sommitale grande (Santu Antine / Losa)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats3 = crea_materiali_export()
+    obj_gp, obj_gm = costruisci_terrazza(mats3, 12.90, 12.55, 88117)
+    tot_v3 = sum(len(o.data.vertices) for o in (obj_gp, obj_gm))
+    tot_f3 = sum(len(o.data.polygons) for o in (obj_gp, obj_gm))
+    print("[nuraghe] terrazza grande: vertici", tot_v3, "facce", tot_f3)
+    _esporta(OUT_TERR_GRANDE, [obj_gp, obj_gm])
 
 
 main()

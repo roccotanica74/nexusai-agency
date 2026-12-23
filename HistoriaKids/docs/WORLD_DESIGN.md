@@ -31,7 +31,7 @@ visitabile in `village_demo.tscn`:
 | 02 Area agricola e pastorale | Campi, greggi, pastore, animali dispersi | **[PIANIFICATO]** |
 | 03 Bosco e paesaggio naturale | Sentieri, orientamento, risorse legno | Bosco/sentiero esistenti; missioni **[PIANIFICATO]** |
 | 04 Nuraghe monotorre | Esplorazione interna camera a tholos, scala, terrazza con panorama, torcia | **Interno visitabile completo** (`NuragheInterno_v01.glb` + `NuragheTerrazza_v01.glb`) |
-| 05 Complessi nuragici | Santu Antine / Losa come luoghi distinti | Esterni presenti |
+| 05 Complessi nuragici | Santu Antine (4 camere, 3 corridoi, scale, terrazza) / Losa (2 camere, scala, terrazza) | **Interni visitabili completi** (23/12/2026) |
 | 06 Area religiosa e sorgenti | Pozzi sacri Santa Cristina e Su Tempiesu | Santa Cristina esterno + interno; Su Tempiesu esterno |
 | 07 Monumenti funerari | Tombe dei giganti, Domus de Janas | Esterni + 2 interni visitabili |
 | 08 Area costiera | Spiaggia, mare, lagune, animali | Presente |

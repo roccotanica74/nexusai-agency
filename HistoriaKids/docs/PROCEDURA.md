@@ -281,3 +281,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 
 | 23/12/2026 | Nona revisione: nuraghe monotorre visitabile (camera a tholos con lastre, portale, finestrino, nicchie, scala in pietra 25 gradini, terrazza sommitale con merli e panorama), ritocchi contadino/zappa, pecore in piano, Energia -15%/-25%, chiusura automatica inventario + verifica/APK 275,2 MB | 0 \$ Replicate + ~0,78 \$ Vast (credito 2,12 -> 1,34 \$; pod 67498894 acceso) |
+
+| 23/12/2026 | Decima revisione: interni visitabili per Nuraghe 2 e 12 (cloni monotorre) e per Santu Antine (4 camere, 3 corridoi, scale, terrazza grande) e Losa (2 camere, scala, terrazza grande) + verifica/APK 277,6 MB | 0 $ Replicate + ~0,65 $ Vast (spesa totale -23,66 -> -24,31 $; pod 67498894 acceso) |
