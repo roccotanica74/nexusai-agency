@@ -286,3 +286,22 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 - `worlds/village/nuraghe_complesso.gd`: prima camera Santu Antine con set materiali ocra (`_materiali_cam1`, `_crea_set_materiali`) e 6 spirali bianche procedurali (`Spirale_grande_1/2`, `Spirale_piccola_1..4`).
 - `worlds/village/casa_pastore_interno.gd`: preload e posizionamento dei 6 nuovi oggetti; rimossi pelli, cuscini, vasi/brocche OBJ, ciotole, fascio d'erbe, pentola, stuoia e vecchio focolare.
 - `worlds/village/missione_1_village.gd`: rimosso `ColonnaLuce` (colonna/fiamma gialla) e luce gialla dall'indicatore della capanna del Capotribu; resta l'etichetta con il nome.
+
+
+### Dodicesima revisione (23/12/2026)
+
+- `assets/models/personaggi/ContadinoZappatore.glb` aggiornato: rig 19 ossa (pesi per regione, zappa rigida nella mano destra), animazioni `idle`, `walk`, `talk`, `zappa`; 18.008 vertici, 32.160 triangoli, 1,55 m (4,67 MB). Sorgente `tools/rig_pose_umanoide.py` + `anima_personaggi_pose.py` (copie in `Desktop\HistoriaKids-3D-contadino-zappatore\3-FINITI`).
+- `assets/models/personaggi/Tessitrice_sarda_rig.glb` (4,20 MB, 18.362 vertici, 30.149 triangoli, 1,52 m): tessitrice sarda riggata (19 ossa) con animazioni `idle`, `walk`, `talk`, `tessere`; usata in casa davanti al `TelaioLegno`.
+- `assets/models/cibo/` (7 modelli da `Desktop\cibo` via Replicate `hyper3d/rodin` + `tools/prep_oggetti2.py`, texture 1024, ~14k triangoli):
+  - `TavolinoRustico.glb` (1,025 x 1,05 x 0,741 m, 3,62 MB) e `TavoloNuragico.glb` (1,85 x 0,862 x 0,845 m, 3,65 MB): i due tavoli;
+  - `Pagnotta.glb` (0,34 m, 4,74 MB), `Formaggio.glb` (0,22 m, 4,12 MB), `Banchetto.glb` (0,62 m, 4,24 MB), `Borraccia.glb` (0,36 m, 4,25 MB): cibi raccoglibili;
+  - `Giaciglio.glb` (0,819 x 1,75 x 0,349 m, 4,10 MB): giaciglio in paglia e pelliccia.
+- `assets/icons/strumenti/Cibo_{pagnotta,formaggio,banchetto,borraccia}.png` (256 px RGBA): icone per Strumenti e inventario (`tools/icona_cibo.py`).
+- `worlds/village/giaciglio.gd` (`class_name Giaciglio`): interagibile per dormire (di notte `imposta_tempo(15)` e `reset_energia`).
+- `systems/inventory/tool_catalog.gd`: aggiunte 4 voci cibo (`pagnotta`, `formaggio`, `banchetto`, `borraccia`).
+- `worlds/village/casa_pastore_interno.gd`: 2 tavoli + 4 ToolComponent cibo + 5 vasi in angolo (`VasoAngolo1..5`) + TessitriceAlTelaio + Giaciglio; pannello `LuceEsternaPorta` trasparente vicino all'uscita.
+- `worlds/village/casa_pastore_vita.gd`: animazioni scheletriche + movimento fluido per contadino e madre; reazione interna; notte contadino al fuoco che si gira verso chi entra.
+- `worlds/village/monte_visitabile.gd`: pecore del cortile nascoste di notte, visibili di giorno.
+- `worlds/village/village_demo.gd`: erba verde solo vicino a strutture, erba secca alta giallina (`ErbaSeccaAlta*`) e cespugli/arbusti (`CespuglioLontano*`, `ArbustoLontano*`) nelle zone lontane.
+- `worlds/village/nuraghe_complesso.gd`: nuova struttura Santu Antine con cortile all'aperto (`_costruisci_cortile`, `Zona_cortile` a quota +32, muri con merli, due portali, `VanoCortile_1/2`), porte corridoi in camera1 (`PortaCorridoio1/2`), nessun corridoio ai piani superiori; trasparenza dei pannelli uscita.
+- `worlds/village/nuraghe_interno.gd`, `domus_interno.gd`, `domus_interno_1.gd`: pannelli-portale con dissolvenza trasparenza; tunnel domus con `PannelloUscitaTunnel` separato.

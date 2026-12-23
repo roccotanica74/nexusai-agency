@@ -77,6 +77,9 @@ var _rocce_pos: Array = []
 var _griglia_y: Array = []
 var _terreno_ns := 240
 var _terreno_nr := 72
+var _pecore_casa: Array = []
+var _ciclo_notte: Node = null
+var _ultimo_stato_notte := -1
 
 
 func _ready() -> void:
@@ -1490,6 +1493,25 @@ func _costruisci_animali_montagna() -> void:
 			pecora.avoid_half_lat = 4.75
 			pecora.avoid_half_front = 4.05
 			add_child(pecora)
+			_pecore_casa.append(pecora)
+
+
+func _process(_delta: float) -> void:
+	# Di notte le pecore della casa del pastore non si vedono (sono ricoverate);
+	# di giorno sono di nuovo visibili nel cortile.
+	if _pecore_casa.is_empty():
+		return
+	if _ciclo_notte == null or not is_instance_valid(_ciclo_notte):
+		_ciclo_notte = get_tree().root.find_child("CicloGiornoNotte", true, false)
+	var notte := false
+	if _ciclo_notte != null and _ciclo_notte.has_method("e_notte"):
+		notte = bool(_ciclo_notte.call("e_notte"))
+	var stato := 1 if notte else 0
+	if stato != _ultimo_stato_notte:
+		_ultimo_stato_notte = stato
+		for p in _pecore_casa:
+			if p != null and is_instance_valid(p):
+				(p as Node3D).visible = not notte
 
 
 func _costruisci_vetta() -> void:

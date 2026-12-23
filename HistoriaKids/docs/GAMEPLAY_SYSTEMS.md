@@ -342,3 +342,18 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - **Casa del pastore**: 6 oggetti 3D nuovi al posto dei vecchi oggetti bianchi/procedurali: focolare nuragico, baule in legno e bronzo, vaso grande, vaso decorato, macina in granito, telaio in legno.
 - **Capanna del Capotribu**: niente colonna/luce gialla sul tetto (solo etichetta con il nome); fumo del tetto denso e visibile da lontano.
 - **Santu Antine prima camera**: pietre rosso ocra e 6 spirali neolitiche bianche (2 grandi, 4 piccole).
+
+
+---
+
+### Dodicesima revisione (23/12/2026) - Movimenti riggati, tessitrice, cibo/giaciglio, cortile Santu Antine, trasparenza, erba secca
+
+- **Contadino**: `ContadinoZappatore.glb` riggato (19 ossa) con `idle`/`walk`/`talk`/`zappa`; cammina con accelerazione, frenata e virata fluide e animazione sincronizzata alla velocita'; di notte rientra e resta dentro casa davanti al fuoco; se il giocatore entra si gira verso di lui (animazione `talk`/`idle`). Di giorno routine zappa/entra/esce invariata; fuori si gira e dice "Chi e'?" avvicinandosi.
+- **Tessitrice sarda**: riggata (`Tessitrice_sarda_rig.glb`) e posta in casa davanti al telaio, animazione `tessere` in loop.
+- **Madre con bambino**: dentro casa animata (`idle`/`walk`/`talk`); se entra il giocatore si muove verso di lui, si gira e parla, poi torna vicino al fuoco.
+- **Cibo e tavoli**: `TavoloNuragico` con Banchetto/Pagnotta/Borraccia e `TavolinoRustico` con Formaggio; ogni cibo e' un `ToolComponent` raccoglibile con MANO e compare in Strumenti e inventario (ToolCatalog a 14 voci; i cibi non hanno uso contestuale, servono per dopo).
+- **Giaciglio**: `GiaciglioInteragibile` (classe `Giaciglio`) in fondo alla sala tra le panche; di notte "Dormi sul giaciglio" porta al mattino (`imposta_tempo(15)`) e recupera l'energia; di giorno avvisa che non si ha sonno.
+- **Pecore di notte**: le 5 pecore del cortile della casa del pastore sono nascoste di notte e visibili di giorno.
+- **Santu Antine**: piano terra camera1 con scala al primo piano e due porte dei corridoi (`PortaCorridoio1/2`) che portano al cortile all'aperto; i due corridoi collegano camera1 ↔ cortile; primo piano camera2 (solo camera + scala al secondo piano); secondo piano camera3 (solo camera + scala alla terrazza). Nessun corridoio ai piani superiori. Cortile circolare in pietra con muri, merli, due portali e cielo aperto.
+- **Trasparenza uscite**: in casa, nuraghi (monotorre/cloni/complessi) e domus i pannelli degli ingressi/uscite (porte, corridoi, scale, terrazza, tunnel domus) sono in materiale alpha e diventano trasparenti avvicinandosi (scompaiono sotto ~1.5-1.7 m), tornando opachi lontano.
+- **Paesaggio**: erba verde solo entro i raggi di villaggio/nuraghi/case/monumenti; nelle zone lontane erba secca alta giallina e cespugli/arbusti della macchia.

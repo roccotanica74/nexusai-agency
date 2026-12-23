@@ -96,6 +96,43 @@ const TOOLS := {
 		"model": "res://assets/models/oggetti/OBJ011_bastone.tscn",
 		"implemented": true,
 	},
+	# cibi della casa del pastore (raccoglibili, servono per dopo)
+	"pagnotta": {
+		"name": "Pagnotta",
+		"description": "Pagnotta rustica di pane: cibo raccolto dalla tavola, da conservare.",
+		"key": "",
+		"use": "Cibo (conservato nell'inventario)",
+		"icon": "res://assets/icons/strumenti/Cibo_pagnotta.png",
+		"model": "res://assets/models/cibo/Pagnotta.glb",
+		"implemented": false,
+	},
+	"formaggio": {
+		"name": "Formaggio",
+		"description": "Piccola forma di formaggio rustico-paesano: cibo da conservare.",
+		"key": "",
+		"use": "Cibo (conservato nell'inventario)",
+		"icon": "res://assets/icons/strumenti/Cibo_formaggio.png",
+		"model": "res://assets/models/cibo/Formaggio.glb",
+		"implemented": false,
+	},
+	"banchetto": {
+		"name": "Banchetto",
+		"description": "Piatto del banchetto rustico mediterraneo in terracotta: cibo da conservare.",
+		"key": "",
+		"use": "Cibo (conservato nell'inventario)",
+		"icon": "res://assets/icons/strumenti/Cibo_banchetto.png",
+		"model": "res://assets/models/cibo/Banchetto.glb",
+		"implemented": false,
+	},
+	"borraccia": {
+		"name": "Borraccia",
+		"description": "Borraccia in pelle artigianale rustica: bevanda da conservare.",
+		"key": "",
+		"use": "Bevanda (conservata nell'inventario)",
+		"icon": "res://assets/icons/strumenti/Cibo_borraccia.png",
+		"model": "res://assets/models/cibo/Borraccia.glb",
+		"implemented": false,
+	},
 }
 
 

@@ -223,3 +223,17 @@ Test aggiunti in `test_missione_villaggio`:
 - Nuovo strumento di cattura `tests/capture_novita.tscn` (`capture_novita.gd`): screenshot di casa con i 6 oggetti, contadino (fronte, zappa alzata, zappa a terra), Aiuto contadino, capanna con fumo, prima camera Santu Antine (davanti, retro, lato).
 
 Output attesi: `TEST_MISSIONE_VILLAGGIO_OK`, `TEST_INGRESSO Santu entrato=true`, `TEST_INGRESSO Losa entrato=true`, `TEST_PLAYGROUND_OK`, `TEST_CARICAMENTO_OK`, `test_phase1` PASS 13 gruppi, GUT tutti verdi, smoke `village_demo` exit=0.
+
+
+### Dodicesima revisione (23/12/2026)
+
+Test aggiornati/aggiunti in `test_missione_villaggio`:
+- `casa pastore`: contadino riggato (`Skeleton3D` + animazioni `walk`/`zappa`/`idle`/`talk`), usa `walk` mentre cammina verso casa; comparsa/scomparsa animazioni; reazione esterna invariata.
+- `casa notte`: madre interna animata con `AnimationPlayer`, si muove e si gira verso il giocatore entrato; di notte le 5 pecore del cortile (`AnimaleMontagna_Pecora*`) non sono visibili; il contadino rientra in casa, resta davanti al fuoco (`< 2.8 m`), si gira verso il giocatore entrato e al mattino esce; pecore di nuovo visibili di giorno.
+- `casa pastore interno`: 2 tavoli (`TavoloNuragico`, `TavolinoRustico`), 4 cibi (`CiboTavolo_Banchetto/Pagnotta/Borraccia/Formaggio`) come `ToolComponent` con `ToolCatalog` (icona+modello), modello 3D poggiato sul piano del tavolo, raccolta che aggiunge a Strumenti e inventario e slot `Slot_<id>` presenti in griglia; tessitrice `Tessitrice_sarda_rig.glb` davanti al telaio con `tessere` in riproduzione e rivolta verso il telaio; 5 vasi `VasoAngolo1..5` nell'angolo sud-ovest; `GiaciglioInteragibile` che di notte porta al mattino; trasparenza del pannello porta vicino all'uscita.
+- `trasparenza uscite`: pannelli `PannelloUscitaTunnel` di `DomusInterno` e `DomusInternoInizio` trasparenti vicino all'uscita e opachi lontano (test con logica domus/missione sospesa per evitare trigger di ingresso).
+- `nuraghe monotorre visitabile` e `complessi visitabili`: `FondoPorta` trasparente vicino all'uscita e opaco lontano; nuovo Santu Antine: 3 camere, 2 corridoi, 1 cortile all'aperto (pavimento, muro, merli, `VanoCortile_1/2`, collisione, quota > 20), `PortaCorridoio1/2` in camera1, nessun corridoio/porta corridoio in camera2 e camera3, catena camera1→camera2→camera3→terrazza, discesa terrazza→camera3→camera2→camera1, cortile raggiunto da entrambi i corridoi e ritorno a camera1 da entrambi i portali.
+- `phase1`/GUT: `ToolCatalog` con 14 voci (10 strumenti operativi + 4 cibi senza uso contestuale); test risorse/strumenti aggiornato a 14.
+- Catture `tests/capture_novita.gd`: tavolo grande/tavolino, tessitrice, giaciglio, vasi angolo, contadino zappa/cammina, capanna, Santu camera1/porte corridoi/cortile, notte contadino al fuoco, erba secca.
+
+Output attesi: `TEST_MISSIONE_VILLAGGIO_OK` (28 `MV_OK`), `TEST_INGRESSO Santu/Losa entrato=true`, `TEST_RESULT: PASS - 13 gruppi`, GUT verdi, checker 0 errori, smoke exit=0.

@@ -16,6 +16,14 @@ const VASO_GRANDE := preload("res://assets/models/casa_pastore/VasoGrandeTerraco
 const VASO_DECORATO := preload("res://assets/models/casa_pastore/VasoDecoratoTerracotta.glb")
 const MACINA := preload("res://assets/models/casa_pastore/MacinaGranito.glb")
 const TELAIO := preload("res://assets/models/casa_pastore/TelaioLegno.glb")
+const TESSITRICE := preload("res://assets/models/personaggi/Tessitrice_sarda_rig.glb")
+const TAVOLINO := preload("res://assets/models/cibo/TavolinoRustico.glb")
+const TAVOLO_NURAGICO := preload("res://assets/models/cibo/TavoloNuragico.glb")
+const PAGNOTTA := preload("res://assets/models/cibo/Pagnotta.glb")
+const FORMAGGIO := preload("res://assets/models/cibo/Formaggio.glb")
+const BANCHETTO := preload("res://assets/models/cibo/Banchetto.glb")
+const BORRACCIA := preload("res://assets/models/cibo/Borraccia.glb")
+const GIACIGLIO := preload("res://assets/models/cibo/Giaciglio.glb")
 
 const X0 := -4.2
 const X1 := 4.2
@@ -30,6 +38,9 @@ const PILLAR_X := -0.7
 const PILLAR_Z := -0.5
 const HEARTH_X := 0.35
 const HEARTH_Z := 0.75
+const TESSITRICE_X := -2.85
+const TESSITRICE_Z := -0.95
+const TESSITRICE_ROT_Y := 90.0
 
 # configurazione esterna (porta della casa nel mondo)
 var esterno_x := 0.0
@@ -45,6 +56,8 @@ var _tempo := 0.0
 var _fisica: StaticBody3D = null
 var _luce_fuoco: OmniLight3D = null
 var _fiamme: Array = []
+var _pannello_porta: MeshInstance3D = null
+var _mat_luce_porta: StandardMaterial3D = null
 var _mat_legno: StandardMaterial3D
 var _mat_legno_scuro: StandardMaterial3D
 var _mat_legno_chiaro: StandardMaterial3D
@@ -74,6 +87,8 @@ func _ready() -> void:
 	_costruisci_pilastro()
 	_costruisci_focolare()
 	_costruisci_arredi()
+	_costruisci_tessitrice()
+	_costruisci_cibo()
 	_costruisci_luci()
 
 
@@ -283,12 +298,15 @@ func _costruisci_mura() -> void:
 	_box("StipiteDx", Vector3(dr + 0.06, DOOR_H * 0.5, z_porta), Vector3(0.14, DOOR_H + 0.12, 0.20), _mat_legno_scuro)
 	_box("ArchitravePorta", Vector3(DOOR_X, DOOR_H + 0.14, z_porta), Vector3(dr - dl + 0.34, 0.18, 0.24), _mat_legno_scuro)
 	_box("SogliaPorta", Vector3(DOOR_X, 0.025, z_porta), Vector3(dr - dl, 0.05, 0.26), _mat_pietra)
-	# luce diurna che entra dalla porta (pannello luminoso) e barriera oltre l'uscita
+	# luce diurna che entra dalla porta (pannello luminoso trasparente vicino
+	# all'uscita) e barriera oltre l'uscita
 	var mat_luce := StandardMaterial3D.new()
 	mat_luce.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_luce.albedo_color = Color(1.0, 0.95, 0.78)
+	mat_luce.albedo_color = Color(1.0, 0.95, 0.78, 1.0)
 	mat_luce.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_box("LuceEsternaPorta", Vector3(DOOR_X, 1.45, Z1 + 0.95), Vector3(2.8, 3.0, 0.05), mat_luce)
+	mat_luce.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_mat_luce_porta = mat_luce
+	_pannello_porta = _box("LuceEsternaPorta", Vector3(DOOR_X, 1.45, Z1 + 0.95), Vector3(2.8, 3.0, 0.05), mat_luce)
 	_col_box(Vector3(DOOR_X, 1.2, Z1 + 0.72), Vector3(DOOR_W + 0.5, 2.4, 0.12))
 	# pali verticali e travi orizzontali in legno
 	for pz_v in [Z0 + 0.12, Z1 - 0.12]:
@@ -469,6 +487,84 @@ func _costruisci_arredi() -> void:
 	_col_cil(Vector3(3.15, 0.16, -2.42), 0.28, 0.32)
 	_metti_oggetto("TelaioLegno", TELAIO, Vector3(-3.80, 0.01, -0.95), 90.0, 1.0)
 	_col_box(Vector3(-3.80, 0.75, -0.95), Vector3(0.62, 1.50, 1.45))
+	# cinque vasi in terracotta raggruppati nell'angolo sud-ovest della casa
+	var vasi_angolo: Array = [
+		["VasoAngolo1", VASO_GRANDE, Vector3(-3.64, 0.01, 2.58), 14.0, 1.18],
+		["VasoAngolo2", VASO_DECORATO, Vector3(-3.06, 0.01, 2.74), -28.0, 0.94],
+		["VasoAngolo3", VASO_GRANDE, Vector3(-3.68, 0.01, 1.98), 138.0, 0.90],
+		["VasoAngolo4", VASO_DECORATO, Vector3(-3.14, 0.01, 2.12), 62.0, 0.74],
+		["VasoAngolo5", VASO_GRANDE, Vector3(-2.70, 0.01, 2.44), -66.0, 0.62],
+	]
+	for v in vasi_angolo:
+		var vv: Array = v
+		var vpos: Vector3 = vv[2]
+		var vsc: float = float(vv[4])
+		_metti_oggetto(String(vv[0]), vv[1] as PackedScene, vpos, float(vv[3]), vsc)
+		_col_cil(Vector3(vpos.x, 0.24 * vsc, vpos.z), 0.23 * vsc, 0.48 * vsc)
+
+
+# ================================================================ tessitrice al telaio
+func _costruisci_tessitrice() -> void:
+	# Tessitrice sarda (riggata e animata, dall'immagine Desktop\personaggi
+	# "Tessitrice sarda con fuso e lana-6") davanti al telaio, rivolta verso
+	# il telaio (parete sinistra, -X), intenta a tessere.
+	var radice := Node3D.new()
+	radice.name = "TessitriceAlTelaio"
+	radice.position = Vector3(TESSITRICE_X, 0.02, TESSITRICE_Z)
+	radice.rotation_degrees = Vector3(0.0, TESSITRICE_ROT_Y, 0.0)
+	add_child(radice)
+	if TESSITRICE != null:
+		var mod := TESSITRICE.instantiate() as Node3D
+		if mod != null:
+			mod.name = "Modello"
+			radice.add_child(mod)
+			var anim := mod.find_child("AnimationPlayer", true, false) as AnimationPlayer
+			if anim != null:
+				for nome in ["tessere", "idle", "walk", "talk"]:
+					if anim.has_animation(nome):
+						anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
+				if anim.has_animation("tessere"):
+					anim.play("tessere")
+				elif anim.has_animation("idle"):
+					anim.play("idle")
+	_col_cil(Vector3(TESSITRICE_X, 0.75, TESSITRICE_Z), 0.30, 1.5)
+
+
+# ================================================================ tavoli, cibo e giaciglio
+func _costruisci_cibo() -> void:
+	# grande tavolo nuragico con il banchetto e altro cibo sopra
+	_metti_oggetto("TavoloNuragico", TAVOLO_NURAGICO, Vector3(2.45, 0.01, -0.55), 0.0, 1.0)
+	_col_box(Vector3(2.45, 0.43, -0.55), Vector3(1.90, 0.86, 0.92))
+	# piccolo tavolino rustico con il formaggio
+	_metti_oggetto("TavolinoRustico", TAVOLINO, Vector3(-1.75, 0.01, 1.45), 0.0, 1.0)
+	_col_box(Vector3(-1.75, 0.38, 1.45), Vector3(1.08, 0.76, 1.10))
+	# cibi poggianti sui tavoli: tutti raccoglibili con MANO e inseriti in
+	# Strumenti e inventario (ToolCatalog + ToolComponent)
+	var cibi: Array = [
+		{"nome": "CiboTavolo_Banchetto", "id": "banchetto", "label": "Banchetto", "pos": Vector3(2.45, 0.858, -0.55), "rot": Vector3(0.0, 0.0, 0.0), "scala": 1.0},
+		{"nome": "CiboTavolo_Pagnotta", "id": "pagnotta", "label": "Pagnotta", "pos": Vector3(3.13, 0.858, -0.70), "rot": Vector3(0.0, 25.0, 0.0), "scala": 1.0},
+		{"nome": "CiboTavolo_Borraccia", "id": "borraccia", "label": "Borraccia", "pos": Vector3(3.14, 0.858, -0.30), "rot": Vector3(0.0, -20.0, 0.0), "scala": 0.95},
+		{"nome": "CiboTavolo_Formaggio", "id": "formaggio", "label": "Formaggio", "pos": Vector3(-1.75, 0.754, 1.45), "rot": Vector3(0.0, 15.0, 0.0), "scala": 1.0},
+	]
+	for cv in cibi:
+		var c: Dictionary = cv
+		var tc := ToolComponent.new()
+		tc.name = String(c["nome"])
+		tc.tool_id = String(c["id"])
+		tc.display_name = String(c["label"])
+		tc.position = c["pos"] as Vector3
+		tc.visual_rotation_deg = c["rot"] as Vector3
+		tc.visual_scale = float(c["scala"])
+		tc.area_height = 0.12
+		add_child(tc)
+	# giaciglio in paglia e pelliccia in fondo alla sala, tra le due panche
+	_metti_oggetto("Giaciglio", GIACIGLIO, Vector3(-0.35, 0.015, -2.97), 90.0, 0.94)
+	_col_box(Vector3(-0.35, 0.16, -2.97), Vector3(1.62, 0.32, 0.78))
+	var giac := Giaciglio.new()
+	giac.name = "GiaciglioInteragibile"
+	giac.position = Vector3(-0.35, 0.0, -2.97)
+	giac.area_height = 0.2
+	add_child(giac)
 
 
 func _costruisci_luci() -> void:
@@ -554,6 +650,13 @@ func _process(delta: float) -> void:
 	# flicker di fiamme e luce del focolare
 	if _luce_fuoco != null:
 		_luce_fuoco.light_energy = 2.45 + 0.28 * sin(_tempo * 9.0) + 0.12 * sin(_tempo * 17.3)
+	# il pannello luminoso della porta diventa trasparente avvicinandosi all'uscita
+	if _mat_luce_porta != null and _pannello_porta != null and _player != null and is_instance_valid(_player):
+		var lpp := to_local(_player.global_position)
+		var d_porta := Vector2(lpp.x - DOOR_X, lpp.z - Z1).length()
+		var a_porta := clampf((d_porta - 0.9) / 1.8, 0.0, 1.0)
+		_mat_luce_porta.albedo_color.a = a_porta
+		_pannello_porta.visible = a_porta > 0.02 and _dentro
 	for i in range(_fiamme.size()):
 		var f: Dictionary = _fiamme[i]
 		var nodo := f["nodo"] as MeshInstance3D

@@ -65,16 +65,21 @@ func test_dati_oggetti_dichiarativi() -> void:
 
 
 func test_catalogo_strumenti_con_icone_e_modelli() -> void:
-	assert_eq(ToolCatalog.ids().size(), 10, "strumenti attesi: 10")
+	assert_eq(ToolCatalog.ids().size(), 14, "strumenti e cibi attesi: 14")
 	for id_v in ToolCatalog.ids():
 		var id := str(id_v)
 		var info: Dictionary = ToolCatalog.get_tool(id)
 		assert_ne(str(info.get("name", "")), "", "nome mancante: " + id)
 		assert_true(ResourceLoader.exists(ToolCatalog.icon_path(id)), "icona mancante: " + id)
 		assert_true(ResourceLoader.exists(ToolCatalog.model_path(id)), "modello mancante: " + id)
+	var cibi_catalogo := ["pagnotta", "formaggio", "banchetto", "borraccia"]
 	for id_v in ToolCatalog.ids():
 		var id := str(id_v)
-		assert_true(bool(ToolCatalog.get_tool(id).get("implemented", false)), "strumento non operativo: " + id)
+		var impl := bool(ToolCatalog.get_tool(id).get("implemented", false))
+		if id in cibi_catalogo:
+			assert_false(impl, "cibo senza uso contestuale: " + id)
+		else:
+			assert_true(impl, "strumento non operativo: " + id)
 
 
 func test_missione_prova_capotribu() -> void:

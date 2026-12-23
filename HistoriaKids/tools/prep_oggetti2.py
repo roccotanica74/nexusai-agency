@@ -35,6 +35,14 @@ TARGET = {
     "macina": ("max_horiz", 0.52),
     "telaio": ("height", 1.85),
     "vaso_decorato": ("height", 0.46),
+    # tavoli, cibo e giaciglio della casa del pastore (Desktop\cibo)
+    "tavolino": ("max_horiz", 1.05),
+    "tavolo_nuragico": ("max_horiz", 1.85),
+    "pagnotta": ("max_dim", 0.34),
+    "formaggio": ("max_dim", 0.22),
+    "banchetto": ("max_horiz", 0.62),
+    "borraccia": ("height", 0.36),
+    "giaciglio": ("max_horiz", 1.75),
 }
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

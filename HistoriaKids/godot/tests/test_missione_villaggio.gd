@@ -48,7 +48,9 @@ func _ready() -> void:
 	await _test_salto_doppio()
 	await _test_casa_pastore_vita()
 	await _test_casa_pastore_pecore()
+	await _test_casa_notte()
 	await _test_casa_pastore_interno()
+	await _test_trasparenza_uscite()
 	await _test_nuraghe_visitabile()
 	await _test_nuraghe_monotorre_cloni()
 	await _test_nuraghe_complessi()
@@ -922,6 +924,10 @@ func _test_casa_pastore_vita() -> void:
 	if vita == null:
 		_fail("vita casa pastore: nodo VitaCasaPastore mancante")
 		return
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(2)
 	if vita.get_node_or_null("TerraZappata") != null or not vita.find_children("Solco*", "MeshInstance3D", true, false).is_empty():
 		_fail("casa pastore: il riquadro marrone di terra zappata non deve esserci")
 	var spec: Dictionary = monte.get("casa_pastore_spec")
@@ -956,17 +962,11 @@ func _test_casa_pastore_vita() -> void:
 	var mod_cont := cont.get_node_or_null("Modello") as Node3D
 	if mod_cont == null or not mod_cont.scene_file_path.contains("ContadinoZappatore"):
 		_fail("casa pastore: il nuovo contadino (ContadinoZappatore.glb) non e' in uso")
-	if mod_cont != null and mod_cont.find_child("Zappa", true, false) == null:
-		_fail("casa pastore: zappa separata del nuovo contadino mancante")
-	if vita.get("_cont_zappa") == null:
-		_fail("casa pastore: riferimento alla zappa del contadino mancante")
-	if mod_cont != null:
-		mod_cont.rotation = Vector3.ZERO
-		mod_cont.position.y = 0.0
-		var zappa_c := mod_cont.find_child("Zappa", true, false) as Node3D
-		if zappa_c != null:
-			var base_rot_c: Vector3 = vita.get("_cont_zappa_rot_base")
-			zappa_c.rotation_degrees = base_rot_c
+	var anim_cont := cont.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if anim_cont == null or not anim_cont.has_animation("walk") or not anim_cont.has_animation("zappa") or not anim_cont.has_animation("idle") or not anim_cont.has_animation("talk"):
+		_fail("casa pastore: il contadino riggato deve avere le animazioni walk/zappa/idle/talk")
+	if cont.find_children("*", "Skeleton3D", true, false).is_empty():
+		_fail("casa pastore: scheletro del contadino mancante")
 	# Aiuto contadino (vecchio contadino) spostato in piazza vicino agli altri
 	var aiuto := _world.get_node_or_null("Personaggio_AiutoContadino") as QuestNPC
 	if aiuto == null:
@@ -1034,6 +1034,12 @@ func _test_casa_pastore_vita() -> void:
 	if bool(vita.get("_cont_parla")):
 		_fail("casa pastore: il contadino resta a parlare anche dopo che il giocatore si e' allontanato")
 	vita.set("_cont_timer", 0.05)
+	var pos_c0 := cont.position
+	await _fisica(25)
+	if cont.position.distance_to(pos_c0) < 0.05:
+		_fail("casa pastore: il contadino non cammina verso casa")
+	if anim_cont != null and anim_cont.current_animation != "walk":
+		_fail("casa pastore: il contadino non usa l'animazione walk mentre cammina (%s)" % anim_cont.current_animation)
 	var entrato_c := false
 	for i in range(420):
 		await get_tree().physics_frame
@@ -1057,6 +1063,142 @@ func _test_casa_pastore_vita() -> void:
 			_fail("casa pastore: il contadino non esce di casa per tornare a zappare (stato=%s)" % str(vita.get("_cont_stato")))
 		else:
 			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi ÃƒÂ¨?' avvicinandosi")
+
+
+func _test_casa_notte() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	var casa := monte.get_node_or_null("CasaPastore") as Node3D if monte != null else null
+	var interno := monte.get_node_or_null("CasaPastoreInterno") as Node3D if monte != null else null
+	if casa == null or interno == null:
+		_fail("casa notte: casa o interno mancanti")
+		return
+	var vita := casa.get_node_or_null("VitaCasaPastore") as Node3D
+	if vita == null:
+		_fail("casa notte: VitaCasaPastore mancante")
+		return
+	var cont := vita.get_node_or_null("ContadinoNuragico") as Node3D
+	var cont_int := interno.get_node_or_null("ContadinoInCasa") as Node3D
+	var madre_int := interno.get_node_or_null("MadreConBambinoInCasa") as Node3D
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if cont == null or cont_int == null or madre_int == null or ciclo == null:
+		_fail("casa notte: personaggi o ciclo mancanti")
+		return
+	ciclo.call("imposta_tempo", 10.0)
+	await _processa(3)
+	vita.set("_cont_stato", "zappa")
+	vita.set("_cont_timer", 30.0)
+	vita.set("_cont_parla", false)
+	vita.call("_cont_vel_reset")
+	cont.position = Vector3(-3.35, 0.04, 4.05)
+	cont.rotation.y = PI
+	cont.visible = true
+	cont_int.visible = false
+	# madre dentro casa: animata, si muove e si gira verso il giocatore che entra
+	var madre_est := vita.get_node_or_null("MadreConBambino") as Node3D
+	if madre_est != null:
+		madre_est.visible = false
+	vita.set("_madre_stato", "in_casa")
+	madre_int.visible = true
+	madre_int.position = Vector3(1.45, 0.02, 1.35)
+	madre_int.rotation.y = 1.071
+	var anim_madre := madre_int.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if anim_madre == null or not anim_madre.is_playing():
+		_fail("casa notte: madre interna senza animazione attiva")
+	var pos_m0 := madre_int.position
+	interno.set("_dentro", true)
+	_posa(interno.to_global(Vector3(2.9, 0.08, 1.9)), 0.0, -0.05)
+	for i in range(80):
+		await get_tree().physics_frame
+	await _processa(10)
+	var dm := madre_int.position.distance_to(pos_m0)
+	var fm := Vector3(-sin(madre_int.global_rotation.y), 0.0, -cos(madre_int.global_rotation.y))
+	var tp := _player.global_position - madre_int.global_position
+	tp.y = 0.0
+	if dm < 0.12:
+		_fail("casa notte: la madre dentro casa non si muove verso il giocatore (spostata %.2f m)" % dm)
+	if tp.length() > 0.4 and fm.dot(tp.normalized()) < 0.35:
+		_fail("casa notte: la madre dentro casa non si gira verso il giocatore (dot=%.2f)" % fm.dot(tp.normalized()))
+	if anim_madre == null or not anim_madre.is_playing():
+		_fail("casa notte: madre interna non animata durante la reazione")
+	interno.set("_dentro", false)
+	_posa(casa.to_global(Vector3(6.0, 0.04, -2.6)), 0.0, -0.05)
+	await _processa(4)
+	# notte: pecore del cortile nascoste, contadino rientra e resta davanti al fuoco
+	ciclo.call("imposta_tempo", 520.0)
+	await _processa(4)
+	if not bool(ciclo.call("e_notte")):
+		_fail("casa notte: il ciclo non e' passato a notte")
+	var pecore_casa: Array = []
+	for nb in monte.get_children():
+		if nb is AnimalActor and (nb as AnimalActor).animal_id == "pecora" and String(nb.name).begins_with("AnimaleMontagna_Pecora"):
+			pecore_casa.append(nb)
+	if pecore_casa.size() < 5:
+		_fail("casa notte: pecore del cortile mancanti (%d)" % pecore_casa.size())
+	else:
+		for pvb in pecore_casa:
+			if (pvb as Node3D).visible:
+				_fail("casa notte: di notte le pecore del cortile non devono vedersi")
+				break
+	var entrato_notte := false
+	for i in range(480):
+		await get_tree().physics_frame
+		if String(vita.get("_cont_stato")) == "in_casa":
+			entrato_notte = true
+			break
+	if not entrato_notte:
+		_fail("casa notte: di notte il contadino non rientra in casa (stato=%s)" % str(vita.get("_cont_stato")))
+	elif cont.visible or not cont_int.visible:
+		_fail("casa notte: di notte il contadino deve stare dentro casa, non fuori")
+	else:
+		var d_f := cont_int.position.distance_to(Vector3(0.35, 0.02, 0.75))
+		if d_f > 2.8:
+			_fail("casa notte: di notte il contadino non e' davanti al fuoco (%.2f m)" % d_f)
+		await _fisica(40)
+		if String(vita.get("_cont_stato")) != "in_casa" or not cont_int.visible:
+			_fail("casa notte: di notte il contadino esce dalla casa")
+		interno.set("_dentro", true)
+		_posa(interno.to_global(Vector3(1.9, 0.08, 1.5)), 0.0, -0.05)
+		for i in range(45):
+			await get_tree().physics_frame
+		await _processa(6)
+		var fc := Vector3(-sin(cont_int.global_rotation.y), 0.0, -cos(cont_int.global_rotation.y))
+		var tc := _player.global_position - cont_int.global_position
+		tc.y = 0.0
+		if tc.length() > 0.4 and fc.dot(tc.normalized()) < 0.35:
+			_fail("casa notte: di notte il contadino non si gira verso il giocatore entrato (dot=%.2f)" % fc.dot(tc.normalized()))
+		interno.set("_dentro", false)
+		_posa(casa.to_global(Vector3(6.0, 0.04, -2.6)), 0.0, -0.05)
+	# mattino: le pecore tornano visibili e il contadino esce
+	ciclo.call("imposta_tempo", 10.0)
+	await _processa(4)
+	for pvb in pecore_casa:
+		if not (pvb as Node3D).visible:
+			_fail("casa notte: di giorno le pecore del cortile devono essere visibili")
+			break
+	var uscito_notte := false
+	for i in range(520):
+		await get_tree().physics_frame
+		if (String(vita.get("_cont_stato")) == "esce" or String(vita.get("_cont_stato")) == "zappa") and cont.visible and not cont_int.visible:
+			uscito_notte = true
+			break
+	if not uscito_notte:
+		_fail("casa notte: al mattino il contadino non esce di casa (stato=%s)" % str(vita.get("_cont_stato")))
+	else:
+		_ok("casa notte: madre interna animata e reattiva verso il giocatore, contadino resta dentro davanti al fuoco e si gira verso chi entra, pecore del cortile nascoste di notte e presenti di giorno")
+	# ripristino stato per i test successivi
+	vita.set("_cont_stato", "zappa")
+	vita.set("_cont_timer", 30.0)
+	vita.call("_cont_vel_reset")
+	cont.position = Vector3(-3.35, 0.04, 4.05)
+	cont.rotation.y = PI
+	cont.visible = true
+	cont_int.visible = false
+	vita.set("_madre_stato", "fuori")
+	madre_int.visible = false
+	if madre_est != null:
+		madre_est.visible = true
+		madre_est.position = Vector3(-1.35, 0.04, 5.05)
+	await _processa(3)
 
 
 func _test_casa_pastore_interno() -> void:
@@ -1090,6 +1232,80 @@ func _test_casa_pastore_interno() -> void:
 		_fail("casa pastore interno: panche in legno mancanti")
 	if interno.find_children("FiammaFocolare*", "MeshInstance3D", true, false).size() < 2:
 		_fail("casa pastore interno: fiamme del focolare mancanti")
+	# due tavoli, cibo poggiato e raccoglibile, giaciglio, tessitrice, vasi in angolo
+	for nome_t in ["TavoloNuragico", "TavolinoRustico", "Giaciglio"]:
+		var tn := interno.get_node_or_null(nome_t) as Node3D
+		if tn == null or tn.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("casa pastore interno: tavolo/giaciglio mancante o senza mesh: " + nome_t)
+	var cibi_att: Array = [["CiboTavolo_Banchetto", "banchetto"],
+		["CiboTavolo_Pagnotta", "pagnotta"],
+		["CiboTavolo_Borraccia", "borraccia"],
+		["CiboTavolo_Formaggio", "formaggio"]]
+	for cv in cibi_att:
+		var co: Array = cv
+		var tn := interno.get_node_or_null(String(co[0]))
+		var tc := tn as ToolComponent
+		if tc == null:
+			_fail("casa pastore interno: cibo raccoglibile mancante: " + String(co[0]))
+			continue
+		if tc.tool_id != String(co[1]):
+			_fail("casa pastore interno: cibo %s con tool_id errato (%s)" % [String(co[0]), tc.tool_id])
+		if not ToolCatalog.exists(String(co[1])):
+			_fail("casa pastore interno: cibo %s assente da Strumenti e inventario (ToolCatalog)" % String(co[1]))
+		else:
+			var info_c: Dictionary = ToolCatalog.get_tool(String(co[1]))
+			var ic := str(info_c.get("icon", ""))
+			var mp := str(info_c.get("model", ""))
+			if ic == "" or not ResourceLoader.exists(ic) or mp == "" or not ResourceLoader.exists(mp):
+				_fail("casa pastore interno: icona o modello del cibo %s mancanti" % String(co[1]))
+		if tc.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("casa pastore interno: cibo %s senza modello 3D poggiato sul tavolo" % String(co[0]))
+		var p_c := tc.position
+		var sul_grande := p_c.x > 1.4 and p_c.x < 3.5 and p_c.z > -1.1 and p_c.z < 0.05 and p_c.y >= 0.80
+		var sul_piccolo := p_c.x > -2.4 and p_c.x < -1.1 and p_c.z > 0.8 and p_c.z < 2.1 and p_c.y >= 0.70
+		if not sul_grande and not sul_piccolo:
+			_fail("casa pastore interno: cibo %s non poggiato sopra un tavolo (%s)" % [String(co[0]), str(p_c)])
+	var tess := interno.get_node_or_null("TessitriceAlTelaio") as Node3D
+	if tess == null:
+		_fail("casa pastore interno: tessitrice al telaio mancante")
+	else:
+		var tess_mod := tess.get_node_or_null("Modello") as Node3D
+		if tess_mod == null or not tess_mod.scene_file_path.ends_with("Tessitrice_sarda_rig.glb"):
+			_fail("casa pastore interno: modello riggato Tessitrice_sarda_rig.glb non in uso")
+		var anim_t := tess.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if anim_t == null or not anim_t.has_animation("tessere"):
+			_fail("casa pastore interno: animazione tessere della tessitrice mancante")
+		elif not anim_t.is_playing() or anim_t.current_animation != "tessere":
+			_fail("casa pastore interno: la tessitrice non sta tessendo al telaio (%s)" % anim_t.current_animation)
+		var telao := interno.get_node_or_null("TelaioLegno") as Node3D
+		if telao != null:
+			var dtel := Vector2(tess.position.x - telao.position.x, tess.position.z - telao.position.z).length()
+			if dtel > 1.6:
+				_fail("casa pastore interno: tessitrice troppo lontana dal telaio (%.2f m)" % dtel)
+			var ft := Vector3(-sin(tess.global_rotation.y), 0.0, -cos(tess.global_rotation.y))
+			var vt := telao.global_position - tess.global_position
+			vt.y = 0.0
+			if vt.length() > 0.05 and ft.dot(vt.normalized()) < 0.7:
+				_fail("casa pastore interno: la tessitrice non e' rivolta verso il telaio (dot=%.2f)" % ft.dot(vt.normalized()))
+	for i in range(1, 6):
+		var vn := interno.get_node_or_null("VasoAngolo%d" % i) as Node3D
+		if vn == null or vn.find_children("*", "MeshInstance3D", true, false).is_empty():
+			_fail("casa pastore interno: vaso angolo %d mancante o senza mesh" % i)
+		elif not (vn.position.x < -2.4 and vn.position.z > 1.7):
+			_fail("casa pastore interno: vaso angolo %d non nell'angolo sud-ovest (%s)" % [i, str(vn.position)])
+	var giac := interno.get_node_or_null("GiaciglioInteragibile") as Giaciglio
+	if giac == null:
+		_fail("casa pastore interno: giaciglio interagibile mancante")
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if giac != null and ciclo != null:
+		ciclo.call("imposta_tempo", 520.0)
+		await _processa(3)
+		giac.call("interact")
+		await _processa(3)
+		if bool(ciclo.call("e_notte")):
+			_fail("casa pastore interno: dormendo sul giaciglio di notte non si arriva al mattino")
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(2)
 	# il giocatore cammina fino alla porta esterna e entra
 	var ex := float(interno.get("esterno_x"))
 	var ez := float(interno.get("esterno_z"))
@@ -1121,6 +1337,34 @@ func _test_casa_pastore_interno() -> void:
 		_fail("casa pastore: dopo l'ingresso il giocatore non e' dentro l'interno (pos=%s)" % str(_player.global_position))
 	if not bool(_player.get("prima_persona")):
 		_fail("casa pastore interno: il giocatore non e' in prima persona")
+	# trasparenza della porta vicino all'uscita e raccolta del cibo in inventario
+	await _processa(4)
+	var mat_porta := interno.get("_mat_luce_porta") as StandardMaterial3D
+	var pan_porta := interno.get("_pannello_porta") as MeshInstance3D
+	if mat_porta == null or pan_porta == null:
+		_fail("casa pastore interno: pannello porta mancante")
+	else:
+		var lp_in := interno.to_local(_player.global_position)
+		if lp_in.z > 1.5 and mat_porta.albedo_color.a > 0.40 and pan_porta.visible:
+			_fail("casa pastore interno: pannello porta non trasparente vicino all'uscita (alpha=%.2f)" % mat_porta.albedo_color.a)
+	for cv in cibi_att:
+		var co: Array = cv
+		var tc := interno.get_node_or_null(String(co[0])) as ToolComponent
+		if tc != null and not tc.taken:
+			tc.call("interact")
+			await _processa(2)
+			if not GameState.has_tool(String(co[1])):
+				_fail("casa pastore interno: il cibo %s non e' stato inserito in Strumenti e inventario" % String(co[0]))
+	Ui.call("open_inventory")
+	await _processa(3)
+	for cv in cibi_att:
+		var co: Array = cv
+		if GameState.has_tool(String(co[1])):
+			var griglia := Ui.get("_inventory_grid") as Node
+			if griglia == null or griglia.get_node_or_null("Slot_" + String(co[1])) == null:
+				_fail("casa pastore interno: slot inventario mancante per il cibo %s" % String(co[1]))
+	Ui.call("close_inventory")
+	await _processa(2)
 	# uscita camminando verso la porta interna (attesa fine cooldown ingresso)
 	await _fisica(45)
 	var loc := interno.to_local(_player.global_position)
@@ -1137,6 +1381,65 @@ func _test_casa_pastore_interno() -> void:
 		if bool(_player.get("prima_persona")):
 			_fail("casa pastore interno: uscendo non torna la vista preferita")
 		_ok("casa pastore: interno visitabile con focolare, pilastro dipinto, panche e mensole; ingresso e uscita dalla porta funzionanti")
+
+
+func _test_trasparenza_uscite() -> void:
+	var monte := _missione.call("get_monte") as Node3D
+	if monte == null:
+		_fail("trasparenza uscite: monte mancante")
+		return
+	var nf := _fails.size()
+	# sospende la logica della missione durante i teletrasporti di verifica
+	_missione.set_process(false)
+	_missione.set_physics_process(false)
+	var d1 := monte.find_child("DomusInterno", true, false) as Node3D
+	var d2 := monte.find_child("DomusInternoInizio", true, false) as Node3D
+	if d1 == null or d2 == null:
+		_fail("trasparenza domus: interni delle domus mancanti (%s/%s)" % [str(d1 != null), str(d2 != null)])
+	else:
+		var pan := d1.get_node_or_null("PannelloUscitaTunnel") as MeshInstance3D
+		if pan == null or not (pan.material_override is StandardMaterial3D):
+			_fail("trasparenza domus: pannello uscita tunnel mancante in DomusInterno")
+		else:
+			var mat := pan.material_override as StandardMaterial3D
+			if mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+				_fail("trasparenza domus: pannello uscita tunnel di DomusInterno non trasparente")
+			# niente logica di ingresso durante la verifica del pannello
+			d1.set_process(false)
+			_posa(d1.to_global(Vector3(-2.3, 0.2, 5.4)), 0.0, 0.0)
+			d1.call("_aggiorna_pannello_uscita")
+			await _processa(2)
+			if mat.albedo_color.a > 0.25:
+				_fail("trasparenza domus: DomusInterno uscita tunnel non trasparente vicino (alpha=%.2f)" % mat.albedo_color.a)
+			_posa(d1.to_global(Vector3(-2.3, 0.2, 2.0)), 0.0, 0.0)
+			d1.call("_aggiorna_pannello_uscita")
+			await _processa(2)
+			if mat.albedo_color.a < 0.8:
+				_fail("trasparenza domus: DomusInterno uscita tunnel troppo trasparente lontano (alpha=%.2f)" % mat.albedo_color.a)
+			d1.set_process(true)
+		var pan2 := d2.get_node_or_null("PannelloUscitaTunnel") as MeshInstance3D
+		if pan2 == null or not (pan2.material_override is StandardMaterial3D):
+			_fail("trasparenza domus: pannello uscita tunnel mancante in DomusInternoInizio")
+		else:
+			var mat2 := pan2.material_override as StandardMaterial3D
+			d2.set_process(false)
+			_posa(d2.to_global(Vector3(-4.9, 0.2, 2.6)), 0.0, 0.0)
+			d2.call("_aggiorna_pannello_uscita")
+			await _processa(2)
+			if mat2.albedo_color.a > 0.25:
+				_fail("trasparenza domus: DomusInternoInizio uscita tunnel non trasparente vicino (alpha=%.2f)" % mat2.albedo_color.a)
+			_posa(d2.to_global(Vector3(-2.0, 0.2, 2.6)), 0.0, 0.0)
+			d2.call("_aggiorna_pannello_uscita")
+			await _processa(2)
+			if mat2.albedo_color.a < 0.8:
+				_fail("trasparenza domus: DomusInternoInizio uscita tunnel troppo trasparente lontano (alpha=%.2f)" % mat2.albedo_color.a)
+			d2.set_process(true)
+	_posa(Vector3(0.0, 0.3, 16.0), PI, -0.05)
+	await _processa(2)
+	_missione.set_process(true)
+	_missione.set_physics_process(true)
+	if _fails.size() == nf:
+		_ok("trasparenza uscite: i pannelli dei tunnel delle domus diventano trasparenti avvicinandosi all'uscita")
 
 
 func _test_nuraghe_visitabile() -> void:
@@ -1231,6 +1534,18 @@ func _test_nuraghe_visitabile() -> void:
 		_fail("nuraghe monotorre: contiene_player falso dentro la camera")
 	if not bool(_player.get("prima_persona")):
 		_fail("nuraghe monotorre: camera non passata in prima persona all'ingresso")
+	# trasparenza del pannello dell'uscita: vicino alla porta sparisce, lontano e' opaco
+	var fp_nur := interno.get_node("FondoPorta") as MeshInstance3D
+	var fp_mat := fp_nur.material_override as StandardMaterial3D
+	_player.global_position = interno.to_global(Vector3(0.0, 0.12, 2.05))
+	_player.velocity = Vector3.ZERO
+	await _processa(2)
+	if fp_mat != null and fp_mat.albedo_color.a > 0.25:
+		_fail("nuraghe monotorre: pannello FondoPorta non trasparente vicino all'uscita (alpha=%.2f)" % fp_mat.albedo_color.a)
+	_player.global_position = interno.to_global(Vector3(0.0, 0.12, 0.0))
+	await _processa(2)
+	if fp_mat != null and fp_mat.albedo_color.a < 0.8:
+		_fail("nuraghe monotorre: pannello FondoPorta non opaco lontano dall'uscita (alpha=%.2f)" % fp_mat.albedo_color.a)
 	# salita a piedi lungo la scala fino alla terrazza sommitale
 	interno.set("_cooldown", 0.0)
 	_posa(interno.to_global(Vector3(0.0, 0.12, -1.75)), 0.0, 0.0)
@@ -1398,10 +1713,10 @@ func _verifica_clone_monotorre(nome: String, sommita_attesa: float) -> void:
 
 func _test_nuraghe_complessi() -> void:
 	var nf := _fails.size()
-	await _verifica_complesso("NuragheSantuAntine", "santuantine", 4, 3, 25.10 * 1.82)
+	await _verifica_complesso("NuragheSantuAntine", "santuantine", 3, 2, 25.10 * 1.82)
 	await _verifica_complesso("NuragheLosa", "losa", 2, 0, 21.95 * 1.82)
 	if _fails.size() == nf:
-		_ok("complessi visitabili: Santu Antine (4 camere, 3 corridoi, scale, terrazza con panorama) e Losa (2 camere, scala, terrazza), transizioni avanti/indietro e luci giorno/notte")
+		_ok("complessi visitabili: Santu Antine (piano terra con scala al primo piano e 2 corridoi al cortile all'aperto; primo e secondo piano solo una camera con scala; terrazza con panorama) e Losa (2 camere, scala, terrazza), transizioni avanti/indietro e luci giorno/notte")
 
 
 func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_att: int, top_att: float) -> void:
@@ -1436,6 +1751,17 @@ func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_a
 			var col := zr.get_node_or_null("Collisione_" + id) as StaticBody3D
 			if col == null or col.get_child_count() < 20:
 				_fail("complesso: %s camera %s collisione incompleta" % [nome, id])
+		elif String(d["kind"]) == "cortile":
+			if zr.get_node_or_null("PavimentoCortile") == null or zr.get_node_or_null("MuroCortile") == null:
+				_fail("complesso: %s cortile senza pavimento o muro" % nome)
+			if zr.get_node_or_null("VanoCortile_1") == null or zr.get_node_or_null("VanoCortile_2") == null:
+				_fail("complesso: %s cortile senza i due portali dei corridoi" % nome)
+			if zr.get_node_or_null("Collisione_cortile") == null or (zr.get_node("Collisione_cortile") as StaticBody3D).get_child_count() < 20:
+				_fail("complesso: %s cortile con collisione incompleta" % nome)
+			if zr.position.y < 20.0:
+				_fail("complesso: %s cortile non all'aperto sopra il terreno (y=%.1f)" % [nome, zr.position.y])
+			if luci.size() < 1:
+				_fail("complesso: %s cortile senza luci" % nome)
 		else:
 			n_cor += 1
 			var mod := zr.get_node_or_null("CorridoioModulo") as Node3D
@@ -1483,6 +1809,40 @@ func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_a
 						ocra_ok = true
 		if not ocra_ok:
 			_fail("complesso: Santu Antine prima camera non ha le pietre colorate rosso ocra")
+		# struttura: 3 camere, 2 corridoi, cortile; nessun corridoio ai piani superiori
+		if zones.has("camera4") or zones.has("corridoio3"):
+			_fail("complesso: Santu Antine non deve avere camera4 ne' corridoio3")
+		var zcort = zones.get("cortile", null)
+		if zcort == null or String((zcort as Dictionary)["kind"]) != "cortile":
+			_fail("complesso: Santu Antine senza cortile all'aperto")
+		else:
+			var dcort: Dictionary = zcort
+			if str(dcort.get("prev", "")) != "corridoio1" or str(dcort.get("next", "")) != "corridoio2":
+				_fail("complesso: cortile non collegato ai due corridoi")
+		if zones.has("corridoio1") and zones.has("corridoio2"):
+			var dc1: Dictionary = zones["corridoio1"]
+			var dc2: Dictionary = zones["corridoio2"]
+			if str(dc1.get("prev", "")) != "camera1" or str(dc1.get("next", "")) != "cortile" or str(dc2.get("prev", "")) != "camera1" or str(dc2.get("next", "")) != "cortile":
+				_fail("complesso: i due corridoi devono collegare camera1 (piano terra) al cortile")
+		if zr_c1.get_node_or_null("PortaCorridoio1") == null or zr_c1.get_node_or_null("PortaCorridoio2") == null:
+			_fail("complesso: Santu Antine prima camera senza le due porte dei corridoi")
+		for id_p in ["camera2", "camera3"]:
+			if not zones.has(id_p):
+				_fail("complesso: Santu Antine senza " + id_p)
+				continue
+			var dp: Dictionary = zones[id_p]
+			if str(dp.get("prev", "")).begins_with("corridoio") or str(dp.get("next", "")).begins_with("corridoio"):
+				_fail("complesso: %s non deve avere corridoi" % id_p)
+			var zrp := dp["node"] as Node3D
+			if not zrp.find_children("PortaCorridoio*", "", true, false).is_empty():
+				_fail("complesso: %s non deve avere porte di corridoi" % id_p)
+		if zones.has("camera1") and zones.has("camera2") and zones.has("camera3"):
+			if str((zones["camera1"] as Dictionary).get("next", "")) != "camera2":
+				_fail("complesso: la scala di camera1 (piano terra) deve portare a camera2 (primo piano)")
+			if str((zones["camera2"] as Dictionary).get("prev", "")) != "camera1" or str((zones["camera2"] as Dictionary).get("next", "")) != "camera3":
+				_fail("complesso: camera2 (primo piano) deve avere scala per camera3 (secondo piano)")
+			if str((zones["camera3"] as Dictionary).get("prev", "")) != "camera2" or str((zones["camera3"] as Dictionary).get("next", "")) != "terrazza":
+				_fail("complesso: camera3 (secondo piano) deve avere la scala per la terrazza")
 	var terrazza := interno.get_node_or_null("Terrazza") as Node3D
 	if terrazza == null or not terrazza.scene_file_path.ends_with("NuragheTerrazzaGrande_v01.glb"):
 		_fail("complesso: %s terrazza grande mancante" % nome)
@@ -1558,26 +1918,64 @@ func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_a
 	if String(interno.get("_modo")) != "interno" or String(interno.get("_zona")) != "camera1":
 		_fail("complesso: %s rientro non riuscito" % nome)
 		return
-	# percorso completo attraverso camere, scale, corridoi e terrazza
-	var cammino: Array = ["camera1", "corridoio1", "camera2", "corridoio2", "camera3", "corridoio3", "camera4", "terrazza"] if tipo == "santuantine" else ["camera1", "camera2", "terrazza"]
-	for idx in range(cammino.size() - 1):
-		var cur := str(cammino[idx])
-		var nxt := str(cammino[idx + 1])
-		var d: Dictionary = zones[cur]
-		var zr := d["node"] as Node3D
+	# trasparenza dei pannelli uscita: vicino alla porta il pannello sparisce
+	var fp_c := zr1.get_node_or_null("FondoPorta") as MeshInstance3D
+	if fp_c != null and fp_c.material_override is StandardMaterial3D:
+		var fp_m := fp_c.material_override as StandardMaterial3D
+		interno.set("_cooldown", 5.0)
+		_player.global_position = zr1.to_global(Vector3(0.0, 0.12, 2.05))
+		_player.velocity = Vector3.ZERO
+		await _processa(2)
+		if fp_m.albedo_color.a > 0.30:
+			_fail("complesso: %s FondoPorta non trasparente vicino all'uscita (alpha=%.2f)" % [nome, fp_m.albedo_color.a])
+		_player.global_position = zr1.to_global(Vector3(0.0, 0.12, 0.0))
+		await _processa(2)
+		if fp_m.albedo_color.a < 0.8:
+			_fail("complesso: %s FondoPorta non opaco lontano dall'uscita (alpha=%.2f)" % [nome, fp_m.albedo_color.a])
 		interno.set("_cooldown", 0.0)
-		if String(d["kind"]) == "camera":
-			_player.global_position = zr.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
-		else:
-			_player.global_position = zr.to_global(Vector3(0.0, 0.14, 2.28))
+		_player.global_position = zr1.to_global(Vector3(0.0, 0.12, 2.30))
+		if tipo == "losa":
+			# Losa: percorso camera1 -> camera2 -> terrazza
+			for idx in range(2):
+				var cur := "camera1" if idx == 0 else "camera2"
+				var nxt := "camera2" if idx == 0 else "terrazza"
+				var zrc := (zones[cur] as Dictionary)["node"] as Node3D
+				interno.set("_cooldown", 0.0)
+				_player.global_position = zrc.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
+				_player.velocity = Vector3.ZERO
+				await _processa(5)
+				if nxt == "terrazza":
+					if String(interno.get("_modo")) != "terrazza":
+						_fail("complesso: %s passaggio %s -> terrazza non riuscito" % [nome, cur])
+						return
+				elif String(interno.get("_zona")) != nxt:
+					_fail("complesso: %s passaggio %s -> %s non riuscito (zona=%s)" % [nome, cur, nxt, String(interno.get("_zona"))])
+					return
+	# Santu Antine: piano terra -> scala -> primo piano -> scala -> secondo piano -> terrazza
+	if tipo == "santuantine":
+		interno.set("_cooldown", 0.0)
+		_player.global_position = zr1.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
 		_player.velocity = Vector3.ZERO
 		await _processa(5)
-		if nxt == "terrazza":
-			if String(interno.get("_modo")) != "terrazza":
-				_fail("complesso: %s passaggio %s -> terrazza non riuscito (modo=%s zona=%s)" % [nome, cur, String(interno.get("_modo")), String(interno.get("_zona"))])
-				return
-		elif String(interno.get("_zona")) != nxt:
-			_fail("complesso: %s passaggio %s -> %s non riuscito (zona=%s)" % [nome, cur, nxt, String(interno.get("_zona"))])
+		if String(interno.get("_zona")) != "camera2":
+			_fail("complesso: Santu Antine scala piano terra -> primo piano non riuscita (zona=%s)" % String(interno.get("_zona")))
+			return
+		var zr2 := (zones["camera2"] as Dictionary)["node"] as Node3D
+		# camera2 (primo piano): nessun corridoio, solo scala per camera3
+		interno.set("_cooldown", 0.0)
+		_player.global_position = zr2.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
+		_player.velocity = Vector3.ZERO
+		await _processa(5)
+		if String(interno.get("_zona")) != "camera3":
+			_fail("complesso: Santu Antine scala primo piano -> secondo piano non riuscita (zona=%s)" % String(interno.get("_zona")))
+			return
+		var zr3 := (zones["camera3"] as Dictionary)["node"] as Node3D
+		interno.set("_cooldown", 0.0)
+		_player.global_position = zr3.to_global(Vector3(0.0, 4.75 + 0.08, -(11.90 - 0.35)))
+		_player.velocity = Vector3.ZERO
+		await _processa(5)
+		if String(interno.get("_modo")) != "terrazza":
+			_fail("complesso: Santu Antine scala secondo piano -> terrazza non riuscita (modo=%s)" % String(interno.get("_modo")))
 			return
 	if absf(_player.global_position.y - top_att) > 1.5:
 		_fail("complesso: %s terrazza a quota errata (y=%.2f attesa=%.2f)" % [nome, _player.global_position.y, top_att])
@@ -1593,20 +1991,85 @@ func _verifica_complesso(nome: String, tipo: String, camere_att: int, corridoi_a
 	var zona_finale := str(interno.get("_zona_finale"))
 	if String(interno.get("_modo")) != "interno" or String(interno.get("_zona")) != zona_finale:
 		_fail("complesso: %s discesa dalla terrazza non riuscita (modo=%s zona=%s)" % [nome, String(interno.get("_modo")), String(interno.get("_zona"))])
-	# ritorno indietro (Santu Antine): camera2 -> corridoio1 -> camera1
+	# Santu Antine: discesa a piedi e ritorno dal secondo piano; cortile con i due corridoi
 	if tipo == "santuantine" and String(interno.get("_modo")) == "interno":
-		interno.call("_metti_in_zona", "camera2", Vector3(0.0, 0.12, 2.30), Vector3(0.0, 0.0, -1.0))
+		var zr1b := (zones["camera1"] as Dictionary)["node"] as Node3D
+		var zr2b := (zones["camera2"] as Dictionary)["node"] as Node3D
+		var zr3b := (zones["camera3"] as Dictionary)["node"] as Node3D
 		interno.set("_cooldown", 0.0)
+		_player.global_position = zr3b.to_global(Vector3(0.0, 0.12, 2.30))
+		_player.velocity = Vector3.ZERO
 		await _processa(5)
-		if String(interno.get("_zona")) != "corridoio1":
-			_fail("complesso: Santu Antine ritorno da camera2 a corridoio1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+		if String(interno.get("_zona")) != "camera2":
+			_fail("complesso: Santu Antine discesa secondo->primo piano non riuscita (zona=%s)" % String(interno.get("_zona")))
 		else:
 			interno.set("_cooldown", 0.0)
-			_player.global_position = (zones["corridoio1"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, -2.25))
+			_player.global_position = zr2b.to_global(Vector3(0.0, 0.12, 2.30))
 			_player.velocity = Vector3.ZERO
 			await _processa(5)
 			if String(interno.get("_zona")) != "camera1":
-				_fail("complesso: Santu Antine ritorno da corridoio1 a camera1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+				_fail("complesso: Santu Antine discesa primo piano->piano terra non riuscita (zona=%s)" % String(interno.get("_zona")))
+			else:
+				var ang_r := 0.43
+				interno.set("_cooldown", 0.0)
+				_player.global_position = zr1b.to_global(Vector3(sin(ang_r) * 2.1, 0.12, cos(ang_r) * 2.1))
+				_player.velocity = Vector3.ZERO
+				await _processa(5)
+				if String(interno.get("_zona")) != "corridoio1":
+					_fail("complesso: Santu Antine ingresso corridoio1 dalla prima camera non riuscito (zona=%s)" % String(interno.get("_zona")))
+				else:
+					interno.set("_cooldown", 0.0)
+					_player.global_position = (zones["corridoio1"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, 2.28))
+					_player.velocity = Vector3.ZERO
+					await _processa(5)
+					if String(interno.get("_zona")) != "cortile":
+						_fail("complesso: corridoio1 non porta al cortile (zona=%s)" % String(interno.get("_zona")))
+					else:
+						if _player.global_position.y < zr1b.global_position.y + 10.0:
+							_fail("complesso: cortile non all'aperto in quota (y=%.2f)" % _player.global_position.y)
+						if not bool(interno.call("contiene_player", _player.global_position)):
+							_fail("complesso: cortile non riconosciuto come ambiente visitabile")
+						var zr_cort := (zones["cortile"] as Dictionary)["node"] as Node3D
+						interno.set("_cooldown", 0.0)
+						_player.global_position = zr_cort.to_global(Vector3(0.0, 0.12, 6.8))
+						_player.velocity = Vector3.ZERO
+						await _processa(5)
+						if String(interno.get("_zona")) != "corridoio1":
+							_fail("complesso: cortile -> corridoio1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+						else:
+							interno.set("_cooldown", 0.0)
+							_player.global_position = (zones["corridoio1"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, -2.28))
+							_player.velocity = Vector3.ZERO
+							await _processa(5)
+							if String(interno.get("_zona")) != "camera1":
+								_fail("complesso: corridoio1 -> camera1 non riuscito (zona=%s)" % String(interno.get("_zona")))
+						interno.set("_cooldown", 0.0)
+						_player.global_position = zr1b.to_global(Vector3(-sin(ang_r) * 2.1, 0.12, cos(ang_r) * 2.1))
+						_player.velocity = Vector3.ZERO
+						await _processa(5)
+						if String(interno.get("_zona")) != "corridoio2":
+							_fail("complesso: Santu Antine ingresso corridoio2 dalla prima camera non riuscito (zona=%s)" % String(interno.get("_zona")))
+						else:
+							interno.set("_cooldown", 0.0)
+							_player.global_position = (zones["corridoio2"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, 2.28))
+							_player.velocity = Vector3.ZERO
+							await _processa(5)
+							if String(interno.get("_zona")) != "cortile":
+								_fail("complesso: corridoio2 non porta al cortile (zona=%s)" % String(interno.get("_zona")))
+							else:
+								interno.set("_cooldown", 0.0)
+								_player.global_position = zr_cort.to_global(Vector3(0.0, 0.12, -6.8))
+								_player.velocity = Vector3.ZERO
+								await _processa(5)
+								if String(interno.get("_zona")) != "corridoio2":
+									_fail("complesso: cortile -> corridoio2 non riuscito (zona=%s)" % String(interno.get("_zona")))
+								else:
+									interno.set("_cooldown", 0.0)
+									_player.global_position = (zones["corridoio2"]["node"] as Node3D).to_global(Vector3(0.0, 0.14, -2.28))
+									_player.velocity = Vector3.ZERO
+									await _processa(5)
+									if String(interno.get("_zona")) != "camera1":
+										_fail("complesso: corridoio2 -> camera1 non riuscito (zona=%s)" % String(interno.get("_zona")))
 
 
 

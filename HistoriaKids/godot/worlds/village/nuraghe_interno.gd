@@ -83,6 +83,7 @@ var _mat_cielo_scala: StandardMaterial3D = null
 var _mat_feritoia: StandardMaterial3D = null
 var _mat_fondo_scala: StandardMaterial3D = null
 var _mat_fondo_terrazza: StandardMaterial3D = null
+var _portali: Array = []
 var _tex_finestra_giorno: ImageTexture = null
 var _tex_finestra_notte: ImageTexture = null
 var _tex_fondo_giorno: ImageTexture = null
@@ -190,8 +191,9 @@ func _istanzia_modelli() -> void:
 	# fondo scuro della scala della terrazza (non si vede il vuoto oltre i gradini)
 	var fondo := StandardMaterial3D.new()
 	fondo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fondo.albedo_color = Color(0.03, 0.024, 0.020)
+	fondo.albedo_color = Color(0.03, 0.024, 0.020, 1.0)
 	fondo.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fondo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_mat_fondo_terrazza = fondo
 	var q := QuadMesh.new()
 	q.size = Vector2(1.8, 2.4)
@@ -202,6 +204,7 @@ func _istanzia_modelli() -> void:
 	mq.position = Vector3(0.0, 0.55, -4.55)
 	mq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_terrazza.add_child(mq)
+	_portali.append({"mat": fondo, "nodo": mq, "d0": 1.4, "d1": 3.2})
 
 
 # ---------------------------------------------------------------- texture procedurali
@@ -517,7 +520,39 @@ func _nuovo_mat_unshaded(tex: Texture2D) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_texture = tex
+	m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+
+func _aggiorna_portali_trasparenza() -> void:
+	# I pannelli delle uscite (porta, cima scala, cielo scala, terrazza)
+	# diventano trasparenti quando il giocatore si avvicina, cosi' l'uscita
+	# non appare piu' come un pannello opaco.
+	if _player == null or not is_instance_valid(_player):
+		return
+	var testa := _player.global_position + Vector3(0.0, 1.2, 0.0)
+	var alpha_min := {}
+	for pv in _portali:
+		var info: Dictionary = pv
+		var nodo := info["nodo"] as Node3D
+		var mat := info["mat"] as StandardMaterial3D
+		if nodo == null or mat == null or not is_instance_valid(nodo):
+			continue
+		var d := testa.distance_to(nodo.global_position)
+		var a := clampf((d - float(info["d0"])) / maxf(float(info["d1"]) - float(info["d0"]), 0.1), 0.0, 1.0)
+		var chiave := mat.get_instance_id()
+		if not alpha_min.has(chiave) or a < float(alpha_min[chiave]):
+			alpha_min[chiave] = a
+	for pv in _portali:
+		var info: Dictionary = pv
+		var nodo := info["nodo"] as Node3D
+		var mat := info["mat"] as StandardMaterial3D
+		if nodo == null or mat == null or not is_instance_valid(nodo):
+			continue
+		var a: float = float(alpha_min.get(mat.get_instance_id(), 1.0))
+		mat.albedo_color.a = a
+		nodo.visible = a > 0.02
 
 
 func _costruisci_vedute() -> void:
@@ -533,13 +568,15 @@ func _costruisci_vedute() -> void:
 	_nuovo_quad("FinestraCielo", Vector2(0.92, 0.92), Vector3(0.0, 2.92, Z_FINESTRA_CIELO),
 		Vector3(0.0, 180.0, 0.0), _mat_finestra)
 	_mat_fondo = _nuovo_mat_unshaded(_tex_fondo_giorno)
-	_nuovo_quad("FondoPorta", Vector2(3.4, 3.4), Vector3(0.0, 1.55, Z_FONDO_PORTA),
+	var q_fp := _nuovo_quad("FondoPorta", Vector2(3.4, 3.4), Vector3(0.0, 1.55, Z_FONDO_PORTA),
 		Vector3(0.0, 180.0, 0.0), _mat_fondo)
+	_portali.append({"mat": _mat_fondo, "nodo": q_fp, "d0": 1.7, "d1": 3.8})
 	# cielo aperto sopra la scala
 	_mat_cielo_scala = _nuovo_mat_unshaded(_tex_cielo_giorno)
 	var z_scala_centro := -((2.55 + STAIR_S_BACK) * 0.5 + 0.1)
-	_nuovo_quad("TettoScala", Vector2(1.9, STAIR_S_BACK - 2.4 + 0.9),
+	var q_ts := _nuovo_quad("TettoScala", Vector2(1.9, STAIR_S_BACK - 2.4 + 0.9),
 		Vector3(0.0, STAIR_WALL_TOP + 0.02, z_scala_centro), Vector3(90.0, 0.0, 0.0), _mat_cielo_scala)
+	_portali.append({"mat": _mat_cielo_scala, "nodo": q_ts, "d0": 3.0, "d1": 6.2})
 	# feritoia-panorama sulla parete sinistra della scala
 	_mat_feritoia = _nuovo_mat_unshaded(_tex_panorama_giorno)
 	_nuovo_quad("FeritoiaScala", Vector2(0.26, 0.66),
@@ -547,9 +584,10 @@ func _costruisci_vedute() -> void:
 		Vector3(0.0, 90.0, 0.0), _mat_feritoia)
 	# uscita luminosa in cima alla scala (verso la terrazza)
 	_mat_fondo_scala = _nuovo_mat_unshaded(_tex_panorama_giorno)
-	_nuovo_quad("FondoScala", Vector2(1.70, 2.35),
+	var q_fs := _nuovo_quad("FondoScala", Vector2(1.70, 2.35),
 		Vector3(0.0, STAIR_H + 0.98, -(STAIR_S_BACK + 0.62)),
 		Vector3(0.0, 180.0, 0.0), _mat_fondo_scala)
+	_portali.append({"mat": _mat_fondo_scala, "nodo": q_fs, "d0": 1.7, "d1": 3.8})
 	# cielo visibile dal finestrino laterale della terrazza? nessun quad extra
 
 
@@ -744,6 +782,7 @@ func _process(delta: float) -> void:
 		if _player == null:
 			return
 	var pp := _player.global_position
+	_aggiorna_portali_trasparenza()
 	if _modo == "fuori":
 		if _cooldown > 0.0:
 			return

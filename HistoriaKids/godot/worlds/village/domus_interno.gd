@@ -49,6 +49,8 @@ var _fisica: StaticBody3D
 var _player: CharacterBody3D = null
 var _dentro := false
 var _cooldown := 0.0
+var _pannello_uscita: MeshInstance3D = null
+var _mat_uscita: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -475,13 +477,19 @@ func _costruisci_tunnel() -> void:
 	_quad(st, Vector3(TUN_X0, 0, Z1), Vector3(TUN_X0, 0, TUN_Z1), Vector3(TUN_X0, TUN_H, TUN_Z1), Vector3(TUN_X0, TUN_H, Z1), Vector3(1, 0, 0), 0.7)
 	_quad(st, Vector3(TUN_X1, 0, Z1), Vector3(TUN_X1, 0, TUN_Z1), Vector3(TUN_X1, TUN_H, TUN_Z1), Vector3(TUN_X1, TUN_H, Z1), Vector3(-1, 0, 0), 0.7)
 	_quad(st, Vector3(TUN_X0, TUN_H, Z1), Vector3(TUN_X1, TUN_H, Z1), Vector3(TUN_X1, TUN_H, TUN_Z1), Vector3(TUN_X0, TUN_H, TUN_Z1), Vector3(0, -1, 0), 0.7)
-	_quad(st, Vector3(TUN_X0, 0, TUN_Z1), Vector3(TUN_X1, 0, TUN_Z1), Vector3(TUN_X1, TUN_H, TUN_Z1), Vector3(TUN_X0, TUN_H, TUN_Z1), Vector3(0, 0, -1), 0.7)
 	# pavimento del tunnel
 	_quad(st, Vector3(TUN_X0, 0.0, Z1), Vector3(TUN_X1, 0.0, Z1), Vector3(TUN_X1, 0.0, TUN_Z1), Vector3(TUN_X0, 0.0, TUN_Z1), Vector3.UP, 0.6, Color(0.70, 0.64, 0.55))
 	var mt := _mat_muro.duplicate() as StandardMaterial3D
 	mt.vertex_color_use_as_albedo = true
-	mt.albedo_color = Color(0.48, 0.37, 0.27)
+	mt.albedo_color = Color(0.48, 0.37, 0.27, 1.0)
 	_aggiungi(st, "TunnelBasso", mt)
+	# fondo del tunnel separato e trasparente vicino all'uscita (non un pannello fisso)
+	var mp := mt.duplicate() as StandardMaterial3D
+	mp.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat_uscita_domus(mp)
+	var stp := _st()
+	_quad(stp, Vector3(TUN_X0, 0, TUN_Z1), Vector3(TUN_X1, 0, TUN_Z1), Vector3(TUN_X1, TUN_H, TUN_Z1), Vector3(TUN_X0, TUN_H, TUN_Z1), Vector3(0, 0, -1), 0.7)
+	_pannello_uscita = _aggiungi(stp, "PannelloUscitaTunnel", mp)
 	# cornice in pietra attorno all'imbocco del tunnel nella stanza
 	var stc := _st()
 	_box(stc, Vector3(TUN_X0 - 0.09, TUN_H * 0.5, Z1 - 0.30), Vector3(0.18, TUN_H + 0.18, 0.62))
@@ -654,9 +662,23 @@ func _costruisci_involucro() -> void:
 	_box(st, Vector3(TUN_X, TUN_H + 0.30, mc), Vector3(TUN_W + 1.0, 0.4, lz + 1.0))
 	_box(st, Vector3(TUN_X0 - 0.36, 0.75, mc), Vector3(0.4, 1.6, lz + 1.0))
 	_box(st, Vector3(TUN_X1 + 0.36, 0.75, mc), Vector3(0.4, 1.6, lz + 1.0))
-	_box(st, Vector3(TUN_X, 0.75, TUN_Z1 + 0.32), Vector3(TUN_W + 1.0, 1.6, 0.4))
+	# niente tappo dietro l'uscita del tunnel: la vista resta trasparente
 	var m := _mat(Color(0.16, 0.13, 0.10))
 	_aggiungi(st, "InvolucroEsterno", m)
+
+
+func mat_uscita_domus(mp: StandardMaterial3D) -> void:
+	_mat_uscita = mp
+
+
+func _aggiorna_pannello_uscita() -> void:
+	if _mat_uscita == null or _pannello_uscita == null or _player == null or not is_instance_valid(_player):
+		return
+	var lp := to_local(_player.global_position + Vector3(0.0, 0.8, 0.0))
+	var d := lp.distance_to(Vector3(TUN_X, TUN_H * 0.5, TUN_Z1))
+	var a := clampf((d - 0.9) / 1.6, 0.0, 1.0)
+	_mat_uscita.albedo_color.a = a
+	_pannello_uscita.visible = a > 0.02
 
 
 # ================================================================ camera / ingresso-uscita
@@ -672,6 +694,7 @@ func _process(delta: float) -> void:
 		_player = get_tree().get_first_node_in_group("player") as CharacterBody3D
 		if _player == null:
 			return
+	_aggiorna_pannello_uscita()
 	var crawling := bool(_player.get("crawling"))
 	var front := Vector2(esterno_fx, esterno_fz)
 	if not _dentro:

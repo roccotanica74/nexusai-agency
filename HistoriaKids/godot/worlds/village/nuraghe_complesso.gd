@@ -1,11 +1,17 @@
 extends Node3D
 
-## Nuraghe complesso visitabile (Santu Antine: 4 camere + 3 corridoi + 2 scale
-## interne + terrazza; Losa: 2 camere + scala + terrazza).
+## Nuraghe complesso visitabile:
+## - Santu Antine: ingresso al piano terra (camera1) con la scala che porta al
+##   primo piano e due ingressi dei corridoi che portano al cortile all'aperto
+##   (corridoio1 e corridoio2 collegano camera1 <-> cortile); al primo piano
+##   (camera2) c'e' solo una camera con la scala per il secondo piano
+##   (camera3); al secondo piano solo una camera con la scala che porta in cima
+##   alla terrazza. Nessun corridoio ai piani superiori.
+## - Losa: 2 camere + scala + terrazza.
 ## Ogni camera riusa il modulo del nuraghe monotorre (camera a tholos, porta,
 ## finestrino, nicchie e scala a 25 gradini); i corridoi usano il modulo di
-## pietra a volta ogivale; in cima c'e' la terrazza grande con parapetto,
-## merli e panorama reale del mondo. I moduli sono collegati da passaggi
+## pietra a volta ogivale; il cortile e' uno spazio circolare in pietra a cielo
+## aperto con due portali d'ingresso. I moduli sono collegati da passaggi
 ## (porta, cima della scala, estremita' del corridoio) con teletrasporto.
 
 const MODELLO_CAMERA := preload("res://assets/models/nuraghe_visitabile/NuragheInterno_v01.glb")
@@ -38,6 +44,19 @@ const COR_L := 5.0
 const COR_FLOOR := 0.05
 const COR_TRIG := 2.02
 
+# cortile all'aperto di Santu Antine (due corridoi arrivano qui)
+const COR_R := 7.2
+const COR_WALL_R := 7.55
+const COR_WALL_OUT := 8.35
+const COR_WALL_H := 4.6
+const COR_SUOLO := 0.055
+const COR_DOOR_HALF := 0.105
+const COR_DOOR_H := 2.25
+const COR_DOOR_HALF_LAT := 0.72
+const COR_Y := 32.0
+# angolo delle due porte dei corridoi nella prima camera (piano terra)
+const ANG_CORRIDOIO := 0.43
+
 # terrazza grande
 const TERR_R := 12.90
 const TERR_PARA_R := 12.55
@@ -68,6 +87,7 @@ var _fisica_terrazza: StaticBody3D = null
 var _zones: Dictionary = {}
 var _ordine_zone: Array = []
 var _zona_finale := ""
+var _portali: Array = []
 var _materiali_int: Dictionary = {}
 var _materiali_cam1: Dictionary = {}
 var _materiali_terr: Dictionary = {}
@@ -160,9 +180,37 @@ func _crea_materiali() -> void:
 	_materiali_int = _crea_set_materiali()
 	_materiali_cam1 = _crea_set_materiali(true)
 	_materiali_terr = _crea_set_materiali()
-	for nome in ["PietraA", "PietraB", "PietraC", "PietraD", "Terra"]:
+	# materiali del cortile all'aperto (pietra chiara, doppia faccia)
+	var mc_muro := StandardMaterial3D.new()
+	mc_muro.albedo_texture = TEX_ROCCIA
+	mc_muro.albedo_color = Color(0.78, 0.72, 0.62)
+	mc_muro.roughness = 0.95
+	mc_muro.roughness_texture = TEX_ROCCIA_ROUGH
+	mc_muro.metallic = 0.0
+	mc_muro.metallic_specular = 0.20
+	mc_muro.normal_enabled = true
+	mc_muro.normal_texture = TEX_ROCCIA_NOR
+	mc_muro.normal_scale = 0.9
+	mc_muro.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mc_muro.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_materiali_int["CortileMuro"] = mc_muro
+	var mc_pav := StandardMaterial3D.new()
+	mc_pav.albedo_texture = TEX_ROCCIA
+	mc_pav.albedo_color = Color(0.64, 0.60, 0.53)
+	mc_pav.roughness = 0.97
+	mc_pav.roughness_texture = TEX_ROCCIA_ROUGH
+	mc_pav.metallic = 0.0
+	mc_pav.metallic_specular = 0.16
+	mc_pav.normal_enabled = true
+	mc_pav.normal_texture = TEX_ROCCIA_NOR
+	mc_pav.normal_scale = 0.6
+	mc_pav.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mc_pav.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_materiali_int["CortilePav"] = mc_pav
+	for nome in ["PietraA", "PietraB", "PietraC", "PietraD", "Terra", "CortileMuro", "CortilePav"]:
 		_tinte_base[nome] = (_materiali_int[nome] as StandardMaterial3D).albedo_color
-		_tinte_base_cam1[nome] = (_materiali_cam1[nome] as StandardMaterial3D).albedo_color
+		if _materiali_cam1.has(nome):
+			_tinte_base_cam1[nome] = (_materiali_cam1[nome] as StandardMaterial3D).albedo_color
 	_mat_terra_corridoio = StandardMaterial3D.new()
 	_mat_terra_corridoio.albedo_texture = _crea_tex_terra_corridoio()
 	_mat_terra_corridoio.albedo_color = Color(1.0, 0.97, 0.92)
@@ -396,7 +444,38 @@ func _nuovo_mat_unshaded(tex: Texture2D) -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.albedo_texture = tex
+	m.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	return m
+
+
+func _aggiorna_portali_trasparenza() -> void:
+	# I pannelli di ingressi/uscite (porte, corridoi, vani, cima scala, cielo
+	# scala, terrazza) diventano trasparenti avvicinandosi all'uscita.
+	if _player == null or not is_instance_valid(_player):
+		return
+	var testa := _player.global_position + Vector3(0.0, 1.2, 0.0)
+	var alpha_min := {}
+	for pv in _portali:
+		var info: Dictionary = pv
+		var nodo := info["nodo"] as Node3D
+		var mat := info["mat"] as StandardMaterial3D
+		if nodo == null or mat == null or not is_instance_valid(nodo):
+			continue
+		var d := testa.distance_to(nodo.global_position)
+		var a := clampf((d - float(info["d0"])) / maxf(float(info["d1"]) - float(info["d0"]), 0.1), 0.0, 1.0)
+		var chiave := mat.get_instance_id()
+		if not alpha_min.has(chiave) or a < float(alpha_min[chiave]):
+			alpha_min[chiave] = a
+	for pv in _portali:
+		var info: Dictionary = pv
+		var nodo := info["nodo"] as Node3D
+		var mat := info["mat"] as StandardMaterial3D
+		if nodo == null or mat == null or not is_instance_valid(nodo):
+			continue
+		var a: float = float(alpha_min.get(mat.get_instance_id(), 1.0))
+		mat.albedo_color.a = a
+		nodo.visible = a > 0.02
 
 
 func _nuovo_quad(parent: Node3D, nome: String, size: Vector2, pos: Vector3, rot_deg: Vector3,
@@ -444,8 +523,9 @@ func _istanzia_terrazza() -> void:
 	_applica_materiali(_terrazza, _materiali_terr)
 	var fondo := StandardMaterial3D.new()
 	fondo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fondo.albedo_color = Color(0.03, 0.024, 0.020)
+	fondo.albedo_color = Color(0.03, 0.024, 0.020, 1.0)
 	fondo.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fondo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var q := QuadMesh.new()
 	q.size = Vector2(1.8, 2.6)
 	var mq := MeshInstance3D.new()
@@ -455,6 +535,7 @@ func _istanzia_terrazza() -> void:
 	mq.position = Vector3(0.0, 0.55, -(TERR_PARA_R + 0.95))
 	mq.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_terrazza.add_child(mq)
+	_portali.append({"mat": fondo, "nodo": mq, "d0": 1.4, "d1": 3.2})
 	# collisione della terrazza
 	_fisica_terrazza = StaticBody3D.new()
 	_fisica_terrazza.name = "CollisioneTerrazza"
@@ -498,16 +579,19 @@ func _col_box_terr(pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
 func _definisci_zone() -> void:
 	var defs: Array = []
 	if tipo == "santuantine":
+		# piano terra: camera1 con scala per il primo piano e due porte dei
+		# corridoi che portano al cortile all'aperto; primo piano: solo camera2
+		# con scala per il secondo piano; secondo piano: solo camera3 con scala
+		# per la terrazza. Nessun corridoio ai piani superiori.
 		defs = [
-			{"id": "camera1", "kind": "camera", "off": Vector2(0, 0), "prev": "fuori", "next": "corridoio1", "label": "Camera 1 - pianoterra"},
-			{"id": "corridoio1", "kind": "corridoio", "off": Vector2(40, 0), "prev": "camera1", "next": "camera2"},
-			{"id": "camera2", "kind": "camera", "off": Vector2(80, 0), "prev": "corridoio1", "next": "corridoio2", "label": "Camera 2 - pianoterra"},
-			{"id": "corridoio2", "kind": "corridoio", "off": Vector2(120, 0), "prev": "camera2", "next": "camera3"},
-			{"id": "camera3", "kind": "camera", "off": Vector2(160, 0), "prev": "corridoio2", "next": "corridoio3", "label": "Camera 3 - primo piano"},
-			{"id": "corridoio3", "kind": "corridoio", "off": Vector2(200, 0), "prev": "camera3", "next": "camera4"},
-			{"id": "camera4", "kind": "camera", "off": Vector2(240, 0), "prev": "corridoio3", "next": "terrazza", "label": "Camera 4 - secondo piano"},
+			{"id": "camera1", "kind": "camera", "off": Vector2(0, 0), "prev": "fuori", "next": "camera2", "label": "Camera 1 - pianoterra"},
+			{"id": "corridoio1", "kind": "corridoio", "off": Vector2(40, 0), "prev": "camera1", "next": "cortile"},
+			{"id": "corridoio2", "kind": "corridoio", "off": Vector2(80, 0), "prev": "camera1", "next": "cortile"},
+			{"id": "cortile", "kind": "cortile", "off": Vector2(120, 0), "y": COR_Y, "prev": "corridoio1", "next": "corridoio2", "label": "Cortile all'aperto"},
+			{"id": "camera2", "kind": "camera", "off": Vector2(160, 0), "prev": "camera1", "next": "camera3", "label": "Camera 2 - primo piano"},
+			{"id": "camera3", "kind": "camera", "off": Vector2(200, 0), "prev": "camera2", "next": "terrazza", "label": "Camera 3 - secondo piano"},
 		]
-		_zona_finale = "camera4"
+		_zona_finale = "camera3"
 	else:
 		defs = [
 			{"id": "camera1", "kind": "camera", "off": Vector2(0, 0), "prev": "fuori", "next": "camera2", "label": "Camera 1 - pianoterra"},
@@ -617,7 +701,7 @@ func _costruisci_zone() -> void:
 		var d: Dictionary = _zones[id]
 		var root := Node3D.new()
 		root.name = "Zona_" + id
-		root.position = Vector3(float((d["off"] as Vector2).x), 0.0, float((d["off"] as Vector2).y))
+		root.position = Vector3(float((d["off"] as Vector2).x), float(d.get("y", 0.0)), float((d["off"] as Vector2).y))
 		add_child(root)
 		d["node"] = root
 		var body := StaticBody3D.new()
@@ -636,6 +720,9 @@ func _costruisci_zone() -> void:
 			_costruisci_luci_camera(root, id)
 			if ocra:
 				_costruisci_spirali_camera1(root)
+				_costruisci_porte_corridoio_camera1(root)
+		elif String(d["kind"]) == "cortile":
+			_costruisci_cortile(root, id, body)
 		else:
 			var mod := MODELLO_CORRIDOIO.instantiate() as Node3D
 			mod.name = "CorridoioModulo"
@@ -650,16 +737,19 @@ func _costruisci_vedute_camera(root: Node3D, id: String, body: StaticBody3D) -> 
 	_nuovo_quad(root, "FinestraCielo", Vector2(0.92, 0.92), Vector3(0.0, 2.92, Z_FINESTRA_CIELO),
 		Vector3(0.0, 180.0, 0.0), _mat_finestra)
 	var mat_porta := _mat_fondo_est if id == "camera1" else _mat_fondo_int
-	_nuovo_quad(root, "FondoPorta", Vector2(3.2, 3.2), Vector3(0.0, 1.55, Z_FONDO_PORTA),
+	var q_fp := _nuovo_quad(root, "FondoPorta", Vector2(3.2, 3.2), Vector3(0.0, 1.55, Z_FONDO_PORTA),
 		Vector3(0.0, 180.0, 0.0), mat_porta)
+	_portali.append({"mat": mat_porta, "nodo": q_fp, "d0": 1.7, "d1": 3.8})
 	var zc := -((2.55 + STAIR_S_BACK) * 0.5 + 0.1)
-	_nuovo_quad(root, "TettoScala", Vector2(1.9, STAIR_S_BACK - 2.4 + 0.9),
+	var q_ts := _nuovo_quad(root, "TettoScala", Vector2(1.9, STAIR_S_BACK - 2.4 + 0.9),
 		Vector3(0.0, STAIR_WALL_TOP + 0.02, zc), Vector3(90.0, 0.0, 0.0), _mat_cielo_scala)
+	_portali.append({"mat": _mat_cielo_scala, "nodo": q_ts, "d0": 3.0, "d1": 6.2})
 	_nuovo_quad(root, "FeritoiaScala", Vector2(0.26, 0.66), Vector3(-0.545, 1.95, -4.51),
 		Vector3(0.0, 90.0, 0.0), _mat_feritoia)
-	_nuovo_quad(root, "FondoScala", Vector2(1.70, 2.35),
+	var q_fs := _nuovo_quad(root, "FondoScala", Vector2(1.70, 2.35),
 		Vector3(0.0, STAIR_H + 0.98, -(STAIR_S_BACK + 0.62)),
 		Vector3(0.0, 180.0, 0.0), _mat_fondo_scala)
+	_portali.append({"mat": _mat_fondo_scala, "nodo": q_fs, "d0": 1.7, "d1": 3.8})
 
 
 func _raggio_camera_interno(y: float) -> float:
@@ -747,9 +837,10 @@ func _costruisci_spirali_camera1(root: Node3D) -> void:
 
 func _costruisci_vedute_corridoio(root: Node3D) -> void:
 	for sz in [-1.0, 1.0]:
-		_nuovo_quad(root, "FondoCorridoio", Vector2(1.9, 2.5),
+		var q_c := _nuovo_quad(root, "FondoCorridoio", Vector2(1.9, 2.5),
 			Vector3(0.0, 1.25, sz * (COR_L * 0.5 + 0.14)),
 			Vector3(0.0, 180.0 if sz < 0.0 else 0.0, 0.0), _mat_fondo_corridoio)
+		_portali.append({"mat": _mat_fondo_corridoio, "nodo": q_c, "d0": 1.6, "d1": 3.6})
 
 
 func _costruisci_luci_camera(root: Node3D, id: String) -> void:
@@ -799,6 +890,226 @@ func _costruisci_luci_corridoio(root: Node3D, id: String) -> void:
 		l.shadow_enabled = false
 		root.add_child(l)
 		luci.append({"node": l, "day": 0.55, "night": 0.0, "dcol": Color(1.0, 0.88, 0.72), "ncol": Color(0.55, 0.68, 1.0)})
+
+
+# ---------------------------------------------------------------- cortile all'aperto e porte corridoi
+func _costruisci_porte_corridoio_camera1(root: Node3D) -> void:
+	# Due ingressi dei corridoi sulla parete della prima camera (piano terra),
+	# ai lati della porta d'ingresso: a sinistra (angolo +) corridoio1,
+	# a destra (angolo -) corridoio2.
+	var idx := 0
+	for seg in [1.0, -1.0]:
+		idx += 1
+		var sg: float = seg
+		var a := ANG_CORRIDOIO * sg
+		var dir_out := Vector3(sin(a), 0.0, cos(a))
+		var tangent := Vector3(cos(a), 0.0, -sin(a))
+		var nodo := Node3D.new()
+		nodo.name = "PortaCorridoio%d" % idx
+		root.add_child(nodo)
+		var r_vis := R_FLOOR - 0.10
+		# vano scuro del corridoio (vista interna del corridoio)
+		var q_v := _nuovo_quad(nodo, "VanoCorridoio", Vector2(0.86, 2.0),
+			dir_out * (R_FLOOR - 0.03) + Vector3(0.0, 1.05, 0.0),
+			Vector3(0.0, rad_to_deg(a) + 180.0, 0.0), _mat_fondo_corridoio)
+		_portali.append({"mat": _mat_fondo_corridoio, "nodo": q_v, "d0": 1.4, "d1": 3.3})
+		# stipiti e architrave in pietra ocra come la camera
+		var m_stipite := _materiali_cam1["PietraC"] as Material
+		var m_arco := _materiali_cam1["PietraD"] as Material
+		for lato in [-1.0, 1.0]:
+			var box := MeshInstance3D.new()
+			box.name = "StipiteCorridoio_%d" % idx
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.17, 2.16, 0.36)
+			box.mesh = bm
+			box.material_override = m_stipite
+			box.position = dir_out * r_vis + tangent * (0.53 * float(lato)) + Vector3(0.0, 1.08, 0.0)
+			box.rotation.y = a
+			nodo.add_child(box)
+		var arch := MeshInstance3D.new()
+		arch.name = "ArchitraveCorridoio_%d" % idx
+		var am := BoxMesh.new()
+		am.size = Vector3(1.36, 0.24, 0.38)
+		arch.mesh = am
+		arch.material_override = m_arco
+		arch.position = dir_out * r_vis + Vector3(0.0, 2.28, 0.0)
+		arch.rotation.y = a
+		nodo.add_child(arch)
+
+
+func _quad_muro(st: SurfaceTool, a0: float, a1: float, r: float, y0: float, y1: float) -> void:
+	var p00 := Vector3(sin(a0) * r, y0, cos(a0) * r)
+	var p01 := Vector3(sin(a0) * r, y1, cos(a0) * r)
+	var p10 := Vector3(sin(a1) * r, y0, cos(a1) * r)
+	var p11 := Vector3(sin(a1) * r, y1, cos(a1) * r)
+	var u0 := a0 * r / 1.6
+	var u1 := a1 * r / 1.6
+	var v0 := y0 / 1.6
+	var v1 := y1 / 1.6
+	var tris := [
+		[p00, Vector2(u0, v1)], [p10, Vector2(u1, v1)], [p11, Vector2(u1, v0)],
+		[p00, Vector2(u0, v1)], [p11, Vector2(u1, v0)], [p01, Vector2(u0, v0)],
+	]
+	for t in tris:
+		var p: Vector3 = t[0]
+		var uv: Vector2 = t[1]
+		st.set_uv(uv)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(p)
+
+
+func _quad_cima(st: SurfaceTool, a0: float, a1: float, r0: float, r1: float, y: float) -> void:
+	var p00 := Vector3(sin(a0) * r0, y, cos(a0) * r0)
+	var p01 := Vector3(sin(a0) * r1, y, cos(a0) * r1)
+	var p10 := Vector3(sin(a1) * r0, y, cos(a1) * r0)
+	var p11 := Vector3(sin(a1) * r1, y, cos(a1) * r1)
+	for p in [p00, p10, p11, p00, p11, p01]:
+		var pv: Vector3 = p
+		st.set_uv(Vector2(pv.x / 1.6, pv.z / 1.6))
+		st.set_normal(Vector3.UP)
+		st.add_vertex(pv)
+
+
+func _costruisci_collisione_cortile(body: StaticBody3D) -> void:
+	# pavimento calpestabile
+	var f := CylinderShape3D.new()
+	f.radius = COR_WALL_OUT + 1.2
+	f.height = 0.30
+	var cs := CollisionShape3D.new()
+	cs.shape = f
+	cs.position = Vector3(0.0, COR_SUOLO - 0.15, 0.0)
+	body.add_child(cs)
+	# muro ad anello con due varchi (angoli 0 e PI)
+	var r_col := (COR_WALL_R + COR_WALL_OUT) * 0.5
+	var n_seg := 64
+	var step := TAU / float(n_seg)
+	for i in range(n_seg):
+		var a0 := -PI + step * float(i)
+		var a1 := a0 + step
+		var am := (a0 + a1) * 0.5
+		var da := absf(wrapf(am, -PI, PI))
+		var chord := 2.0 * r_col * sin(step * 0.5) * 1.12
+		if da < COR_DOOR_HALF + 0.03 or absf(da - PI) < COR_DOOR_HALF + 0.03:
+			# architrave sopra il varco (non blocca il passaggio a terra)
+			_col_box_z(body, Vector3(sin(am) * r_col, (COR_DOOR_H + COR_WALL_H) * 0.5, cos(am) * r_col),
+				Vector3(chord, COR_WALL_H - COR_DOOR_H + 0.2, 1.1), am)
+			continue
+		_col_box_z(body, Vector3(sin(am) * r_col, COR_WALL_H * 0.5 + COR_SUOLO, cos(am) * r_col),
+			Vector3(chord, COR_WALL_H + 0.2, 1.1), am)
+
+
+func _costruisci_luci_cortile(root: Node3D, id: String) -> void:
+	var luci: Array = _zones[id]["lights"]
+	var l := OmniLight3D.new()
+	l.name = "LuceCortile_" + id
+	l.position = Vector3(0.0, 3.4, 0.0)
+	l.light_color = Color(1.0, 0.94, 0.82)
+	l.light_energy = 0.0
+	l.omni_range = 16.0
+	l.omni_attenuation = 1.0
+	l.shadow_enabled = false
+	root.add_child(l)
+	luci.append({"node": l, "day": 1.15, "night": 0.16, "dcol": Color(1.0, 0.94, 0.82), "ncol": Color(0.55, 0.68, 1.0)})
+	var l2 := OmniLight3D.new()
+	l2.name = "LuceCieloCortile_" + id
+	l2.position = Vector3(0.0, 8.5, 0.0)
+	l2.light_color = Color(0.95, 0.97, 1.0)
+	l2.light_energy = 0.0
+	l2.omni_range = 20.0
+	l2.omni_attenuation = 0.9
+	l2.shadow_enabled = false
+	root.add_child(l2)
+	luci.append({"node": l2, "day": 0.9, "night": 0.12, "dcol": Color(0.95, 0.97, 1.0), "ncol": Color(0.50, 0.62, 1.0)})
+
+
+func _costruisci_cortile(root: Node3D, id: String, body: StaticBody3D) -> void:
+	var mat_muro := _materiali_int["CortileMuro"] as Material
+	var mat_pav := _materiali_int["CortilePav"] as Material
+	# pavimento lastricato circolare
+	var disco := MeshInstance3D.new()
+	disco.name = "PavimentoCortile"
+	var cil := CylinderMesh.new()
+	cil.top_radius = COR_R + 0.05
+	cil.bottom_radius = COR_R + 0.05
+	cil.height = 0.14
+	cil.radial_segments = 64
+	cil.rings = 1
+	disco.mesh = cil
+	disco.material_override = mat_pav
+	disco.position = Vector3(0.0, COR_SUOLO - 0.07, 0.0)
+	root.add_child(disco)
+	# muro circolare a cielo aperto con due aperture (angoli 0 e PI)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n_seg := 72
+	var step := TAU / float(n_seg)
+	for i in range(n_seg):
+		var a0 := -PI + step * float(i)
+		var a1 := a0 + step
+		var am := (a0 + a1) * 0.5
+		var da_m := absf(wrapf(am, -PI, PI))
+		var in_porta := da_m < COR_DOOR_HALF or absf(da_m - PI) < COR_DOOR_HALF
+		var y0 := COR_SUOLO
+		if in_porta:
+			y0 = COR_DOOR_H
+		_quad_muro(st, a0, a1, COR_WALL_R, y0, COR_WALL_H)
+		_quad_muro(st, a1, a0, COR_WALL_OUT, y0, COR_WALL_H)
+		_quad_cima(st, a0, a1, COR_WALL_R, COR_WALL_OUT, COR_WALL_H)
+		if in_porta:
+			_quad_cima(st, a0, a1, COR_WALL_R, COR_WALL_OUT, COR_DOOR_H)
+	st.generate_normals()
+	var mesh := st.commit()
+	var muro := MeshInstance3D.new()
+	muro.name = "MuroCortile"
+	muro.mesh = mesh
+	muro.material_override = mat_muro
+	root.add_child(muro)
+	# merli in cima al muro
+	var n_merli := 14
+	for i in range(n_merli):
+		var ang := TAU * float(i) / float(n_merli) + 0.12
+		var da := absf(wrapf(ang, -PI, PI))
+		if da < 0.28 or absf(da - PI) < 0.28:
+			continue
+		var r_m := (COR_WALL_R + COR_WALL_OUT) * 0.5
+		var mb := MeshInstance3D.new()
+		mb.name = "MerloCortile%d" % i
+		var bmesh := BoxMesh.new()
+		bmesh.size = Vector3(1.15, 0.55, 0.80)
+		mb.mesh = bmesh
+		mb.material_override = mat_muro
+		mb.position = Vector3(sin(ang) * r_m, COR_WALL_H + 0.275, cos(ang) * r_m)
+		mb.rotation.y = ang
+		root.add_child(mb)
+	# stipiti, architravi e varchi scuri dei due portali
+	# (angolo 0, +Z = corridoio1; angolo PI, -Z = corridoio2)
+	for sz in [1.0, -1.0]:
+		var s: float = sz
+		var zc := s * (COR_WALL_R + 0.40)
+		var idx_p := 1 if s > 0.0 else 2
+		for lx in [-1.0, 1.0]:
+			var jamb := MeshInstance3D.new()
+			jamb.name = "StipiteCortile_%d" % idx_p
+			var jm := BoxMesh.new()
+			jm.size = Vector3(0.34, COR_DOOR_H, 0.78)
+			jamb.mesh = jm
+			jamb.material_override = mat_muro
+			jamb.position = Vector3(float(lx) * 0.86, COR_DOOR_H * 0.5, zc)
+			root.add_child(jamb)
+		var arch := MeshInstance3D.new()
+		arch.name = "ArchitraveCortile_%d" % idx_p
+		var am := BoxMesh.new()
+		am.size = Vector3(2.10, 0.34, 0.82)
+		arch.mesh = am
+		arch.material_override = mat_muro
+		arch.position = Vector3(0.0, COR_DOOR_H + 0.17, zc)
+		root.add_child(arch)
+		var q_vc := _nuovo_quad(root, "VanoCortile_%d" % idx_p, Vector2(1.75, 2.5),
+			Vector3(0.0, 1.22, s * (COR_WALL_OUT + 0.60)),
+			Vector3(0.0, 180.0 if s > 0.0 else 0.0, 0.0), _mat_fondo_corridoio)
+		_portali.append({"mat": _mat_fondo_corridoio, "nodo": q_vc, "d0": 1.4, "d1": 3.3})
+	_costruisci_collisione_cortile(body)
+	_costruisci_luci_cortile(root, id)
 
 
 # ---------------------------------------------------------------- transizioni
@@ -902,15 +1213,52 @@ func _attraversa_camera(id: String, da_scala: bool) -> void:
 		_metti_in_zona(dest, Vector3(0.0, STAIR_H + 0.08, -(STAIR_S_BACK - 0.72)), Vector3(0.0, 0.0, 1.0))
 
 
+func _entra_corridoio_da_camera1(dest: String) -> void:
+	# dal piano terra si entra nel corridoio e si cammina verso il cortile
+	_cooldown = 0.95
+	_metti_in_zona(dest, Vector3(0.0, COR_FLOOR + 0.07, -1.45), Vector3(0.0, 0.0, 1.0))
+	if Ui != null:
+		Ui.show_toast("Entri nel corridoio del nuraghe")
+
+
+func _metti_in_cortile(da_corridoio: String) -> void:
+	_cooldown = 0.95
+	var pos := Vector3(0.0, COR_SUOLO + 0.07, COR_R - 1.35)
+	var dir_in := Vector3(0.0, 0.0, -1.0)
+	if da_corridoio != "corridoio1":
+		pos = Vector3(0.0, COR_SUOLO + 0.07, -(COR_R - 1.35))
+		dir_in = Vector3(0.0, 0.0, 1.0)
+	_metti_in_zona("cortile", pos, dir_in)
+	if Ui != null:
+		Ui.show_toast("Sei nel cortile all'aperto del nuraghe")
+
+
+func _entra_nel_corridoio(id: String) -> void:
+	# dal cortile si rientra nel corridoio e si torna verso il piano terra
+	_cooldown = 0.95
+	_metti_in_zona(id, Vector3(0.0, COR_FLOOR + 0.07, 1.45), Vector3(0.0, 0.0, -1.0))
+
+
 func _attraversa_corridoio(id: String, avanti: bool) -> void:
 	var d: Dictionary = _zones[id]
-	_cooldown = 0.95
 	if avanti:
 		var dest := str(d["next"])
-		_metti_in_zona(dest, Vector3(0.0, SUOLO_CAMERA + 0.06, 1.60), Vector3(0.0, 0.0, -1.0))
+		if dest == "cortile":
+			_metti_in_cortile(id)
+		else:
+			_cooldown = 0.95
+			_metti_in_zona(dest, Vector3(0.0, SUOLO_CAMERA + 0.06, 1.60), Vector3(0.0, 0.0, -1.0))
 	else:
 		var prev := str(d["prev"])
-		_metti_in_zona(prev, Vector3(0.0, STAIR_H + 0.08, -(STAIR_S_BACK - 0.72)), Vector3(0.0, 0.0, 1.0))
+		_cooldown = 0.95
+		if prev == "camera1" and tipo == "santuantine":
+			var seg := 1.0 if id == "corridoio1" else -1.0
+			var a := ANG_CORRIDOIO * seg
+			_metti_in_zona("camera1",
+				Vector3(sin(a) * (R_FLOOR - 1.0), SUOLO_CAMERA + 0.06, cos(a) * (R_FLOOR - 1.0)),
+				Vector3(-sin(a), 0.0, -cos(a)))
+		else:
+			_metti_in_zona(prev, Vector3(0.0, STAIR_H + 0.08, -(STAIR_S_BACK - 0.72)), Vector3(0.0, 0.0, 1.0))
 
 
 # ---------------------------------------------------------------- ciclo giorno/notte e luci
@@ -926,7 +1274,7 @@ func _aggiorna_ciclo() -> void:
 func _aggiorna_luci_notte(n: float) -> void:
 	var k := smoothstep(0.25, 0.75, n)
 	var fatt := lerpf(1.0, 0.26, k)
-	for nome in ["PietraA", "PietraB", "PietraC", "PietraD"]:
+	for nome in ["PietraA", "PietraB", "PietraC", "PietraD", "CortileMuro", "CortilePav"]:
 		var mi := _materiali_int.get(nome) as StandardMaterial3D
 		if mi != null:
 			mi.albedo_color = (_tinte_base[nome] as Color) * fatt
@@ -973,8 +1321,11 @@ func contiene_player(pos_globale: Vector3) -> bool:
 		return false
 	var zr := _zona_root(_zona)
 	var p := zr.to_local(pos_globale)
-	if String(_zones[_zona]["kind"]) == "corridoio":
+	var kind := String(_zones[_zona]["kind"])
+	if kind == "corridoio":
 		return absf(p.x) < 1.2 and absf(p.z) < 3.0 and p.y > -0.6 and p.y < 2.8
+	if kind == "cortile":
+		return Vector2(p.x, p.z).length() < COR_WALL_R + 0.8 and p.y > -0.6 and p.y < COR_WALL_H + 1.0
 	return Vector2(p.x, p.z).length() < 14.0 and p.y > -0.6 and p.y < STAIR_WALL_TOP + 0.5
 
 
@@ -988,6 +1339,7 @@ func _process(delta: float) -> void:
 		if _player == null:
 			return
 	var pp := _player.global_position
+	_aggiorna_portali_trasparenza()
 	if _modo == "fuori":
 		if _cooldown > 0.0:
 			return
@@ -1028,11 +1380,31 @@ func _process(delta: float) -> void:
 		return
 	if _cooldown > 0.0:
 		return
-	if String(d["kind"]) == "camera":
+	var kind_z := String(d["kind"])
+	if kind_z == "camera":
+		# piano terra di Santu Antine: due porte dei corridoi sulla parete
+		if tipo == "santuantine" and _zona == "camera1" and lp.y < 2.25 and lp.y > -0.3:
+			var rr := Vector2(lp.x, lp.z).length()
+			if rr > R_FLOOR - 1.15:
+				var ang_p := atan2(lp.x, lp.z)
+				if absf(ang_p - ANG_CORRIDOIO) < 0.16:
+					_entra_corridoio_da_camera1("corridoio1")
+					return
+				if absf(ang_p + ANG_CORRIDOIO) < 0.16:
+					_entra_corridoio_da_camera1("corridoio2")
+					return
 		if lp.z > 2.18 and absf(lp.x) < 0.68 and lp.y < 2.3:
 			_attraversa_camera(_zona, false)
 		elif lp.y > STAIR_H - 0.45 and lp.z < -(STAIR_S_BACK - 0.50) and absf(lp.x) < 0.65:
 			_attraversa_camera(_zona, true)
+	elif kind_z == "cortile":
+		# dai due portali del cortile si rientra nei corridoi
+		var rc := Vector2(lp.x, lp.z).length()
+		if rc > COR_R - 0.55 and lp.y < COR_DOOR_H:
+			if lp.z > 0.0 and absf(lp.x) < COR_DOOR_HALF_LAT:
+				_entra_nel_corridoio("corridoio1")
+			elif lp.z < 0.0 and absf(lp.x) < COR_DOOR_HALF_LAT:
+				_entra_nel_corridoio("corridoio2")
 	else:
 		if lp.z > COR_TRIG and absf(lp.x) < 0.72:
 			_attraversa_corridoio(_zona, true)

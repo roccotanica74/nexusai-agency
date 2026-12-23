@@ -46,6 +46,10 @@ const VIEW_TOOL_TRASFORMAZIONI := {
 	"corda": {"pos": Vector3(-0.02, -0.105, 0.02), "rot": Vector3(-78.0, 28.0, 10.0), "scale": Vector3.ONE * 0.62},
 	"tavola": {"pos": Vector3(0.02, 0.0, 0.0), "rot": Vector3(0.0, 0.0, 84.0), "scale": Vector3.ONE * 0.36},
 	"bastone": {"pos": Vector3(0.01, -0.24, -0.01), "rot": Vector3(-6.0, 0.0, -5.0), "scale": Vector3.ONE * 0.48},
+	"pagnotta": {"pos": Vector3(0.0, -0.10, 0.0), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.55},
+	"formaggio": {"pos": Vector3(0.0, -0.10, 0.0), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.60},
+	"banchetto": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.42},
+	"borraccia": {"pos": Vector3(0.0, -0.12, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.55},
 	"cesta": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 20.0, 0.0), "scale": Vector3.ONE * 0.60},
 	"sacca": {"pos": Vector3(0.0, -0.08, 0.0), "rot": Vector3(0.0, 15.0, 0.0), "scale": Vector3.ONE * 0.60},
 	"martello": {"pos": Vector3(0.0, -0.14, 0.0), "rot": Vector3(0.0, 0.0, -8.0), "scale": Vector3.ONE * 0.55},
@@ -56,6 +60,7 @@ const VIEW_TOOL_TRASFORMAZIONI := {
 const GRIP_TERZA_PERSONA := {
 	"torcia": 0.20, "vaso": 0.16, "corda": 0.07, "tavola": 0.0, "bastone": 0.28,
 	"cesta": 0.12, "sacca": 0.10, "martello": 0.16, "ascia": 0.16, "arco": 0.26,
+	"pagnotta": 0.08, "formaggio": 0.06, "banchetto": 0.06, "borraccia": 0.12,
 }
 
 var frozen := false
@@ -851,6 +856,9 @@ func _aggiorna_modello_strumento() -> void:
 			_held_tool_anchor.position = Vector3(0.34, 0.42, -0.22)
 			modello.rotation_degrees = Vector3(0.0, 0.0, -6.0)
 			modello.scale = Vector3.ONE * 0.92
+		"pagnotta", "formaggio", "banchetto", "borraccia":
+			_held_tool_anchor.position = Vector3(0.30, 0.42, -0.22)
+			modello.scale = Vector3.ONE * 0.90
 	_held_tool_base_pos = _held_tool_anchor.position
 	_held_tool_anchor.add_child(modello)
 	if _held_hand != null and is_instance_valid(_held_hand):
@@ -1014,6 +1022,9 @@ func usa_strumento() -> void:
 		"bastone":
 			if Ui != null:
 				Ui.show_toast("Bastone: appoggialo sul sentiero per camminare in montagna")
+		"pagnotta", "formaggio", "banchetto", "borraccia":
+			if Ui != null:
+				Ui.show_toast(ToolCatalog.display_name(equipped_tool) + ": cibo conservato nell'inventario, servira' piu' avanti")
 		"corda":
 			if Ui != null:
 				Ui.show_toast("Corda: presa a distanza maggiore attiva")

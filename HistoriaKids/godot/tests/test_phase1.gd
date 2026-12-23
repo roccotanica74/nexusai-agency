@@ -351,8 +351,11 @@ func _ready() -> void:
 		_fails.append("punteggi progressione non coerenti")
 	if Catalog.total_content() < 4:
 		_fails.append("contenuto enciclopedico del playground non in catalogo")
-	if ToolCatalog.ids().size() != 10:
-		_fails.append("catalogo strumenti: attesi 10 strumenti, trovati %d" % ToolCatalog.ids().size())
+	if ToolCatalog.ids().size() < 10:
+		_fails.append("catalogo strumenti: attesi almeno 10 strumenti, trovati %d" % ToolCatalog.ids().size())
+	for cibo_id in ["pagnotta", "formaggio", "banchetto", "borraccia"]:
+		if not ToolCatalog.exists(cibo_id):
+			_fails.append("catalogo strumenti: cibo mancante " + cibo_id)
 	for id_str in ToolCatalog.ids():
 		var tool_info: Dictionary = ToolCatalog.get_tool(str(id_str))
 		for chiave in ["icon", "model"]:

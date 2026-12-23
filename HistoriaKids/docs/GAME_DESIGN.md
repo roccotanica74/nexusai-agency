@@ -219,3 +219,10 @@ Tutti i nuraghi sono visitabili: Nuraghe 1, 2 e 12 con camera a tholos, scala e 
 ### Undicesima revisione (23/12/2026)
 
 Ingresso del Santu Antine corretto sulla porta vera (bastione sinistro verso la capanna del Capotribu), con scalino superabile camminando o saltando; salto doppio con doppio tocco ravvicinato (altezza doppia, anche su touch). Nuovo contadino con zappa generato da due immagini e animato proceduralmente davanti alla casa del pastore; il vecchio contadino e' ora l'"Aiuto contadino" in piazza. La casa del pastore ha 6 oggetti 3D nuovi (focolare nuragico, baule, vaso grande, vaso decorato, macina, telaio) al posto dei vecchi oggetti procedurali bianchi. Capanna del Capotribu: rimossa la fiamma/colonna gialla sul tetto, fumo piu' visibile. Prima camera del Santu Antine con pietre rosso ocra e spirali neolitiche bianche.
+
+
+---
+
+### Dodicesima revisione (23/12/2026)
+
+Contadino con zappa e madre con bambino ora riggati e animati con movimenti fluidi; il contadino di notte resta in casa davanti al fuoco e si gira verso chi entra, e le pecore del cortile spariscono di notte. In casa: tessitrice sarda che tesse davanti al telaio, due tavoli con sopra banchetto, pagnotta, borraccia e formaggio (tutti raccoglibili in Strumenti e inventario per il futuro), cinque vasi in terracotta nell'angolo e un giaciglio per dormire (di notte porta al mattino). Santu Antine ridisegnato: al piano terra la scala sale al primo piano e due corridoi portano ad un cortile all'aperto; primo e secondo piano hanno solo una camera con scala (nessun corridoio) fino alla terrazza. Ingressi e uscite non mostrano piu' pannelli opachi: i pannelli sfumano in trasparenza avvicinandosi. Lontano da nuraghi e case l'erba e' secca, alta e giallina con cespugli.

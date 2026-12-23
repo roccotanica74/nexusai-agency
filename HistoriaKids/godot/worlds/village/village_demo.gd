@@ -1040,10 +1040,15 @@ func _aggiungi_fumo_capanna(corpo: StaticBody3D) -> void:
 
 
 # ---------------------------------------------------------------- ambiente
-func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator, scala_min: float, scala_max: float, raggio: float, occupa: bool = true, centro: Vector3 = Vector3.ZERO, estensione: float = 42.0) -> Node3D:
-	for tentativo in 60:
+func _piazza_scena(nome: String, scena: PackedScene, rng: RandomNumberGenerator, scala_min: float, scala_max: float, raggio: float, occupa: bool = true, centro: Vector3 = Vector3.ZERO, estensione: float = 42.0, filtro_lontana: int = 0) -> Node3D:
+	var tentativi := 60 if filtro_lontana == 0 else 220
+	for tentativo in tentativi:
 		var x := centro.x + rng.randf_range(-estensione, estensione)
 		var z := centro.z + rng.randf_range(-estensione, estensione)
+		if filtro_lontana > 0 and not _zona_lontana(x, z):
+			continue
+		if filtro_lontana < 0 and _zona_lontana(x, z):
+			continue
 		if not _libero(x, z, raggio):
 			continue
 		var n := scena.instantiate() as Node3D
@@ -1232,6 +1237,21 @@ func _build_vegetazione_remota() -> void:
 		_piazza_scena("CespuglioRemoto_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.8, 1.2, true, c, 42.0)
 	for i in range(38):
 		_piazza_scena("ArbustoRemoto_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.6, 0.9, true, c, 42.0)
+	# cespugli e arbusti sparsi e in macchie nelle zone lontane da nuraghi e case
+	for i in range(48):
+		_piazza_scena("CespuglioLontano_%d" % i, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.25, true, Vector3.ZERO, 105.0, 1)
+	for i in range(38):
+		_piazza_scena("ArbustoLontano_%d" % i, ENV_ARBUSTO, rng, 1.0, 1.7, 0.9, true, Vector3.ZERO, 105.0, 1)
+	var centri_lontani := [Vector3(55.0, 0.0, 15.0), Vector3(0.0, 0.0, 95.0), Vector3(95.0, 0.0, 18.0), Vector3(-95.0, 0.0, -30.0)]
+	var idx_cl := 0
+	for c_lont_v in centri_lontani:
+		var c_lont: Vector3 = c_lont_v
+		for i in range(18):
+			idx_cl += 1
+			_piazza_scena("CespuglioLontano_%d" % idx_cl, ENV_CESPUGLIO, rng, 1.0, 1.9, 1.25, true, c_lont, 26.0, 1)
+		for i in range(14):
+			idx_cl += 1
+			_piazza_scena("ArbustoLontano_%d" % idx_cl, ENV_ARBUSTO, rng, 1.0, 1.7, 0.9, true, c_lont, 26.0, 1)
 	# felci e fiori
 	for i in range(28):
 		_piazza_scena("FelceRemoto_%d" % i, ENV_FELCE, rng, 0.75, 1.3, 1.0, true, c, 41.0)
@@ -1297,8 +1317,40 @@ func _build_zone_nuraghe() -> void:
 		_piazza_scena("Sasso%s_%d" % [nt, i], ENV_SASSO, rng, 0.05, 0.18, 0.35, false, ct, 15.5)
 
 
+## Zone vicine a nuraghi, case e monumenti: qui l'erba resta verde e bassa.
+## Lontano da queste zone l'erba diventa secca, alta e giallina, con cespugli.
+const ZONE_VICINE := [
+	{"c": Vector3(0.0, 0.0, 0.0), "r": 48.0},
+	{"c": NURAGHE_POS, "r": 28.0},
+	{"c": NURAGHE2_POS, "r": 28.0},
+	{"c": SANTUANTINE_POS, "r": 36.0},
+	{"c": LOSA_POS, "r": 36.0},
+	{"c": TOMBA_POS, "r": 22.0},
+	{"c": NURAGHE12_POS, "r": 26.0},
+	{"c": POZZO_POS, "r": 20.0},
+	{"c": TOMBA2_POS, "r": 20.0},
+	{"c": CAP_VIS_POS, "r": 16.0},
+]
+
+
+func _zona_vicina(x: float, z: float) -> bool:
+	for s in ZONE_VICINE:
+		var c: Vector3 = s["c"]
+		var r: float = float(s["r"])
+		var dx := x - c.x
+		var dz := z - c.z
+		if dx * dx + dz * dz < r * r:
+			return true
+	return false
+
+
+func _zona_lontana(x: float, z: float) -> bool:
+	return not _zona_vicina(x, z)
+
+
 func _build_erba() -> void:
 	# erba bassa e alta: ciuffi procedurali in MultiMesh (un draw call per tipo)
+	# Nelle zone lontane da nuraghi e case (filtro -1) resta solo l'erba secca.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var mat := StandardMaterial3D.new()
@@ -1307,11 +1359,11 @@ func _build_erba() -> void:
 	mat.roughness = 1.0
 	mat.normal_enabled = false
 	_crea_erba("ErbaBassa", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-			300, rng, 0.7, 1.6, Vector3.ZERO, 42.0, 0.25, mat)
+			300, rng, 0.7, 1.6, Vector3.ZERO, 42.0, 0.25, mat, -1)
 	_crea_erba("ErbaAlta", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-			140, rng, 0.7, 1.4, NURAGHE2_POS + Vector3(0.0, 0.0, -7.0), 12.0, 0.35, mat)
+			140, rng, 0.7, 1.4, NURAGHE2_POS + Vector3(0.0, 0.0, -7.0), 12.0, 0.35, mat, -1)
 	_crea_erba("ErbaAlta2", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-			90, rng, 0.7, 1.4, Vector3.ZERO, 42.0, 0.35, mat)
+			90, rng, 0.7, 1.4, Vector3.ZERO, 42.0, 0.35, mat, -1)
 	# erba bassa e alta attorno ai due complessi nuragici lontani
 	var rngz := RandomNumberGenerator.new()
 	rngz.seed = 77
@@ -1319,50 +1371,66 @@ func _build_erba() -> void:
 		var c: Vector3 = zona["pos"]
 		var n: String = zona["nome"]
 		_crea_erba("ErbaBassa_%s" % n, _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-				700, rngz, 0.7, 1.6, c, 42.0, 0.25, mat)
+				700, rngz, 0.7, 1.6, c, 42.0, 0.25, mat, -1)
 		_crea_erba("ErbaAlta_%s" % n, _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-				270, rngz, 0.7, 1.4, c, 42.0, 0.35, mat)
+				270, rngz, 0.7, 1.4, c, 42.0, 0.35, mat, -1)
 		_crea_erba("ErbaAlta2_%s" % n, _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-				200, rngz, 0.7, 1.4, c, 42.0, 0.35, mat)
+				200, rngz, 0.7, 1.4, c, 42.0, 0.35, mat, -1)
 	# erba attorno alla tomba dei giganti
 	_crea_erba("ErbaBassa_Tomba", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-			220, rngz, 0.7, 1.6, TOMBA_POS, 16.0, 0.25, mat)
+			220, rngz, 0.7, 1.6, TOMBA_POS, 16.0, 0.25, mat, -1)
 	_crea_erba("ErbaAlta_Tomba", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-			80, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
+			80, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat, -1)
 	_crea_erba("ErbaAlta2_Tomba", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-			60, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat)
-	# erba fitta attorno all'area remota sud-est
+			60, rngz, 0.7, 1.4, TOMBA_POS, 16.0, 0.35, mat, -1)
+	# erba fitta attorno all'area remota sud-est (solo vicino ai monumenti)
 	var rngr := RandomNumberGenerator.new()
 	rngr.seed = 909
 	_crea_erba("ErbaBassa_Remota", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-			1300, rngr, 0.7, 1.6, AREA_REMOTA_CENTRO, 39.0, 0.25, mat)
+			1300, rngr, 0.7, 1.6, AREA_REMOTA_CENTRO, 39.0, 0.25, mat, -1)
 	_crea_erba("ErbaAlta_Remota", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-			480, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
+			480, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat, -1)
 	_crea_erba("ErbaAlta2_Remota", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-			340, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat)
+			340, rngr, 0.7, 1.4, AREA_REMOTA_CENTRO, 39.0, 0.35, mat, -1)
 	# erba fitta del bosco iniziale (evita il sentiero per occupazione)
 	var rngb := RandomNumberGenerator.new()
 	rngb.seed = 6161
 	_crea_erba("ErbaBassa_Bosco", _mesh_ciuffo_erba(12, 0.22, 0.44, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24)),
-			1400, rngb, 0.7, 1.7, BOSCO_CENTRO, 32.0, 0.25, mat)
+			1400, rngb, 0.7, 1.7, BOSCO_CENTRO, 32.0, 0.25, mat, -1)
 	_crea_erba("ErbaAlta_Bosco", _mesh_ciuffo_erba(15, 0.50, 0.95, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28)),
-			560, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat)
+			560, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat, -1)
 	_crea_erba("ErbaAlta2_Bosco", _mesh_ciuffo_erba(13, 0.45, 0.80, 0.022, 0.036, Color(0.20, 0.30, 0.09), Color(0.52, 0.64, 0.26)),
-			420, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat)
+			420, rngb, 0.8, 1.5, BOSCO_CENTRO, 32.0, 0.35, mat, -1)
+	# erba secca alta di colore giallino nelle zone lontane da nuraghi e case
+	var rngs := RandomNumberGenerator.new()
+	rngs.seed = 31337
+	var secca1 := _mesh_ciuffo_erba(16, 0.70, 1.30, 0.030, 0.055, Color(0.46, 0.38, 0.16), Color(0.88, 0.78, 0.42))
+	var secca2 := _mesh_ciuffo_erba(14, 0.60, 1.10, 0.028, 0.050, Color(0.42, 0.35, 0.15), Color(0.82, 0.73, 0.38))
+	_crea_erba("ErbaSeccaAlta", secca1, 2000, rngs, 0.8, 1.5, Vector3.ZERO, 105.0, 0.55, mat, 1)
+	_crea_erba("ErbaSeccaAlta2", secca2, 1400, rngs, 0.8, 1.45, Vector3.ZERO, 105.0, 0.55, mat, 1)
+	_crea_erba("ErbaSeccaAlta_Bosco", secca1, 900, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta2_Bosco", secca2, 650, rngs, 0.8, 1.4, BOSCO_CENTRO, 34.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta_Remota", secca1, 800, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
+	_crea_erba("ErbaSeccaAlta2_Remota", secca2, 600, rngs, 0.8, 1.45, AREA_REMOTA_CENTRO, 40.0, 0.50, mat, 1)
 
 
-func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D) -> void:
+func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D, filtro: int = 0) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
 	var posizioni: Array[Transform3D] = []
 	var colori: Array[Color] = []
-	for tentativo in 9000:
+	var tentativi := 9000 if filtro == 0 else 16000
+	for tentativo in tentativi:
 		if posizioni.size() >= quanti:
 			break
 		var x := centro.x + rng.randf_range(-estensione, estensione)
 		var z := centro.z + rng.randf_range(-estensione, estensione)
+		if filtro < 0 and _zona_lontana(x, z):
+			continue
+		if filtro > 0 and not _zona_lontana(x, z):
+			continue
 		if not _libero(x, z, raggio):
 			continue
 		var s := rng.randf_range(scala_min, scala_max)
