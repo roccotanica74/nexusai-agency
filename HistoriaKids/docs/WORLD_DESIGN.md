@@ -30,7 +30,7 @@ visitabile in `village_demo.tscn`:
 | 01 Villaggio nuragico centrale | Hub sociale, capotribù, missioni, Bacheca | Base 3D presente; quest/NPC/social **[PIANIFICATO]** |
 | 02 Area agricola e pastorale | Campi, greggi, pastore, animali dispersi | **[PIANIFICATO]** |
 | 03 Bosco e paesaggio naturale | Sentieri, orientamento, risorse legno | Bosco/sentiero esistenti; missioni **[PIANIFICATO]** |
-| 04 Nuraghe monotorre | Esplorazione interna camera a tholos, torcia | Esterno presente; interno giocabile **[PIANIFICATO]** |
+| 04 Nuraghe monotorre | Esplorazione interna camera a tholos, scala, terrazza con panorama, torcia | **Interno visitabile completo** (`NuragheInterno_v01.glb` + `NuragheTerrazza_v01.glb`) |
 | 05 Complessi nuragici | Santu Antine / Losa come luoghi distinti | Esterni presenti |
 | 06 Area religiosa e sorgenti | Pozzi sacri Santa Cristina e Su Tempiesu | Santa Cristina esterno + interno; Su Tempiesu esterno |
 | 07 Monumenti funerari | Tombe dei giganti, Domus de Janas | Esterni + 2 interni visitabili |
@@ -92,8 +92,7 @@ e una ricompensa. Il Playground è il modello di riferimento per questa struttur
 
 1. Collegare il Playground al villaggio come area raggiungibile (portale o
    sentiero) e aggiungere un obiettivo narrativo del capotribù.
-2. Costruire il **nuraghe monotorre visitabile** (interno a tholos) riusando i
-   sistemi di illuminazione, interazione e checkpoint.
+2. ~~Costruire il **nuraghe monotorre visitabile** (interno a tholos, scala e terrazza con panorama)~~ **Fatto** (23/12/2026): camera a tholos con lastre, portale, finestrino, nicchie con panche, scala in pietra senza corridoi e terrazza sommitale con parapetto merlato e panorama. I corridoi restano per un nuraghe successivo.
 3. Trasformare il torrente del Playground in un ostacolo del mondo principale
    (zona 03/04) con gli stessi componenti.
 4. Definire le zone 02, 05, 09 con almeno una missione e una scoperta ciascuna.

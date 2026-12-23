@@ -1198,6 +1198,8 @@ func _equip_from_inventory(id: String) -> void:
 		player.call("equip_tool", id)
 		show_toast("Equipaggiato: " + ToolCatalog.display_name(id))
 	_refresh_inventory()
+	# Scelta effettuata: la schermata Strumenti e inventario si chiude da sola.
+	close_inventory()
 
 
 func _on_inventory_changed() -> void:
@@ -1345,11 +1347,11 @@ func aggiorna_energia(delta: float) -> void:
 		_energia_timer_sforzo += delta
 		while _energia_timer_sforzo >= 5.0:
 			_energia_timer_sforzo -= 5.0
-			# 3% ogni 5 s di camminata, 5% ogni 5 s correndo alla massima velocita'
+			# 15% ogni 5 s di camminata, 25% ogni 5 s correndo alla massima velocita'
 			if sp >= 5.4:
-				_energia = maxf(0.0, _energia - 5.0)
+				_energia = maxf(0.0, _energia - 25.0)
 			else:
-				_energia = maxf(0.0, _energia - 3.0)
+				_energia = maxf(0.0, _energia - 15.0)
 	else:
 		_energia_timer_sforzo = 0.0
 		_energia_timer_riposo += delta

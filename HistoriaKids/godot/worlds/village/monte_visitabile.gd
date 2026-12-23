@@ -75,8 +75,8 @@ var _piazzole: Array = []
 var _domus_zone: Array = []
 var _rocce_pos: Array = []
 var _griglia_y: Array = []
-var _terreno_ns := 120
-var _terreno_nr := 36
+var _terreno_ns := 240
+var _terreno_nr := 72
 
 
 func _ready() -> void:
@@ -303,12 +303,15 @@ func _costruisci_piazzola_casa_pastore() -> void:
 		"x": centro.x, "z": centro.y, "y": base_y, "yaw": yaw,
 		"front": front, "lat": Vector2(front.y, -front.x), "dim": dim,
 	}
+	# Spianata ampia attorno alla casa per il pascolo delle pecore: "forza"
+	# evita che il taglio del sentiero annulli lo spianamento davanti alla casa,
+	# cosi' il gregge resta sempre su terreno piano e non sale sui pendii.
 	_piazzole.append({
 		"x": centro.x, "z": centro.y, "fx": front.x, "fz": front.y,
-		"hw": dim.x * 0.5 + 2.25,
-		"ab": -(dim.z * 0.5 + 0.55),
-		"af": dim.z * 0.5 + 2.75,
-		"blend": 2.8, "h": base_y,
+		"hw": dim.x * 0.5 + 3.55,
+		"ab": -(dim.z * 0.5 + 2.65),
+		"af": dim.z * 0.5 + 4.90,
+		"blend": 2.4, "h": base_y, "forza": true,
 	})
 
 
@@ -571,7 +574,8 @@ func _altezza(x: float, z: float) -> float:
 			var fuori := maxf(maxf(absf(lat) - hw, along - af), ab - along)
 			if fuori < bl:
 				var wp := 1.0 - smoothstep(0.0, bl, maxf(fuori, 0.0))
-				h = lerpf(h, float(pz["h"]), wp * (1.0 - w_sent))
+				var peso_piazzola := wp if bool(pz.get("forza", false)) else wp * (1.0 - w_sent)
+				h = lerpf(h, float(pz["h"]), peso_piazzola)
 	if u > 0.985:
 		h = lerpf(h, -0.10, smoothstep(0.985, 1.0, u))
 	return h
@@ -1478,9 +1482,9 @@ func _costruisci_animali_montagna() -> void:
 			pecora.use_yard = true
 			pecora.yard_center = c
 			pecora.yard_front = f3
-			pecora.yard_half_lat = 6.5
-			pecora.yard_min_front = -2.75
-			pecora.yard_max_front = 5.55
+			pecora.yard_half_lat = 6.3
+			pecora.yard_min_front = -3.2
+			pecora.yard_max_front = 5.3
 			pecora.avoid_center = c
 			pecora.avoid_front = f3
 			pecora.avoid_half_lat = 4.75

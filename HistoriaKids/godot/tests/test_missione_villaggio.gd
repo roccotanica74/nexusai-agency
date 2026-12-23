@@ -48,6 +48,7 @@ func _ready() -> void:
 	await _test_casa_pastore_vita()
 	await _test_casa_pastore_pecore()
 	await _test_casa_pastore_interno()
+	await _test_nuraghe_visitabile()
 	await _test_ponte_rotto()
 	await _test_percorso_missione()
 	await _test_pozzo_notte_luna()
@@ -396,14 +397,14 @@ func _test_oggetti_e_mano() -> void:
 	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
 	Ui.call("aggiorna_energia", 5.0)
 	var e_walk := float(Ui.get("_energia"))
-	if absf(e_walk - 97.0) > 0.05:
-		_fail("ENERGIA: dopo 5 s di camminata attesa 97%%, trovato %.2f%%" % e_walk)
+	if absf(e_walk - 85.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di camminata attesa 85%%, trovato %.2f%%" % e_walk)
 	Ui.call("reset_energia")
 	_player.set("velocity", Vector3(6.5, 0.0, 0.0))
 	Ui.call("aggiorna_energia", 5.0)
 	var e_run := float(Ui.get("_energia"))
-	if absf(e_run - 95.0) > 0.05:
-		_fail("ENERGIA: dopo 5 s di corsa massima attesa 95%%, trovato %.2f%%" % e_run)
+	if absf(e_run - 75.0) > 0.05:
+		_fail("ENERGIA: dopo 5 s di corsa massima attesa 75%%, trovato %.2f%%" % e_run)
 	_player.set("velocity", Vector3.ZERO)
 	Ui.call("reset_energia")
 	var c100: Color = Ui.call("colore_energia", 100.0)
@@ -655,6 +656,8 @@ func _test_casa_pastore_pecore() -> void:
 			pecore.append(n)
 	if pecore.size() != 5:
 		_fail("pecore attorno alla casa del pastore: attese 5, trovate %d" % pecore.size())
+	var spec_p: Dictionary = monte.get("casa_pastore_spec")
+	var base_y_p := float(spec_p.get("y", 0.0))
 	for pp in pecore:
 		var p := pp as AnimalActor
 		if p.animal_id != "pecora":
@@ -672,6 +675,8 @@ func _test_casa_pastore_pecore() -> void:
 		var yt := float(monte.call("_altezza_rete", p.global_position.x, p.global_position.z))
 		if absf(p.global_position.y - (yt + 0.02)) > 0.3:
 			_fail("pecora non appoggiata al terreno: %s" % String(p.name))
+		if absf(p.global_position.y - (base_y_p + 0.02)) > 0.3:
+			_fail("pecora sale sul pendio invece di pascolare in piano: %s (y=%.2f atteso=%.2f)" % [String(p.name), p.global_position.y, base_y_p + 0.02])
 	# reazione: avvicinandosi si allontanano e poi si girano a guardare il giocatore
 	if not pecore.is_empty():
 		var p0 := pecore[0] as AnimalActor
@@ -690,6 +695,8 @@ func _test_casa_pastore_pecore() -> void:
 			_fail("pecora non si allontana quando il giocatore si avvicina (%.2f m)" % spost.length())
 		if spost.length() > 0.05 and spost.normalized().dot(via_casa) < 0.15:
 			_fail("pecora non si allontana dal giocatore (dot=%.2f)" % spost.normalized().dot(via_casa))
+		if absf(dopo_fuga.y - (base_y_p + 0.02)) > 0.35:
+			_fail("pecora in fuga sale sul pendio della montagna (y=%.2f atteso=%.2f)" % [dopo_fuga.y, base_y_p + 0.02])
 		# il giocatore torna sul sentiero vicino alla casa: le pecore si fermano e lo guardano
 		var spec_casa: Dictionary = monte.get("casa_pastore_spec")
 		var front: Vector2 = spec_casa.get("front", Vector2(-1.0, 0.0))
@@ -861,6 +868,8 @@ func _test_casa_pastore_vita() -> void:
 	if vita == null:
 		_fail("vita casa pastore: nodo VitaCasaPastore mancante")
 		return
+	if vita.get_node_or_null("TerraZappata") != null or not vita.find_children("Solco*", "MeshInstance3D", true, false).is_empty():
+		_fail("casa pastore: il riquadro marrone di terra zappata non deve esserci")
 	var spec: Dictionary = monte.get("casa_pastore_spec")
 	var base_y := float(spec.get("y", 0.0))
 	# fumo dal tetto
@@ -893,7 +902,7 @@ func _test_casa_pastore_vita() -> void:
 	if not pecora_vicina:
 		_fail("casa pastore: la madre con il bambino non e' vicina a una pecora")
 	# il giocatore si avvicina alla madre: lei entra in casa vicino al fuoco
-	# (posizione scelta per non far scattare il "Chi è?" del contadino)
+	# (posizione scelta per non far scattare il "Chi Ã¨?" del contadino)
 	var p_madre_loc := Vector3(1.2, 0.04, 5.3)
 	var p_madre := casa.to_global(p_madre_loc)
 	_posa(Vector3(p_madre.x, base_y + 0.12, p_madre.z), PI, -0.05)
@@ -915,7 +924,7 @@ func _test_casa_pastore_vita() -> void:
 		var d_fuoco := madre_int.global_position.distance_to(interno.to_global(Vector3(0.35, 0.02, 0.75)))
 		if d_fuoco > 2.6:
 			_fail("casa pastore: madre non vicina al fuoco (%.2f m)" % d_fuoco)
-	# il contadino: avvicinandosi si gira e dice "Chi è?"
+	# il contadino: avvicinandosi si gira e dice "Chi Ã¨?"
 	var p_cont := casa.to_global(Vector3(-1.45, 0.04, 4.05))
 	_posa(Vector3(p_cont.x, base_y + 0.12, p_cont.z), 0.0, -0.05)
 	await _fisica(25)
@@ -924,7 +933,7 @@ func _test_casa_pastore_vita() -> void:
 		_fail("casa pastore: il contadino non reagisce all'avvicinarsi del giocatore")
 	var bubble := cont.get_node_or_null("FumettoChiE") as Label3D
 	if bubble == null or not bubble.visible or not bubble.text.contains("Chi"):
-		_fail("casa pastore: il contadino non dice 'Chi è?'")
+		_fail("casa pastore: il contadino non dice 'Chi Ã¨?'")
 	var to_p := _player.global_position - cont.global_position
 	to_p.y = 0.0
 	if to_p.length() > 0.4:
@@ -961,7 +970,7 @@ func _test_casa_pastore_vita() -> void:
 		if not uscito_c or not cont.visible or cont_int.visible:
 			_fail("casa pastore: il contadino non esce di casa per tornare a zappare (stato=%s)" % str(vita.get("_cont_stato")))
 		else:
-			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi è?' avvicinandosi")
+			_ok("casa pastore: fumo dal tetto, madre con bambino entra vicino al fuoco, contadino zappa/entra/esce e dice 'Chi Ã¨?' avvicinandosi")
 
 
 func _test_casa_pastore_interno() -> void:
@@ -1033,6 +1042,174 @@ func _test_casa_pastore_interno() -> void:
 		if bool(_player.get("prima_persona")):
 			_fail("casa pastore interno: uscendo non torna la vista preferita")
 		_ok("casa pastore: interno visitabile con focolare, pilastro dipinto, panche e mensole; ingresso e uscita dalla porta funzionanti")
+
+
+func _test_nuraghe_visitabile() -> void:
+	var nf := _fails.size()
+	var nuraghe := _world.get_node_or_null("Nuraghe") as StaticBody3D
+	if nuraghe == null:
+		_fail("nuraghe monotorre mancante")
+		return
+	var interno := nuraghe.get_node_or_null("NuragheInterno") as Node3D
+	if interno == null:
+		_fail("nuraghe monotorre: interno visitabile mancante")
+		return
+	var modello := interno.get_node_or_null("Modello") as Node3D
+	if modello == null:
+		_fail("nuraghe monotorre: modello interno mancante")
+		return
+	if not modello.scene_file_path.ends_with("NuragheInterno_v01.glb"):
+		_fail("nuraghe monotorre: modello interno inatteso (%s)" % modello.scene_file_path)
+	var terrazza := interno.get_node_or_null("Terrazza") as Node3D
+	if terrazza == null:
+		_fail("nuraghe monotorre: terrazza sommitale mancante")
+		return
+	if not terrazza.scene_file_path.ends_with("NuragheTerrazza_v01.glb"):
+		_fail("nuraghe monotorre: modello terrazza inatteso (%s)" % terrazza.scene_file_path)
+	if terrazza.position.y < 40.0:
+		_fail("nuraghe monotorre: terrazza non in cima alla torre (y=%.2f)" % terrazza.position.y)
+	var tris := 0
+	var materiali := {}
+	var verts_pietre := 0
+	var verts_terrazza := 0
+	for radice in [modello, terrazza]:
+		for n in (radice as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			if mi == null or mi.mesh == null or not (mi.mesh is ArrayMesh):
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var idx = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
+				if idx != null:
+					tris += int((idx as PackedInt32Array).size() / 3)
+				var mat := mi.mesh.surface_get_material(s)
+				if mat != null:
+					materiali[mat.resource_name] = true
+				var nv: int = int(mi.mesh.surface_get_array_len(s))
+				if String(mi.name) == "Pietre":
+					verts_pietre += nv
+				if String(mi.name).begins_with("Terrazza"):
+					verts_terrazza += nv
+	for richiesto in ["PietraA", "PietraB", "PietraC", "PietraD", "Terra", "MuroScuro"]:
+		if not materiali.has(richiesto):
+			_fail("nuraghe monotorre: materiale interno mancante: " + richiesto)
+	if tris < 30000:
+		_fail("nuraghe monotorre: interno troppo povero di geometria (%d triangoli)" % tris)
+	if verts_pietre < 15000:
+		_fail("nuraghe monotorre: muratura a conci incompleta (%d vertici)" % verts_pietre)
+	if verts_terrazza < 3000:
+		_fail("nuraghe monotorre: terrazza sommitale incompleta (%d vertici)" % verts_terrazza)
+	for nome in ["FinestraCielo", "FondoPorta", "TettoScala", "FeritoiaScala", "FondoScala",
+			"LuceFinestra", "LucePorta", "LuceRiempimento", "LuceScala", "LuceScalaBassa",
+			"CollisioneNuragheInterno", "CollisioneTerrazza"]:
+		if interno.get_node_or_null(nome) == null:
+			_fail("nuraghe monotorre: elemento interno mancante: " + nome)
+	if terrazza.get_node_or_null("FondoPortaTerrazza") == null:
+		_fail("nuraghe monotorre: fondo scuro del portale della terrazza mancante")
+	if not interno.is_in_group("limite_camera_domus"):
+		_fail("nuraghe monotorre: interno non registrato per la telecamera")
+	var ha_cilindro := false
+	var n_box := 0
+	for cs_v in nuraghe.get_children():
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is CylinderShape3D:
+			ha_cilindro = true
+		if cs_v is CollisionShape3D and (cs_v as CollisionShape3D).shape is BoxShape3D:
+			n_box += 1
+	if ha_cilindro or n_box < 10:
+		_fail("nuraghe monotorre: collisione esterna non ad anello con varco (box=%d)" % n_box)
+	# ingresso: avvicinandosi alla porta si entra nell'interno
+	var ex := float(interno.get("esterno_x"))
+	var ez := float(interno.get("esterno_z"))
+	var ey := float(interno.get("esterno_y"))
+	var fx := float(interno.get("esterno_fx"))
+	var fz := float(interno.get("esterno_fz"))
+	var davanti := Vector3(ex + fx * 0.12, ey + 0.06, ez + fz * 0.12)
+	_posa(davanti, 0.0, -0.05)
+	interno.set("_cooldown", 0.0)
+	await _fisica(4)
+	await _processa(4)
+	if not bool(interno.get("_dentro")) or String(interno.get("_modo")) != "camera":
+		_fail("nuraghe monotorre: ingresso non attivato davanti alla porta")
+		return
+	if _player.global_position.y > ey - 5.0:
+		_fail("nuraghe monotorre: il giocatore non e' stato portato nell'interno (y=%.2f)" % _player.global_position.y)
+	if not bool(interno.call("contiene_player", _player.global_position)):
+		_fail("nuraghe monotorre: contiene_player falso dentro la camera")
+	if not bool(_player.get("prima_persona")):
+		_fail("nuraghe monotorre: camera non passata in prima persona all'ingresso")
+	# salita a piedi lungo la scala fino alla terrazza sommitale
+	interno.set("_cooldown", 0.0)
+	_posa(interno.to_global(Vector3(0.0, 0.12, -1.75)), 0.0, 0.0)
+	await _fisica(3)
+	Input.action_press("move_forward")
+	var salito := false
+	for i in range(520):
+		await get_tree().physics_frame
+		if String(interno.get("_modo")) == "terrazza":
+			salito = true
+			break
+	Input.action_release("move_forward")
+	if not salito:
+		_fail("nuraghe monotorre: il giocatore non riesce a salire la scala fino in cima (pos=%s modo=%s)" % [str(_player.global_position), String(interno.get("_modo"))])
+	else:
+		if _player.global_position.y < 12.5:
+			_fail("nuraghe monotorre: terrazza non in cima alla torre (y giocatore=%.2f)" % _player.global_position.y)
+		if bool(interno.call("contiene_player", _player.global_position)):
+			_fail("nuraghe monotorre: la terrazza non deve essere trattata come ambiente chiuso")
+		if not bool(_player.get("prima_persona")):
+			_fail("nuraghe monotorre: camera non in prima persona sulla terrazza")
+	# discesa dalla terrazza: dal portale si torna sul pianerottolo della scala
+	interno.set("_cooldown", 0.0)
+	_player.global_position = terrazza.to_global(Vector3(0.0, 0.14, -3.12))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "camera":
+		_fail("nuraghe monotorre: discesa dalla terrazza non attivata (modo=%s)" % String(interno.get("_modo")))
+	else:
+		var y_arrivo := _player.global_position.y
+		if y_arrivo < -26.5 or y_arrivo > -24.0:
+			_fail("nuraghe monotorre: il giocatore non e' sul pianerottolo della scala (y=%.2f)" % y_arrivo)
+		await _fisica(12)
+		if _player.global_position.y < -26.5:
+			_fail("nuraghe monotorre: il pianerottolo della scala non sostiene il giocatore (y=%.2f)" % _player.global_position.y)
+	# uscita dalla porta verso l'esterno
+	interno.set("_cooldown", 0.0)
+	_player.global_position = interno.to_global(Vector3(0.0, 0.12, 2.30))
+	_player.velocity = Vector3.ZERO
+	await _processa(5)
+	if String(interno.get("_modo")) != "fuori":
+		_fail("nuraghe monotorre: uscita non attivata davanti alla porta (modo=%s)" % String(interno.get("_modo")))
+	elif _player.global_position.y < ey - 3.0:
+		_fail("nuraghe monotorre: il giocatore non e' tornato fuori (y=%.2f)" % _player.global_position.y)
+	else:
+		var dist_uscita := Vector2(_player.global_position.x - ex, _player.global_position.z - ez).length()
+		if dist_uscita > 2.4:
+			_fail("nuraghe monotorre: uscita troppo lontana dalla porta (%.2f m)" % dist_uscita)
+		if bool(_player.get("prima_persona")):
+			_fail("nuraghe monotorre: camera ancora in prima persona dopo l'uscita")
+	# luci: di giorno acceso, di notte buio (serve la torcia)
+	var ciclo := _world.get_node_or_null("CicloGiornoNotte")
+	if ciclo != null:
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(5)
+		var lf := interno.get_node_or_null("LuceFinestra") as SpotLight3D
+		var lr := interno.get_node_or_null("LuceRiempimento") as OmniLight3D
+		var ls := interno.get_node_or_null("LuceScala") as SpotLight3D
+		if lf == null or lf.light_energy < 2.0 or lr == null or lr.light_energy < 0.3:
+			_fail("nuraghe monotorre: luci diurne troppo deboli")
+		if ls == null or ls.light_energy < 2.0:
+			_fail("nuraghe monotorre: luce della scala troppo debole di giorno")
+		ciclo.call("imposta_tempo", 440.0)
+		await _processa(5)
+		if lf != null and lf.light_energy > 0.5:
+			_fail("nuraghe monotorre: luce finestrino ancora accesa di notte")
+		if lr != null and lr.light_energy > 0.1:
+			_fail("nuraghe monotorre: luce di riempimento accesa di notte")
+		if ls != null and ls.light_energy > 0.5:
+			_fail("nuraghe monotorre: luce della scala ancora accesa di notte")
+		ciclo.call("imposta_tempo", 10.0)
+		await _processa(4)
+	if _fails.size() == nf:
+		_ok("nuraghe monotorre visitabile: camera a tholos fedele con lastre, portale, finestrino e nicchie; scala salibile fino alla terrazza sommitale con panorama; discesa, uscita e luce giorno/notte")
 
 
 func _test_ponte_rotto() -> void:

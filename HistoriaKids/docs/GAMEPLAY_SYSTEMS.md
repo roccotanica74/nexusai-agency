@@ -310,3 +310,13 @@ l'ordine; non ci sono frecce o dialoghi obbligatori.
 - Interno visitabile della casa del pastore con focolare, pilastro dipinto, panche, mensole e ingresso/uscita dalla porta; fumo dal tetto; madre con bambino che entra in casa vicino al fuoco all'avvicinarsi del giocatore; contadino che zappa, entra/esce di casa e dice "Chi è?" avvicinandosi.
 - Pozzo di Santa Cristina: di notte camera buia (serve la torcia) e luna piena visibile dall'oculo; fuochi notturni in cima alle torri (piccoli sui monotorre, medio su Santu Antine, grande su Losa); Santu Antine e Losa +30%%.
 - HUD: barra Energia con calo/recupero, avviso al 30%% e musica drammatica; pulsante MAPPA con mappa del territorio e obiettivi lampeggianti; STRUMENTI piu' grande; versione e FPS sotto il joystick; barra di caricamento all'avvio del gioco.
+
+
+---
+
+### Nona revisione (23/12/2026) - Nuraghe monotorre visitabile, scala e terrazza; ritocchi Missione 1
+
+- **Nuraghe monotorre** (`Nuraghe` nel villaggio): interno visitabile dalla porta sul fronte; collisione ad anello con varco, interno a tholos con lastre in pietra, portale con architrave, finestrino, due nicchie con panca; scala in pietra di 25 gradini (senza corridoi) con feritoia-panorama e luce dall'alto; terrazza sommitale lastricata con parapetto a conci, merli, portale della scala e panorama del mondo di gioco. Discesa dalla terrazza al pianerottolo e uscita dalla porta. Di giorno luci da finestrino/porta/scala, di notte buio con luna dal finestrino (serve la torcia).
+- **Energia**: camminata -15% ogni 5 s, corsa massima -25% ogni 5 s; da fermo +5% ogni 10 s; avviso e musica drammatica al 30%.
+- **Inventario**: selezionando uno strumento nella schermata Strumenti e inventario la schermata si chiude da sola.
+- **Casa del pastore**: rimosso il piano di terra zappata; contadino con zappa animato piu' ampiamente; pecore costrette al cortile pianeggiante attorno alla casa.

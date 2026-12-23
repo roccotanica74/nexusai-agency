@@ -56,7 +56,6 @@ var _tempo := 0.0
 func _ready() -> void:
 	_rng.seed = 55127
 	_crea_fumo_tetto()
-	_crea_terra_zappata()
 	_crea_madre()
 	_crea_contadino()
 
@@ -117,33 +116,6 @@ func _crea_fumo_tetto() -> void:
 	fumo.position = Vector3(-0.8, 4.55, 0.05)
 	fumo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(fumo)
-
-
-func _crea_terra_zappata() -> void:
-	# piccola porzione di terra zappata davanti al contadino
-	var mat_terra := StandardMaterial3D.new()
-	mat_terra.albedo_color = Color(0.31, 0.22, 0.14)
-	mat_terra.roughness = 1.0
-	var mat_solco := StandardMaterial3D.new()
-	mat_solco.albedo_color = Color(0.22, 0.15, 0.09)
-	mat_solco.roughness = 1.0
-	var base := MeshInstance3D.new()
-	base.name = "TerraZappata"
-	var bm := BoxMesh.new()
-	bm.size = Vector3(1.7, 0.03, 1.15)
-	base.mesh = bm
-	base.material_override = mat_terra
-	base.position = Vector3(CAMPO.x, 0.035, CAMPO.z + 0.82)
-	add_child(base)
-	for i in range(6):
-		var solco := MeshInstance3D.new()
-		solco.name = "Solco%d" % i
-		var sm := BoxMesh.new()
-		sm.size = Vector3(0.10, 0.035, 1.05)
-		solco.mesh = sm
-		solco.material_override = mat_solco
-		solco.position = Vector3(CAMPO.x - 0.65 + float(i) * 0.26, 0.055, CAMPO.z + 0.82)
-		add_child(solco)
 
 
 # ================================================================ utility personaggi

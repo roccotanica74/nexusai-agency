@@ -101,28 +101,30 @@ def arms_down(spread=72.0, bend=15.0):
 
 
 def zappa_pose(ph):
-    """Colpo di zappa: busto in avanti, braccio sinistro (che impugna la zappa)
-    sale e cala con colpo deciso, braccio destro accompagna il movimento."""
+    """Colpo di zappa: il braccio che impugna la zappa (lato +X, osso R)
+    si alza e cala con un colpo ampio e visibile; il busto si piega in avanti
+    e l'altro braccio accompagna il movimento."""
     a = 2 * math.pi * ph
-    c = 0.5 - 0.5 * math.cos(a)       # 0 in alto, 1 a terra
+    c = 0.5 - 0.5 * math.cos(a)       # 0 zappa in alto, 1 zappa a terra
     colpo = c * c                     # discesa piu' decisa
-    return merge(arms_down(60.0, 24.0), {
-        "Hips": {"rot": [("X", 1.5 + 1.5 * colpo)], "loc": (0.0, 0.0, -0.012 * colpo)},
-        "Spine": {"rot": [("X", 5.0 + 11.0 * colpo)]},
-        "Chest": {"rot": [("X", 3.0 + 8.0 * colpo), ("Z", 2.0 * math.sin(a))]},
-        "Neck": {"rot": [("X", -4.0 - 5.0 * colpo)]},
-        "Head": {"rot": [("X", -2.0 - 5.0 * colpo), ("Z", -2.0 * math.sin(a))]},
+    return merge(arms_down(62.0, 22.0), {
+        "Hips": {"rot": [("X", 2.0 + 2.0 * colpo)], "loc": (0.0, 0.0, -0.015 * colpo)},
+        "Spine": {"rot": [("X", 4.0 + 14.0 * colpo)]},
+        "Chest": {"rot": [("X", 2.0 + 10.0 * colpo), ("Z", 4.0 * math.sin(a))]},
+        "Neck": {"rot": [("X", -3.0 - 6.0 * colpo)]},
+        "Head": {"rot": [("X", -2.0 - 6.0 * colpo), ("Z", -2.0 * math.sin(a))]},
+        "ShoulderR": {"rot": [("Y", -8.0 + 14.0 * colpo)]},
+        "UpperArmR": {"rot": [("Y", -56.0 + 128.0 * colpo), ("X", -28.0 + 108.0 * colpo)]},
+        "LowerArmR": {"rot": [("Z", 12.0 + 26.0 * colpo)]},
+        "HandR": {"rot": [("X", 34.0 * colpo), ("Z", 14.0 * colpo)]},
         "ShoulderL": {"rot": [("Y", -4.0)]},
-        "ShoulderR": {"rot": [("Y", 4.0)]},
-        "UpperArmL": {"rot": [("Y", -56.0), ("X", 24.0 + 34.0 * colpo)]},
-        "LowerArmL": {"rot": [("Z", -(30.0 + 12.0 * colpo))]},
-        "HandL": {"rot": [("Z", -8.0), ("X", 10.0 * colpo)]},
-        "UpperArmR": {"rot": [("Y", 56.0), ("X", 16.0 + 16.0 * colpo)]},
-        "LowerArmR": {"rot": [("Z", 26.0 + 10.0 * colpo)]},
-        "UpperLegL": {"rot": [("X", 3.0 - 3.0 * colpo)]},
+        "UpperArmL": {"rot": [("Y", -58.0), ("X", 22.0 + 10.0 * colpo)]},
+        "LowerArmL": {"rot": [("Z", -(34.0 + 8.0 * colpo))]},
+        "HandL": {"rot": [("Z", -8.0)]},
+        "UpperLegL": {"rot": [("X", 4.0 - 4.0 * colpo)]},
         "UpperLegR": {"rot": [("X", -2.0 + 2.0 * colpo)]},
-        "LowerLegL": {"rot": [("X", -5.0 - 4.0 * colpo)]},
-        "LowerLegR": {"rot": [("X", -5.0 - 3.0 * colpo)]},
+        "LowerLegL": {"rot": [("X", -4.0 - 4.0 * colpo)]},
+        "LowerLegR": {"rot": [("X", -4.0 - 3.0 * colpo)]},
         "FootL": {"rot": [("X", 1.0)]},
         "FootR": {"rot": [("X", 1.0)]},
     })
@@ -181,8 +183,8 @@ if QA:
     cam = bpy.data.objects.new("Cam", cam_data)
     scene.collection.objects.link(cam)
     scene.camera = cam
-    cam.location = Vector((1.1, 2.9, 1.05))
-    target = Vector((0, 0, 0.85))
+    cam.location = Vector((1.9, -2.7, 1.15))
+    target = Vector((0, 0, 0.9))
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     for t in arm.animation_data.nla_tracks:
         t.mute = True

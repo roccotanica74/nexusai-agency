@@ -736,16 +736,14 @@ func _test_torcia_grotta_stele() -> void:
 	if griglia == null or griglia.get_child_count() != ToolCatalog.ids().size():
 		_fail("inventario: griglia strumenti incompleta (%s)" % str(griglia.get_child_count() if griglia != null else -1))
 	Ui.call("_equip_from_inventory", "vaso")
-	await _processa(2)
+	await _processa(3)
 	if str(_player.get("equipped_tool")) != "vaso":
 		_fail("inventario: selezione strumento non equipaggiata")
-	Ui.close_inventory()
-	await _processa(3)
 	if panel_inv != null and panel_inv.visible:
-		_fail("inventario: pannello non chiuso")
+		_fail("inventario: la schermata non si chiude automaticamente alla selezione")
 	if bool(_player.get("frozen")):
 		_fail("inventario: player ancora congelato dopo la chiusura")
-	_ok("inventario: 9 strumenti con icone/modelli, equipaggiamento e chiusura")
+	_ok("inventario: 9 strumenti con icone/modelli, equipaggiamento e chiusura automatica alla selezione")
 
 	# arco: colpisce il bersaglio
 	var bersaglio := _pg.get_node_or_null("Bersaglio") as TargetComponent

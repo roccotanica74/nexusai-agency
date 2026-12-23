@@ -198,3 +198,10 @@ Casa del pastore con 5 pecore vicino alla prima domus; domus interne al buio che
 ### Settima revisione (22/12/2026)
 
 Casa del pastore visitabile all'interno (focolare, pilastro dipinto, panche, mensole) con fumo dal tetto, madre con bambino e contadino che zappa/entra/esce e reagisce al giocatore; Pozzo di Santa Cristina buio di notte con la luna piena visibile dall'oculo; fuochi notturni sulle torri dei nuraghi; Santu Antine e Losa +30%%; barra Energia con avviso e musica drammatica al 30%%; pulsante e mappa di tutto il gioco con obiettivi lampeggianti; versione/FPS sotto il joystick; barra di caricamento dal menu.
+
+
+---
+
+### Nona revisione (23/12/2026)
+
+Nuraghe monotorre visitabile: camera a tholos con lastre di pietra, portale, finestrino e nicchie con panche; scala in pietra senza corridoi che porta alla terrazza sommitale lastricata con parapetto merlato, portale della scala e panorama del mondo dall'alto; discesa e uscita; luci giorno/notte. In Missione 1: niente piano di terra zappata, contadino con zappa animato, pecore nel cortile pianeggiante, Energia -15%/-25% ogni 5 s, inventario che si chiude alla selezione.

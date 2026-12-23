@@ -147,6 +147,61 @@ func _ready() -> void:
 			await get_tree().process_frame
 		await _scatta("/work/vis_pozzo_notte_oculo.png")
 		pl.call("set_torch_active", false)
+	# interno visitabile del nuraghe monotorre: di giorno e di notte
+	var nura := world.get_node_or_null("Nuraghe") as Node3D
+	var nura_int := nura.get_node_or_null("NuragheInterno") as Node3D if nura != null else null
+	if nura_int != null:
+		if ciclo != null:
+			ciclo.call("imposta_tempo", 10.0)
+		Ui.hide_all()
+		var cam_n := Camera3D.new()
+		cam_n.fov = 78.0
+		cam_n.far = 400.0
+		add_child(cam_n)
+		cam_n.global_position = nura_int.to_global(Vector3(0.0, 1.55, -1.62))
+		cam_n.look_at(nura_int.to_global(Vector3(0.0, 1.48, 2.9)), Vector3.UP)
+		cam_n.make_current()
+		for i in range(18):
+			await get_tree().process_frame
+		await _scatta("/work/vis_nuraghe_interno.png")
+		cam_n.global_position = nura_int.to_global(Vector3(0.0, 1.45, -0.55))
+		cam_n.look_at(nura_int.to_global(Vector3(0.0, 1.55, -2.95)), Vector3.UP)
+		for i in range(12):
+			await get_tree().process_frame
+		await _scatta("/work/vis_nuraghe_scala_ingresso.png")
+		cam_n.global_position = nura_int.to_global(Vector3(0.0, 0.72, -2.25))
+		cam_n.look_at(nura_int.to_global(Vector3(0.0, 3.1, -9.2)), Vector3.UP)
+		for i in range(12):
+			await get_tree().process_frame
+		await _scatta("/work/vis_nuraghe_scala.png")
+		cam_n.global_position = nura_int.to_global(Vector3(0.0, 1.35, 1.35))
+		cam_n.look_at(nura_int.to_global(Vector3(0.0, 4.55, -0.9)), Vector3.UP)
+		for i in range(12):
+			await get_tree().process_frame
+		await _scatta("/work/vis_nuraghe_tholos.png")
+		var terrazza := nura_int.get_node_or_null("Terrazza") as Node3D
+		if terrazza != null:
+			cam_n.global_position = terrazza.to_global(Vector3(0.5, 1.58, -2.15))
+			cam_n.look_at(terrazza.to_global(Vector3(-0.3, 0.85, 3.4)), Vector3.UP)
+			for i in range(16):
+				await get_tree().process_frame
+			await _scatta("/work/vis_nuraghe_terrazza.png")
+			cam_n.global_position = terrazza.to_global(Vector3(-1.9, 1.6, 1.2))
+			cam_n.look_at(terrazza.to_global(Vector3(0.0, 1.3, -3.7)), Vector3.UP)
+			for i in range(10):
+				await get_tree().process_frame
+			await _scatta("/work/vis_nuraghe_terrazza_porta.png")
+		cam_n.global_position = nura_int.to_global(Vector3(0.0, 1.55, -1.62))
+		cam_n.look_at(nura_int.to_global(Vector3(0.0, 1.48, 2.9)), Vector3.UP)
+		if ciclo != null:
+			ciclo.call("imposta_tempo", 440.0)
+		for i in range(20):
+			await get_tree().process_frame
+		await _scatta("/work/vis_nuraghe_notte_buio.png")
+		if ciclo != null:
+			ciclo.call("imposta_tempo", 10.0)
+		for i in range(6):
+			await get_tree().process_frame
 	# fuochi notturni in cima alle torri dei nuraghi
 	if ciclo != null:
 		ciclo.call("imposta_tempo", 440.0)

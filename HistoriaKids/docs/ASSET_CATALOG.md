@@ -252,3 +252,11 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 
 - `assets/models/personaggi/ContadinoZappa.glb`: contadino con zappa in mano (da immagine Desktop `Contadino sardo stilizzato con zappa-7.png`, Rodin), 25.500 tris, texture 1024, rig 20 ossa con 8 animazioni (idle, walk, run, jump, talk, pickup, saluta, zappa); altezza modello 1,30 m, scalata 1,19 in gioco (~1,55 m). Sorgente `HistoriaKids-3D-contadino-zappa\3-FINITI\contadino_zappa.glb`.
 - `tools/aggiungi_zappa.py`: aggiunge l'animazione `zappa` ai personaggi riggati preservando le animazioni esistenti.
+
+
+### Nona revisione (23/12/2026)
+
+- `assets/models/nuraghe_visitabile/NuragheInterno_v01.glb`: interno del nuraghe monotorre da immagini `Desktop\nuraghe` - camera a tholos con 248 conci, lastre di pavimento, portale, finestrino, 2 nicchie con panche, scala in pietra di 25 gradini con feritoia, pareti a conci (55.541 vertici, 55.390 facce, 3,7 MB). Materiali: `PietraA-D`, `Terra`, `MuroScuro` (texture applicate in Godot da `roccia_rosata`). Sorgente: `tools/crea_nuraghe_interno.py`.
+- `assets/models/nuraghe_visitabile/NuragheTerrazza_v01.glb`: terrazza sommitale lastricata con parapetto ad anelli, 5 merli, portale della scala con architrave e gradini scuri, soglia; 9.750 vertici, 10.096 facce (0,58 MB).
+- `assets/models/personaggi/ContadinoZappa.glb` aggiornato: animazione `zappa` con braccio piu' ampio (`tools/aggiungi_zappa.py`).
+- `worlds/village/nuraghe_interno.gd`: logica ingresso/uscita, scala, terrazza, collisioni, luci giorno/notte, texture procedurali cielo/panorama/fondo porta.

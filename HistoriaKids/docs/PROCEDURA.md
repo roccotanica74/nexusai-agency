@@ -279,3 +279,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 | 23/12/2026 | Ottava revisione: contadino con zappa da immagine Desktop (ContadinoZappa.glb, 8 animazioni incl. zappa), barra di caricamento fluida (niente blocco al 25%%) + verifica/APK | ~0,40 $ Replicate (1 run Rodin, stima) + ~0,45 $ Vast (credito 2,57 -> 2,12 $; pod 67498894 acceso) |
 
+
+| 23/12/2026 | Nona revisione: nuraghe monotorre visitabile (camera a tholos con lastre, portale, finestrino, nicchie, scala in pietra 25 gradini, terrazza sommitale con merli e panorama), ritocchi contadino/zappa, pecore in piano, Energia -15%/-25%, chiusura automatica inventario + verifica/APK 275,2 MB | 0 \$ Replicate + ~0,78 \$ Vast (credito 2,12 -> 1,34 \$; pod 67498894 acceso) |
