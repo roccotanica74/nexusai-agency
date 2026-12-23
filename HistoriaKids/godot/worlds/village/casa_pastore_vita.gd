@@ -11,7 +11,10 @@ extends Node3D
 ## Il nodo e' figlio della casa (coordinate locali della casa all'esterno);
 ## gli attori interni sono figli dell'interno (coordinate locali dell'interno).
 
-const CONTADINO := preload("res://assets/models/personaggi/Contadino_nuragico.glb")
+## Contadino con zappa in mano (dall'immagine Desktop
+## "Contadino sardo stilizzato con zappa-7.png"), riggato e animato con
+## l'animazione dedicata "zappa".
+const CONTADINO := preload("res://assets/models/personaggi/ContadinoZappa.glb")
 const MADRE_BAMBINO := preload("res://assets/models/personaggi/MadreBambino.glb")
 
 const MADRE_INIZIO := Vector3(-1.35, 0.04, 5.05)
@@ -155,7 +158,7 @@ func _crea_personaggio(scena: PackedScene) -> Node3D:
 	radice.add_child(modello)
 	var anim := modello.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if anim != null:
-		for nome in ["idle", "walk", "run", "jump", "talk", "pickup", "saluta"]:
+		for nome in ["idle", "walk", "run", "jump", "talk", "pickup", "saluta", "zappa"]:
 			if anim.has_animation(nome):
 				anim.get_animation(nome).loop_mode = Animation.LOOP_LINEAR
 		if anim.has_animation("idle"):
@@ -328,8 +331,14 @@ func _crea_contadino() -> void:
 	_cont_est.rotation.y = PI
 	add_child(_cont_est)
 	_cont_modello_est = _cont_est.get_node_or_null("Modello") as Node3D
-	_cont_zappa = _crea_zappa()
-	_cont_est.add_child(_cont_zappa)
+	# il rig umanoide normalizza a 1,30 m: riporto il contadino a ~1,55 m.
+	# Questo modello guarda verso +Z: ruoto il figlio di 180 gradi cosi' il fronte
+	# segue la convenzione -Z usata da _guarda e dagli altri personaggi.
+	if _cont_modello_est != null:
+		_cont_modello_est.scale = Vector3.ONE * 1.19
+		_cont_modello_est.rotation_degrees.y = 180.0
+	# la zappa e' gia' nel modello 3D del personaggio: niente zappa procedurale
+	_cont_zappa = null
 	_cont_bubble = Label3D.new()
 	_cont_bubble.name = "FumettoChiE"
 	_cont_bubble.text = "Chi è?"
@@ -344,6 +353,10 @@ func _crea_contadino() -> void:
 	_cont_int = _crea_personaggio(CONTADINO)
 	_cont_int.name = "ContadinoInCasa"
 	_cont_int.visible = false
+	var mod_cont_int := _cont_int.get_node_or_null("Modello") as Node3D
+	if mod_cont_int != null:
+		mod_cont_int.scale = Vector3.ONE * 1.19
+		mod_cont_int.rotation_degrees.y = 180.0
 	if interno != null:
 		interno.add_child(_cont_int)
 		_cont_int.position = INTERNO_CONTADINO
@@ -426,20 +439,26 @@ func _aggiorna_contadino(delta: float) -> void:
 
 	# routine normale: zappa / va in casa / in casa / esce
 	if _cont_stato == "zappa":
-		_anim(_cont_est, "idle")
-		_cont_hoe += delta * 1.15
-		var p := fmod(_cont_hoe, 1.0)
-		var f := 0.0
-		if p < 0.42:
-			f = p / 0.42
-			f = f * f
+		var anim_c := _cont_est.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if anim_c != null and anim_c.has_animation("zappa"):
+			_anim(_cont_est, "zappa")
+			if _cont_modello_est != null:
+				_cont_modello_est.rotation.x = 0.0
 		else:
-			f = 1.0 - (p - 0.42) / 0.58
-			f = f * f * (3.0 - 2.0 * f)
-		if _cont_zappa != null:
-			_cont_zappa.rotation.x = deg_to_rad(118.0 - 92.0 * f)
-		if _cont_modello_est != null:
-			_cont_modello_est.rotation.x = -deg_to_rad(2.0 + 13.0 * f)
+			_anim(_cont_est, "idle")
+			_cont_hoe += delta * 1.15
+			var p := fmod(_cont_hoe, 1.0)
+			var f := 0.0
+			if p < 0.42:
+				f = p / 0.42
+				f = f * f
+			else:
+				f = 1.0 - (p - 0.42) / 0.58
+				f = f * f * (3.0 - 2.0 * f)
+			if _cont_zappa != null:
+				_cont_zappa.rotation.x = deg_to_rad(118.0 - 92.0 * f)
+			if _cont_modello_est != null:
+				_cont_modello_est.rotation.x = -deg_to_rad(2.0 + 13.0 * f)
 		_cont_timer -= delta
 		if _cont_timer <= 0.0:
 			_cont_stato = "va_in_casa"

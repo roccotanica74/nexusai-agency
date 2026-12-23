@@ -247,3 +247,8 @@ creati/validati con render e `glb_info.ps1` prima dell'integrazione.
 
 - `assets/models/personaggi/MadreBambino.glb`: madre con bambino in abiti tradizionali (da immagine Desktop `Madre e bambino in abiti tradizionali-6.png`, Rodin), 25.500 tris, texture 1024, rig 20 ossa con 7 animazioni (idle, walk, run, jump, talk, pickup, saluta); altezza modello 1,30 m, scalata 1,245 in gioco (~1,62 m).
 - Nuovi script: `worlds/village/casa_pastore_interno.gd`, `worlds/village/casa_pastore_vita.gd`, `worlds/village/fuoco_torre.gd`, `ui/mappa_gioco.gd`; nuovi test `tests/test_caricamento.*` e `tests/capture_mano.*`.
+
+### Aggiornamento 23/12/2026 (ottava revisione)
+
+- `assets/models/personaggi/ContadinoZappa.glb`: contadino con zappa in mano (da immagine Desktop `Contadino sardo stilizzato con zappa-7.png`, Rodin), 25.500 tris, texture 1024, rig 20 ossa con 8 animazioni (idle, walk, run, jump, talk, pickup, saluta, zappa); altezza modello 1,30 m, scalata 1,19 in gioco (~1,55 m). Sorgente `HistoriaKids-3D-contadino-zappa\3-FINITI\contadino_zappa.glb`.
+- `tools/aggiungi_zappa.py`: aggiunge l'animazione `zappa` ai personaggi riggati preservando le animazioni esistenti.

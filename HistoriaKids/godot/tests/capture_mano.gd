@@ -52,6 +52,12 @@ func _ready() -> void:
 		pl.call("_aggiorna_modello_strumento")
 		pl.call("set_torch_active", false)
 		Ui.hide_all()
+		# assicura il contadino con zappa fuori, intento a zappare
+		var vita_c := casa_est.get_node_or_null("VitaCasaPastore") as Node3D
+		if vita_c != null:
+			vita_c.set("_cont_stato", "zappa")
+			vita_c.set("_cont_timer", 999.0)
+			vita_c.set("_cont_parla", false)
 		var cam_est := Camera3D.new()
 		cam_est.fov = 70.0
 		cam_est.far = 200.0
@@ -67,6 +73,13 @@ func _ready() -> void:
 		for i in range(10):
 			await get_tree().process_frame
 		await _scatta("/work/vis_casa_vita_davanti.png")
+		var cont_p := casa_est.get_node_or_null("VitaCasaPastore/ContadinoNuragico") as Node3D
+		if cont_p != null:
+			cam_est.global_position = casa_est.to_global(Vector3(-2.7, 1.55, 6.6))
+			cam_est.look_at(cont_p.global_position + Vector3(0.0, 0.85, 0.0), Vector3.UP)
+			for i in range(10):
+				await get_tree().process_frame
+			await _scatta("/work/vis_contadino_zappa.png")
 	# interno della casa del pastore: veduta d'insieme e vista dalla porta
 	if interno != null:
 		pl.call("equip_tool", "")

@@ -277,3 +277,5 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 
 | 22/12/2026 | Settima revisione: interno casa pastore visitabile + fumo + madre/bambino + contadino con zappa e 'Chi è?', Pozzo notte buio con luna piena dall'oculo, fuochi notturni sulle torri, Santu Antine e Losa +30%%, HUD con barra Energia/avviso/audio drammatico, pulsante MAPPA con mappa fullscreen e obiettivi lampeggianti, STRUMENTI piu' grande, versione/FPS sotto joystick, barra di caricamento dal menu + verifica/APK | ~0,40 $ Replicate (1 run Rodin, stima: madre con bambino) + ~0,74 $ Vast (credito 3,37 -> 2,63 $; pod 67295400 acceso) |
 
+| 23/12/2026 | Ottava revisione: contadino con zappa da immagine Desktop (ContadinoZappa.glb, 8 animazioni incl. zappa), barra di caricamento fluida (niente blocco al 25%%) + verifica/APK | ~0,40 $ Replicate (1 run Rodin, stima) + ~0,45 $ Vast (credito 2,57 -> 2,12 $; pod 67498894 acceso) |
+

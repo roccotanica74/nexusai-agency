@@ -916,3 +916,13 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
   - screenshot in `C:\llm\out\vis\`: HUD (Energia 100%%/30%%, MAPPA, STRUMENTI, versione/FPS), mappa, caricamento, fuochi torri (Nuraghe, Santu Antine, Losa), casa del pastore con fumo/personaggi, interni, Pozzo notte con luna piena, mano con strumenti.
 - **Verifica completa**: **APK 267,5 MB** -> `Desktop\HistoriaKids-test-20261222-2331.apk` (280.481.367 byte).
 - **Costi**: **~0,40 $ Replicate** (1 run Rodin, stima: madre con bambino) + **~0,74 $ Vast** (credito 3,37 -> 2,63 $; pod 67295400 acceso). Documenti aggiornati: `MISSIONE_SORGENTE.md`, `GAMEPLAY_SYSTEMS.md`, `GAME_DESIGN.md`, `TEST_PLAN.md`, `ASSET_CATALOG.md`, `ANALISI-2026-12-15.md`, `PROCEDURA.md`.
+
+---
+
+### Aggiornamento 23/12/2026 (ottava revisione) - Contadino con zappa da immagine e barra di caricamento fluida
+
+- **Nuovo contadino con zappa**: il contadino che lavora davanti alla casa del pastore ora usa `assets/models/personaggi/ContadinoZappa.glb`, generato dall'immagine Desktop `Contadino sardo stilizzato con zappa-7.png` (Rodin), riggato (20 ossa) con 8 animazioni: idle, walk, run, jump, talk, pickup, saluta e la nuova **zappa** (colpo di zappa a terra, `tools/aggiungi_zappa.py`). Il modello include la zappa in mano (niente zappa procedurale); pesi del mantello sul retro sistemati per evitare fessure; scala 1,19 sul rig normalizzato (1,30 m -> ~1,55 m) e orientamento corretto verso il giocatore. Resta la routine: zappa davanti a casa, ogni tanto entra in casa, poi esce a zappare; se il giocatore si avvicina si gira e dice "Chi è?".
+- **Barra di caricamento**: risolto il blocco apparente al 25%. L'avanzamento ora sale in modo fluido combinando il dato reale del loader con una crescita temporale, arriva al 100% con la scritta "Preparazione del villaggio nuragico..." e attende un frame prima di sostituire la scena; durante l'inizializzazione del villaggio l'overlay resta al 100%.
+- **Test reali**: `test_missione_villaggio.tscn` **`TEST_MISSIONE_VILLAGGIO_OK`** (controlla anche che il contadino usi `ContadinoZappa.glb` con animazione `zappa`); `test_caricamento.tscn` **`TEST_CARICAMENTO_OK`**; GUT **5 script/36 test/610 assert verdi**; `test_phase1` **PASS - 13 gruppi**; `test_playground` **`TEST_PLAYGROUND_OK`**; checker **0 errori/1 warning** su **812 file**; **173 script/0 rotti**; import pulito; smoke exit=0; screenshot in `C:\llm\out\vis\` (contadino con zappa davanti alla casa, mappa, HUD, ecc.).
+- **Verifica completa**: **APK 271,2 MB** -> `Desktop\HistoriaKids-test-20261223-1129.apk` (284.402.282 byte).
+- **Costi**: **~0,40 $ Replicate** (1 run Rodin, stima: contadino con zappa) + **~0,45 $ Vast** (credito 2,57 -> 2,12 $; pod 67498894 acceso).

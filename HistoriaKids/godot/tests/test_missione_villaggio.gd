@@ -877,8 +877,12 @@ func _test_casa_pastore_vita() -> void:
 		return
 	if madre_int.visible or cont_int.visible:
 		_fail("casa pastore: personaggi interni visibili prima di entrare")
-	if cont.get_node_or_null("ZappaPivot") == null:
-		_fail("casa pastore: zappa del contadino mancante")
+	var mod_cont := cont.get_node_or_null("Modello") as Node3D
+	var anim_cont := cont.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if mod_cont == null or not mod_cont.scene_file_path.contains("ContadinoZappa"):
+		_fail("casa pastore: il contadino con zappa (ContadinoZappa.glb) non e' in uso")
+	if anim_cont == null or not anim_cont.has_animation("zappa"):
+		_fail("casa pastore: animazione 'zappa' del contadino mancante")
 	# la madre e' fuori vicino a una pecora
 	var pecora_vicina := false
 	for n in monte.get_children():
