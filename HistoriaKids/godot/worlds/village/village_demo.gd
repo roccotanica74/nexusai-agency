@@ -154,6 +154,7 @@ const TERRITORIO_EXTRA := preload("res://worlds/village/territorio_extra.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const MISSIONE_1_VILLAGGIO := preload("res://worlds/village/missione_1_village.gd")
+const LOTTI_VILLAGGIO := preload("res://worlds/village/lotti_villaggio.gd")
 ## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
 const FALO_POS := [
 	Vector3(-5.5, 0, 8.5), Vector3(-3.2, 0, -84.5), Vector3(5.0, 0, 32.0),
@@ -202,6 +203,7 @@ func _ready() -> void:
 	_build_casa_pastore_fiume()
 	_build_fonti_nuragiche()
 	_build_huts()
+	_build_lotti_villaggio()
 	_build_capanna_visitabile()
 	var extra := TERRITORIO_EXTRA.new() as Node3D
 	extra.name = "TerritorioExtra"
@@ -898,6 +900,14 @@ func _build_huts() -> void:
 
 	# una sola capanna delle riunioni, presso la piazza del villaggio
 	_costruisci_edificio("CapannaRiunioni", RIUNIONI_SCENE, RIUNIONI_POS, 90.0, RIUNIONI_ALTEZZA, RIUNIONI_RAGGIO_COLLISIONE)
+
+
+func _build_lotti_villaggio() -> void:
+	# Primi lotti acquistabili nelle aree libere attorno al villaggio.
+	var lotti := LOTTI_VILLAGGIO.new() as Node3D
+	lotti.name = "LottiVillaggio"
+	lotti.set("village", self)
+	add_child(lotti)
 
 
 func _build_capanna_visitabile() -> void:
