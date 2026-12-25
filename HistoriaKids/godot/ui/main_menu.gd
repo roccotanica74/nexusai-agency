@@ -6,6 +6,7 @@ extends Control
 
 const COLOR_GOLD := Color(1.0, 0.86, 0.45)
 const ONLINE_PANEL := preload("res://ui/online_panel.gd")
+const MENU_BG := preload("res://assets/ui/menu_bg.png")
 
 var _root: VBoxContainer
 var _char_panel: PanelContainer
@@ -35,72 +36,136 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	var bg := ColorRect.new()
-	bg.color = Color(0.07, 0.11, 0.16)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := TextureRect.new()
+	bg.texture = MENU_BG
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 
-	var grad := ColorRect.new()
-	grad.color = Color(0.10, 0.16, 0.22)
-	grad.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	grad.offset_bottom = 220.0
-	add_child(grad)
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.03, 0.06, 0.09, 0.42)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+
+	var pannello := PanelContainer.new()
+	pannello.position = Vector2(36.0, 24.0)
+	pannello.custom_minimum_size = Vector2(520.0, 672.0)
+	pannello.add_theme_stylebox_override("panel", _stile_pannello_menu())
+	add_child(pannello)
+
+	var margine := MarginContainer.new()
+	margine.add_theme_constant_override("margin_left", 28)
+	margine.add_theme_constant_override("margin_right", 28)
+	margine.add_theme_constant_override("margin_top", 24)
+	margine.add_theme_constant_override("margin_bottom", 22)
+	pannello.add_child(margine)
+
+	_root = VBoxContainer.new()
+	_root.add_theme_constant_override("separation", 10)
+	margine.add_child(_root)
 
 	var title := Label.new()
 	title.text = "HistoriaKids"
-	title.add_theme_font_size_override("font_size", 64)
+	title.add_theme_font_size_override("font_size", 56)
 	title.add_theme_color_override("font_color", COLOR_GOLD)
-	title.position = Vector2(80, 60)
-	add_child(title)
+	_root.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "I Piccoli Esploratori del Tempo - Alla scoperta dei Nuragici"
-	sub.add_theme_font_size_override("font_size", 22)
-	sub.add_theme_color_override("font_color", Color(0.82, 0.86, 0.90))
-	sub.position = Vector2(84, 140)
-	add_child(sub)
+	sub.text = "I Piccoli Esploratori del Tempo"
+	sub.add_theme_font_size_override("font_size", 20)
+	sub.add_theme_color_override("font_color", Color(0.94, 0.91, 0.84))
+	_root.add_child(sub)
 
-	_root = VBoxContainer.new()
-	_root.position = Vector2(84, 228)
-	_root.add_theme_constant_override("separation", 12)
-	add_child(_root)
+	var tagline := Label.new()
+	tagline.text = "Alla scoperta dei Nuragici"
+	tagline.add_theme_font_size_override("font_size", 15)
+	tagline.add_theme_color_override("font_color", Color(0.72, 0.78, 0.82))
+	_root.add_child(tagline)
 
-	_button("Inizia l'avventura", _request_new_game)
-	var cont := _button("Continua l'avventura", _request_continue)
-	cont.disabled = not GameState.has_save()
-	_button("Missione 1  “La prova del Capotribù – Il mistero della sorgente perduta”", _request_missione_1, 690.0, 17)
+	var riga := ColorRect.new()
+	riga.color = Color(0.95, 0.78, 0.42, 0.5)
+	riga.custom_minimum_size = Vector2(0.0, 2.0)
+	_root.add_child(riga)
+
+	var sezione := Label.new()
+	sezione.text = "MISSIONI"
+	sezione.add_theme_font_size_override("font_size", 13)
+	sezione.add_theme_color_override("font_color", COLOR_GOLD)
+	_root.add_child(sezione)
+
+	_button("Missione 1 · La prova del Capotribù\nIl mistero della sorgente perduta", _request_missione_1, 0.0, 18, true)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
+	_button("Account online", _show_online_panel, 0.0, 21, true)
 	_button("Impostazioni", _show_settings)
-	_button("Esci", func() -> void: get_tree().quit())
 
-	var account_btn := Button.new()
-	account_btn.text = "Account online"
-	account_btn.position = Vector2(1010, 64)
-	account_btn.custom_minimum_size = Vector2(220, 46)
-	account_btn.add_theme_font_size_override("font_size", 16)
-	account_btn.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
-	account_btn.pressed.connect(_show_online_panel)
-	add_child(account_btn)
+	var spazio := Control.new()
+	spazio.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_root.add_child(spazio)
 
-	var note := Label.new()
-	note.text = "Missione 1 - villaggio nuragico, capanna del Capotribu e mistero della sorgente | Energia: clicca le fonti nuragiche (+30%), mangia cibi (+70%), riposa 10 s (+20%)"
-	note.add_theme_font_size_override("font_size", 15)
-	note.add_theme_color_override("font_color", Color(0.55, 0.60, 0.65))
-	note.position = Vector2(84, 690)
-	add_child(note)
+	_button("Esci", func() -> void: get_tree().quit(), 0.0, 16)
+
+	var versione := Label.new()
+	versione.text = "Sardegna antica · Esplora, scopri, costruisci"
+	versione.position = Vector2(760.0, 678.0)
+	versione.add_theme_font_size_override("font_size", 15)
+	versione.add_theme_color_override("font_color", Color(0.95, 0.93, 0.86, 0.85))
+	versione.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.08, 0.85))
+	versione.add_theme_constant_override("outline_size", 5)
+	add_child(versione)
 
 	_build_mode_panel()
 	_build_character_panel()
 	_build_settings_panel()
 
 
-func _button(text: String, cb: Callable, larghezza: float = 340.0, font_size: int = 22) -> Button:
+func _stile_pannello_menu() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.055, 0.085, 0.11, 0.93)
+	s.border_color = Color(0.95, 0.78, 0.42, 0.55)
+	s.set_border_width_all(2)
+	s.corner_radius_top_left = 22
+	s.corner_radius_top_right = 22
+	s.corner_radius_bottom_left = 22
+	s.corner_radius_bottom_right = 22
+	s.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	s.shadow_size = 18
+	return s
+
+
+func _stile_bottone_menu(colore: Color, bordo: Color) -> Dictionary:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = colore
+	normal.border_color = bordo
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(12)
+	normal.content_margin_left = 18
+	normal.content_margin_right = 18
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = colore.lightened(0.12)
+	hover.border_color = COLOR_GOLD
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = colore.darkened(0.12)
+	return {"normal": normal, "hover": hover, "pressed": pressed, "focus": hover}
+
+
+func _button(text: String, cb: Callable, larghezza: float = 0.0, font_size: int = 19, evidenziato: bool = false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(larghezza, 54)
+	b.custom_minimum_size = Vector2(larghezza, 78.0 if evidenziato and text.begins_with("Missione") else 54.0)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", Color(0.97, 0.96, 0.92))
+	var colori: Dictionary = _stile_bottone_menu(
+		Color(0.16, 0.29, 0.20, 0.96) if evidenziato else Color(0.11, 0.16, 0.20, 0.94),
+		Color(0.95, 0.78, 0.42, 0.75) if evidenziato else Color(0.45, 0.52, 0.58, 0.5)
+	)
+	for stato in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(stato, colori[stato])
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
 	b.pressed.connect(cb)
 	_root.add_child(b)
@@ -459,9 +524,8 @@ func _show_online_panel() -> void:
 	_settings_panel.visible = false
 	if _online_panel == null:
 		_online_panel = ONLINE_PANEL.new() as Control
-		_online_panel.set_anchors_preset(Control.PRESET_CENTER)
-		_online_panel.position = Vector2(-410, -320)
 		add_child(_online_panel)
+		_online_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_online_panel.connect("closed", func() -> void:
 			_online_panel.visible = false
 		)

@@ -148,6 +148,31 @@ func _on_properties_updated(properties: Array) -> void:
 	applica_proprieta(properties)
 
 
+func posizione_partenza_proprietario() -> Dictionary:
+	# Se il giocatore possiede una proprietà approvata, parte davanti all'edificio.
+	var online := get_node_or_null("/root/Online")
+	if online == null or not bool(online.get("logged_in")):
+		return {}
+	var proprie = online.get("own_properties")
+	if typeof(proprie) != TYPE_ARRAY:
+		return {}
+	for voce in proprie:
+		if typeof(voce) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = voce
+		if str(d.get("status", "")) != "approved":
+			continue
+		var code := str(d.get("slot_code", ""))
+		if not _slot_nodes.has(code):
+			continue
+		var slot: Node3D = _slot_nodes[code]
+		var front := slot.global_transform.basis.z.normalized()
+		var spawn := slot.global_position + front * 7.2
+		spawn.y = 1.0
+		return {"pos": spawn, "yaw": atan2(front.x, front.z)}
+	return {}
+
+
 func applica_proprieta(properties: Array) -> void:
 	var per_slot := {}
 	for voce in properties:
@@ -236,29 +261,34 @@ func _crea_marcatore(slot: Node3D, definizione: Dictionary) -> void:
 	var palo := MeshInstance3D.new()
 	palo.name = "Palo"
 	var palo_mesh := BoxMesh.new()
-	palo_mesh.size = Vector3(0.12, 1.8, 0.12)
+	palo_mesh.size = Vector3(0.14, 2.1, 0.14)
 	palo.mesh = palo_mesh
 	palo.material_override = legno
-	palo.position = Vector3(0.0, 0.9, 0.0)
+	palo.position = Vector3(0.0, 1.05, 0.0)
 	marker.add_child(palo)
 	var cartello := MeshInstance3D.new()
 	cartello.name = "Cartello"
 	var cartello_mesh := BoxMesh.new()
-	cartello_mesh.size = Vector3(2.1, 0.65, 0.08)
+	cartello_mesh.size = Vector3(2.8, 0.95, 0.08)
 	cartello.mesh = cartello_mesh
 	cartello.material_override = legno
-	cartello.position = Vector3(0.0, 1.8, 0.0)
+	cartello.position = Vector3(0.0, 2.0, 0.0)
 	marker.add_child(cartello)
 	var testo := Label3D.new()
 	testo.name = "Testo"
 	testo.text = "%s\n%d monete" % [str(definizione["name"]), calcola_prezzo(str(definizione["category"]), definizione["pos"])]
-	testo.font_size = 42
-	testo.pixel_size = 0.004
-	testo.modulate = Color(1.0, 0.90, 0.66)
-	testo.outline_modulate = Color(0.10, 0.07, 0.04)
-	testo.outline_size = 8
-	testo.position = Vector3(0.0, 1.82, 0.08)
+	testo.font_size = 64
+	testo.pixel_size = 0.0038
+	testo.modulate = Color(1.0, 0.94, 0.72)
+	testo.outline_modulate = Color(0.08, 0.05, 0.03)
+	testo.outline_size = 12
+	testo.position = Vector3(0.0, 2.0, 0.09)
 	testo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	testo.no_depth_test = true
+	testo.shaded = false
+	testo.double_sided = true
+	testo.render_priority = 2
+	testo.outline_render_priority = 1
 	marker.add_child(testo)
 	slot.add_child(marker)
 

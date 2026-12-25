@@ -143,7 +143,7 @@ const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.
 const GROUND_NOR := preload("res://assets/textures/ground/grass_ground_nor_gl_1k.jpg")
 const GROUND_ROUGH := preload("res://assets/textures/ground/grass_ground_rough_1k.jpg")
 const GROUND_DIRT := preload("res://assets/textures/ground/dirt_path.png")
-const PLAYER_START := Vector3(0.0, 1.0, -88.0)
+const PLAYER_START := Vector3(0.0, 0.3, 16.0)
 const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
 const NURAGHE_SCALA := 1.30
 ## Santu Antine e Losa: scala aumentata del 30% (1,40 * 1,30 = 1,82)
@@ -1657,12 +1657,21 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 # ---------------------------------------------------------------- personaggi e oggetti
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
+	# Chi non possiede una proprietà parte dal centro del villaggio, guardando la piazza.
 	var partenza := PLAYER_START
-	var yaw_part := PI
+	var yaw_part := 0.0
 	if GameState.missione_1_attiva:
 		# inizio Missione 1 nel villaggio, sguardo verso ovest/nord-ovest
 		partenza = Vector3(0.0, 0.3, 16.0)
 		yaw_part = 2.15
+	var lotti_avvio := get_node_or_null("LottiVillaggio")
+	if lotti_avvio != null and lotti_avvio.has_method("posizione_partenza_proprietario"):
+		var avvio = lotti_avvio.call("posizione_partenza_proprietario")
+		if typeof(avvio) == TYPE_DICTIONARY:
+			var avvio_dict: Dictionary = avvio
+			if avvio_dict.has("pos"):
+				partenza = avvio_dict["pos"]
+				yaw_part = float(avvio_dict.get("yaw", yaw_part))
 	_player.position = partenza
 	_player.set("yaw", yaw_part)
 	(_player.get_node("Visual") as Node3D).rotation.y = yaw_part
