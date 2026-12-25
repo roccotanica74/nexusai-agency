@@ -321,7 +321,12 @@ func save_game() -> bool:
 		"medals": medals,
 		"chapters": chapters,
 	}
-	return SaveSystem.write(data)
+	var scritto := SaveSystem.write(data)
+	if scritto:
+		var online := get_node_or_null("/root/Online")
+		if online != null and online.has_method("maybe_submit_score"):
+			online.call_deferred("maybe_submit_score", score)
+	return scritto
 
 
 func _leggi_stringhe(value) -> Array:

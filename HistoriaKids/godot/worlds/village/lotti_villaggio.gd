@@ -1,9 +1,9 @@
 extends Node3D
 
 ## Gestore dei primi lotti acquistabili attorno al villaggio.
-## Riusa i modelli già presenti: Capanna del Capotribù, Casa del pastore,
-## Nuraghe. Le posizioni sono validate con la griglia di occupazione del
-## villaggio prima di essere marcate come occupate.
+## Ogni lotto nasce come segnaposto; quando il backend restituisce una
+## proprietà approvata, viene costruito l'edificio corrispondente riusando
+## i modelli esistenti (Capanna del Capotribù, Casa del pastore, Nuraghe).
 ## I prezzi di bottega e fattoria dipendono dalla distanza dal centro piazza.
 
 const CAPANNA_LOTTO := preload("res://worlds/village/lotti/lotto_capanna.gd")
@@ -20,6 +20,7 @@ const PREZZO_FATTORIA_MIN := 600
 const PREZZO_CAPANNA := 500
 const PREZZO_CASA := 900
 const PREZZO_NURAGHE := 2500
+const RAGGIO_VISITA := 8.5
 
 ## Codici allineati alla tabella world_slots del portale.
 const LOTTI := [
@@ -98,14 +99,30 @@ const LOTTI := [
 ]
 
 var village: Node3D = null
+var _slot_nodes: Dictionary = {}
+var _defs_by_code: Dictionary = {}
+var _built: Dictionary = {}
+var _property_by_slot: Dictionary = {}
+var _presence_nodes: Dictionary = {}
+var _visit_requested: Dictionary = {}
+var _visit_timer := 0.0
+var _player: Node3D = null
 
 
 func _ready() -> void:
 	for definizione in LOTTI:
-		_crea_lotto(definizione)
+		_defs_by_code[str(definizione["code"])] = definizione
+		_prepara_slot(definizione)
+	var online := get_node_or_null("/root/Online")
+	if online != null:
+		if online.has_signal("properties_updated"):
+			online.connect("properties_updated", _on_properties_updated)
+		var cached = online.get("world_properties")
+		if typeof(cached) == TYPE_ARRAY and not (cached as Array).is_empty():
+			applica_proprieta(cached as Array)
 
 
-func _crea_lotto(definizione: Dictionary) -> void:
+func _prepara_slot(definizione: Dictionary) -> void:
 	var code := str(definizione["code"])
 	var pos: Vector3 = definizione["pos"]
 	var radius := float(definizione["radius"])
@@ -115,35 +132,79 @@ func _crea_lotto(definizione: Dictionary) -> void:
 			return
 	if village != null and village.has_method("_occupa"):
 		village.call("_occupa", pos, radius)
+	var slot := Node3D.new()
+	slot.name = "Lotto_" + code
+	slot.position = pos
+	slot.rotation_degrees.y = float(definizione["rot"])
+	slot.set_meta("slot_code", code)
+	slot.set_meta("category", str(definizione["category"]))
+	slot.set_meta("price_coins", calcola_prezzo(str(definizione["category"]), pos))
+	add_child(slot)
+	_slot_nodes[code] = slot
+	_crea_marcatore(slot, definizione)
 
+
+func _on_properties_updated(properties: Array) -> void:
+	applica_proprieta(properties)
+
+
+func applica_proprieta(properties: Array) -> void:
+	var per_slot := {}
+	for voce in properties:
+		if typeof(voce) != TYPE_DICTIONARY:
+			continue
+		var d: Dictionary = voce
+		var slot_code := str(d.get("slot_code", ""))
+		if slot_code != "":
+			per_slot[slot_code] = d
+	for code in _slot_nodes.keys():
+		var slot: Node3D = _slot_nodes[code]
+		if per_slot.has(code):
+			var proprieta: Dictionary = per_slot[code]
+			if not _built.has(code):
+				var marker := slot.get_node_or_null("MarcatoreLotto")
+				if marker != null:
+					marker.queue_free()
+				var definizione: Dictionary = _defs_by_code[code]
+				var edificio := _crea_edificio_lotto(definizione)
+				slot.add_child(edificio)
+				_built[code] = edificio
+				_presence_nodes[code] = _crea_luce_presenza(slot)
+			_property_by_slot[code] = proprieta
+			slot.set_meta("property_id", str(proprieta.get("property_id", "")))
+			slot.set_meta("display_name", str(proprieta.get("display_name", "")))
+			_aggiorna_luce_presenza(code, bool(proprieta.get("online", false)))
+		else:
+			if _built.has(code):
+				var old: Node3D = _built[code]
+				old.queue_free()
+				_built.erase(code)
+				_presence_nodes.erase(code)
+				_property_by_slot.erase(code)
+				var definizione_ripristino: Dictionary = _defs_by_code[code]
+				_crea_marcatore(slot, definizione_ripristino)
+
+
+func _crea_edificio_lotto(definizione: Dictionary) -> Node3D:
 	var category := str(definizione["category"])
-	var lot: Node3D
 	var variant := category
+	var edificio: Node3D
 	match category:
-		"hut":
-			lot = CAPANNA_LOTTO.new() as Node3D
+		"hut", "workshop":
+			edificio = CAPANNA_LOTTO.new() as Node3D
 			variant = "capanna_capotribu"
-		"workshop":
-			lot = CAPANNA_LOTTO.new() as Node3D
-			variant = "capanna_capotribu"
-		"house":
-			lot = CASA_LOTTO.new() as Node3D
-			variant = "casa_pastore"
-		"farm":
-			lot = CASA_LOTTO.new() as Node3D
+		"house", "farm":
+			edificio = CASA_LOTTO.new() as Node3D
 			variant = "casa_pastore"
 		"nuraghe":
-			lot = _crea_nuraghe_lotto(definizione) as Node3D
+			edificio = _crea_nuraghe_lotto(definizione)
 		_:
-			lot = Node3D.new()
-	lot.name = "Lotto_" + code
-	lot.position = pos
-	lot.rotation_degrees.y = float(definizione["rot"])
-	lot.set_meta("slot_code", code)
-	lot.set_meta("category", category)
-	lot.set_meta("model_variant", variant)
-	lot.set_meta("price_coins", calcola_prezzo(category, pos))
-	add_child(lot)
+			edificio = Node3D.new()
+	edificio.name = "Edificio"
+	edificio.set_meta("slot_code", str(definizione["code"]))
+	edificio.set_meta("category", category)
+	edificio.set_meta("model_variant", variant)
+	return edificio
 
 
 func _crea_nuraghe_lotto(definizione: Dictionary) -> Node3D:
@@ -162,6 +223,117 @@ func _crea_nuraghe_lotto(definizione: Dictionary) -> Node3D:
 	corpo.add_child(col)
 	corpo.set_meta("slot_code", str(definizione["code"]))
 	return corpo
+
+
+func _crea_marcatore(slot: Node3D, definizione: Dictionary) -> void:
+	if slot.get_node_or_null("MarcatoreLotto") != null:
+		return
+	var marker := Node3D.new()
+	marker.name = "MarcatoreLotto"
+	var legno := StandardMaterial3D.new()
+	legno.albedo_color = Color(0.38, 0.25, 0.14)
+	legno.roughness = 0.9
+	var palo := MeshInstance3D.new()
+	palo.name = "Palo"
+	var palo_mesh := BoxMesh.new()
+	palo_mesh.size = Vector3(0.12, 1.8, 0.12)
+	palo.mesh = palo_mesh
+	palo.material_override = legno
+	palo.position = Vector3(0.0, 0.9, 0.0)
+	marker.add_child(palo)
+	var cartello := MeshInstance3D.new()
+	cartello.name = "Cartello"
+	var cartello_mesh := BoxMesh.new()
+	cartello_mesh.size = Vector3(2.1, 0.65, 0.08)
+	cartello.mesh = cartello_mesh
+	cartello.material_override = legno
+	cartello.position = Vector3(0.0, 1.8, 0.0)
+	marker.add_child(cartello)
+	var testo := Label3D.new()
+	testo.name = "Testo"
+	testo.text = "%s\n%d monete" % [str(definizione["name"]), calcola_prezzo(str(definizione["category"]), definizione["pos"])]
+	testo.font_size = 42
+	testo.pixel_size = 0.004
+	testo.modulate = Color(1.0, 0.90, 0.66)
+	testo.outline_modulate = Color(0.10, 0.07, 0.04)
+	testo.outline_size = 8
+	testo.position = Vector3(0.0, 1.82, 0.08)
+	testo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	marker.add_child(testo)
+	slot.add_child(marker)
+
+
+func _crea_luce_presenza(slot: Node3D) -> Dictionary:
+	var luce := OmniLight3D.new()
+	luce.name = "LucePresenza"
+	luce.position = Vector3(0.0, 2.8, 4.2)
+	luce.light_color = Color(1.0, 0.78, 0.45)
+	luce.light_energy = 1.1
+	luce.omni_range = 7.0
+	luce.shadow_enabled = false
+	luce.visible = false
+	slot.add_child(luce)
+	var sfera := MeshInstance3D.new()
+	sfera.name = "LumePresenza"
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.13
+	mesh.height = 0.26
+	sfera.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 0.78, 0.35)
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.72, 0.30)
+	mat.emission_energy_multiplier = 2.5
+	sfera.material_override = mat
+	sfera.position = Vector3(0.0, 2.35, 4.1)
+	sfera.visible = false
+	slot.add_child(sfera)
+	return {"luce": luce, "sfera": sfera}
+
+
+func _aggiorna_luce_presenza(code: String, online_flag: bool) -> void:
+	if not _presence_nodes.has(code):
+		return
+	var n: Dictionary = _presence_nodes[code]
+	var luce = n.get("luce")
+	var sfera = n.get("sfera")
+	if luce is Node3D:
+		(luce as Node3D).visible = online_flag
+	if sfera is Node3D:
+		(sfera as Node3D).visible = online_flag
+
+
+func _process(delta: float) -> void:
+	if village == null or not is_instance_valid(village):
+		return
+	if _player == null or not is_instance_valid(_player):
+		_player = village.get("_player") as Node3D
+	if _player == null:
+		return
+	_visit_timer -= delta
+	if _visit_timer > 0.0:
+		return
+	_visit_timer = 0.5
+	var online := get_node_or_null("/root/Online")
+	if online == null or not bool(online.get("logged_in")):
+		return
+	for code in _property_by_slot.keys():
+		var proprieta: Dictionary = _property_by_slot[code]
+		var property_id := str(proprieta.get("property_id", ""))
+		if property_id == "" or _visit_requested.has(property_id):
+			continue
+		var slot = _slot_nodes.get(code)
+		if not (slot is Node3D):
+			continue
+		var gp: Vector3 = (slot as Node3D).global_position
+		var pp := _player.global_position
+		if Vector2(pp.x - gp.x, pp.z - gp.z).length() <= RAGGIO_VISITA:
+			_visit_requested[property_id] = true
+			_invia_visita(online, property_id)
+
+
+func _invia_visita(online: Node, property_id: String) -> void:
+	await online.track_property_visit(property_id)
 
 
 static func distanza_dal_centro(pos: Vector3) -> float:

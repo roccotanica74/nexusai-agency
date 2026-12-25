@@ -5,12 +5,14 @@ extends Control
 ## impostazioni audio/vista.
 
 const COLOR_GOLD := Color(1.0, 0.86, 0.45)
+const ONLINE_PANEL := preload("res://ui/online_panel.gd")
 
 var _root: VBoxContainer
 var _char_panel: PanelContainer
 var _mode_panel: PanelContainer
 var _settings_panel: PanelContainer
 var _char_mode_label: Label
+var _online_panel: Control = null
 var _mode_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
 ## Flusso in attesa della scelta obbligatoria prima/terza persona:
@@ -71,6 +73,15 @@ func _build() -> void:
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Impostazioni", _show_settings)
 	_button("Esci", func() -> void: get_tree().quit())
+
+	var account_btn := Button.new()
+	account_btn.text = "Account online"
+	account_btn.position = Vector2(1010, 64)
+	account_btn.custom_minimum_size = Vector2(220, 46)
+	account_btn.add_theme_font_size_override("font_size", 16)
+	account_btn.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
+	account_btn.pressed.connect(_show_online_panel)
+	add_child(account_btn)
 
 	var note := Label.new()
 	note.text = "Missione 1 - villaggio nuragico, capanna del Capotribu e mistero della sorgente | Energia: clicca le fonti nuragiche (+30%), mangia cibi (+70%), riposa 10 s (+20%)"
@@ -409,6 +420,8 @@ func _annulla_scelta_modalita() -> void:
 func _show_mode_select() -> void:
 	_char_panel.visible = false
 	_settings_panel.visible = false
+	if _online_panel != null:
+		_online_panel.visible = false
 	_aggiorna_stile_modalita()
 	_mode_panel.visible = true
 
@@ -434,8 +447,25 @@ func _scegli_modalita(mode: String) -> void:
 func _show_settings() -> void:
 	_mode_panel.visible = false
 	_char_panel.visible = false
+	if _online_panel != null:
+		_online_panel.visible = false
 	_aggiorna_stile_vista()
 	_settings_panel.visible = true
+
+
+func _show_online_panel() -> void:
+	_mode_panel.visible = false
+	_char_panel.visible = false
+	_settings_panel.visible = false
+	if _online_panel == null:
+		_online_panel = ONLINE_PANEL.new() as Control
+		_online_panel.set_anchors_preset(Control.PRESET_CENTER)
+		_online_panel.position = Vector2(-410, -320)
+		add_child(_online_panel)
+		_online_panel.connect("closed", func() -> void:
+			_online_panel.visible = false
+		)
+	_online_panel.visible = true
 
 
 func _start_new_game(char_id: String) -> void:
