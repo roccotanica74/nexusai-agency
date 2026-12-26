@@ -86,11 +86,17 @@ func _esegui() -> void:
 	else:
 		_fail("player non congelato durante overlay")
 	hud.call("_inizia_visita")
-	await get_tree().process_frame
+	for i in range(3):
+		await get_tree().process_frame
 	if player is PlayerController and not (player as PlayerController).frozen:
 		_ok_msg("player libero dopo Inizia la visita")
 	else:
 		_fail("player ancora congelato dopo avvio")
+	var vicina_lbl := hud.get("_nearest_label") as Label
+	if vicina_lbl != null and vicina_lbl.visible and vicina_lbl.text.contains("Guida più vicina"):
+		_ok_msg("indicazione guida più vicina visibile all'avvio")
+	else:
+		_fail("indicazione guida più vicina mancante all'avvio")
 	# Avvicina il player alla prima guida: il pannello deve mostrare il testo
 	var g0 := guide[0] as GuidaVisita
 	player.global_position = g0.global_position + Vector3(1.6, 0.2, 0.0)
@@ -106,6 +112,10 @@ func _esegui() -> void:
 		_ok_msg("pannello guida visibile")
 	else:
 		_fail("pannello guida non visibile")
+	if vicina_lbl != null and not vicina_lbl.visible:
+		_ok_msg("indicazione guida più vicina nascosta vicino alla guida")
+	else:
+		_fail("indicazione guida più vicina ancora visibile vicino alla guida")
 	var btn := hud.get("_listen_btn") as Button
 	if btn != null and btn.disabled:
 		_ok_msg("Ascolta disabilitato senza file audio")

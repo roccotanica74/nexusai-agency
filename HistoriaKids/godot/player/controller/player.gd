@@ -169,7 +169,9 @@ func _ready() -> void:
 	_start_yaw = yaw
 	_ha_checkpoint = true
 	call_deferred("_aggiorna_stato_ui")
-	if not _touch_mode and not OS.has_feature("headless"):
+	# Sul Web il pointer lock richiede un gesto dell'utente: si attiva cliccando
+	# sul gioco (vedi _unhandled_input). Su desktop resta catturato all'avvio.
+	if not _touch_mode and not OS.has_feature("headless") and not OS.has_feature("web"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -1307,7 +1309,13 @@ func _aggiorna_visibilita_visual() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
+			# ESC libera il mouse (fuori dal gioco/pointer lock).
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		# Un clic sul gioco riattiva la visione con il mouse (utile dopo ESC).
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and not _touch_mode and not frozen and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
 		yaw -= event.relative.x * MOUSE_SENS
 		pitch = _limita_pitch(pitch - event.relative.y * MOUSE_SENS)

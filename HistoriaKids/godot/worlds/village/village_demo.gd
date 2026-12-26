@@ -1793,10 +1793,12 @@ func _e_terreno_web(gi: GeometryInstance3D) -> bool:
 	return false
 
 
-func _applica_culling_web(nodo: Node, perf: bool, ultra: bool = false, dentro_interno: bool = false) -> void:
+func _applica_culling_web(nodo: Node, perf: bool, ultra: bool = false, dentro_interno: bool = false, in_guida: bool = false) -> void:
 	var interno_qui := dentro_interno
 	if not dentro_interno and (String(nodo.name).contains("Interno") or String(nodo.name).contains("DomusInterno")):
 		interno_qui = true
+	# Le guide della visita non vanno mai nascoste dal culling per distanza.
+	var guida_qui := in_guida or nodo.is_in_group("guide_visita") or nodo is GuidaVisita
 	if nodo is GeometryInstance3D:
 		var gi := nodo as GeometryInstance3D
 		if perf:
@@ -1825,7 +1827,9 @@ func _applica_culling_web(nodo: Node, perf: bool, ultra: bool = false, dentro_in
 					fine = clampf(18.0 + raggio * 2.5, 24.0, 48.0)
 				else:
 					fine = clampf(30.0 + raggio * 4.5, 38.0, 95.0)
-			if interno_qui:
+			if guida_qui:
+				fine = 0.0
+			elif interno_qui:
 				var max_int := 16.0 if ultra else 24.0
 				fine = max_int if fine <= 0.0 else minf(fine, max_int)
 			gi.visibility_range_end = fine
@@ -1838,7 +1842,7 @@ func _applica_culling_web(nodo: Node, perf: bool, ultra: bool = false, dentro_in
 			gi.visibility_range_end = 0.0
 			gi.visibility_range_end_margin = 0.0
 	for c in nodo.get_children():
-		_applica_culling_web(c, perf, ultra, interno_qui)
+		_applica_culling_web(c, perf, ultra, interno_qui, guida_qui)
 
 
 func _applica_luci_web(nodo: Node, perf: bool, ultra: bool = false) -> void:

@@ -22,6 +22,8 @@ var _guide_title: Label
 var _guide_body: Label
 var _listen_btn: Button
 var _voice_note: Label
+var _nearest_label: Label
+var _mouse_hint: Label
 var _toast: Label
 var _toast_timer := 0.0
 var _start_overlay: ColorRect
@@ -188,6 +190,43 @@ func _build_ui() -> void:
 	_voice_note.add_theme_font_size_override("font_size", 13)
 	_voice_note.add_theme_color_override("font_color", Color(0.75, 0.80, 0.85))
 	gv.add_child(_voice_note)
+
+	# --- indicazione della guida più vicina (quando nessuna è nel raggio)
+	_nearest_label = Label.new()
+	_nearest_label.anchor_left = 0.5
+	_nearest_label.anchor_right = 0.5
+	_nearest_label.anchor_top = 0.0
+	_nearest_label.anchor_bottom = 0.0
+	_nearest_label.offset_left = -420.0
+	_nearest_label.offset_right = 420.0
+	_nearest_label.offset_top = 118.0
+	_nearest_label.offset_bottom = 144.0
+	_nearest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_nearest_label.add_theme_font_size_override("font_size", 17)
+	_nearest_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+	_nearest_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.95))
+	_nearest_label.add_theme_constant_override("outline_size", 5)
+	_nearest_label.visible = false
+	_root.add_child(_nearest_label)
+
+	# --- indicazione mouse (quando il cursore è libero)
+	_mouse_hint = Label.new()
+	_mouse_hint.anchor_left = 1.0
+	_mouse_hint.anchor_right = 1.0
+	_mouse_hint.anchor_top = 0.0
+	_mouse_hint.anchor_bottom = 0.0
+	_mouse_hint.offset_left = -520.0
+	_mouse_hint.offset_right = -16.0
+	_mouse_hint.offset_top = 70.0
+	_mouse_hint.offset_bottom = 96.0
+	_mouse_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mouse_hint.text = "Clicca sul gioco per attivare il mouse · ESC per liberarlo"
+	_mouse_hint.add_theme_font_size_override("font_size", 14)
+	_mouse_hint.add_theme_color_override("font_color", Color(1.0, 0.93, 0.72))
+	_mouse_hint.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.95))
+	_mouse_hint.add_theme_constant_override("outline_size", 4)
+	_mouse_hint.visible = false
+	_root.add_child(_mouse_hint)
 
 	# --- avviso breve (toast)
 	_toast = Label.new()
@@ -493,6 +532,22 @@ func _guida_piu_vicina() -> GuidaVisita:
 	return migliore
 
 
+func _guida_piu_vicina_ovunque() -> GuidaVisita:
+	if _player == null or not is_instance_valid(_player):
+		return null
+	var migliore: GuidaVisita = null
+	var migliore_d := 99999.0
+	for g_v in _guide:
+		var g := g_v as GuidaVisita
+		if g == null or not is_instance_valid(g):
+			continue
+		var d := _player.global_position.distance_to(g.global_position)
+		if d < migliore_d:
+			migliore = g
+			migliore_d = d
+	return migliore
+
+
 func _seleziona_guida(g: GuidaVisita) -> void:
 	if g == _guida_attiva:
 		return
@@ -542,11 +597,25 @@ func _process(delta: float) -> void:
 			_listen_btn.text = "■ Interrompi"
 		else:
 			_listen_btn.text = "▶ Ascolta"
+	if _mouse_hint != null:
+		_mouse_hint.visible = _started and not _touch and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _pause_panel.visible and not _map_panel.visible
 	if not _pause_panel.visible and not _map_panel.visible:
 		var g := _guida_piu_vicina()
 		_seleziona_guida(g)
+		if _guida_attiva == null and _nearest_label != null:
+			var vicina := _guida_piu_vicina_ovunque()
+			if vicina != null and _player != null and is_instance_valid(_player):
+				var dist := _player.global_position.distance_to(vicina.global_position)
+				_nearest_label.text = "Guida più vicina: %s · %s  (%.0f m)" % [vicina.nome, vicina.titolo, dist]
+				_nearest_label.visible = true
+			else:
+				_nearest_label.visible = false
+		elif _nearest_label != null:
+			_nearest_label.visible = false
 		if _guida_attiva != null and Input.is_action_just_pressed("interact"):
 			_ascolta()
+	elif _nearest_label != null:
+		_nearest_label.visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
