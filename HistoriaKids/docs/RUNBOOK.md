@@ -162,6 +162,9 @@ Mai dire "dovrebbe funzionare", "installato", "pronto" senza la riga di output.
 | 27 | modello GLB messo in scena a occhio | calcolare scala/offset/rotazione dal bbox e verificare con uno screenshot |
 | 28 | attendere solo 4,5 min che Vast passi da `loading` a `running` | il pull dell'immagine può durare 6-8 min: aspettare **9 min** prima di dichiarare "non parte". Tre host (DE, IE, IE) sono stati distrutti mentre stavano per partire |
 | 29 | modificare uno script mentre è in esecuzione | la modifica vale solo per la prossima esecuzione: il processo già avviato usa il codice vecchio. Per cambiare davvero: fermare il processo e rilanciare |
+| 30 | `pod_up.ps1` lanciato in background con timeout del comando troppo corto | il processo viene ucciso e l'istanza resta `created` senza `pod.json` né setup: usare timeout ≥ 30 min oppure `pod_resume.ps1`; controllare sempre `status_msg` |
+| 31 | host Vast con errore `unresolvable CDI devices` (container non parte) | non è l'immagine: la macchina è guasta. Se `status_msg` contiene `Error response`/`CDI` non aspettare i 9 minuti; chiedere permesso, distruggere e aggiungere il `machine_id` a `pod_hosts_bad.txt` (escluso da `pod_up.ps1`) |
+| 32 | CORS R2 con chiavi S3 "Object Read & Write" | `PutBucketCors` dà 403: la CORS Policy si imposta dal dashboard Cloudflare; verificare con GET + `Origin` e preflight OPTIONS (`Access-Control-Allow-Origin`, `Access-Control-Allow-Methods: GET, HEAD`) |
 
 ---
 
