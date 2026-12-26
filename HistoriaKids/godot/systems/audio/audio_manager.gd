@@ -103,9 +103,16 @@ func _ensure_buses() -> void:
 			AudioServer.set_bus_send(idx, "Master")
 
 
+func _prestazioni_web() -> bool:
+	return OS.has_feature("web") and GameState != null and GameState.web_performance_attiva()
+
+
 func _setup_reverb() -> void:
 	_reverb_effects.clear()
 	_reverb_buses.clear()
+	# In Prestazioni Web niente riverberi sui bus: risparmia CPU audio.
+	if _prestazioni_web():
+		return
 	for nome in ["SFX", "Footsteps", "Ambience"]:
 		var idx := AudioServer.get_bus_index(nome)
 		if idx < 0:
@@ -124,6 +131,8 @@ func _setup_reverb() -> void:
 
 
 func _apply_reverb() -> void:
+	if _prestazioni_web():
+		return
 	for eff in _reverb_effects:
 		if eff == null:
 			continue

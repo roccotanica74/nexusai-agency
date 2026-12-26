@@ -1586,17 +1586,24 @@ func _applica_qualita_web() -> void:
 	if not OS.has_feature("web"):
 		return
 	var perf := GameState.web_performance_attiva()
+	var ultra := GameState.es_ultra_compatibile()
 	var sole := get_node_or_null("Sole") as DirectionalLight3D
 	if sole != null:
 		sole.shadow_enabled = not perf
 		sole.directional_shadow_max_distance = 45.0 if perf else 90.0
 	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if we != null and we.environment != null and we.environment.sky != null:
-		var sm := we.environment.sky.sky_material as ShaderMaterial
-		if sm != null:
-			sm.set_shader_parameter("prestazioni", 1.0 if perf else 0.0)
-	_applica_culling_web(self, perf, false)
-	_applica_luci_web(self, perf)
+	if we != null and we.environment != null:
+		var env := we.environment
+		env.fog_enabled = not perf
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if perf else Environment.REFLECTION_SOURCE_SKY
+		if env.sky != null:
+			env.sky.radiance_size = Sky.RADIANCE_SIZE_32 if perf else Sky.RADIANCE_SIZE_64
+			var sm := env.sky.sky_material as ShaderMaterial
+			if sm != null:
+				sm.set_shader_parameter("prestazioni", 2.0 if ultra else (1.0 if perf else 0.0))
+	_applica_culling_web(self, perf, ultra, false)
+	_applica_luci_web(self, perf, ultra)
+	_applica_particelle_web(self, perf, ultra)
 
 
 func _raggio_aabb_world(gi: GeometryInstance3D) -> float:
@@ -1606,7 +1613,15 @@ func _raggio_aabb_world(gi: GeometryInstance3D) -> float:
 	return dim.length() * 0.5
 
 
-func _applica_culling_web(nodo: Node, perf: bool, dentro_interno: bool = false) -> void:
+func _e_terreno_web(gi: GeometryInstance3D) -> bool:
+	var p := String(gi.get_path()).to_lower()
+	for chiave in ["terreno", "ground", "mare", "laguna", "quinta", "montagna", "cielo", "acqua"]:
+		if p.contains(chiave):
+			return true
+	return false
+
+
+func _applica_culling_web(nodo: Node, perf: bool, ultra: bool = false, dentro_interno: bool = false) -> void:
 	var interno_qui := dentro_interno
 	if not dentro_interno and (String(nodo.name).contains("Interno") or String(nodo.name).contains("DomusInterno")):
 		interno_qui = true
@@ -1618,26 +1633,31 @@ func _applica_culling_web(nodo: Node, perf: bool, dentro_interno: bool = false) 
 				var mmi := gi as MultiMeshInstance3D
 				var nm := String(mmi.name).to_lower()
 				if nm.contains("erba") or nm.contains("fior") or nm.contains("felce"):
-					fine = 52.0
-					# L'erba del villaggio è già dimezzata in _crea_erba; le altre zone
-					# (monte, spiaggia) vengono alleggerite qui al 60%.
+					fine = 22.0 if ultra else 36.0
+					# L'erba del villaggio è già ridotta in _crea_erba; le altre zone
+					# (monte, spiaggia) vengono alleggerite qui.
 					if mmi.get_parent() != self and mmi.multimesh != null and mmi.multimesh.instance_count > 0:
-						mmi.multimesh.visible_instance_count = maxi(1, int(round(float(mmi.multimesh.instance_count) * 0.60)))
+						var fatt := 0.20 if ultra else 0.40
+						mmi.multimesh.visible_instance_count = maxi(1, int(round(float(mmi.multimesh.instance_count) * fatt)))
 				elif nm.contains("canneto"):
-					fine = 75.0
+					fine = 38.0 if ultra else 65.0
 				elif nm.contains("cespuglio") or nm.contains("arbusto"):
-					fine = 85.0
+					fine = 35.0 if ultra else 60.0
 				else:
-					fine = 100.0
+					fine = 38.0 if ultra else 65.0
+			elif _e_terreno_web(gi):
+				fine = 0.0
 			else:
 				var raggio := _raggio_aabb_world(gi)
-				fine = clampf(60.0 + raggio * 8.0, 70.0, 180.0)
-				if raggio >= 15.0:
-					fine = 0.0
+				if ultra:
+					fine = clampf(18.0 + raggio * 2.5, 24.0, 48.0)
+				else:
+					fine = clampf(30.0 + raggio * 4.5, 38.0, 95.0)
 			if interno_qui:
-				fine = 38.0 if fine <= 0.0 else minf(fine, 38.0)
+				var max_int := 16.0 if ultra else 24.0
+				fine = max_int if fine <= 0.0 else minf(fine, max_int)
 			gi.visibility_range_end = fine
-			gi.visibility_range_end_margin = 6.0 if fine > 0.0 else 0.0
+			gi.visibility_range_end_margin = 2.0 if (ultra and fine > 0.0) else (3.0 if fine > 0.0 else 0.0)
 		else:
 			if gi is MultiMeshInstance3D:
 				var mmi2 := gi as MultiMeshInstance3D
@@ -1646,26 +1666,60 @@ func _applica_culling_web(nodo: Node, perf: bool, dentro_interno: bool = false) 
 			gi.visibility_range_end = 0.0
 			gi.visibility_range_end_margin = 0.0
 	for c in nodo.get_children():
-		_applica_culling_web(c, perf, interno_qui)
+		_applica_culling_web(c, perf, ultra, interno_qui)
 
 
-func _applica_luci_web(nodo: Node, perf: bool) -> void:
+func _applica_luci_web(nodo: Node, perf: bool, ultra: bool = false) -> void:
+	var player := get_tree().get_first_node_in_group("player")
 	if nodo is OmniLight3D or nodo is SpotLight3D:
 		var l := nodo as Light3D
-		if perf:
-			l.distance_fade_enabled = true
-			l.distance_fade_begin = 30.0
-			l.distance_fade_length = 25.0
-			l.distance_fade_shadow = 10.0
-		else:
+		var sotto_player := player != null and (player == nodo or player.is_ancestor_of(nodo))
+		if not sotto_player:
+			if perf:
+				# In Prestazioni/Ultra le luci decorative illuminano solo pochi metri
+				# attorno alla sorgente (la torcia del giocatore resta piena).
+				if not l.has_meta("web_range_orig"):
+					if l is OmniLight3D:
+						l.set_meta("web_range_orig", (l as OmniLight3D).omni_range)
+					else:
+						l.set_meta("web_range_orig", (l as SpotLight3D).spot_range)
+				var cap_omni := 1.5 if ultra else 4.0
+				var cap_spot := 2.0 if ultra else 5.0
+				if l is OmniLight3D:
+					(l as OmniLight3D).omni_range = minf(float(l.get_meta("web_range_orig")), cap_omni)
+				else:
+					(l as SpotLight3D).spot_range = minf(float(l.get_meta("web_range_orig")), cap_spot)
+			elif l.has_meta("web_range_orig"):
+				var orig := float(l.get_meta("web_range_orig"))
+				if l is OmniLight3D:
+					(l as OmniLight3D).omni_range = orig
+				else:
+					(l as SpotLight3D).spot_range = orig
+				l.remove_meta("web_range_orig")
 			l.distance_fade_enabled = false
 	for c in nodo.get_children():
-		_applica_luci_web(c, perf)
+		_applica_luci_web(c, perf, ultra)
+
+
+func _applica_particelle_web(nodo: Node, perf: bool, ultra: bool = false) -> void:
+	if nodo is CPUParticles3D or nodo is GPUParticles3D:
+		if perf:
+			if not nodo.has_meta("web_amount_orig"):
+				nodo.set_meta("web_amount_orig", int(nodo.get("amount")))
+			var orig := int(nodo.get_meta("web_amount_orig"))
+			var fatt := 0.15 if ultra else 0.35
+			nodo.set("amount", maxi(1, int(round(float(orig) * fatt))))
+		elif nodo.has_meta("web_amount_orig"):
+			nodo.set("amount", int(nodo.get_meta("web_amount_orig")))
+			nodo.remove_meta("web_amount_orig")
+	for c in nodo.get_children():
+		_applica_particelle_web(c, perf, ultra)
 
 
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D, filtro: int = 0) -> void:
 	if OS.has_feature("web") and GameState.web_performance_attiva():
-		quanti = maxi(0, int(round(float(quanti) * 0.5)))
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

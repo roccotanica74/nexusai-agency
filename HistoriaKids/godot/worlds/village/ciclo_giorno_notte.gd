@@ -40,12 +40,15 @@ var _stella_attiva := false
 var _stella_tempo := 0.0
 var _notte_corrente := 0.0
 var _rng := RandomNumberGenerator.new()
+var _perf_web := false
+var _accum_web := 0.0
 
 const DIR_LUNA := Vector3(0.742, 0.616, -0.268)
 
 
 func _ready() -> void:
 	_rng.seed = 99173
+	_perf_web = OS.has_feature("web") and GameState.web_performance_attiva()
 	var radice := get_parent()
 	var we := radice.get_node_or_null("WorldEnvironment") as WorldEnvironment
 	if we != null:
@@ -73,10 +76,11 @@ func _ready() -> void:
 		f.set("sempre_acceso", i in indici_sempre_accesi)
 		add_child(f)
 		_falò.append(f)
-	# uccelli, stormi e aquile
-	_uccelli = UCCELLI.new() as Node3D
-	_uccelli.name = "Uccelli"
-	add_child(_uccelli)
+	# uccelli, stormi e aquile (disattivati in Prestazioni Web)
+	if not _perf_web:
+		_uccelli = UCCELLI.new() as Node3D
+		_uccelli.name = "Uccelli"
+		add_child(_uccelli)
 	# materiali delle quinte montuose (da oscurare di notte)
 	var amb := radice.get_node_or_null("AmbienteEsteso") as Node3D
 	if amb != null:
@@ -139,11 +143,21 @@ func forza_stella_cadente(az_fissa: float = -1.0) -> void:
 
 func _process(delta: float) -> void:
 	_tempo += delta
-	_t_stella += delta
-	if _t_stella >= INTERVALLO_STELLA:
-		_t_stella = 0.0
-		if _notte_corrente > 0.55 and not _stella_attiva:
-			_avvia_stella()
+	if _perf_web:
+		# In Prestazioni Web il cielo/luci si aggiornano 2 volte al secondo:
+		# evita di ridisegnare la radiance map e di iterare i materiali ogni frame.
+		_t_stella += delta
+		_accum_web += delta
+		if _accum_web < 0.5:
+			return
+		delta = _accum_web
+		_accum_web = 0.0
+	else:
+		_t_stella += delta
+		if _t_stella >= INTERVALLO_STELLA:
+			_t_stella = 0.0
+			if _notte_corrente > 0.55 and not _stella_attiva:
+				_avvia_stella()
 	_aggiorna_tutto(delta)
 
 
@@ -238,7 +252,8 @@ func _aggiorna_tutto(delta: float) -> void:
 	nuvola_ombra = nuvola_ombra.lerp(Color(0.32, 0.27, 0.44), clampf(tramonto * 0.85, 0.0, 1.0))
 	var copertura := 0.48 + 0.05 * sin(_tempo * 0.0037)
 	if _cielo != null:
-		_cielo.set_shader_parameter("tempo", _tempo)
+		if not _perf_web:
+			_cielo.set_shader_parameter("tempo", _tempo)
 		_cielo.set_shader_parameter("colore_zenit", zen)
 		_cielo.set_shader_parameter("colore_orizzonte", oriz)
 		_cielo.set_shader_parameter("colore_terra", terra)
@@ -296,7 +311,8 @@ func _aggiorna_tutto(delta: float) -> void:
 		(m as ShaderMaterial).set_shader_parameter("notte", notte)
 	for m in _materie_mare:
 		var sm := m as ShaderMaterial
-		sm.set_shader_parameter("tempo", _tempo)
+		if not _perf_web:
+			sm.set_shader_parameter("tempo", _tempo)
 		sm.set_shader_parameter("notte", notte)
 	for m in _materie_laguna:
 		(m as ShaderMaterial).set_shader_parameter("notte", notte)
@@ -314,7 +330,7 @@ func _aggiorna_tutto(delta: float) -> void:
 		_uccelli.call("imposta_notte", notte)
 
 	# ---------- stella cadente ----------
-	if _cielo != null:
+	if _cielo != null and not _perf_web:
 		if _stella_attiva:
 			_stella_tempo += delta
 			var pr := _stella_tempo / DURATA_STELLA

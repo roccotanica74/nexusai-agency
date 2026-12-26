@@ -1050,3 +1050,30 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Verifica live in Chrome headless**: pannello Impostazioni mostra "Qualità grafica Prestazioni / Normale", default Prestazioni selezionato, click su Normale e ritorno a Prestazioni evidenziano correttamente la scelta (screenshot in `Desktop\\HistoriaKids-1.0.0\\web-quality-test\\q2-q4`); Missione 1 si avvia in Prestazioni e il villaggio viene renderizzato con HUD e personaggi (screenshot `g3-gioco.png`), nessun errore JS bloccante (solo avviso pointer lock in headless e warning Godot gzip/material gi\u00e0 esistenti). La misura FPS su GPU reale va fatta dal browser dell'utente: il Chrome headless usa SwiftShader (software) e segna 1 FPS in entrambe le modalit\u00e0.
 - **File aggiornati sul PC**: `Desktop\\HistoriaKids-1.0.0\\web\\`, `Desktop\\HistoriaKids-web-1.0.0.zip` (nuova build Web); APK 1.0.0 invariato.
 - **Costi Vast**: credito 5,10 -> 4,83 USD in questa sessione (include tentativi falliti Bulgaria/Irlanda/Francia/Germania e pod 68159437 acceso a 0,467 USD/h).
+
+---
+
+### Aggiornamento 26/12/2026 (notte) - Prestazioni Web: seconda ottimizzazione e diagnosi hardware del PC
+
+- **Sintomo utente**: build Web ancora lenta, blocchi continui, musica a scatti, alto consumo CPU e memoria.
+- **Diagnosi sul PC dell'utente**: scheda video **Intel(R) HD Graphics 3000** (driver 9.17.10.4459), RAM totale **6 GB**; Chrome (anche visibile, non headless) dichiara come renderer WebGL **`ANGLE (Microsoft, Microsoft Basic Render Driver ... Direct3D11)`** = rendering software WARP, nessuna accelerazione GPU. In queste condizioni il rendering 3D gira sulla CPU e spiega CPU alta, scatti e stutter audio.
+- **Seconda ottimizzazione solo Web Prestazioni** (file: `game_state.gd`, `village_demo.gd`, `ciclo_giorno_notte.gd`, `fauna_villaggio.gd`, `audio_manager.gd`):
+  - scala 3D **0,55** (era 0,68), **Engine.max_fps = 30** in Prestazioni (0 in Normale);
+  - culling: interni 24 m, mesh 38-95 m in base al raggio AABB, erba/fiori/felci 36 m, cespugli 60 m, canneti/altre MultiMesh 65 m; terreno/mare/montagne/quinte esclusi dal culling; erba villaggio al **35%** (era 50%), MultiMesh fuori villaggio al 40%;
+  - luci Omni/Spot decorative con raggio ridotto a **4-5 m** (torcia del giocatore invariata); niente distance fade;
+  - particelle (CPU/GPU) al **35%** del quantitativo; niente uccelli; cinghiali notturni **15 -> 5**;
+  - ciclo giorno/notte aggiornato ogni 0,5 s, nuvole statiche (uniform `tempo` non aggiornato), radiance sky 32 px, riflessi cielo e nebbia disattivati;
+  - riverberi audio disattivati sui bus SFX/Footsteps/Ambience.
+- **Test pod 68159437**: GUT **43/43 test passati** (incluso `test_qualita_grafica_web_default_e_persistenza`), `test_phase1` **PASS 13 gruppi**, checker **0 errori / 1 warning noto** su 936 file, **191 script / 0 rotti**, smoke `village_demo` exit=0, export Web 191 MB (`index.pck` 167.624.568 byte) caricato su R2 `web/`.
+- **Verifica live Chrome headless** (SwiftShader software): Missione 1 si avvia in Prestazioni e il villaggio viene renderizzato (screenshot `Desktop\\HistoriaKids-1.0.0\\web-quality-test2\\g3-gioco.png`), nessun errore bloccante. Su questo PC il test visibile conferma renderer software Microsoft Basic Render Driver.
+- **File aggiornati**: `Desktop\\HistoriaKids-1.0.0\\web\\`, `Desktop\\HistoriaKids-web-1.0.0.zip`; APK 1.0.0 invariato.
+- **Costi Vast**: pod 68159437 acceso a 0,443-0,467 USD/h; credito ~4,8 USD.
+
+### Aggiornamento 26/12/2026 (notte, Ultra-compatibile) - Rilevamento renderer software e modalità Ultra
+
+- **Rilevamento automatico** (`game_state.gd`): su Web legge il renderer WebGL via `JavaScriptBridge.eval` (`WEBGL_debug_renderer_info`); se contiene `swiftshader`, `basic render driver`, `llvmpipe`, `softpipe`, `software` o `microsoft basic` imposta `web_renderer_software = true` e la qualità effettiva diventa **Ultra** (default `web_graphics_mode = "auto"`; con GPU hardware il default resta Prestazioni). Stampa di log: `WEB_QUALITA: renderer_software=... modo=...`.
+- **Impostazioni Web**: tre pulsanti **Ultra / Prestazioni / Normale**; su questo PC (`Intel HD Graphics 3000`, Chrome con `Microsoft Basic Render Driver`) il test live ha mostrato `WEB_QUALITA: renderer_software=true modo=ultra`, avviso automatico nel menu principale ("Accelerazione grafica non disponibile: modalità Ultra-compatibile attiva...") e pulsante Ultra selezionato all'apertura delle Impostazioni.
+- **Ultra-compatibile**: scala 3D **0,35**, **20 FPS** max; culling mesh 24-48 m (interni 16 m), erba/fiori/felci 22 m e erba villaggio al **18%** (MultiMesh altre zone al 20%); cespugli 35 m, canneti/altre MultiMesh 38 m; luci decorative raggio 1,5-2 m; particelle al **15%**; niente nuvole nello shader cielo (gradiente semplice); 3 cinghiali notturni; niente uccelli; niente riflessi/nebbia/riverberi.
+- **Verifica build** (pod 68159437): GUT **tutti verdi** (43 test, incluso auto-rilevamento), test Fase 1 PASS 13 gruppi, checker 0 errori/1 warning su 936 file, 191 script/0 rotti, smoke exit=0, export Web 191 MB (`index.pck` 167.627.000 byte) caricato su R2.
+- **Test live Chrome headless (SwiftShader software)**: menu con avviso, Impostazioni con Ultra selezionato, Missione 1 avviata e renderizzata in Ultra (screenshot `Desktop\\HistoriaKids-1.0.0\\web-quality-test3\\g3-gioco.png`); FPS misurato 2 FPS in SwiftShader (software puro, non rappresentativo di un PC con GPU). Su questo PC il gioco Web resta limitato dal rendering software: consigliato APK Android o PC con GPU.
+- **Costi Vast**: pod 68159437 acceso (~0,44-0,47 USD/h).

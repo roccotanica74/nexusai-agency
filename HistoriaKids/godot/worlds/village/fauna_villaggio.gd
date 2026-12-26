@@ -70,11 +70,15 @@ func _crea_pecore() -> void:
 
 
 func _crea_cinghiali_notte() -> void:
-	for i in range(CINGHIALI_NOTTE):
+	# In Prestazioni Web bastano 5 cinghiali notturni, 3 in Ultra-compatibile.
+	var quanti := CINGHIALI_NOTTE
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		quanti = 3 if GameState.es_ultra_compatibile() else 5
+	for i in range(quanti):
 		# ogni cinghiale ha il suo percorso: corsia, fase e verso distinti
 		var rx := PERIM_X - 3.0 + 1.7 * float(i % 5)
 		var rz := PERIM_Z - 3.0 + 1.9 * float(i % 4)
-		var fase := TAU * float(i) / float(CINGHIALI_NOTTE)
+		var fase := TAU * float(i) / float(quanti)
 		var verso := 1.0 if i % 2 == 0 else -1.0
 		var percorso: Array = []
 		for k in range(PERCORSO_PUNTI):

@@ -128,8 +128,8 @@ void sky() {
 		col += vec3(0.88, 0.93, 1.0) * st * stelle * smoothstep(-0.02, 0.10, d.y) * 2.1;
 	}
 
-	// nuvole procedurali: versione leggera in Prestazioni, fbm completo in Normale
-	if (copertura > 0.01 && d.y > -0.01) {
+	// nuvole procedurali: versione leggera in Prestazioni, nessuna in Ultra, fbm completo in Normale
+	if (copertura > 0.01 && d.y > -0.01 && prestazioni < 1.5) {
 		vec2 cuv = d.xz / max(d.y + 0.16, 0.07);
 		float fade_oriz = smoothstep(-0.01, 0.10, d.y);
 		if (prestazioni > 0.5) {

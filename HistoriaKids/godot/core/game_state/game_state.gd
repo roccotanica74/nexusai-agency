@@ -21,10 +21,17 @@ const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
 	"animals": 0.75, "footsteps": 0.75, "ui": 0.8, "voice": 0.85,
 	"touch_controls": true, "camera_mode": "third",
-	"web_graphics": "performance",
+	"web_graphics_mode": "auto",
 }
 ## Fattore di scala della risoluzione 3D nella modalità Prestazioni Web.
-const WEB_SCALA_3D_PRESTAZIONI := 0.68
+const WEB_SCALA_3D_PRESTAZIONI := 0.55
+## Limite FPS nella modalità Prestazioni Web (lascia respiro a CPU/audio).
+const WEB_FPS_PRESTAZIONI := 30
+## Ultra-compatibile (PC senza accelerazione grafica / renderer software).
+const WEB_SCALA_3D_ULTRA := 0.35
+const WEB_FPS_ULTRA := 20
+## True se su Web il renderer grafico è software (SwiftShader, WARP, llvmpipe...).
+var web_renderer_software: bool = false
 
 var selected_character: String = "luca"
 var current_area: String = "village"
@@ -60,7 +67,27 @@ const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
 func _ready() -> void:
 	InputActions.ensure()
+	if is_web():
+		web_renderer_software = _rileva_renderer_software()
+		print("WEB_QUALITA: renderer_software=", web_renderer_software, " modo=", get_web_graphics())
 	_applica_scala_render_web.call_deferred()
+
+
+func _rileva_renderer_software() -> bool:
+	if not is_web():
+		return false
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return false
+	var jb := Engine.get_singleton("JavaScriptBridge")
+	if jb == null:
+		return false
+	var codice := "(function(){try{var c=document.createElement('canvas');var gl=c.getContext('webgl2')||c.getContext('webgl');if(!gl){return '';}var e=gl.getExtension('WEBGL_debug_renderer_info');var r=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);return String(r||'');}catch(err){return '';}})()"
+	var risultato = jb.call("eval", codice, true)
+	var s := str(risultato).to_lower()
+	for chiave in ["swiftshader", "basic render driver", "llvmpipe", "softpipe", "software", "microsoft basic"]:
+		if s.contains(chiave):
+			return true
+	return false
 
 
 func reset_progress() -> void:
@@ -126,23 +153,35 @@ func is_web() -> bool:
 	return OS.has_feature("web")
 
 
-## Qualità grafica della build Web: "performance" (default) o "normal".
+## Qualità grafica della build Web: "performance", "normal" o "ultra".
+## Default "auto": su Web sceglie "ultra" se il renderer è software, altrimenti "performance".
 ## Su Android/desktop resta sempre il comportamento normale.
 func get_web_graphics() -> String:
-	return "normal" if str(settings.get("web_graphics", "performance")) == "normal" else "performance"
+	var v := str(settings.get("web_graphics_mode", "auto"))
+	if v == "auto":
+		return "ultra" if web_renderer_software else "performance"
+	if v == "normal" or v == "ultra":
+		return v
+	return "performance"
 
 
 func web_performance_attiva() -> bool:
-	return is_web() and get_web_graphics() == "performance"
+	return is_web() and get_web_graphics() != "normal"
+
+
+func es_ultra_compatibile() -> bool:
+	return is_web() and get_web_graphics() == "ultra"
 
 
 func set_web_graphics(mode: String) -> void:
-	var m := "normal" if mode == "normal" else "performance"
-	var vecchio := str(settings.get("web_graphics", "performance"))
+	var m := str(mode)
+	if m != "normal" and m != "ultra":
+		m = "performance"
+	var vecchio := str(settings.get("web_graphics_mode", "auto"))
 	if vecchio == m:
 		_applica_scala_render_web()
 		return
-	settings["web_graphics"] = m
+	settings["web_graphics_mode"] = m
 	settings_changed.emit()
 	_applica_scala_render_web()
 	web_graphics_changed.emit()
@@ -153,9 +192,16 @@ func _applica_scala_render_web() -> void:
 	if vp == null:
 		return
 	if web_performance_attiva():
-		vp.scaling_3d_scale = WEB_SCALA_3D_PRESTAZIONI
+		if es_ultra_compatibile():
+			vp.scaling_3d_scale = WEB_SCALA_3D_ULTRA
+			Engine.max_fps = WEB_FPS_ULTRA
+		else:
+			vp.scaling_3d_scale = WEB_SCALA_3D_PRESTAZIONI
+			Engine.max_fps = WEB_FPS_PRESTAZIONI
 	else:
 		vp.scaling_3d_scale = 1.0
+		if is_web():
+			Engine.max_fps = 0
 
 
 func collect(item_id: String) -> bool:

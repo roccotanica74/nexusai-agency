@@ -119,6 +119,19 @@ func _build() -> void:
 	versione.add_theme_constant_override("outline_size", 5)
 	add_child(versione)
 
+	# Avviso automatico su PC senza accelerazione grafica (renderer software).
+	if GameState.is_web() and GameState.web_renderer_software:
+		var avviso := Label.new()
+		avviso.text = "Accelerazione grafica non disponibile: modalità Ultra-compatibile attiva.\nPer prestazioni migliori usa l'APK Android o un PC con GPU."
+		avviso.position = Vector2(585.0, 26.0)
+		avviso.custom_minimum_size = Vector2(660.0, 0.0)
+		avviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		avviso.add_theme_font_size_override("font_size", 14)
+		avviso.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
+		avviso.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.92))
+		avviso.add_theme_constant_override("outline_size", 4)
+		add_child(avviso)
+
 	_build_mode_panel()
 	_build_character_panel()
 	_build_settings_panel()
@@ -379,6 +392,7 @@ func _build_settings_panel() -> void:
 		ql.text = "Qualità grafica"
 		ql.custom_minimum_size = Vector2(140, 0)
 		qual_row.add_child(ql)
+		_quality_button(qual_row, "Ultra", "ultra")
 		_quality_button(qual_row, "Prestazioni", "performance")
 		_quality_button(qual_row, "Normale", "normal")
 		vb.add_child(qual_row)
@@ -421,9 +435,9 @@ func _view_button(parent: HBoxContainer, text: String, mode: String) -> void:
 func _quality_button(parent: HBoxContainer, text: String, mode: String) -> void:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(190, 40)
+	b.custom_minimum_size = Vector2(125, 40)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 14)
 	b.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_click", -3.0)
 		GameState.set_web_graphics(mode)
