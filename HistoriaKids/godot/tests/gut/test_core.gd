@@ -42,3 +42,18 @@ func test_collectible_hanno_id_area() -> void:
 	for item in Catalog.COLLECTIBLES:
 		assert_ne(item.id, "", "id mancante")
 		assert_true(item.id.begins_with(item.area_id + "."), "id non coerente con l'area: " + item.id)
+
+
+func test_qualita_grafica_web_default_e_persistenza() -> void:
+	GameState.settings = GameState.DEFAULT_SETTINGS.duplicate(true)
+	assert_eq(GameState.get_web_graphics(), "performance", "default Web: Prestazioni")
+	assert_false(GameState.web_performance_attiva(), "fuori dal Web la modalità prestazioni non si attiva")
+	GameState.set_web_graphics("normal")
+	assert_eq(GameState.get_web_graphics(), "normal", "passaggio a Normale")
+	assert_true(GameState.save_game(), "salvataggio qualità grafica")
+	GameState.new_game("luca")
+	GameState.settings["web_graphics"] = "performance"
+	assert_true(GameState.load_game(), "caricamento qualità grafica")
+	assert_eq(GameState.get_web_graphics(), "normal", "qualità grafica ripristinata dal salvataggio")
+	GameState.set_web_graphics("performance")
+	assert_eq(GameState.get_web_graphics(), "performance", "ritorno a Prestazioni")

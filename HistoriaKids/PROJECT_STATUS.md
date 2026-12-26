@@ -1033,3 +1033,20 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Test sul pod**: import pulito; `OTTIMIZZA_IMPORT: 263 texture | 68 a 1024 px | 195 a 512 px | 79 normal map | compress/mode=2`; checker **0 errori / 1 warning noto** su **936 file**; **191 script / 0 rotti**; GUT tutti verdi; `test_phase1` **PASS - 13 gruppi**; smoke `village_demo` exit=0.
 - **Da fare sul portale**: inserire in Lovable le variabili `VITE_GAME_URL=https://pub-268bd6e938cc488ca796010bdbb2f640.r2.dev/web/index.html`, `VITE_APK_URL=https://pub-268bd6e938cc488ca796010bdbb2f640.r2.dev/apk/HistoriaKids-1.0.0.apk`, `VITE_APK_VERSION=1.0.0`, `VITE_APK_FILENAME=HistoriaKids-1.0.0.apk`, `VITE_ANDROID_REQUIREMENTS=Android 7.0 o superiore (arm64)` e fare **Publish**.
 - **Costi Vast**: credito 5,57 -> 5,31 USD durante la sessione (pod 68146205 acceso, ~0,33 USD/h; include 2 istanze guaste distrutte).
+
+---
+
+### Aggiornamento 26/12/2026 (sera) - Qualità grafica Web: Prestazioni / Normale (solo build Web)
+
+- **Impostazioni Web** (`ui/main_menu.gd`): nella build Web (e solo Web) il pannello Impostazioni mostra **Qualità grafica** con due pulsanti **Prestazioni** (default) e **Normale**; su Android la riga non compare e il gioco resta invariato. Scelta salvata in `GameState.settings["web_graphics"]` (`"performance"`/`"normal"`), con nuovo test GUT in `tests/gut/test_core.gd`.
+- **Modalità Prestazioni** (attiva su Web quando selezionata):
+  - scala risoluzione 3D `Viewport.scaling_3d_scale = 0.68` (HUD a risoluzione piena);
+  - ombre del sole disattivate (`Sole.shadow_enabled = false`, distanza ombre 45 m in Normale 90 m);
+  - shader cielo (`cielo.gdshader`, uniform `prestazioni`): nuvole con un solo rumore invece di 5 fbm a 4 ottave, niente stelle/mare lunare/shooting star;
+  - culling per distanza (`visibility_range_end`): interni (casa, nuraghi, domus, pozzo) max 38 m, erba/fiori/felci 52 m, cespugli/arbusti 85 m, altre mesh in base al raggio AABB (70-180 m, monumenti enormi sempre visibili);
+  - erba del villaggio dimezzata già in `_crea_erba` (50% delle istanze), MultiMesh erba/cespugli di monte e spiaggia al 60%;
+  - luci Omni/Spot con distance fade 30-55 m.
+- **Test e build sul pod 68159437** (Svezia, RTX 4090): checker **0 errori / 1 warning noto** su **936 file**; **191 script / 0 rotti**; GUT **tutti verdi** (incluso nuovo test qualità Web); `test_phase1` **PASS - 13 gruppi**; smoke `village_demo` exit=0; export Web 191 MB (`index.pck` 167.622.552 byte) caricato su R2 `web/`.
+- **Verifica live in Chrome headless**: pannello Impostazioni mostra "Qualità grafica Prestazioni / Normale", default Prestazioni selezionato, click su Normale e ritorno a Prestazioni evidenziano correttamente la scelta (screenshot in `Desktop\\HistoriaKids-1.0.0\\web-quality-test\\q2-q4`); Missione 1 si avvia in Prestazioni e il villaggio viene renderizzato con HUD e personaggi (screenshot `g3-gioco.png`), nessun errore JS bloccante (solo avviso pointer lock in headless e warning Godot gzip/material gi\u00e0 esistenti). La misura FPS su GPU reale va fatta dal browser dell'utente: il Chrome headless usa SwiftShader (software) e segna 1 FPS in entrambe le modalit\u00e0.
+- **File aggiornati sul PC**: `Desktop\\HistoriaKids-1.0.0\\web\\`, `Desktop\\HistoriaKids-web-1.0.0.zip` (nuova build Web); APK 1.0.0 invariato.
+- **Costi Vast**: credito 5,10 -> 4,83 USD in questa sessione (include tentativi falliti Bulgaria/Irlanda/Francia/Germania e pod 68159437 acceso a 0,467 USD/h).

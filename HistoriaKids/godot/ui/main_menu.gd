@@ -16,6 +16,7 @@ var _char_mode_label: Label
 var _online_panel: Control = null
 var _mode_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
+var _quality_buttons: Dictionary = {}
 ## Flusso in attesa della scelta obbligatoria prima/terza persona:
 ## "new", "continue" o "mission1".
 var _pending_flow := ""
@@ -33,6 +34,7 @@ func _ready() -> void:
 	_aggiorna_etichetta_modalita()
 	_aggiorna_stile_modalita()
 	_aggiorna_stile_vista()
+	_aggiorna_stile_qualita()
 
 
 func _build() -> void:
@@ -343,8 +345,8 @@ func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: Strin
 func _build_settings_panel() -> void:
 	_settings_panel = PanelContainer.new()
 	_settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_settings_panel.position = Vector2(-280, -310)
-	_settings_panel.custom_minimum_size = Vector2(560, 620)
+	_settings_panel.position = Vector2(-300, -340)
+	_settings_panel.custom_minimum_size = Vector2(600, 680)
 	_settings_panel.add_theme_stylebox_override("panel", _style())
 	_settings_panel.visible = false
 	add_child(_settings_panel)
@@ -368,6 +370,18 @@ func _build_settings_panel() -> void:
 	_view_button(vista_row, "Terza persona", "third")
 	_view_button(vista_row, "Prima persona", "first")
 	vb.add_child(vista_row)
+
+	# Qualità grafica: visibile solo nella build Web (Android resta invariato).
+	if GameState.is_web():
+		var qual_row := HBoxContainer.new()
+		qual_row.add_theme_constant_override("separation", 10)
+		var ql := Label.new()
+		ql.text = "Qualità grafica"
+		ql.custom_minimum_size = Vector2(140, 0)
+		qual_row.add_child(ql)
+		_quality_button(qual_row, "Prestazioni", "performance")
+		_quality_button(qual_row, "Normale", "normal")
+		vb.add_child(qual_row)
 
 	vb.add_child(_slider_row("Volume generale", "master"))
 	vb.add_child(_slider_row("Musica", "music"))
@@ -402,6 +416,38 @@ func _view_button(parent: HBoxContainer, text: String, mode: String) -> void:
 	)
 	parent.add_child(b)
 	_view_buttons[mode] = b
+
+
+func _quality_button(parent: HBoxContainer, text: String, mode: String) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(190, 40)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		GameState.set_web_graphics(mode)
+		_aggiorna_stile_qualita()
+	)
+	parent.add_child(b)
+	_quality_buttons[mode] = b
+
+
+func _aggiorna_stile_qualita() -> void:
+	var scelta := GameState.get_web_graphics()
+	for mode_q in _quality_buttons.keys():
+		var b := _quality_buttons[mode_q] as Button
+		if b == null:
+			continue
+		var selezionato := str(mode_q) == scelta
+		b.add_theme_color_override("font_color", COLOR_GOLD if selezionato else Color(0.82, 0.86, 0.90))
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.24, 0.20, 0.11, 0.96) if selezionato else Color(0.12, 0.15, 0.19, 0.94)
+			sb.border_color = COLOR_GOLD if selezionato else Color(0.35, 0.40, 0.46)
+			sb.set_border_width_all(2 if selezionato else 1)
+			sb.set_corner_radius_all(8)
+			b.add_theme_stylebox_override(stato, sb)
 
 
 func _aggiorna_stile_vista() -> void:
@@ -515,6 +561,7 @@ func _show_settings() -> void:
 	if _online_panel != null:
 		_online_panel.visible = false
 	_aggiorna_stile_vista()
+	_aggiorna_stile_qualita()
 	_settings_panel.visible = true
 
 

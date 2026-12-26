@@ -251,6 +251,11 @@ func _ready() -> void:
 	AudioManager.set_ambience("prato")
 	AudioManager.set_interno(false)
 	Ui.nascondi_caricamento()
+	# Qualità grafica Web (Preferenze in Impostazioni): solo build Web, Android invariato.
+	if OS.has_feature("web"):
+		if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
+			GameState.web_graphics_changed.connect(_applica_qualita_web)
+		_applica_qualita_web()
 
 
 # ---------------------------------------------------------------- occupazione
@@ -1575,7 +1580,92 @@ func _area_ha_zone(centro: Vector3, estensione: float, vicine: bool) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- qualità Web
+
+func _applica_qualita_web() -> void:
+	if not OS.has_feature("web"):
+		return
+	var perf := GameState.web_performance_attiva()
+	var sole := get_node_or_null("Sole") as DirectionalLight3D
+	if sole != null:
+		sole.shadow_enabled = not perf
+		sole.directional_shadow_max_distance = 45.0 if perf else 90.0
+	var we := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if we != null and we.environment != null and we.environment.sky != null:
+		var sm := we.environment.sky.sky_material as ShaderMaterial
+		if sm != null:
+			sm.set_shader_parameter("prestazioni", 1.0 if perf else 0.0)
+	_applica_culling_web(self, perf, false)
+	_applica_luci_web(self, perf)
+
+
+func _raggio_aabb_world(gi: GeometryInstance3D) -> float:
+	var aabb := gi.get_aabb()
+	var sc := gi.global_transform.basis.get_scale().abs()
+	var dim := Vector3(aabb.size.x * sc.x, aabb.size.y * sc.y, aabb.size.z * sc.z)
+	return dim.length() * 0.5
+
+
+func _applica_culling_web(nodo: Node, perf: bool, dentro_interno: bool = false) -> void:
+	var interno_qui := dentro_interno
+	if not dentro_interno and (String(nodo.name).contains("Interno") or String(nodo.name).contains("DomusInterno")):
+		interno_qui = true
+	if nodo is GeometryInstance3D:
+		var gi := nodo as GeometryInstance3D
+		if perf:
+			var fine := 0.0
+			if gi is MultiMeshInstance3D:
+				var mmi := gi as MultiMeshInstance3D
+				var nm := String(mmi.name).to_lower()
+				if nm.contains("erba") or nm.contains("fior") or nm.contains("felce"):
+					fine = 52.0
+					# L'erba del villaggio è già dimezzata in _crea_erba; le altre zone
+					# (monte, spiaggia) vengono alleggerite qui al 60%.
+					if mmi.get_parent() != self and mmi.multimesh != null and mmi.multimesh.instance_count > 0:
+						mmi.multimesh.visible_instance_count = maxi(1, int(round(float(mmi.multimesh.instance_count) * 0.60)))
+				elif nm.contains("canneto"):
+					fine = 75.0
+				elif nm.contains("cespuglio") or nm.contains("arbusto"):
+					fine = 85.0
+				else:
+					fine = 100.0
+			else:
+				var raggio := _raggio_aabb_world(gi)
+				fine = clampf(60.0 + raggio * 8.0, 70.0, 180.0)
+				if raggio >= 15.0:
+					fine = 0.0
+			if interno_qui:
+				fine = 38.0 if fine <= 0.0 else minf(fine, 38.0)
+			gi.visibility_range_end = fine
+			gi.visibility_range_end_margin = 6.0 if fine > 0.0 else 0.0
+		else:
+			if gi is MultiMeshInstance3D:
+				var mmi2 := gi as MultiMeshInstance3D
+				if mmi2.multimesh != null:
+					mmi2.multimesh.visible_instance_count = -1
+			gi.visibility_range_end = 0.0
+			gi.visibility_range_end_margin = 0.0
+	for c in nodo.get_children():
+		_applica_culling_web(c, perf, interno_qui)
+
+
+func _applica_luci_web(nodo: Node, perf: bool) -> void:
+	if nodo is OmniLight3D or nodo is SpotLight3D:
+		var l := nodo as Light3D
+		if perf:
+			l.distance_fade_enabled = true
+			l.distance_fade_begin = 30.0
+			l.distance_fade_length = 25.0
+			l.distance_fade_shadow = 10.0
+		else:
+			l.distance_fade_enabled = false
+	for c in nodo.get_children():
+		_applica_luci_web(c, perf)
+
+
 func _crea_erba(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, centro: Vector3, estensione: float, raggio: float, mat: StandardMaterial3D, filtro: int = 0) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		quanti = maxi(0, int(round(float(quanti) * 0.5)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

@@ -13,6 +13,7 @@ signal medal_unlocked(medal_id: String)
 signal chapter_unlocked(chapter_id: String)
 signal settings_changed
 signal camera_mode_changed(mode: String)
+signal web_graphics_changed
 
 const SAVE_VERSION := 5
 const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
@@ -20,7 +21,10 @@ const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
 	"animals": 0.75, "footsteps": 0.75, "ui": 0.8, "voice": 0.85,
 	"touch_controls": true, "camera_mode": "third",
+	"web_graphics": "performance",
 }
+## Fattore di scala della risoluzione 3D nella modalità Prestazioni Web.
+const WEB_SCALA_3D_PRESTAZIONI := 0.68
 
 var selected_character: String = "luca"
 var current_area: String = "village"
@@ -56,6 +60,7 @@ const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
 func _ready() -> void:
 	InputActions.ensure()
+	_applica_scala_render_web.call_deferred()
 
 
 func reset_progress() -> void:
@@ -86,6 +91,8 @@ func reset_progress() -> void:
 	inventory_changed.emit()
 	quest_changed.emit()
 	settings_changed.emit()
+	_applica_scala_render_web()
+	web_graphics_changed.emit()
 	camera_mode_changed.emit(get_camera_mode())
 
 
@@ -111,6 +118,44 @@ func set_camera_mode(mode: String) -> void:
 	settings_changed.emit()
 	if cambiato:
 		camera_mode_changed.emit(m)
+
+
+# ---------------------------------------------------------------- qualità grafica Web
+
+func is_web() -> bool:
+	return OS.has_feature("web")
+
+
+## Qualità grafica della build Web: "performance" (default) o "normal".
+## Su Android/desktop resta sempre il comportamento normale.
+func get_web_graphics() -> String:
+	return "normal" if str(settings.get("web_graphics", "performance")) == "normal" else "performance"
+
+
+func web_performance_attiva() -> bool:
+	return is_web() and get_web_graphics() == "performance"
+
+
+func set_web_graphics(mode: String) -> void:
+	var m := "normal" if mode == "normal" else "performance"
+	var vecchio := str(settings.get("web_graphics", "performance"))
+	if vecchio == m:
+		_applica_scala_render_web()
+		return
+	settings["web_graphics"] = m
+	settings_changed.emit()
+	_applica_scala_render_web()
+	web_graphics_changed.emit()
+
+
+func _applica_scala_render_web() -> void:
+	var vp := get_viewport()
+	if vp == null:
+		return
+	if web_performance_attiva():
+		vp.scaling_3d_scale = WEB_SCALA_3D_PRESTAZIONI
+	else:
+		vp.scaling_3d_scale = 1.0
 
 
 func collect(item_id: String) -> bool:
@@ -392,6 +437,8 @@ func load_game() -> bool:
 	inventory_changed.emit()
 	quest_changed.emit()
 	settings_changed.emit()
+	_applica_scala_render_web()
+	web_graphics_changed.emit()
 	camera_mode_changed.emit(get_camera_mode())
 	return true
 
