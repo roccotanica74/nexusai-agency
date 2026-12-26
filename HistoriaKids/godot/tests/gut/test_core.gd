@@ -51,6 +51,13 @@ func test_qualita_grafica_web_default_e_persistenza() -> void:
 	GameState.web_renderer_software = true
 	assert_eq(GameState.get_web_graphics(), "ultra", "default con renderer software: Ultra-compatibile")
 	GameState.web_renderer_software = false
+	assert_eq(GameState.get_web_graphics(), "performance", "gioco su GPU: default Prestazioni")
+	GameState.modo_visita = true
+	assert_eq(GameState.get_web_graphics(), "normal", "visita su GPU: default Normale")
+	GameState.web_renderer_software = true
+	assert_eq(GameState.get_web_graphics(), "ultra", "visita su renderer software: default Ultra")
+	GameState.web_renderer_software = false
+	GameState.modo_visita = false
 	assert_false(GameState.web_performance_attiva(), "fuori dal Web la modalità prestazioni non si attiva")
 	GameState.set_web_graphics("normal")
 	assert_eq(GameState.get_web_graphics(), "normal", "passaggio a Normale")

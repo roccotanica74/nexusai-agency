@@ -1338,22 +1338,23 @@ var _target_timer := 0.0
 
 
 func _process(delta: float) -> void:
-	if Ui.consume_interact() or Input.is_action_just_pressed("interact"):
-		_try_interact()
-	if Input.is_action_just_pressed("drop_item"):
-		lascia_oggetto()
-	if Input.is_action_just_pressed("toggle_torch"):
-		toggle_torch()
-	if Input.is_action_just_pressed("use_tool") or Ui.consume_action():
-		usa_strumento()
-	if Input.is_action_just_pressed("crouch"):
-		imposta_abbassato(not abbassato)
-	# ricalcola periodicamente il bersaglio piu' vicino (gli oggetti possono
-	# essere vicini tra loro e il giocatore si sposta senza uscire dall'area)
-	_target_timer -= delta
-	if _target_timer <= 0.0:
-		_target_timer = 0.12
-		_refresh_target()
+	if not GameState.modo_visita:
+		if Ui.consume_interact() or Input.is_action_just_pressed("interact"):
+			_try_interact()
+		if Input.is_action_just_pressed("drop_item"):
+			lascia_oggetto()
+		if Input.is_action_just_pressed("toggle_torch"):
+			toggle_torch()
+		if Input.is_action_just_pressed("use_tool") or Ui.consume_action():
+			usa_strumento()
+		if Input.is_action_just_pressed("crouch"):
+			imposta_abbassato(not abbassato)
+		# ricalcola periodicamente il bersaglio piu' vicino (gli oggetti possono
+		# essere vicini tra loro e il giocatore si sposta senza uscire dall'area)
+		_target_timer -= delta
+		if _target_timer <= 0.0:
+			_target_timer = 0.12
+			_refresh_target()
 	# interno del pozzo / domus: SpringArm piu' corta; e' la collisione con le pareti
 	# a tenere la telecamera dentro, senza forzare lo sguardo.
 	if spring != null:

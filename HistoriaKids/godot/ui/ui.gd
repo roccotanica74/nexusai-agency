@@ -12,6 +12,8 @@ const VERSIONE_GIOCO := "0.6.0"
 
 var move_vector := Vector2.ZERO
 var run_held := false
+## Vettore di movimento del joystick della Visita Divulgativa.
+var visit_touch_move := Vector2.ZERO
 
 var _jump_queued := false
 var _interact_queued := false
@@ -112,6 +114,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if GameState.modo_visita:
+		move_vector = visit_touch_move
+		run_held = false
+		return
 	if _joystick != null and _joystick.is_visible_in_tree():
 		move_vector = _joystick.value
 	else:
@@ -1405,6 +1411,8 @@ func cooldown_riposo_attuale() -> float:
 
 
 func aggiorna_energia(delta: float) -> void:
+	if GameState.modo_visita:
+		return
 	if _energia_bar == null or delta <= 0.0:
 		return
 	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
@@ -1726,6 +1734,10 @@ func _touch_button(txt: String, offset_min: Vector2, offset_max: Vector2) -> But
 		sb.set_corner_radius_all(48)
 		b.add_theme_stylebox_override(stato, sb)
 	return b
+
+
+func visita_salta() -> void:
+	_jump_queued = true
 
 
 func consume_jump() -> bool:

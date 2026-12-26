@@ -35,6 +35,10 @@ var web_renderer_software: bool = false
 
 var selected_character: String = "luca"
 var current_area: String = "village"
+## True mentre si gioca la Visita Divulgativa (nessuna funzione di gioco).
+var modo_visita: bool = false
+## Evita di riavviare la visita in loop se l'URL web contiene ?modo=visita.
+var url_visita_gestito: bool = false
 var last_checkpoint: String = "start"
 var collected: Array = []
 var heard: Array = []
@@ -159,10 +163,26 @@ func is_web() -> bool:
 func get_web_graphics() -> String:
 	var v := str(settings.get("web_graphics_mode", "auto"))
 	if v == "auto":
-		return "ultra" if web_renderer_software else "performance"
+		if web_renderer_software:
+			return "ultra"
+		# Nella Visita Divulgativa su PC con GPU il default è Normale.
+		return "normal" if modo_visita else "performance"
 	if v == "normal" or v == "ultra":
 		return v
 	return "performance"
+
+
+func url_chiede_visita() -> bool:
+	if not is_web():
+		return false
+	if not Engine.has_singleton("JavaScriptBridge"):
+		return false
+	var jb := Engine.get_singleton("JavaScriptBridge")
+	if jb == null:
+		return false
+	var q = jb.call("eval", "String(window.location.search || '')", true)
+	var s := str(q).to_lower()
+	return s.contains("modo=visita") or s.contains("visita=1")
 
 
 func web_performance_attiva() -> bool:
@@ -171,6 +191,14 @@ func web_performance_attiva() -> bool:
 
 func es_ultra_compatibile() -> bool:
 	return is_web() and get_web_graphics() == "ultra"
+
+
+func imposta_modo_visita(attivo: bool) -> void:
+	if modo_visita == attivo:
+		return
+	modo_visita = attivo
+	_applica_scala_render_web()
+	web_graphics_changed.emit()
 
 
 func set_web_graphics(mode: String) -> void:
@@ -494,6 +522,9 @@ func has_save() -> bool:
 
 
 func new_game(char_id: String) -> void:
+	if modo_visita:
+		modo_visita = false
+		_applica_scala_render_web()
 	selected_character = char_id
 	current_area = "village"
 	last_checkpoint = "start"

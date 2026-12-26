@@ -155,6 +155,9 @@ const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd"
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const MISSIONE_1_VILLAGGIO := preload("res://worlds/village/missione_1_village.gd")
 const LOTTI_VILLAGGIO := preload("res://worlds/village/lotti_villaggio.gd")
+const GUIDA_VISITA_SCRIPT := preload("res://components/visita/guida_visita.gd")
+const VISITA_HUD_SCRIPT := preload("res://ui/visita_hud.gd")
+const GUIDA_MODELLO_ZAPPATORE := preload("res://assets/models/personaggi/ContadinoZappatore.glb")
 ## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
 const FALO_POS := [
 	Vector3(-5.5, 0, 8.5), Vector3(-3.2, 0, -84.5), Vector3(5.0, 0, 32.0),
@@ -173,6 +176,7 @@ const FUOCHI_EXTRA := [
 ]
 
 var _player: Node3D
+var _hud_visita: CanvasLayer = null
 ## zone occupate da edifici e punti d'interesse: griglia spaziale (griglia 4 m)
 ## per un controllo _libero rapido anche con migliaia di oggetti.
 const OCC_CELL := 4.0
@@ -186,7 +190,8 @@ var _pozzo_sc_rot := 0.0
 
 
 func _ready() -> void:
-	GameState.current_area = "village"
+	var visita := GameState.modo_visita
+	GameState.current_area = "visita" if visita else "village"
 	# punti riservati: spawn, NPC, reperto
 	_occupa(Vector3(0, 0, 8), 3.0)
 	_occupa(Vector3(2.5, 0, 3), 1.8)
@@ -203,7 +208,8 @@ func _ready() -> void:
 	_build_casa_pastore_fiume()
 	_build_fonti_nuragiche()
 	_build_huts()
-	_build_lotti_villaggio()
+	if not visita:
+		_build_lotti_villaggio()
 	_build_capanna_visitabile()
 	var extra := TERRITORIO_EXTRA.new() as Node3D
 	extra.name = "TerritorioExtra"
@@ -215,8 +221,8 @@ func _ready() -> void:
 		_pozzo_sc_rot = float(monte.get("pozzo_vetta_rot_deg"))
 	_build_pozzo_santa_cristina()
 	_occupa(_pozzo_sc_pos, 9.6)
-	# Missione 1: capanna del Capotribu, seconda domus (fuoco e grotta) e Pozzo Santa Cristina
-	if GameState.missione_1_attiva:
+	# Missione 1: solo nel gioco, mai nella Visita Divulgativa.
+	if not visita and GameState.missione_1_attiva:
 		var missione := MISSIONE_1_VILLAGGIO.new() as Node3D
 		missione.name = "Missione1"
 		missione.set("village", self)
@@ -225,13 +231,15 @@ func _ready() -> void:
 			Quests.start_mission_1()
 	for p in FALO_POS:
 		_occupa(p, 2.1)
-	_build_personaggi_nuragici()
-	_build_fauna_villaggio()
+	if not visita:
+		_build_personaggi_nuragici()
+		_build_fauna_villaggio()
 	_build_vegetation()
 	_build_erba()
 	_build_player()
-	_build_npc()
-	_build_item()
+	if not visita:
+		_build_npc()
+		_build_item()
 	_build_fuochi_extra()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
@@ -239,18 +247,26 @@ func _ready() -> void:
 	ciclo.set("zone_falo", FALO_ZONE)
 	ciclo.set("indici_sempre_accesi", FALO_INDICI_SEMPRE_ACCESI)
 	add_child(ciclo)
-	Ui.call("reset_energia")
-	Ui.show_hud()
-	if GameState.missione_1_attiva:
-		Ui.show_toast("Trova la capanna del Capotribu, a ovest del villaggio")
+	if visita:
+		Ui.hide_all()
+		Ui.nascondi_caricamento()
+		AudioManager.set_zone("villaggio")
+		AudioManager.set_ambience("prato")
+		AudioManager.set_interno(false)
+		_build_guida_visita(monte)
 	else:
-		Ui.show_toast("Benvenuto nel villaggio nuragico")
-	Ui.update_quest_tracker()
-	GameState.save_game()
-	AudioManager.set_zone("villaggio")
-	AudioManager.set_ambience("prato")
-	AudioManager.set_interno(false)
-	Ui.nascondi_caricamento()
+		Ui.call("reset_energia")
+		Ui.show_hud()
+		if GameState.missione_1_attiva:
+			Ui.show_toast("Trova la capanna del Capotribu, a ovest del villaggio")
+		else:
+			Ui.show_toast("Benvenuto nel villaggio nuragico")
+		Ui.update_quest_tracker()
+		GameState.save_game()
+		AudioManager.set_zone("villaggio")
+		AudioManager.set_ambience("prato")
+		AudioManager.set_interno(false)
+		Ui.nascondi_caricamento()
 	# Qualità grafica Web (Preferenze in Impostazioni): solo build Web, Android invariato.
 	if OS.has_feature("web"):
 		if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
@@ -963,10 +979,10 @@ func _build_capanna_visitabile() -> void:
 	scaffale.rotation.y = deg_to_rad(-38.5)
 	corpo.add_child(scaffale)
 
-	# Capotribu seduto vicino al fuoco; quando il giocatore entra si alza e
-	# spiega la Missione 1. Gli oggetti per la missione sono nella capanna.
-	_aggiungi_capo_capanna(corpo)
-	_aggiungi_oggetti_capanna(corpo)
+	# Capotribu e oggetti della Missione 1: solo nel gioco, non nella visita.
+	if not GameState.modo_visita:
+		_aggiungi_capo_capanna(corpo)
+		_aggiungi_oggetti_capanna(corpo)
 	_aggiungi_fumo_capanna(corpo)
 
 	# luce calda interna per rendere leggibile l'interno anche di giorno
@@ -1580,6 +1596,162 @@ func _area_ha_zone(centro: Vector3, estensione: float, vicine: bool) -> bool:
 	return true
 
 
+# ---------------------------------------------------------------- Visita Divulgativa
+
+func _davanti_porta(pos: Vector3, rot_y: float, porta_model: Vector2, scala: float, distanza: float, lato: float) -> Dictionary:
+	var t := Transform3D(Basis(Vector3.UP, deg_to_rad(rot_y)), pos)
+	var porta := t * Vector3(porta_model.x * scala, 0.0, porta_model.y * scala)
+	var dir_out := (t.basis * Vector3(porta_model.x, 0.0, porta_model.y)).normalized()
+	var lat := Vector3(-dir_out.z, 0.0, dir_out.x)
+	var p := porta + dir_out * distanza + lat * lato
+	p.y = pos.y + 0.05
+	return {"pos": p, "porta": porta + Vector3(0.0, 0.05, 0.0)}
+
+
+func _crea_guida_visita(lista: Array, id: String, nome: String, titolo: String, testo: String, modello: PackedScene, pos: Vector3, guarda: Vector3, raggio: float = 8.5) -> void:
+	var g := GUIDA_VISITA_SCRIPT.new() as GuidaVisita
+	g.name = "Guida_" + id
+	g.guida_id = id
+	g.nome = nome
+	g.titolo = titolo
+	g.testo = testo
+	g.audio_path = "res://assets/audio/visita/%s.ogg" % id
+	g.modello_scene = modello
+	g.raggio_attivazione = raggio
+	g.position = pos
+	var dir := guarda - pos
+	dir.y = 0.0
+	if dir.length_squared() > 0.0001:
+		g.rotation.y = atan2(-dir.x, -dir.z)
+	add_child(g)
+	lista.append(g)
+
+
+func _build_guida_visita(monte: Node3D) -> void:
+	var lista: Array = []
+	var m_sac: PackedScene = PERSONAGGI_VILLAGGIO["Sacerdotessa"]
+	var m_capo: PackedScene = PERSONAGGI_VILLAGGIO["Capotribu"]
+	var m_arciere: PackedScene = PERSONAGGI_VILLAGGIO["Arciere"]
+	var m_donna: PackedScene = PERSONAGGI_VILLAGGIO["DonnaOfferente"]
+	var m_suon: PackedScene = PERSONAGGI_VILLAGGIO["Suonatore"]
+	var m_pell: PackedScene = PERSONAGGI_VILLAGGIO["Pellegrino"]
+	var m_artig: PackedScene = PERSONAGGI_VILLAGGIO["Artigiana"]
+	var m_tess: PackedScene = PERSONAGGI_VILLAGGIO["Tessitrice"]
+	var m_pastore: PackedScene = PERSONAGGI_VILLAGGIO["Pastore"]
+	var m_aiuto: PackedScene = PERSONAGGI_VILLAGGIO["AiutoContadino"]
+
+	# 1. Nuraghe monotorre del villaggio
+	_crea_guida_visita(lista, "nuraghe_monotorre", "Sacerdotessa", "Nuraghe monotorre",
+		"Siamo davanti a un nuraghe monotorre, la torre simbolo della civiltà nuragica. È costruito con grandi pietre a secco, senza malta; all'interno una camera a tholos custodiva oggetti e cibo, mentre dalla terrazza si controllava il territorio. La scala in pietra permetteva di salire fino in cima.",
+		m_sac, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7))
+
+	# 2. Nuraghe Santu Antine
+	var sa := _davanti_porta(SANTUANTINE_POS, 90.0, Vector2(-10.5, 6.97), NURAGHE_SCALA_GRANDE, 4.2, 2.6)
+	_crea_guida_visita(lista, "santu_antine", "Capotribù", "Nuraghe Santu Antine",
+		"Il complesso di Santu Antine è uno dei più imponenti della Sardegna nuragica. Attorno alla torre centrale si sviluppano bastioni, cortili, camere e corridoi: un vero villaggio fortificato che mostra l'abilità degli architetti nuragici.",
+		m_capo, sa["pos"], sa["porta"])
+
+	# 3. Nuraghe Losa
+	var lo := _davanti_porta(LOSA_POS, -90.0, Vector2(0.0, 12.62), NURAGHE_SCALA_GRANDE, 4.0, 2.4)
+	_crea_guida_visita(lista, "nuraghe_losa", "Arciere", "Nuraghe Losa",
+		"Il nuraghe Losa è un complesso polilobato con possenti bastioni e torri. Le camere interne, la scala e la terrazza raccontano la vita di una comunità che controllava le vie di comunicazione e le risorse del territorio.",
+		m_arciere, lo["pos"], lo["porta"])
+
+	# 4. Pozzo di Santa Cristina (Monte Pulchiana)
+	var t_p := Transform3D(Basis(Vector3.UP, deg_to_rad(_pozzo_sc_rot)), _pozzo_sc_pos)
+	var guarda_p := t_p * Vector3(0.0, 0.0, 4.9) + Vector3(0.0, 0.05, 0.0)
+	var pos_p := t_p * Vector3(2.8, 0.0, 10.6)
+	pos_p.y = _pozzo_sc_pos.y + 0.05
+	_crea_guida_visita(lista, "pozzo_santa_cristina", "Donna offerente", "Pozzo di Santa Cristina",
+		"Il Pozzo di Santa Cristina è un celebre pozzo sacro nuragico. La scala scende fino a una camera a tholos e a una vasca dove scorreva l'acqua: qui si svolgevano riti legati al culto delle acque e al ciclo delle stagioni.",
+		m_donna, pos_p, guarda_p)
+
+	# 5. Pozzo Su Tempiesu
+	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Suonatore", "Pozzo Su Tempiesu",
+		"Il Pozzo Su Tempiesu è un pozzo sacro costruito con pietre accuratamente squadrate. La copertura a tholos e la vasca interna lo rendono uno straordinario esempio di architettura legata all'acqua e alla religiosità nuragica.",
+		m_suon, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0))
+
+	# 6. Tomba dei giganti (sud-ovest)
+	var dir_t := Vector3(-TOMBA_POS.x, 0.0, -TOMBA_POS.z).normalized()
+	var pos_t := TOMBA_POS + dir_t * 11.5 + Vector3(0.0, 0.05, 0.0)
+	_crea_guida_visita(lista, "tomba_giganti", "Pellegrino", "Tomba dei giganti",
+		"La Tomba dei giganti è una sepoltura collettanea nuragica. La stele centinata e l'esedra di pietre accoglievano i riti funebri della comunità: qui gli antenati del villaggio venivano onorati e ricordati.",
+		m_pell, pos_t, TOMBA_POS + Vector3(0.0, 0.05, 0.0))
+
+	# 7. Domus de Janas / Domus delle Fate e necropoli sul Monte Pulchiana
+	if monte != null:
+		var specs = monte.get("domus_specs")
+		if specs != null and typeof(specs) == TYPE_ARRAY:
+			for s_v in specs:
+				var s: Dictionary = s_v
+				var tipo := str(s.get("tipo", ""))
+				if tipo != "inizio" and tipo != "fate" and tipo != "necropoli":
+					continue
+				var centro := Vector3(float(s["x"]), float(s["y"]), float(s["z"]))
+				var front: Vector2 = s["front"]
+				var lat := Vector2(front.y, -front.x)
+				var dim: Vector3 = s["dim"]
+				var pos_d := centro + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5 + 3.3) + Vector3(lat.x, 0.0, lat.y) * 2.4 + Vector3(0.0, 0.05, 0.0)
+				var guarda_d := centro + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5)
+				if tipo == "inizio":
+					_crea_guida_visita(lista, "domus_janas", "Artigiana", "Domus de Janas",
+						"Le Domus de Janas sono tombe scavate nella roccia già prima dell'età nuragica. Qui sul Monte Pulchiana gli antichi hanno ricavato camere e corridoi per seppellire i propri morti e celebrare i riti degli antenati.",
+						m_artig, pos_d, guarda_d, 7.5)
+				elif tipo == "fate":
+					_crea_guida_visita(lista, "domus_fate", "Tessitrice", "Domus delle Fate",
+						"La Domus delle Fate è una tomba ipogeica con camera interna visitabile. Le pareti scolpite nella roccia ci mostrano come le comunità prenuragiche e nuragiche trasformavano la montagna in un luogo sacro.",
+						m_tess, pos_d, guarda_d, 7.5)
+				else:
+					_crea_guida_visita(lista, "domus_necropoli", "Donna offerente", "Necropoli di domus",
+						"La necropoli riunisce più domus de Janas scavate lungo il fianco del Monte Pulchiana. Ogni tomba era un luogo di memoria per la famiglia e per il gruppo: insieme formano un paesaggio funerario di grande suggestione.",
+						m_donna, pos_d, guarda_d, 7.5)
+
+	# 8/11. Capanna visitabile con fucina = Capanna del Capotribù
+	var dir_av := Vector3(sin(deg_to_rad(CAP_VIS_ROT)), 0.0, cos(deg_to_rad(CAP_VIS_ROT)))
+	var lat_av := Vector3(-dir_av.z, 0.0, dir_av.x)
+	var pos_cap := CAP_VIS_POS + dir_av * 5.4 + lat_av * 2.2 + Vector3(0.0, 0.05, 0.0)
+	var guarda_cap := CAP_VIS_POS + dir_av * 3.2 + Vector3(0.0, 0.05, 0.0)
+	_crea_guida_visita(lista, "capanna_capotribu", "Aiuto contadino", "Capanna del Capotribù e fucina",
+		"Questa capanna circolare in pietra è la Capanna del Capotribù, con la fucina del fabbro. Il tetto conico, il focolare e gli oggetti quotidiani mostrano come si viveva e si lavorava nel villaggio nuragico; il capo guidava la comunità e organizzava le risorse.",
+		m_aiuto, pos_cap, guarda_cap)
+
+	# 9. Casa del pastore sul Monte Pulchiana
+	if monte != null:
+		var radice_casa := monte.get_node_or_null("CasaPastore") as Node3D
+		if radice_casa != null:
+			var dim_c := Vector3(8.5, 4.646, 6.926)
+			var porta_c := radice_casa.to_global(Vector3(2.7, 0.0, dim_c.z * 0.5 + 0.10))
+			var fronte_c := radice_casa.global_transform.basis.z.normalized()
+			fronte_c.y = 0.0
+			fronte_c = fronte_c.normalized()
+			var lat_c := Vector3(-fronte_c.z, 0.0, fronte_c.x)
+			var pos_c := porta_c + fronte_c * 3.4 + lat_c * 2.4
+			pos_c.y = radice_casa.global_position.y + 0.05
+			var guarda_c := porta_c + Vector3(0.0, 0.05, 0.0)
+			_crea_guida_visita(lista, "casa_pastore_monte", "Pastore antico", "Casa del pastore sul Monte Pulchiana",
+				"La casa del pastore ci apre una finestra sulla vita quotidiana nuragica. Il focolare riscaldava e illuminava l'ambiente, il telaio serviva per filare e tessere la lana, mentre il recinto e il gregge ricordano il ruolo centrale della pastorizia.",
+				m_pastore, pos_c, guarda_c)
+
+	# 10. Casa del pastore vicino al fiume / Nuraghe 12
+	var radice_fiume := get_node_or_null("CasaPastoreFiume") as Node3D
+	if radice_fiume != null:
+		var dim_f := Vector3(8.5, 4.646, 6.926)
+		var porta_f := radice_fiume.to_global(Vector3(2.7, 0.0, dim_f.z * 0.5 + 0.10))
+		var fronte_f := Vector3(0.0, 0.0, 1.0)
+		var lat_f := Vector3(-fronte_f.z, 0.0, fronte_f.x)
+		var pos_f := porta_f + fronte_f * 3.4 + lat_f * 2.4
+		pos_f.y = radice_fiume.global_position.y + 0.05
+		var guarda_f := porta_f + Vector3(0.0, 0.05, 0.0)
+		_crea_guida_visita(lista, "casa_pastore_fiume", "Contadino", "Casa del pastore vicino al fiume",
+			"Questa seconda casa del pastore, vicino al fiume e al Nuraghe 12, mostra come l'economia nuragica unisse allevamento, agricoltura e uso dell'acqua. Le pecore nel recinto e gli oggetti della casa raccontano una vita semplice e ben organizzata.",
+			GUIDA_MODELLO_ZAPPATORE, pos_f, guarda_f)
+
+	_hud_visita = VISITA_HUD_SCRIPT.new() as CanvasLayer
+	_hud_visita.name = "VisitaHud"
+	add_child(_hud_visita)
+	_hud_visita.call("configura", self, lista)
+
+
 # ---------------------------------------------------------------- qualità Web
 
 func _applica_qualita_web() -> void:
@@ -1804,12 +1976,15 @@ func _build_player() -> void:
 	# Chi non possiede una proprietà parte dal centro del villaggio, guardando la piazza.
 	var partenza := PLAYER_START
 	var yaw_part := 0.0
-	if GameState.missione_1_attiva:
+	if GameState.missione_1_attiva and not GameState.modo_visita:
 		# inizio Missione 1 nel villaggio, sguardo verso ovest/nord-ovest
 		partenza = Vector3(0.0, 0.3, 16.0)
 		yaw_part = 2.15
+	elif GameState.modo_visita:
+		partenza = Vector3(0.0, 0.3, 16.0)
+		yaw_part = 0.0
 	var lotti_avvio := get_node_or_null("LottiVillaggio")
-	if lotti_avvio != null and lotti_avvio.has_method("posizione_partenza_proprietario"):
+	if not GameState.modo_visita and lotti_avvio != null and lotti_avvio.has_method("posizione_partenza_proprietario"):
 		var avvio = lotti_avvio.call("posizione_partenza_proprietario")
 		if typeof(avvio) == TYPE_DICTIONARY:
 			var avvio_dict: Dictionary = avvio

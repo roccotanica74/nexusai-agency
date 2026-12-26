@@ -1077,3 +1077,19 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Verifica build** (pod 68159437): GUT **tutti verdi** (43 test, incluso auto-rilevamento), test Fase 1 PASS 13 gruppi, checker 0 errori/1 warning su 936 file, 191 script/0 rotti, smoke exit=0, export Web 191 MB (`index.pck` 167.627.000 byte) caricato su R2.
 - **Test live Chrome headless (SwiftShader software)**: menu con avviso, Impostazioni con Ultra selezionato, Missione 1 avviata e renderizzata in Ultra (screenshot `Desktop\\HistoriaKids-1.0.0\\web-quality-test3\\g3-gioco.png`); FPS misurato 2 FPS in SwiftShader (software puro, non rappresentativo di un PC con GPU). Su questo PC il gioco Web resta limitato dal rendering software: consigliato APK Android o PC con GPU.
 - **Costi Vast**: pod 68159437 acceso (~0,44-0,47 USD/h).
+
+---
+
+### Aggiornamento 26/12/2026 (notte) - Visita Divulgativa (Web ?modo=visita + APK 1.1.0) e portale con login obbligatorio
+
+- **Modalità Visita Divulgativa** (`GameState.modo_visita`, `village_demo.gd`, `guida_visita.gd`, `visita_hud.gd`, `main_menu.gd`, `ui.gd`, `player.gd`, `monte_visitabile.gd`):
+  - stesso mondo del villaggio ma senza missioni, energia, inventario, strumenti, animali aggressivi, lotti, NPC/collectible di gioco, salvataggio progressi; player congelato dietro overlay iniziale "Inizia la visita" (sblocca anche l'audio del browser);
+  - **12 guide** (`GuidaVisita`) davanti ai monumenti: Nuraghe monotorre, Santu Antine, Losa, Pozzo Santa Cristina, Pozzo Su Tempiesu, Tomba dei giganti, Domus de Janas (inizio), Domus delle Fate, Necropoli di domus, Capanna del Capotribù/fucina (stessa struttura), Casa del pastore Monte Pulchiana, Casa del pastore vicino al fiume; ogni guida ha nome, titolo, testo divulgativo e percorso audio `res://assets/audio/visita/<id>.ogg` (voce assente per ora: pulsante Ascolta disabilitato e avviso "Voce in preparazione");
+  - HUD visita con pannello testo, pulsante Ascolta (o tasto E), mappa, pausa con ritorno al menu, qualità grafica Web a 3 modalità, controlli touch (joystick + salto);
+  - accesso da menu principale (voce "Visita Divulgativa", anche nell'APK Android) e su Web con `?modo=visita` (default Normale su PC con GPU, Ultra su renderer software).
+- **APK Android 1.1.0**: package `it.historiakids.game`, versionCode **2**, versionName **1.1.0**, 193.375.017 byte, firma v2/v3 con stessa keystore (SHA-256 `50a4410d...`), minSdk 24, targetSdk 36, arm64-v8a, permesso INTERNET; include la voce "Visita Divulgativa". File `Desktop\\HistoriaKids-1.1.0.apk`; da caricare in `apk/HistoriaKids-1.1.0.apk`.
+- **Web 1.1.0**: export 191 MB (`index.pck` 167.659.604 byte), include gioco + visita via `?modo=visita`; caricato su R2 `web/`.
+- **Test Godot (pod 68159437)**: checker **0 errori / 1 warning noto** su **943 file**; **194 script / 0 rotti**; GUT **tutti verdi** (incluso test default visita Normale/Ultra); `test_phase1` PASS 13 gruppi; smoke `village_demo` exit=0; nuovo `tests/test_visita.tscn` -> **TEST_VISITA_OK (17 controlli)**.
+- **Portale (`historiapp`)**: nuova route `/visita` con `VisitPage`; `RequireAuth` blocca `/gioca`, `/scarica`, `/visita` per chi non è autenticato (schermata Accesso riservato con Accedi/Registrati); voce "Visita" in navigazione; `VITE_VISIT_URL` con fallback a `VITE_GAME_URL?modo=visita`; aggiornato testo registrazione. Verifiche locali: `tsc --noEmit` OK, `vite build` OK, test **17 passati / 2 saltati**. Da pushare su GitHub/Lovable e Publish.
+- **Da fare sul portale Lovable**: aggiornare `VITE_APK_URL=https://pub-268bd6e938cc488ca796010bdbb2f640.r2.dev/apk/HistoriaKids-1.1.0.apk`, `VITE_APK_VERSION=1.1.0`, `VITE_APK_FILENAME=HistoriaKids-1.1.0.apk`; pubblicare dopo il sync del codice.
+- **Costi Vast**: pod 68159437 acceso (~0,44-0,47 USD/h).

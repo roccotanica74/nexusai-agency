@@ -30,11 +30,15 @@ var _loading_prep_t := 0.0
 
 func _ready() -> void:
 	Ui.hide_all()
+	GameState.imposta_modo_visita(false)
 	_build()
 	_aggiorna_etichetta_modalita()
 	_aggiorna_stile_modalita()
 	_aggiorna_stile_vista()
 	_aggiorna_stile_qualita()
+	if GameState.is_web() and not GameState.url_visita_gestito and GameState.url_chiede_visita():
+		GameState.url_visita_gestito = true
+		_request_visita.call_deferred()
 
 
 func _build() -> void:
@@ -66,7 +70,7 @@ func _build() -> void:
 	pannello.add_child(margine)
 
 	_root = VBoxContainer.new()
-	_root.add_theme_constant_override("separation", 10)
+	_root.add_theme_constant_override("separation", 6)
 	margine.add_child(_root)
 
 	var title := Label.new()
@@ -99,6 +103,7 @@ func _build() -> void:
 	_root.add_child(sezione)
 
 	_button("Missione 1 · La prova del Capotribù\nIl mistero della sorgente perduta", _request_missione_1, 0.0, 18, true)
+	_button("Visita Divulgativa", _request_visita, 0.0, 21, true)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Account online", _show_online_panel, 0.0, 21, true)
@@ -170,7 +175,7 @@ func _stile_bottone_menu(colore: Color, bordo: Color) -> Dictionary:
 func _button(text: String, cb: Callable, larghezza: float = 0.0, font_size: int = 19, evidenziato: bool = false) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(larghezza, 78.0 if evidenziato and text.begins_with("Missione") else 54.0)
+	b.custom_minimum_size = Vector2(larghezza, 78.0 if evidenziato and text.begins_with("Missione") else 50.0)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.add_theme_font_size_override("font_size", font_size)
@@ -537,6 +542,12 @@ func _request_missione_1() -> void:
 	_show_mode_select()
 
 
+func _request_visita() -> void:
+	GameState.imposta_modo_visita(true)
+	GameState.current_area = "visita"
+	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
+
+
 func _annulla_scelta_modalita() -> void:
 	_pending_flow = ""
 	_mode_panel.visible = false
@@ -596,12 +607,14 @@ func _show_online_panel() -> void:
 func _start_new_game(char_id: String) -> void:
 	# La vista e' gia' stata scelta obbligatoriamente nel pannello precedente:
 	# new_game non azzera GameState.settings.
+	GameState.imposta_modo_visita(false)
 	GameState.new_game(char_id)
 	GameState.save_game()
 	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
 
 
 func _continue_game(mode: String = "") -> bool:
+	GameState.imposta_modo_visita(false)
 	if GameState.load_game():
 		# load_game ripristina le impostazioni salvate: riapplica la vista scelta ora.
 		if mode != "":
@@ -615,6 +628,7 @@ func _continue_game(mode: String = "") -> bool:
 func _start_missione_1() -> void:
 	# La Missione 1 si svolge nel villaggio/ambiente reale, non nella scatola.
 	# La vista prima/terza persona e' gia' stata scelta nel pannello precedente.
+	GameState.imposta_modo_visita(false)
 	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
 	GameState.new_game(personaggio)
 	Quests.start_mission_1()

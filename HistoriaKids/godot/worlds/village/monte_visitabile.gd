@@ -121,7 +121,8 @@ func _ready() -> void:
 	_costruisci_rocce_e_piante()
 	_costruisci_vetta()
 	_costruisci_animali_montagna()
-	_costruisci_cinghiale_domus_fate()
+	if not GameState.modo_visita:
+		_costruisci_cinghiale_domus_fate()
 	if village != null:
 		for p in _sentiero:
 			village.call("_occupa", Vector3(float(p["x"]), 0.0, float(p["z"])), 2.4)
