@@ -261,6 +261,8 @@ func _raccogli_marker() -> void:
 		var n := _nodo(String(def_v[0]))
 		if n != null:
 			var off_n: Vector2 = def_v[2]
+			if _zona_mappa == "calari" and String(def_v[0]) == "NuragheLosa":
+				off_n = Vector2(12.0, 24.0)
 			_aggiungi(n.global_position, "nuraghe", String(def_v[1]), false, off_n)
 	# Torres: nuraghe monotorre in vetta e 4 domus (2 per sentiero)
 	var nuraghe_t := _nodo("NuragheTorres")

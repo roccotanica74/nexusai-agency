@@ -1111,9 +1111,15 @@ func _costruisci_domus() -> void:
 			else:
 				interno = DOMUS_INTERNO_1.new() as Node3D
 				interno.name = "DomusInternoInizio"
+			# Uscita sulla quota reale della mesh di collisione davanti alla porta:
+			# evita di rinascere sotto la superficie del monte (e cadere in aria).
+			var uscita_w := door_w + fdir * 1.15
+			var y_uscita := _altezza_rete(uscita_w.x, uscita_w.y)
+			if y_uscita < -0.05:
+				y_uscita = y
 			interno.set("esterno_x", door_w.x)
 			interno.set("esterno_z", door_w.y)
-			interno.set("esterno_y", y)
+			interno.set("esterno_y", y_uscita)
 			interno.set("esterno_fx", fdir.x)
 			interno.set("esterno_fz", fdir.y)
 			interno.position = Vector3(x, -28.0, z)

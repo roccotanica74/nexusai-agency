@@ -9,6 +9,7 @@ extends Node3D
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const MONTE_ARBOREA := preload("res://worlds/arborea/monte_arborea.gd")
 const ORIZZONTE_ARBOREA := preload("res://worlds/arborea/orizzonte_arborea.gd")
+const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -101,6 +102,7 @@ func _ready() -> void:
 	_build_case_pastore()
 	_build_vegetazione_territorio()
 	_build_erba_territorio()
+	_build_fauna_e_oggetti()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
@@ -266,6 +268,7 @@ func _build_insediamento_nord() -> void:
 	cap.rotation.y = deg_to_rad(-90.0)
 	add_child(cap)
 	_edifici_zone.append({"pos": Vector2(CAPANNA_CAPOTRIBU_POS.x, CAPANNA_CAPOTRIBU_POS.z), "r": 5.2})
+	FAUNA.aggiungi_torcia_capanna(cap)
 	# Nuraghe Santu Antine poco piu' a ovest
 	_costruisci_santu_antine()
 	# 12 capanne attorno alla Capanna del Capotribu': 4 per ciascuna tipologia
@@ -763,6 +766,21 @@ func _build_erba_territorio() -> void:
 	_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1700, rng, 0.75, 1.5, mat_erba)
 	_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1000, rng, 0.75, 1.45, mat_erba)
 	_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 750, rng, 0.75, 1.4, mat_erba)
+
+
+# ---------------------------------------------------------------- fauna e oggetti (come in Gallura)
+func _build_fauna_e_oggetti() -> void:
+	for coppia in [[_monte_o, "ArboreaOvest"], [_monte_e, "ArboreaEst"]]:
+		var m := coppia[0] as Node3D
+		var suff := String(coppia[1])
+		if m == null:
+			continue
+		# Animali lungo il sentiero: 5 cinghiali, 2 mufloni, 2 cervi.
+		FAUNA.popola_montagna(m, suff)
+		# Cinghiale aggressivo vicino alla domus "fate": tocca e toglie il 5%.
+		FAUNA.aggiungi_cinghiale_domus_fate(m)
+		# Bastone raccoglibile davanti alla prima domus (tipo "inizio").
+		FAUNA.aggiungi_bastone_prima_domus(m)
 
 
 # ---------------------------------------------------------------- player

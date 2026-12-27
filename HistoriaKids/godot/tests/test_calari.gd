@@ -2,7 +2,8 @@ extends Node
 
 ## Test dell'area di Calari: Monte Calari (massiccio diverso dalle altre
 ## montagne) con UN sentiero fino in vetta, 2 domus visitabili, 2 fonti che
-## ricaricano energia, Nuraghe 12 in cima e Pozzo di Santa Cristina; nel
+## ricaricano energia, Nuraghe Losa visitabile in cima, 2 fuochi e una capanna
+## visitabile all'ingresso, e Pozzo di Santa Cristina; nel
 ## territorio le stesse strutture di Torres/Arborea (insediamento, Santu
 ## Antine, capanne, Nuraghe 2, case del pastore, fonti, vegetazione, erba,
 ## uccelli, orizzonte dedicato) e mappa del Giudicato.
@@ -114,12 +115,12 @@ func _esegui() -> void:
 		_ok_msg("il sentiero parte ai piedi del Monte Calari")
 	else:
 		_fail("partenza sentiero errata: dist=%.1f attesa=%.1f" % [p0.distance_to(centro), r_atteso_base])
-	if p_last.distance_to(centro) <= 15.0:
+	if p_last.distance_to(centro) <= 28.0:
 		_ok_msg("il sentiero arriva sulla spianata in vetta (dist=%.1f m)" % p_last.distance_to(centro))
 	else:
 		_fail("il sentiero non arriva in vetta: dist=%.1f" % p_last.distance_to(centro))
 	var ang_fine := 0.10 + TAU
-	var h_cima := float(monte.call("_h_sentiero", 1.0, 13.5, ang_fine))
+	var h_cima := float(monte.call("_h_sentiero", 1.0, 26.0, ang_fine))
 	if absf(h_cima - altezza) < 0.2:
 		_ok_msg("quota del sentiero in vetta coerente con l'altezza")
 	else:
@@ -237,30 +238,115 @@ func _esegui() -> void:
 			_fail("ricarica energia delle fonti errata: %.1f / %.1f" % [e1, e2])
 	else:
 		_fail("parti interagibili delle 2 fonti del sentiero mancanti")
-	# Nuraghe 12 in cima al Monte Calari
-	var nuraghe := monte.get_node_or_null("Nuraghe12") as Node3D
+	# Nuraghe Losa visitabile in cima al Monte Calari (al posto del Nuraghe 12)
+	var nuraghe := monte.get_node_or_null("NuragheLosa") as Node3D
 	if nuraghe == null:
-		_fail("Nuraghe12 in vetta mancante")
+		_fail("NuragheLosa in vetta mancante")
 	else:
-		_ok_msg("Nuraghe12 presente")
+		_ok_msg("Nuraghe Losa presente in vetta")
 		var d_c := Vector2(nuraghe.position.x, nuraghe.position.z).distance_to(centro)
 		if d_c < 0.5 and absf(nuraghe.position.y - altezza) < 0.5:
-			_ok_msg("Nuraghe 12 in cima alla vetta (y=%.1f)" % nuraghe.position.y)
+			_ok_msg("Nuraghe Losa in cima alla vetta (y=%.1f)" % nuraghe.position.y)
 		else:
-			_fail("Nuraghe12 non in vetta: pos=%s centro=%s H=%.1f" % [str(nuraghe.position), str(centro), altezza])
+			_fail("NuragheLosa non in vetta: pos=%s centro=%s H=%.1f" % [str(nuraghe.position), str(centro), altezza])
 		var modello_n := nuraghe.get_node_or_null("Modello") as Node3D
-		if modello_n != null and absf(modello_n.scale.x - 1.30) < 0.02 and nuraghe.get_node_or_null("CollisioneNuraghe12") != null:
-			_ok_msg("Nuraghe 12 in scala 1.30 con collisione cilindrica")
+		var interno_n := nuraghe.get_node_or_null("NuragheInterno") as Node3D
+		var n_coll := 0
+		for cc_n in nuraghe.get_children():
+			if cc_n is CollisionShape3D:
+				n_coll += 1
+		if modello_n != null and absf(modello_n.scale.x - 1.0) < 0.02 and interno_n != null and String(interno_n.get("tipo")) == "losa" and n_coll >= 12:
+			_ok_msg("Nuraghe Losa visitabile: modello scala 1.0, interno tipo losa e collisione sul profilo (%d forme)" % n_coll)
 		else:
-			_fail("modello/collisione Nuraghe 12 in vetta errati")
-		if absf(nuraghe.rotation.y - 0.10) < 0.03:
-			_ok_msg("Nuraghe 12 rivolto verso il sentiero")
+			_fail("Nuraghe Losa incompleto: modello=%s scala=%.2f interno=%s collisioni=%d" % [str(modello_n != null), modello_n.scale.x if modello_n != null else -1.0, String(interno_n.get("tipo")) if interno_n != null else "assente", n_coll])
+		if absf(nuraghe.rotation.y) < 0.03:
+			_ok_msg("Nuraghe Losa rivolto verso il sentiero (porta a sud)")
 		else:
-			_fail("orientamento Nuraghe 12 errato: %.2f" % nuraghe.rotation.y)
-	if mondo.get_node_or_null("Nuraghe12") == null:
-		_ok_msg("nessun Nuraghe 12 duplicato nel territorio")
+			_fail("orientamento Nuraghe Losa errato: %.2f" % nuraghe.rotation.y)
+	if monte.get_node_or_null("Nuraghe12") == null and mondo.get_node_or_null("NuragheLosa") == null:
+		_ok_msg("nessun Nuraghe 12 in vetta e nessun Losa duplicato nel territorio")
 	else:
-		_fail("Nuraghe12 duplicato nel territorio")
+		_fail("vecchio Nuraghe 12 o Losa duplicato presenti")
+	# Ingresso del sentiero: 2 fuochi ai lati + capanna visitabile di fianco
+	var ths_v = monte.get("trailheads") as Array
+	if ths_v != null and typeof(ths_v) == TYPE_ARRAY and (ths_v as Array).size() >= 1:
+		var th_ing: Vector2 = (ths_v as Array)[0] as Vector2
+		var fi1 := mondo.get_node_or_null("FuocoIngresso1") as Node3D
+		var fi2 := mondo.get_node_or_null("FuocoIngresso2") as Node3D
+		if fi1 != null and fi2 != null:
+			var pf1 := Vector2(fi1.position.x, fi1.position.z)
+			var pf2 := Vector2(fi2.position.x, fi2.position.z)
+			var d_f1 := pf1.distance_to(th_ing)
+			var d_f2 := pf2.distance_to(th_ing)
+			var d_ff := pf1.distance_to(pf2)
+			var accesi := bool(fi1.get("sempre_acceso")) and bool(fi2.get("sempre_acceso"))
+			if d_f1 < 8.0 and d_f2 < 8.0 and d_ff > 2.5 and d_ff < 10.0 and accesi and mondo.get_node_or_null("FuocoSentiero1") == null and mondo.get_node_or_null("FuocoVetta") == null and monte.get_node_or_null("FuocoVetta") == null:
+				_ok_msg("2 fuochi sempre accesi all'ingresso del sentiero, ai lati del passaggio (%.1f m tra loro)" % d_ff)
+			else:
+				_fail("fuochi d'ingresso fuori posto o spenti: d1=%.1f d2=%.1f dist=%.1f accesi=%s" % [d_f1, d_f2, d_ff, str(accesi)])
+		else:
+			_fail("i 2 fuochi all'ingresso mancanti")
+
+		var cap_ing := mondo.get_node_or_null("CapannaVisitabileIngresso") as Node3D
+		if cap_ing != null:
+			var ok_ci := cap_ing.get_node_or_null("Muro") != null and cap_ing.get_node_or_null("Pavimento") != null and cap_ing.get_node_or_null("Tetto") != null
+			var pc_i := Vector2(cap_ing.position.x, cap_ing.position.z)
+			var dc_th := pc_i.distance_to(th_ing)
+			if ok_ci and _dentro_poligono(pc_i, monde_poly()) and dc_th > 5.0 and dc_th < 20.0:
+				_ok_msg("capanna visitabile all'ingresso, di fianco ai 2 fuochi (%.1f m dal sentiero)" % dc_th)
+			else:
+				_fail("capanna visitabile ingresso incompleta o fuori posto: ok=%s dist=%.1f" % [str(ok_ci), dc_th])
+		else:
+			_fail("CapannaVisitabileIngresso mancante")
+	else:
+		_fail("trailheads mancante per verifica ingresso")
+	# 2 fiumi sul sentiero: acqua, letto scavato, primo con doppio salto,
+	# secondo con la Tavola e il punto per posarla.
+	var fiumi_v = monte.get("fiumi_info")
+	if fiumi_v != null and typeof(fiumi_v) == TYPE_ARRAY and (fiumi_v as Array).size() == 2:
+		var f1_info: Dictionary = (fiumi_v as Array)[0] as Dictionary
+		var f2_info: Dictionary = (fiumi_v as Array)[1] as Dictionary
+		if String(f1_info["tipo"]) == "doppio_salto" and String(f2_info["tipo"]) == "tavola" and float(f1_info["gap_half"]) < float(f2_info["gap_half"]):
+			_ok_msg("2 fiumi sul sentiero: il primo piu' stretto (doppio salto), il secondo piu' largo (Tavola)")
+		else:
+			_fail("dati dei 2 fiumi errati")
+		var ok_acque := 0
+		for nome_fi in ["FiumeCalari1", "FiumeCalari2"]:
+			var nfi := monte.get_node_or_null(nome_fi) as MeshInstance3D
+			if nfi != null and nfi.mesh is PlaneMesh and nfi.material_override is ShaderMaterial:
+				var sm := nfi.material_override as ShaderMaterial
+				if sm.shader != null and String(sm.shader.resource_path).contains("fiume.gdshader"):
+					ok_acque += 1
+		if ok_acque == 2:
+			_ok_msg("acqua corrente dei 2 fiumi con shader del fiume")
+		else:
+			_fail("mesh/shader dell'acqua dei 2 fiumi mancanti (%d/2)" % ok_acque)
+		# letto scavato: al centro del fiume la quota del terreno e' molto piu' bassa del sentiero
+		var q_letto1 := float(monte.call("_altezza", float(f1_info["x"]), float(f1_info["z"])))
+		if q_letto1 < float(f1_info["quota"]) - 2.0:
+			_ok_msg("letto del primo fiume scavato nella montagna (%.1f m sotto il sentiero)" % (float(f1_info["quota"]) - q_letto1))
+		else:
+			_fail("letto del primo fiume non scavato: %.2f vs %.2f" % [q_letto1, float(f1_info["quota"])])
+		var slot_f2 := monte.get_node_or_null("SlotTavolaFiume2") as PlankBridgeSlot
+		if slot_f2 != null and not slot_f2.is_placed() and slot_f2.bridge_size.z >= 2.0 * float(f2_info["gap_half"]) + 1.0:
+			_ok_msg("secondo fiume: punto per posare la Tavola con ponte lungo %.1f m" % slot_f2.bridge_size.z)
+		else:
+			_fail("slot Tavola del secondo fiume mancante o ponte troppo corto")
+		var tav_f2 := mondo.get_node_or_null("TavolaFiume2") as ToolComponent
+		if tav_f2 != null and tav_f2.tool_id == "tavola":
+			var pf2 := Vector2(tav_f2.position.x, tav_f2.position.z)
+			var c_f2 := Vector2(float(f2_info["x"]), float(f2_info["z"]))
+			var t_f2: Vector2 = f2_info["tangente"] as Vector2
+			var s_ta := (pf2 - c_f2).dot(t_f2)
+			var d_ta := pf2.distance_to(c_f2)
+			if s_ta < -1.0 and d_ta < 12.0 and not tav_f2.taken:
+				_ok_msg("oggetto Tavola presente vicino al secondo fiume, sulla riva prima del ponte (%.1f m)" % d_ta)
+			else:
+				_fail("Tavola del secondo fiume fuori posto: s=%.1f dist=%.1f" % [s_ta, d_ta])
+		else:
+			_fail("oggetto TavolaFiume2 mancante")
+	else:
+		_fail("fiumi_info non contiene 2 fiumi")
 	# Pozzo di Santa Cristina con interno visitabile
 	var pozzo := mondo.get_node_or_null("PozzoSantaCristina") as Node3D
 	if pozzo == null:
@@ -287,9 +373,9 @@ func _esegui() -> void:
 	var capanne_tot := 0
 	var capanne_sa := 0
 	var capanne_n2 := 0
-	var capanne_n12 := 0
+	var capanne_borgo := 0
 	var tipi_n2: Dictionary = {}
-	var tipi_n12: Dictionary = {}
+	var tipi_borgo: Dictionary = {}
 	var per_tipo := {"Capanna1": 0, "Capanna2": 0, "Riunioni": 0}
 	for c in mondo.get_children():
 		var cn := String(c.name)
@@ -299,15 +385,15 @@ func _esegui() -> void:
 				capanne_sa += 1
 			if cn.contains("_Nuraghe2_"):
 				capanne_n2 += 1
-			if cn.contains("_Nuraghe12_"):
-				capanne_n12 += 1
+			if cn.contains("_Borgo_"):
+				capanne_borgo += 1
 			for k in per_tipo.keys():
 				if cn.contains("_" + String(k) + "_"):
 					per_tipo[k] = int(per_tipo[k]) + 1
 					if cn.contains("_Nuraghe2_"):
 						tipi_n2[k] = true
-					if cn.contains("_Nuraghe12_"):
-						tipi_n12[k] = true
+					if cn.contains("_Borgo_"):
+						tipi_borgo[k] = true
 	if capanne_tot == 28 and int(per_tipo["Capanna1"]) == 10 and int(per_tipo["Capanna2"]) == 10 and int(per_tipo["Riunioni"]) == 8:
 		_ok_msg("28 capanne nel territorio di Calari: 10 Capanna1, 10 Capanna2, 8 Riunioni")
 	else:
@@ -320,10 +406,10 @@ func _esegui() -> void:
 		_ok_msg("5 capanne di tipologie miste vicino a Nuraghe 2")
 	else:
 		_fail("capanne Nuraghe 2 errate: %d (tipi %d)" % [capanne_n2, tipi_n2.size()])
-	if capanne_n12 == 5 and tipi_n12.size() == 3:
-		_ok_msg("5 capanne di tipologie miste nel borgo ai piedi del Nuraghe 12")
+	if capanne_borgo == 5 and tipi_borgo.size() == 3:
+		_ok_msg("5 capanne di tipologie miste nel borgo ai piedi del Monte Calari")
 	else:
-		_fail("capanne borgo Nuraghe 12 errate: %d (tipi %d)" % [capanne_n12, tipi_n12.size()])
+		_fail("capanne borgo ai piedi del Monte Calari errate: %d (tipi %d)" % [capanne_borgo, tipi_borgo.size()])
 	var n2 := mondo.get_node_or_null("Nuraghe2") as Node3D
 	if n2 != null and n2.position.x > 300.0 and n2.position.z > 300.0:
 		_ok_msg("Nuraghe 2 presente nel settore est di Calari")
@@ -469,11 +555,11 @@ func _esegui() -> void:
 			if conta_m.has(tp):
 				conta_m[tp] = int(conta_m[tp]) + 1
 			labels_m.append(String(md.get("label", "")))
-		if int(conta_m["nuraghe"]) == 3 and int(conta_m["domus"]) == 2 and int(conta_m["fonte"]) == 5 and int(conta_m["capanna"]) == 29 and int(conta_m["casa_pastore"]) == 2 and int(conta_m["pozzo"]) == 1:
-			_ok_msg("mappa: marker di Calari corretti (3 nuraghi, 2 domus, 5 fonti, 29 capanne, 2 case, 1 pozzo)")
+		if int(conta_m["nuraghe"]) == 3 and int(conta_m["domus"]) == 2 and int(conta_m["fonte"]) == 5 and int(conta_m["capanna"]) == 30 and int(conta_m["casa_pastore"]) == 2 and int(conta_m["pozzo"]) == 1:
+			_ok_msg("mappa: marker di Calari corretti (3 nuraghi, 2 domus, 5 fonti, 30 capanne, 2 case, 1 pozzo)")
 		else:
 			_fail("mappa: marker di Calari errati: %s" % str(conta_m))
-		for lab_att in ["Nuraghe 12", "Nuraghe 2", "Santu Antine", "Domus 1", "Domus 2", "Pozzo di Santa Cristina", "Capanna del Capotribu", "Casa del pastore (monte)", "Casa del pastore (recinto)"]:
+		for lab_att in ["Nuraghe Losa", "Nuraghe 2", "Santu Antine", "Domus 1", "Domus 2", "Pozzo di Santa Cristina", "Capanna del Capotribu", "Casa del pastore (monte)", "Casa del pastore (recinto)"]:
 			if not labels_m.has(lab_att):
 				_fail("mappa: etichetta mancante " + lab_att)
 		mappa.queue_free()
@@ -502,7 +588,189 @@ func _esegui() -> void:
 			_ok_msg("velocita' camminata sul sentiero normale (%.2f m/s)" % vel_h)
 		else:
 			_fail("velocita' camminata anomala sul sentiero: %.2f m/s" % vel_h)
+		# Regressione: uscendo dalle domus visitabili il player deve ritrovarsi
+		# davanti alla porta, sulla superficie del monte, senza cadere in aria.
+		await _prova_uscita_domus(monte, player, "DomusInternoInizio", "prima domus (DomusCalari1)")
+		await _prova_uscita_domus(monte, player, "DomusInterno", "seconda domus (DomusCalari2)")
+	# --- attraversamento dei 2 fiumi sul sentiero
+	if fiumi_v != null and typeof(fiumi_v) == TYPE_ARRAY and (fiumi_v as Array).size() == 2 and player != null:
+		var f1t: Dictionary = (fiumi_v as Array)[0] as Dictionary
+		var f2t: Dictionary = (fiumi_v as Array)[1] as Dictionary
+		# 1) primo fiume: con un salto singolo si viene riportati indietro
+		await _attendi_fisica(85)
+		await _posa_fiume(monte, f1t, player, -(float(f1t["gap_half"]) + 0.55))
+		await _attendi_fisica(26)
+		var rit1: Vector3 = f1t["ritorno"] as Vector3
+		var tornato_sing := false
+		Input.action_press("move_forward")
+		Input.action_press("jump")
+		await _attendi_fisica(2)
+		Input.action_release("jump")
+		for i in range(160):
+			await get_tree().physics_frame
+			if Vector2(player.global_position.x - rit1.x, player.global_position.z - rit1.z).length() < 1.6:
+				tornato_sing = true
+				break
+		Input.action_release("move_forward")
+		await _attendi_fisica(8)
+		var s_sing := _s_fiume(f1t, player.global_position)
+		if tornato_sing and s_sing < -float(f1t["gap_half"]) * 0.5:
+			_ok_msg("primo fiume: con un salto singolo si viene riportati indietro (serve il doppio salto)")
+		else:
+			_fail("primo fiume: il salto singolo non viene bloccato (tornato=%s s=%.2f pos=%s)" % [str(tornato_sing), s_sing, str(player.global_position)])
+		# 1) primo fiume: con il doppio salto si attraversa
+		await _attendi_fisica(85)
+		await _posa_fiume(monte, f1t, player, -(float(f1t["gap_half"]) + 0.45))
+		await _attendi_fisica(26)
+		Input.action_press("move_forward")
+		Input.action_press("jump")
+		await _attendi_fisica(2)
+		Input.action_release("jump")
+		await _attendi_fisica(4)
+		Input.action_press("jump")
+		await _attendi_fisica(2)
+		Input.action_release("jump")
+		var passato1 := false
+		for i in range(170):
+			await get_tree().physics_frame
+			var s_now := _s_fiume(f1t, player.global_position)
+			if s_now > float(f1t["gap_half"]) + 0.8 and (player as CharacterBody3D).is_on_floor():
+				passato1 = true
+				break
+		Input.action_release("move_forward")
+		await _attendi_fisica(10)
+		var s_dop := _s_fiume(f1t, player.global_position)
+		if passato1 and s_dop > float(f1t["gap_half"]) + 0.4:
+			_ok_msg("primo fiume: attraversato con il doppio salto (%.1f m oltre il centro)" % s_dop)
+		else:
+			_fail("primo fiume: doppio salto non riuscito (s=%.2f pos=%s on_floor=%s)" % [s_dop, str(player.global_position), str((player as CharacterBody3D).is_on_floor())])
+		# 2) secondo fiume: senza Tavola non si passa (nemmeno col doppio salto)
+		await _attendi_fisica(85)
+		await _posa_fiume(monte, f2t, player, -(float(f2t["gap_half"]) + 1.0))
+		await _attendi_fisica(26)
+		var rit2: Vector3 = f2t["ritorno"] as Vector3
+		var tornato2 := false
+		Input.action_press("move_forward")
+		Input.action_press("jump")
+		await _attendi_fisica(2)
+		Input.action_release("jump")
+		await _attendi_fisica(4)
+		Input.action_press("jump")
+		await _attendi_fisica(2)
+		Input.action_release("jump")
+		for i in range(190):
+			await get_tree().physics_frame
+			if Vector2(player.global_position.x - rit2.x, player.global_position.z - rit2.z).length() < 1.6:
+				tornato2 = true
+				break
+		Input.action_release("move_forward")
+		await _attendi_fisica(8)
+		var s_senza := _s_fiume(f2t, player.global_position)
+		if tornato2 and s_senza < 0.0:
+			_ok_msg("secondo fiume: senza Tavola non si attraversa (riportati indietro)")
+		else:
+			_fail("secondo fiume: attraversato senza Tavola (tornato=%s s=%.2f pos=%s)" % [str(tornato2), s_senza, str(player.global_position)])
+		# 2) raccolta della Tavola vicino al secondo fiume
+		await _attendi_fisica(85)
+		var tav_node := mondo.get_node_or_null("TavolaFiume2") as ToolComponent
+		if tav_node != null and not tav_node.taken:
+			player.global_position = tav_node.global_position + Vector3(0.4, 0.25, 0.5)
+			(player as CharacterBody3D).velocity = Vector3.ZERO
+			await _attendi_fisica(18)
+			tav_node.call("interact")
+			await _attendi_fisica(10)
+			if GameState.has_tool("tavola") and String(player.get("equipped_tool")) == "tavola":
+				_ok_msg("Tavola raccolta vicino al secondo fiume ed equipaggiata")
+			else:
+				_fail("raccolta Tavola vicino al secondo fiume non riuscita")
+		else:
+			_fail("TavolaFiume2 mancante o gia' presa")
+		# 2) posa la Tavola con AZIONE e attraversa a piedi sul ponte
+		await _posa_fiume(monte, f2t, player, -(float(f2t["gap_half"]) + 0.9))
+		await _attendi_fisica(24)
+		for i in range(10):
+			await get_tree().process_frame
+		var slot2 := monte.get_node_or_null("SlotTavolaFiume2") as PlankBridgeSlot
+		if slot2 != null:
+			Ui.call("_on_action_button")
+			await _attendi_fisica(10)
+			for i in range(8):
+				await get_tree().process_frame
+			await _attendi_fisica(8)
+		if slot2 != null and slot2.is_placed():
+			var passato2 := false
+			Input.action_press("move_forward")
+			for i in range(280):
+				await get_tree().physics_frame
+				var s_br := _s_fiume(f2t, player.global_position)
+				if s_br > float(f2t["gap_half"]) + 1.0:
+					passato2 = true
+					break
+			Input.action_release("move_forward")
+			await _attendi_fisica(12)
+			var s_fin := _s_fiume(f2t, player.global_position)
+			if passato2 and s_fin > float(f2t["gap_half"]) + 0.6 and (player as CharacterBody3D).is_on_floor():
+				_ok_msg("secondo fiume: Tavola posata con AZIONE e attraversato a piedi sul ponte (%.1f m oltre il centro)" % s_fin)
+			else:
+				_fail("secondo fiume: attraversamento sul ponte non riuscito (s=%.2f pos=%s)" % [s_fin, str(player.global_position)])
+		else:
+			_fail("secondo fiume: la Tavola non e' stata posata con AZIONE")
 	_concludi()
+
+
+func _posa_fiume(monte: Node3D, f: Dictionary, player: Node3D, offset_s: float) -> void:
+	var c := Vector2(float(f["x"]), float(f["z"]))
+	var tang: Vector2 = f["tangente"] as Vector2
+	var pos := c + tang * offset_s
+	var y := float(monte.call("_altezza_rete", pos.x, pos.y))
+	player.global_position = Vector3(pos.x, y + 0.30, pos.y)
+	(player as CharacterBody3D).velocity = Vector3.ZERO
+	var yaw := atan2(-tang.x, -tang.y)
+	player.set("yaw", yaw)
+	var piv := player.get_node_or_null("CameraPivot") as Node3D
+	if piv != null:
+		piv.rotation.y = yaw
+
+
+func _s_fiume(f: Dictionary, pos: Vector3) -> float:
+	var c := Vector2(float(f["x"]), float(f["z"]))
+	var tang: Vector2 = f["tangente"] as Vector2
+	return Vector2(pos.x - c.x, pos.z - c.y).dot(tang)
+
+
+func _attendi_fisica(n: int) -> void:
+	for i in range(n):
+		await get_tree().physics_frame
+
+
+func _prova_uscita_domus(monte: Node3D, player: Node3D, nome_interno: String, etichetta: String) -> void:
+	var interno := monte.get_node_or_null(nome_interno) as Node3D
+	if interno == null:
+		_fail(etichetta + ": interno " + nome_interno + " mancante")
+		return
+	interno.call("_entra_nel_tunnel")
+	for i in range(4):
+		await get_tree().physics_frame
+	interno.call("_esci_fuori")
+	var p0 := player.global_position
+	for i in range(60):
+		await get_tree().physics_frame
+	var p1 := player.global_position
+	var a_terra := (player as CharacterBody3D).is_on_floor()
+	if p1.y > -5.0 and a_terra and p1.distance_to(p0) < 2.5:
+		_ok_msg(etichetta + ": uscita davanti alla porta e player a terra (y=%.1f)" % p1.y)
+	else:
+		_fail(etichetta + ": uscita errata o player in aria: partenza=%s dopo=%s on_floor=%s" % [str(p0), str(p1), str(a_terra)])
+	# Uscendo dal tunnel il player resta accovacciato fino a ~2 m dalla porta
+	# (poi si rialza da solo). Per i test successivi (salto, corsa) lo si
+	# allontana dalla domus e lo si rimette subito in piedi.
+	var fx := float(interno.get("esterno_fx"))
+	var fz := float(interno.get("esterno_fz"))
+	var np := Vector2(p1.x + fx * 1.6, p1.z + fz * 1.6)
+	var ny := float(monte.call("_altezza_rete", np.x, np.y))
+	player.global_position = Vector3(np.x, maxf(p1.y, ny) + 0.05, np.y)
+	(player as CharacterBody3D).velocity = Vector3.ZERO
+	player.call("imposta_strisciamento", false)
 
 
 func monde_poly() -> Array:

@@ -3,13 +3,15 @@ extends Node3D
 ## Area del Giudicato di Calari: un grande massiccio di calcare (Monte Calari)
 ## con profilo a mesa, impronta allungata e due speroni; un solo sentiero
 ## porta in vetta passando davanti a 2 domus visitabili e 2 fonti d'energia,
-## e in cima c'e' il Nuraghe 12. Nel territorio: insediamento con Capanna del
-## Capotribu' e Santu Antine, capanne, Nuraghe 2, Pozzo di Santa Cristina,
+## e in cima c'e' il Nuraghe Losa visitabile. All'ingresso del sentiero: 2
+## fuochi e una capanna visitabile. Nel territorio: insediamento con Capanna
+## del Capotribu' e Santu Antine, capanne, Nuraghe 2, Pozzo di Santa Cristina,
 ## case del pastore, fonti, vegetazione, erba, uccelli e orizzonte dedicato.
 
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const MONTE_CALARI := preload("res://worlds/calari/monte_calari.gd")
 const ORIZZONTE_CALARI := preload("res://worlds/calari/orizzonte_calari.gd")
+const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -27,6 +29,7 @@ const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
 const ENV_LECCIO := preload("res://assets/models/env/Leccio_v01.glb")
 const FONTE_NURAGICA := preload("res://assets/models/env/FonteNuragica.glb")
 const FONTE_NURAGICA_SCRIPT := preload("res://worlds/village/fonte_nuragica.gd")
+const FALO := preload("res://worlds/village/falo_nuragico.gd")
 const CAPANNA_VISIBILE := preload("res://worlds/village/lotti/lotto_capanna.gd")
 const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
@@ -51,9 +54,9 @@ const SANTUANTINE_POS_CALARI := Vector3(125.0, 0.0, 257.0)
 const CASA_PASTORE_OVEST_POS := Vector3(-120.0, 0.0, 442.0)
 ## Casa del pastore con recinto sul lato est/sud-est.
 const CASA_PASTORE_EST_POS := Vector3(335.0, 0.0, 435.0)
-## Nuraghe 2 con 5 capanne e borgo ai piedi del Nuraghe 12 (5 capanne).
+## Nuraghe 2 con 5 capanne e borgo ai piedi del Monte Calari (5 capanne).
 const NURAGHE2_POS_CALARI := Vector3(345.0, 0.0, 345.0)
-const BORGO_NURAGHE12_CENTRO := Vector2(60.0, 485.0)
+const BORGO_CALARI_CENTRO := Vector2(60.0, 485.0)
 const NURAGHE_SCALA_CALARI := 1.30
 ## Pozzo di Santa Cristina nel lobo ovest, con interno visitabile.
 const POZZO_POS := Vector3(-68.0, 0.0, 400.0)
@@ -80,6 +83,13 @@ var _rng := RandomNumberGenerator.new()
 ## Zone occupate da edifici/fonti (per non piantarci alberi/erba sopra).
 var _edifici_zone: Array = []
 var _alberi_territorio: Array = []
+## Fiumi del sentiero e stato di attraversamento.
+var _fiumi_calari: Array = []
+var _fiume2_slot: PlankBridgeSlot = null
+var _fiume_cd := 0.0
+var _fiume1_doppio := false
+var _fiume_s_prev: Array = [0.0, 0.0]
+var _fiume_prev_ok: Array = [false, false]
 
 
 func _ready() -> void:
@@ -97,11 +107,14 @@ func _ready() -> void:
 	_build_monte_calari()
 	_build_insediamento_nord()
 	_build_nuraghe_e_capanne()
+	_build_ingresso_calari()
+	_build_fiumi_calari()
 	_build_pozzo_santa_cristina()
 	_build_fonti()
 	_build_case_pastore()
 	_build_vegetazione_territorio()
 	_build_erba_territorio()
+	_build_fauna_e_oggetti()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
@@ -115,7 +128,7 @@ func _ready() -> void:
 	if era_visita:
 		Ui.show_toast("Calari: visita guidata in preparazione, esplorazione libera")
 	else:
-		Ui.show_toast("Calari: segui il sentiero fino al Nuraghe 12 in vetta e scopri il Pozzo di Santa Cristina")
+		Ui.show_toast("Calari: segui il sentiero fino al Nuraghe Losa in vetta e scopri il Pozzo di Santa Cristina")
 	Ui.update_quest_tracker()
 	GameState.save_game()
 	AudioManager.set_zone("villaggio")
@@ -144,8 +157,8 @@ func _build_monte_calari() -> void:
 	_monte.set("forma_pendio", 0.82)
 	_monte.set("rumore_amp", 2.4)
 	_monte.set("cresta_amp", 0.10)
-	_monte.set("nome_nuraghe", "Nuraghe12")
-	_monte.set("yaw_nuraghe", 0.10)
+	_monte.set("nome_nuraghe", "NuragheLosa")
+	_monte.set("yaw_nuraghe", 0.0)
 	_monte.set("sentieri_def", [
 		{"id": "sud", "nome": "Sentiero del Calari", "ang_start": 0.10, "giri": 1.0},
 	])
@@ -234,6 +247,7 @@ func _build_insediamento_nord() -> void:
 	cap.rotation.y = deg_to_rad(-90.0)
 	add_child(cap)
 	_edifici_zone.append({"pos": Vector2(CAPANNA_CAPOTRIBU_POS.x, CAPANNA_CAPOTRIBU_POS.z), "r": 5.2})
+	FAUNA.aggiungi_torcia_capanna(cap)
 	# Nuraghe Santu Antine poco piu' a ovest
 	_costruisci_santu_antine()
 	# 12 capanne attorno alla Capanna del Capotribu': 4 per ciascuna tipologia
@@ -289,19 +303,19 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: f
 
 # ---------------------------------------------------------------- Nuraghe 2 e capanne sparse
 func _build_nuraghe_e_capanne() -> void:
-	# Nuraghe 2 in pietra nel settore est; il Nuraghe 12 e' invece in cima al Monte Calari.
+	# Nuraghe 2 in pietra nel settore est; il Nuraghe Losa e' invece in cima al Monte Calari.
 	_costruisci_nuraghe_area("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS_CALARI, 180.0, 11.0, 8.0)
 	var tipi: Array = [
 		{"scena": CAPANNA_SCENE, "nome": "Capanna1", "h": 3.8, "r": 2.3},
 		{"scena": CAPANNA2_SCENE, "nome": "Capanna2", "h": 3.5, "r": 2.45},
 		{"scena": CAPANNA_RIUNIONI_SCENE, "nome": "Riunioni", "h": 3.6, "r": 3.1},
 	]
-	# 5 capanne miste attorno a Nuraghe 2 + 5 capanne nel borgo ai piedi del Nuraghe 12.
+	# 5 capanne miste attorno a Nuraghe 2 + 5 capanne nel borgo ai piedi del Monte Calari.
 	var disposizioni: Array = [
 		{"nome": "Nuraghe2", "centro": NURAGHE2_POS_CALARI,
 			"angoli": [15.0, 82.0, 150.0, 220.0, 295.0], "raggi": [25.0, 27.0, 26.0, 24.0, 27.0],
 			"tipi": [1, 2, 0, 1, 0]},
-		{"nome": "Nuraghe12", "centro": Vector3(BORGO_NURAGHE12_CENTRO.x, 0.0, BORGO_NURAGHE12_CENTRO.y),
+		{"nome": "Borgo", "centro": Vector3(BORGO_CALARI_CENTRO.x, 0.0, BORGO_CALARI_CENTRO.y),
 			"angoli": [20.0, 92.0, 165.0, 238.0, 310.0], "raggi": [19.0, 21.0, 20.0, 18.0, 20.0],
 			"tipi": [0, 1, 2, 0, 1]},
 	]
@@ -369,6 +383,161 @@ func _costruisci_santu_antine() -> void:
 	col.position = Vector3(0.0, 12.5, 0.0)
 	corpo.add_child(col)
 	_edifici_zone.append({"pos": Vector2(SANTUANTINE_POS_CALARI.x, SANTUANTINE_POS_CALARI.z), "r": 20.5})
+
+
+# ---------------------------------------------------------------- ingresso al sentiero
+func _build_ingresso_calari() -> void:
+	# All'ingresso del sentiero (piede sud del Monte Calari): 2 fuochi ai lati
+	# del passaggio e, di fianco, una capanna nuragica visitabile.
+	var ths: Array = _monte.get("trailheads") as Array
+	if ths.is_empty():
+		return
+	var th: Vector2 = ths[0] as Vector2
+	var out_dir := th - MONTE_CALARI_CENTRO
+	if out_dir.length() < 0.001:
+		out_dir = Vector2(0.0, 1.0)
+	out_dir = out_dir.normalized()
+	var lat := Vector2(out_dir.y, -out_dir.x)
+	for i in range(2):
+		var segno := -1.0 if i == 0 else 1.0
+		var pos_f := th + out_dir * 3.8 + lat * (segno * 3.2)
+		var f := FALO.new() as Node3D
+		f.name = "FuocoIngresso%d" % (i + 1)
+		f.position = Vector3(pos_f.x, 0.02, pos_f.y)
+		f.set("zona", "calari")
+		# I 2 fuochi d'ingresso restano sempre accesi: segnano l'inizio del sentiero.
+		f.set("sempre_acceso", true)
+		f.set("nome_fuoco", "fuoco di ingresso")
+		add_child(f)
+		_edifici_zone.append({"pos": pos_f, "r": 1.25})
+	# Capanna visitabile di fianco ai fuochi, con ingresso rivolto verso l'arrivo.
+	var pos_cap := th + out_dir * 10.5 + lat * 8.5
+	var cap := CAPANNA_VISIBILE.new() as StaticBody3D
+	cap.name = "CapannaVisitabileIngresso"
+	cap.position = Vector3(pos_cap.x, 0.0, pos_cap.y)
+	var dir_cap := (th + out_dir * 3.8) - pos_cap
+	if dir_cap.length() < 0.001:
+		dir_cap = -out_dir
+	cap.rotation.y = atan2(dir_cap.x, dir_cap.y)
+	add_child(cap)
+	_edifici_zone.append({"pos": pos_cap, "r": 5.2})
+
+
+# ---------------------------------------------------------------- fiumi del sentiero
+func _build_fiumi_calari() -> void:
+	_fiumi_calari = _monte.get("fiumi_info") as Array
+	_fiume2_slot = _monte.get("fiume2_slot") as PlankBridgeSlot
+	if _fiumi_calari.size() < 2:
+		return
+	# La Tavola e' appoggiata sulla riva prima del secondo fiume, di lato al
+	# sentiero: raccoglierla con MANO e posarla con AZIONE/R sul punto del ponte.
+	var f2: Dictionary = _fiumi_calari[1] as Dictionary
+	var c2 := Vector2(float(f2["x"]), float(f2["z"]))
+	var tang: Vector2 = f2["tangente"] as Vector2
+	var lat: Vector2 = f2["laterale"] as Vector2
+	var gh := float(f2["gap_half"])
+	var pos2 := c2 - tang * (gh + 3.2) + lat * 2.4
+	var y_pick := float(_monte.call("_altezza_rete", pos2.x, pos2.y))
+	if y_pick < -0.05:
+		y_pick = float(f2["quota"])
+	var tav := ToolComponent.new()
+	tav.name = "TavolaFiume2"
+	tav.tool_id = "tavola"
+	tav.display_name = "Tavola"
+	tav.position = Vector3(pos2.x, y_pick + 0.08, pos2.y)
+	tav.visual_rotation_deg = Vector3(0.0, 35.0, 0.0)
+	tav.visual_scale = 0.62
+	tav.area_height = 0.30
+	add_child(tav)
+	_edifici_zone.append({"pos": pos2, "r": 1.4})
+
+
+func _physics_process(delta: float) -> void:
+	if _fiumi_calari.is_empty():
+		return
+	if _fiume_cd > 0.0:
+		_fiume_cd -= delta
+		return
+	var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+	if pl == null:
+		return
+	var p := pl.global_position
+	for i in range(_fiumi_calari.size()):
+		var f: Dictionary = _fiumi_calari[i] as Dictionary
+		var cx := float(f["x"])
+		var cz := float(f["z"])
+		var quota := float(f["quota"])
+		var tang: Vector2 = f["tangente"] as Vector2
+		var lat: Vector2 = f["laterale"] as Vector2
+		var gh := float(f["gap_half"])
+		var ql := float(f["q_len"])
+		var d := Vector2(p.x - cx, p.z - cz)
+		var s := d.dot(tang)
+		var q := d.dot(lat)
+		var in_band := absf(q) < ql and absf(s) < gh + 3.0
+		# Caduta nel letto del fiume: si torna al punto sicuro prima del fiume.
+		if absf(q) < ql and absf(s) < gh + 1.6 and p.y < quota - 1.0:
+			_respawn_fiume(pl, i, f, false)
+			return
+		if i == 0 and in_band:
+			if not pl.is_on_floor() and not bool(pl.get("_super_salto_pronto")):
+				_fiume1_doppio = true
+			elif pl.is_on_floor() and s < 0.0:
+				# ancora prima del centro del fiume: un doppio salto gia'
+				# concluso a terra non vale per l'attraversamento.
+				_fiume1_doppio = false
+		if in_band:
+			if not bool(_fiume_prev_ok[i]):
+				_fiume_s_prev[i] = s
+				_fiume_prev_ok[i] = true
+			var s_prev := float(_fiume_s_prev[i])
+			# Attraversamento del centro del fiume (cambio di lato rispetto
+			# alla linea del fiume, in un verso o nell'altro).
+			var attraversa := (s_prev < 0.0 and s >= 0.0) or (s_prev > 0.0 and s <= 0.0)
+			if attraversa:
+				var consentito := true
+				if i == 0:
+					consentito = _fiume1_doppio
+				else:
+					consentito = _fiume2_slot != null and _fiume2_slot.is_placed()
+				if not consentito:
+					_respawn_fiume(pl, i, f, true)
+					return
+			_fiume_s_prev[i] = s
+		else:
+			_fiume_prev_ok[i] = false
+			if i == 0:
+				_fiume1_doppio = false
+
+
+func _respawn_fiume(pl: CharacterBody3D, indice: int, f: Dictionary, per_regola: bool) -> void:
+	_fiume_cd = 1.1
+	var r: Vector3 = f["ritorno"] as Vector3
+	var terreno := float(_monte.call("_altezza_rete", r.x, r.z))
+	r.y = maxf(r.y, terreno + 0.15)
+	pl.global_position = r
+	pl.velocity = Vector3.ZERO
+	var tang: Vector2 = f["tangente"] as Vector2
+	var yaw := atan2(-tang.x, -tang.y)
+	pl.set("yaw", yaw)
+	var piv := pl.get_node_or_null("CameraPivot") as Node3D
+	if piv != null:
+		piv.rotation.y = yaw
+	var vis := pl.get_node_or_null("Visual") as Node3D
+	if vis != null:
+		vis.rotation.y = yaw
+	_fiume_prev_ok[indice] = false
+	_fiume1_doppio = false
+	if indice == 0:
+		if per_regola:
+			Ui.show_toast("Il primo fiume si supera con un doppio salto!")
+		else:
+			Ui.show_toast("Sei caduto nel primo fiume! Riprova con un doppio salto.")
+	else:
+		if per_regola:
+			Ui.show_toast("Il secondo fiume va attraversato sulla Tavola!")
+		else:
+			Ui.show_toast("Sei caduto nel secondo fiume! Prendi la Tavola e posala per attraversare.")
 
 
 # ---------------------------------------------------------------- Pozzo di Santa Cristina
@@ -597,7 +766,7 @@ func _zone_vegetazione() -> Array:
 		{"c": INSEDIAMENTO_CENTRO, "r0": 0.0, "r1": 82.0},
 		{"c": Vector2(SANTUANTINE_POS_CALARI.x, SANTUANTINE_POS_CALARI.z), "r0": 0.0, "r1": 54.0},
 		{"c": Vector2(NURAGHE2_POS_CALARI.x, NURAGHE2_POS_CALARI.z), "r0": 0.0, "r1": 46.0},
-		{"c": BORGO_NURAGHE12_CENTRO, "r0": 0.0, "r1": 40.0},
+		{"c": BORGO_CALARI_CENTRO, "r0": 0.0, "r1": 40.0},
 		{"c": Vector2(-90.0, 420.0), "r0": 0.0, "r1": 56.0},
 		{"c": Vector2(CASA_PASTORE_EST_POS.x, CASA_PASTORE_EST_POS.z), "r0": 0.0, "r1": 38.0},
 		{"c": MONTE_CALARI_CENTRO, "r0": r_mappa + 8.0, "r1": r_mappa + 48.0},
@@ -719,7 +888,7 @@ func _zone_erba() -> Array:
 		{"c": INSEDIAMENTO_CENTRO, "r0": 0.0, "r1": 62.0},
 		{"c": Vector2(SANTUANTINE_POS_CALARI.x, SANTUANTINE_POS_CALARI.z), "r0": 0.0, "r1": 52.0},
 		{"c": Vector2(NURAGHE2_POS_CALARI.x, NURAGHE2_POS_CALARI.z), "r0": 0.0, "r1": 42.0},
-		{"c": BORGO_NURAGHE12_CENTRO, "r0": 0.0, "r1": 34.0},
+		{"c": BORGO_CALARI_CENTRO, "r0": 0.0, "r1": 34.0},
 		{"c": Vector2(-90.0, 420.0), "r0": 0.0, "r1": 50.0},
 		{"c": Vector2(CASA_PASTORE_EST_POS.x, CASA_PASTORE_EST_POS.z), "r0": 0.0, "r1": 36.0},
 		{"c": MONTE_CALARI_CENTRO, "r0": r_mappa + 4.0, "r1": r_mappa + 42.0},
@@ -827,6 +996,20 @@ func _build_erba_territorio() -> void:
 	_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1600, rng, 0.75, 1.5, mat_erba)
 	_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1100, rng, 0.75, 1.45, mat_erba)
 	_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 800, rng, 0.75, 1.4, mat_erba)
+
+
+# ---------------------------------------------------------------- fauna e oggetti (come in Gallura)
+func _build_fauna_e_oggetti() -> void:
+	# Animali lungo il sentiero: 5 cinghiali, 2 mufloni, 2 cervi (t spostate
+	# lontano dai 2 fiumi).
+	FAUNA.popola_montagna(_monte, "Calari", FAUNA.ANIMALI_MONTAGNA_CALARI)
+	# Cinghiale aggressivo vicino alla domus "fate": tocca e toglie il 5%.
+	FAUNA.aggiungi_cinghiale_domus_fate(_monte)
+	# Bastone raccoglibile davanti alla prima domus (tipo "inizio").
+	FAUNA.aggiungi_bastone_prima_domus(_monte)
+	# 5 cinghiali aggressivi in giro per Calari, ognuno con il proprio giro
+	# ad anello fisso attorno al Monte Calari.
+	FAUNA.crea_cinghiali_calari(self, _monte)
 
 
 # ---------------------------------------------------------------- player

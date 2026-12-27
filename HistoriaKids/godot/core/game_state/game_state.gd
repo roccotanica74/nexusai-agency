@@ -36,7 +36,7 @@ var web_renderer_software: bool = false
 var selected_character: String = "luca"
 var current_area: String = "village"
 ## Giudicato/area scelta prima di iniziare a giocare ("gallura", "torres", "arborea", "calari").
-## Tutti e quattro i Giudicati sono disponibili; si carica solo la scena dell'area scelta.
+## Tutti e quattro i Giudicati sono disponibili; si carica solo la scena dell'area scelta. Calari include il Nuraghe Losa visitabile in vetta.
 var zona_selezionata: String = "gallura"
 ## True mentre si gioca la Visita Divulgativa (nessuna funzione di gioco).
 var modo_visita: bool = false

@@ -3,8 +3,9 @@ extends Node3D
 ## Montagna dell'area di Calari: massiccio di calcare chiaro con profilo a
 ## mesa (fianchi ripidi e cima piatta), impronta allungata e lobata, due
 ## speroni rocciosi secondari e un solo grande sentiero che sale in vetta.
-## Lungo il sentiero: 2 domus visitabili e 2 fonti; in cima il Nuraghe 12.
-## E' volutamente diversa dalle cupole di Torres, Arborea e Monte Pulchiana.
+## Lungo il sentiero: 2 domus visitabili e 2 fonti; in cima il Nuraghe Losa
+## visitabile. E' volutamente diversa dalle cupole di Torres, Arborea e
+## Monte Pulchiana.
 
 const TERRENO_SHADER := preload("res://worlds/village/monte_terreno.gdshader")
 const TEX_TERRA := preload("res://assets/textures/ground/dirt_path.png")
@@ -23,8 +24,10 @@ const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
 const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
 const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
-const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
-const FALO := preload("res://worlds/village/falo_nuragico.gd")
+const LOSA_SCENE := preload("res://assets/models/Losa_v01.glb")
+const NURAGHE_COMPLESSO := preload("res://worlds/village/nuraghe_complesso.gd")
+const FIUME_SHADER := preload("res://worlds/village/fiume.gdshader")
+const PLANK_SCENE := preload("res://assets/models/oggetti/OBJ001_wooden_plank.glb")
 
 ## Area di Calari: un solo massiccio, con centro/raggio/altezza impostati
 ## dalla scena (default: Monte Calari).
@@ -32,18 +35,39 @@ var centro := Vector2(190.0, 390.0)
 var raggio := 96.0
 var altezza := 86.0
 const PUNTI_SENTIERO := 120
-const RAGGIO_VETTA := 13.5
-const VETTA_PIANA_R := 20.5
-const VETTA_PIANA_BLEND := 6.0
-const NURAGHE12_SCALA := 1.30
-const NURAGHE12_ALTEZZA_BASE := 14.0
-const NURAGHE12_RAGGIO_BASE := 6.8
+const RAGGIO_VETTA := 26.0
+const VETTA_PIANA_R := 30.0
+const VETTA_PIANA_BLEND := 8.0
+## Nuraghe Losa visitabile in cima: stessa scala di Santu Antine a Calari (1.0).
+const NURAGHE_LOSA_SCALA := 1.0
+const NURAGHE_LOSA_RAGGIO := 19.4
+const NURAGHE_LOSA_SOMMITA := 21.95
+const NURAGHE_LOSA_TERRAZZA_OFFSET := Vector2(0.55, -0.58)
 const FONTI_SENTIERO_T := [0.38, 0.74]
+## 2 fiumi lungo il sentiero: il primo si supera con doppio salto, il secondo
+## con la Tavola (PlankBridgeSlot).
+const FIUMI_T := [0.30, 0.65]
+const FIUME_GAP_HALF := [0.70, 2.00]
+const FIUME_SPONDA := 0.08
+const FIUME_QLEN := 10.0
+const FIUME_BLEND_Q := 2.5
+const FIUME_PROFONDITA := 2.8
+## Acqua a 1,2 m sotto il sentiero (non sul fondo a 2,8 m): il fiume si vede
+## scorrere tra le due sponde anche camminando sul sentiero.
+const FIUME_ACQUA_OFFSET := 1.60
+const FIUME_PIANO_T := 0.010
+const FIUME_RACCORDO_T := 0.014
 const RAGGIO_MAPPA_FATTORE := 1.15
 const RAGGIO_MESH_FATTORE := 1.18
 
+## Profilo radiale della base di Nuraghe Losa (unita' modello, campioni a 15 gradi).
+const PROF_LOSA := [[0, 15.04], [15, 15.03], [30, 16.25], [45, 20.13], [60, 21.56], [75, 21.5],
+	[90, 20.24], [105, 18.79], [120, 20.93], [135, 21.09], [150, 19.12], [165, 16.42],
+	[180, 16.53], [195, 16.4], [210, 18.94], [225, 21.15], [240, 20.93], [255, 19.03],
+	[270, 20.32], [285, 21.57], [300, 21.61], [315, 19.97], [330, 16.17], [345, 15.28]]
+
 ## Un solo sentiero: parte dal lato sud del massiccio, compie un giro
-## completo e arriva alla spianata in cima, davanti al Nuraghe 12.
+## completo e arriva alla spianata in cima, davanti al Nuraghe Losa.
 var sentieri_def: Array = [
 	{"id": "sud", "nome": "Sentiero del Calari", "ang_start": 0.10, "giri": 1.0},
 ]
@@ -57,8 +81,8 @@ var domus_defs: Array = [
 		"dim": Vector3(8.577, 2.5, 3.825), "zona": 5.8, "tappo": false, "masso_retro": false},
 ]
 
-const _TERRENO_NS := 240
-const _TERRENO_NR := 92
+const _TERRENO_NS := 560
+const _TERRENO_NR := 180
 
 
 var sentieri_xz: Array = []
@@ -66,6 +90,9 @@ var trailheads: Array = []
 var domus_specs: Array = []
 ## Posizioni delle 2 fonti d'acqua lungo il sentiero: {x,y,z,nome,sentiero}.
 var fonti_sentieri: Array = []
+## Dati dei 2 fiumi sul sentiero (letti anche da calari_demo e dai test).
+var fiumi_info: Array = []
+var fiume2_slot: PlankBridgeSlot = null
 var nuraghe_vetta_pos: Vector3 = Vector3.ZERO
 ## Valori esposti anche come proprieta' (letti dai test e dalla mappa).
 var centro_mappa: Vector2 = Vector2.ZERO
@@ -77,8 +104,8 @@ var seme := 51273
 var forma_pendio := 0.82
 var rumore_amp := 2.4
 var cresta_amp := 0.10
-var nome_nuraghe := "Nuraghe12"
-var yaw_nuraghe := 0.10
+var nome_nuraghe := "NuragheLosa"
+var yaw_nuraghe := 0.0
 var _sentieri: Array = []
 var _mat_terreno: ShaderMaterial
 var _mat_roccia: ShaderMaterial
@@ -129,13 +156,14 @@ func _ready() -> void:
 	_fisica.collision_mask = 0
 	add_child(_fisica)
 	_costruisci_sentieri_dati()
+	_costruisci_dati_fiumi()
 	_costruisci_piazzole_domus()
 	_costruisci_piazzole_fonti_sentieri()
 	_costruisci_terreno()
 	_costruisci_sentieri_visivi()
+	_costruisci_fiumi()
 	_costruisci_domus()
 	_costruisci_nuraghe_vetta()
-	_costruisci_fuochi()
 	_costruisci_cartelli()
 	_costruisci_rocce()
 	_costruisci_vegetazione()
@@ -152,11 +180,7 @@ func _fattore_forma(ang: float) -> float:
 	return 1.0 + 0.10 * cos(2.0 * (ang - 0.62)) + 0.05 * cos(3.0 * (ang + 0.85))
 
 
-func _h_sentiero(t: float, r: float, ang: float) -> float:
-	# Il sentiero segue la quota naturale del massiccio lungo il raggio
-	# normalizzato (u diminuisce in modo lineare con t), cosi' sale sempre in
-	# modo dolce senza saliscendi ne' trincee profonde; le domus restano
-	# terrazzate sulle loro piazzole.
+func _h_naturale(t: float) -> float:
 	if t <= 0.0:
 		return 0.0
 	if t >= 0.999:
@@ -165,10 +189,31 @@ func _h_sentiero(t: float, r: float, ang: float) -> float:
 	var u_top := RAGGIO_VETTA / raggio
 	var b_edge := _cupola(u_edge)
 	var b_top := _cupola(u_top)
-	var u_att := r / (raggio * _fattore_forma(ang))
+	var u_att := lerpf(u_edge, u_top, clampf(t, 0.0, 1.0))
 	var b := _cupola(u_att)
 	var f := clampf((b - b_edge) / maxf(b_top - b_edge, 0.0001), 0.0, 1.0)
 	return altezza * f
+
+
+func _h_sentiero(t: float, _r: float, _ang: float) -> float:
+	# Il sentiero segue la quota naturale del massiccio lungo il raggio
+	# normalizzato (u diminuisce in modo lineare con t), cosi' sale sempre in
+	# modo dolce. Presso i 2 fiumi il sentiero ha un breve tratto pianeggiante
+	# (le due sponde sono alla stessa quota) con raccordo morbido.
+	if t <= 0.0:
+		return 0.0
+	if t >= 0.999:
+		return altezza
+	var h := _h_naturale(t)
+	for tr_v in FIUMI_T:
+		var tr := float(tr_v)
+		var d := absf(t - tr)
+		if d <= FIUME_PIANO_T:
+			return _h_naturale(tr)
+		if d < FIUME_PIANO_T + FIUME_RACCORDO_T:
+			var w := smoothstep(FIUME_PIANO_T, FIUME_PIANO_T + FIUME_RACCORDO_T, d)
+			h = lerpf(_h_naturale(tr), h, w)
+	return h
 
 
 func _costruisci_sentieri_dati() -> void:
@@ -198,6 +243,109 @@ func _costruisci_sentieri_dati() -> void:
 		sentieri_xz.append(xz)
 		var p0: Dictionary = pts[0]
 		trailheads.append(Vector2(float(p0["x"]), float(p0["z"])))
+
+
+func _costruisci_dati_fiumi() -> void:
+	fiumi_info = []
+	if _sentieri.is_empty():
+		return
+	var sent: Array = _sentieri[0] as Array
+	for fi in range(FIUMI_T.size()):
+		var tr := float(FIUMI_T[fi])
+		var idx := clampi(int(round(tr * float(PUNTI_SENTIERO))), 1, PUNTI_SENTIERO - 1)
+		var p: Dictionary = sent[idx] as Dictionary
+		var p_prev: Dictionary = sent[idx - 1] as Dictionary
+		var p_next: Dictionary = sent[idx + 1] as Dictionary
+		var tx := float(p_next["x"]) - float(p_prev["x"])
+		var tz := float(p_next["z"]) - float(p_prev["z"])
+		var tl := sqrt(tx * tx + tz * tz)
+		if tl < 0.0001:
+			tx = 0.0
+			tz = 1.0
+			tl = 1.0
+		var tang := Vector2(tx / tl, tz / tl)
+		var lat := Vector2(-tang.y, tang.x)
+		var idx_ret := clampi(int(round((tr - 0.04) * float(PUNTI_SENTIERO))), 0, PUNTI_SENTIERO)
+		var pr: Dictionary = sent[idx_ret] as Dictionary
+		var ritorno := Vector3(float(pr["x"]), float(pr["h"]) + 0.12, float(pr["z"]))
+		fiumi_info.append({
+			"indice": fi + 1,
+			"t": tr,
+			"x": float(p["x"]),
+			"z": float(p["z"]),
+			"quota": float(p["h"]),
+			"tangente": tang,
+			"laterale": lat,
+			"gap_half": float(FIUME_GAP_HALF[fi]),
+			"sponda": FIUME_SPONDA,
+			"q_len": FIUME_QLEN,
+			"blend_q": FIUME_BLEND_Q,
+			"profondita": FIUME_PROFONDITA,
+			"acqua_offset": FIUME_ACQUA_OFFSET,
+			"ritorno": ritorno,
+			"tipo": "doppio_salto" if fi == 0 else "tavola",
+		})
+
+
+func _in_fiume_xz(x: float, z: float, extra: float = 0.0) -> bool:
+	for f_v in fiumi_info:
+		var f: Dictionary = f_v as Dictionary
+		var dx := x - float(f["x"])
+		var dz := z - float(f["z"])
+		var tang: Vector2 = f["tangente"] as Vector2
+		var lat: Vector2 = f["laterale"] as Vector2
+		var s := dx * tang.x + dz * tang.y
+		var q := dx * lat.x + dz * lat.y
+		if absf(s) <= float(f["gap_half"]) + extra and absf(q) <= float(f["q_len"]) + 1.0:
+			return true
+	return false
+
+
+func _costruisci_fiumi() -> void:
+	# Acqua corrente dei 2 fiumi (shader del fiume) + punto per posare la
+	# Tavola sul secondo fiume.
+	if fiumi_info.is_empty():
+		return
+	var mat_acqua := ShaderMaterial.new()
+	mat_acqua.shader = FIUME_SHADER
+	for f_v in fiumi_info:
+		var f: Dictionary = f_v as Dictionary
+		var tang: Vector2 = f["tangente"] as Vector2
+		var gh := float(f["gap_half"])
+		var ql := float(f["q_len"])
+		var piano := PlaneMesh.new()
+		piano.size = Vector2(2.0 * ql + 1.0, 2.0 * gh + 0.30)
+		piano.subdivide_width = 18
+		piano.subdivide_depth = 4
+		var mi := MeshInstance3D.new()
+		mi.name = "FiumeCalari%d" % int(f["indice"])
+		mi.mesh = piano
+		mi.material_override = mat_acqua
+		mi.position = Vector3(float(f["x"]), float(f["quota"]) - float(f["profondita"]) + float(f["acqua_offset"]), float(f["z"]))
+		# locale Z lungo il sentiero (tangente), locale X lungo il corso del fiume
+		mi.rotation.y = atan2(tang.x, tang.y)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		if String(f["tipo"]) == "tavola":
+			var slot := PlankBridgeSlot.new()
+			slot.name = "SlotTavolaFiume2"
+			slot.plank_scene = PLANK_SCENE
+			slot.bridge_size = Vector3(1.4, 0.10, 2.0 * gh + 1.5)
+			slot.bridge_y_offset = 0.02
+			slot.reward_xp = 80
+			var x_axis := Vector3(tang.y, 0.0, -tang.x)
+			var z_axis := Vector3(tang.x, 0.0, tang.y)
+			var y_axis := z_axis.cross(x_axis).normalized()
+			slot.transform = Transform3D(Basis(x_axis, y_axis, z_axis), Vector3(float(f["x"]), float(f["quota"]) - 0.02, float(f["z"])))
+			var cs := CollisionShape3D.new()
+			cs.name = "Shape"
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(3.0, 2.4, 2.0 * gh + 4.2)
+			cs.shape = bs
+			cs.position = Vector3(0.0, 0.8, 0.0)
+			slot.add_child(cs)
+			add_child(slot)
+			fiume2_slot = slot
 
 
 func _info_sentieri(x: float, z: float) -> Vector2:
@@ -429,6 +577,25 @@ func _altezza(x: float, z: float) -> float:
 			if fuori < bl:
 				var wp := 1.0 - smoothstep(0.0, bl, maxf(fuori, 0.0))
 				h = lerpf(h, float(pz["h"]), wp * (1.0 - w_sent))
+	# 2 fiumi: scavano un letto profondo attraverso il sentiero e la parete,
+	# con sponde ripide; l'acqua corrente sta poco sopra il letto.
+	if not fiumi_info.is_empty():
+		for f_v in fiumi_info:
+			var f: Dictionary = f_v as Dictionary
+			var dxf := x - float(f["x"])
+			var dzf := z - float(f["z"])
+			var tang: Vector2 = f["tangente"] as Vector2
+			var lat: Vector2 = f["laterale"] as Vector2
+			var sf := dxf * tang.x + dzf * tang.y
+			var qf := dxf * lat.x + dzf * lat.y
+			var gh := float(f["gap_half"])
+			var sp := float(f["sponda"])
+			var ql := float(f["q_len"])
+			var bq := float(f["blend_q"])
+			if absf(qf) < ql + bq and absf(sf) < gh + sp:
+				var wq := 1.0 - smoothstep(ql, ql + bq, absf(qf))
+				var ws := 1.0 - smoothstep(gh, gh + sp, absf(sf))
+				h = lerpf(h, float(f["quota"]) - float(f["profondita"]), wq * ws)
 	if u > 0.985:
 		h = lerpf(h, -0.10, smoothstep(0.985, 1.0, u))
 	return h
@@ -569,6 +736,10 @@ func _costruisci_sentieri_visivi() -> void:
 				var f1 := float(k + 1) / float(sub)
 				var a2 := q0.lerp(q1, f0)
 				var b2 := q0.lerp(q1, f1)
+				# Il nastro del sentiero si interrompe nel letto dei 2 fiumi.
+				var mid2 := a2.lerp(b2, 0.5)
+				if _in_fiume_xz(mid2.x, mid2.y, 0.12):
+					continue
 				var spts: Array = []
 				var epts: Array = []
 				for c in range(colonne):
@@ -1157,9 +1328,15 @@ func _costruisci_domus() -> void:
 			else:
 				interno = DOMUS_INTERNO_1.new() as Node3D
 				interno.name = "DomusInternoInizio"
+			# Uscita sulla quota reale della mesh di collisione davanti alla porta:
+			# evita di rinascere sotto la superficie del monte (e cadere in aria).
+			var uscita_w := door_w + fdir * 1.15
+			var y_uscita := _altezza_rete(uscita_w.x, uscita_w.y)
+			if y_uscita < -0.05:
+				y_uscita = y
 			interno.set("esterno_x", door_w.x)
 			interno.set("esterno_z", door_w.y)
-			interno.set("esterno_y", y)
+			interno.set("esterno_y", y_uscita)
 			interno.set("esterno_fx", fdir.x)
 			interno.set("esterno_fz", fdir.y)
 			interno.position = Vector3(x, -28.0, z)
@@ -1168,29 +1345,77 @@ func _costruisci_domus() -> void:
 
 # ---------------------------------------------------------------- nuraghe in vetta
 func _costruisci_nuraghe_vetta() -> void:
-	# In cima al Monte Calari c'e' il Nuraghe 12 (modello originale in scala
-	# 1.30, come nelle altre aree), con collisione cilindrica.
+	# In cima al Monte Calari c'e' il Nuraghe Losa, complesso visitabile con
+	# interni (camere, scala, terrazza) e collisione sul profilo della base.
+	# La porta e' rivolta a sud, verso il sentiero.
+	_costruisci_complesso_visitabile(nome_nuraghe, LOSA_SCENE, nuraghe_vetta_pos, yaw_nuraghe,
+		NURAGHE_LOSA_SCALA, NURAGHE_LOSA_RAGGIO, "losa", PROF_LOSA,
+		Vector2(0.0, 12.62), 0.072, NURAGHE_LOSA_SOMMITA, 999.0, NURAGHE_LOSA_TERRAZZA_OFFSET)
+
+
+func _raggio_profilo(prof: Array, gradi: float) -> float:
+	var deg := fposmod(gradi, 360.0)
+	for i in range(prof.size()):
+		var a0 := float(prof[i][0])
+		var r0 := float(prof[i][1])
+		var ni := (i + 1) % prof.size()
+		var a1 := float(prof[ni][0])
+		if a1 <= a0:
+			a1 += 360.0
+		var d := deg
+		if d < a0:
+			d += 360.0
+		if d >= a0 and d <= a1:
+			return lerpf(r0, float(prof[ni][1]), (d - a0) / maxf(a1 - a0, 0.001))
+	return float(prof[0][1])
+
+
+func _costruisci_complesso_visitabile(nome: String, scena: PackedScene, pos: Vector3, rot_y: float,
+		scala: float, raggio: float, tipo: String, prof: Array, porta_model: Vector2, gap_half: float,
+		sommita_modello: float, taglio: float, offset_terrazza: Vector2) -> void:
 	var corpo := StaticBody3D.new()
-	corpo.name = nome_nuraghe
-	corpo.position = nuraghe_vetta_pos
-	corpo.rotation.y = yaw_nuraghe
+	corpo.name = nome
+	corpo.position = pos
+	corpo.rotation.y = rot_y
 	corpo.collision_layer = 1
 	corpo.collision_mask = 0
-	add_child(corpo)
-	var modello := NURAGHE12_SCENE.instantiate() as Node3D
+	var modello := scena.instantiate() as Node3D
 	modello.name = "Modello"
-	modello.scale = Vector3.ONE * NURAGHE12_SCALA
+	modello.scale = Vector3.ONE * scala
+	_rimuovi_balaustra_sommita(modello, taglio)
 	corpo.add_child(modello)
-	var h_tot := NURAGHE12_ALTEZZA_BASE * NURAGHE12_SCALA
-	var r_tot := NURAGHE12_RAGGIO_BASE * NURAGHE12_SCALA
-	var forma := CylinderShape3D.new()
-	forma.radius = r_tot
-	forma.height = h_tot
-	var col := CollisionShape3D.new()
-	col.name = "CollisioneNuraghe12"
-	col.shape = forma
-	col.position = Vector3(0.0, h_tot * 0.5, 0.0)
-	corpo.add_child(col)
+	# collisione ad anello che segue il profilo della facciata, con varco porta
+	var ang_porta := atan2(porta_model.x, porta_model.y)
+	var n_seg := 72
+	var span := TAU - 2.0 * gap_half
+	for i in range(n_seg):
+		var a0 := ang_porta + gap_half + span * float(i) / float(n_seg)
+		var a1 := ang_porta + gap_half + span * float(i + 1) / float(n_seg)
+		var am := (a0 + a1) * 0.5
+		var r := _raggio_profilo(prof, rad_to_deg(am)) * scala
+		var chord := 2.0 * r * sin((a1 - a0) * 0.5) * 1.12
+		_aggiungi_col_box(corpo, Vector3(sin(am) * r, 4.0, cos(am) * r), Vector3(chord, 8.0, 1.6), am)
+	if tipo == "losa":
+		# ali del vestibolo d'ingresso (la porta di Losa e' incassata)
+		for side in [-1.0, 1.0]:
+			_aggiungi_col_box(corpo, Vector3(side * 2.45, 2.0, 25.2 * scala), Vector3(0.7, 4.0, 4.8))
+	add_child(corpo)
+	var interno := NURAGHE_COMPLESSO.new() as Node3D
+	interno.name = "NuragheInterno"
+	var porta_w := corpo.to_global(Vector3(porta_model.x * scala, 0.05, porta_model.y * scala))
+	var dir_loc := Vector3(porta_model.x, 0.0, porta_model.y).normalized()
+	var fronte_w := (corpo.global_transform.basis * dir_loc).normalized()
+	interno.set("tipo", tipo)
+	interno.set("esterno_x", porta_w.x)
+	interno.set("esterno_z", porta_w.z)
+	interno.set("esterno_y", porta_w.y)
+	interno.set("esterno_fx", fronte_w.x)
+	interno.set("esterno_fz", fronte_w.z)
+	interno.set("sommita_altezza", sommita_modello * scala)
+	interno.set("terrazza_offset", offset_terrazza)
+	interno.position = Vector3(0.0, -30.0, 0.0)
+	corpo.add_child(interno)
+	_domus_zone.append({"x": pos.x, "z": pos.z, "r": raggio * scala + 0.8})
 
 
 func _aggiungi_col_box(radice: Node3D, pos: Vector3, size: Vector3, yaw: float = 0.0) -> void:
@@ -1235,31 +1460,7 @@ func _rimuovi_balaustra_sommita(modello: Node3D, soglia: float = 10.10) -> void:
 		mi.mesh = nuova
 
 
-# ---------------------------------------------------------------- fuochi e cartelli
-func _costruisci_fuochi() -> void:
-	var f_vetta := FALO.new() as Node3D
-	f_vetta.name = "FuocoVetta"
-	# Il falo' sta sulla spianata, fuori dal cilindro di collisione del Nuraghe 12.
-	f_vetta.position = Vector3(nuraghe_vetta_pos.x + 11.8, altezza + 0.02, nuraghe_vetta_pos.z + 2.0)
-	f_vetta.set("zona", "calari")
-	f_vetta.set("sempre_acceso", true)
-	f_vetta.set("nome_fuoco", "fuoco della vetta")
-	add_child(f_vetta)
-	for i in range(trailheads.size()):
-		var th: Vector2 = trailheads[i]
-		var out_dir := (th - centro)
-		if out_dir.length() < 0.001:
-			out_dir = Vector2(0.0, 1.0)
-		out_dir = out_dir.normalized()
-		var f_base := FALO.new() as Node3D
-		f_base.name = "FuocoSentiero%d" % (i + 1)
-		f_base.position = Vector3(th.x + out_dir.x * 4.2, 0.02, th.y + out_dir.y * 4.2)
-		f_base.set("zona", "calari")
-		f_base.set("sempre_acceso", false)
-		f_base.set("nome_fuoco", "fuoco del sentiero")
-		add_child(f_base)
-
-
+# ---------------------------------------------------------------- cartelli
 func _costruisci_cartelli() -> void:
 	var legno := StandardMaterial3D.new()
 	legno.albedo_color = Color(0.36, 0.24, 0.13)
@@ -1273,7 +1474,10 @@ func _costruisci_cartelli() -> void:
 		out_dir = out_dir.normalized()
 		var radice := Node3D.new()
 		radice.name = "Cartello" + String(def["id"]).capitalize()
-		radice.position = Vector3(th.x + out_dir.x * 2.7, 0.0, th.y + out_dir.y * 2.7)
+		# Il cartello sta di lato all'ingresso, per lasciare libero il centro
+		# tra i due fuochi e l'accesso al sentiero.
+		var lat_dir := Vector2(out_dir.y, -out_dir.x)
+		radice.position = Vector3(th.x + out_dir.x * 2.6 + lat_dir.x * 6.2, 0.0, th.y + out_dir.y * 2.6 + lat_dir.y * 6.2)
 		radice.rotation.y = atan2(out_dir.x, out_dir.y)
 		add_child(radice)
 		var palo := MeshInstance3D.new()
