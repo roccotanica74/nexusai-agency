@@ -20,6 +20,22 @@ const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
 const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
 const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
+const FONTE_NURAGICA := preload("res://assets/models/env/FonteNuragica.glb")
+const FONTE_NURAGICA_SCRIPT := preload("res://worlds/village/fonte_nuragica.gd")
+const CAPANNA_VISIBILE := preload("res://worlds/village/lotti/lotto_capanna.gd")
+const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
+const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
+const CAPANNA2_SCENE := preload("res://assets/models/Capanna2_v01.glb")
+const CAPANNA_RIUNIONI_SCENE := preload("res://assets/models/CapannaRiunioni_v01.glb")
+## Insediamento nella zona libera a nord della montagna.
+const INSEDIAMENTO_CENTRO := Vector2(-245.0, -135.0)
+const CAPANNA_CAPOTRIBU_POS := Vector3(-245.0, 0.0, -135.0)
+const SANTUANTINE_POS_TORRES := Vector3(-340.0, 0.0, -150.0)
+const FONTI_TERRITORIO := [
+	{"nome": "Nord", "pos": Vector3(-292.0, 0.02, -145.0), "rot": 30.0},
+	{"nome": "Est", "pos": Vector3(-185.0, 0.02, -10.0), "rot": 120.0},
+	{"nome": "Ovest", "pos": Vector3(-450.0, 0.02, 35.0), "rot": 250.0},
+]
 
 const CENTRO_MONTE := Vector2(-300.0, 35.0)
 const RAGGIO_MONTE := 104.0
@@ -45,6 +61,8 @@ func _ready() -> void:
 	_monte = MONTE_TORRES.new() as Node3D
 	_monte.name = "MonteTorres"
 	add_child(_monte)
+	_build_insediamento_nord()
+	_build_fonti()
 	_build_vegetazione_esterna()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -217,16 +235,138 @@ func _build_vegetazione_esterna() -> void:
 
 
 func _zona_ingressi(x: float, z: float) -> bool:
-	if Vector2(x, z).distance_to(Vector2(PLAYER_START.x, PLAYER_START.z)) < 10.0:
+	var p := Vector2(x, z)
+	if p.distance_to(Vector2(PLAYER_START.x, PLAYER_START.z)) < 10.0:
 		return true
 	for th_v in _monte.get("trailheads") as Array:
 		var th: Vector2 = th_v
-		if Vector2(x, z).distance_to(th) < 8.0:
+		if p.distance_to(th) < 8.0:
 			return true
 		# fascia di accesso tra il trailhead e lo spawn
 		if z > CENTRO_MONTE.y + RAGGIO_MONTE - 12.0 and absf(x - th.x) < 7.0:
 			return true
+	# insediamento nord, Santu Antine e fonti del territorio: niente alberi addosso
+	if p.distance_to(INSEDIAMENTO_CENTRO) < 43.0:
+		return true
+	if p.distance_to(Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z)) < 28.0:
+		return true
+	for f_v in FONTI_TERRITORIO:
+		var f: Dictionary = f_v
+		var fp: Vector3 = f["pos"]
+		if p.distance_to(Vector2(fp.x, fp.z)) < 8.0:
+			return true
 	return false
+
+
+# ---------------------------------------------------------------- insediamento nord
+func _build_insediamento_nord() -> void:
+	# Capanna del Capotribu' (visitabile, con fucina e interno)
+	var cap := CAPANNA_VISIBILE.new() as StaticBody3D
+	cap.name = "CapannaVisitabile"
+	cap.position = CAPANNA_CAPOTRIBU_POS
+	cap.rotation.y = deg_to_rad(-90.0)
+	add_child(cap)
+	# Nuraghe Santu Antine poco piu' a ovest
+	_costruisci_santu_antine()
+	# 12 capanne attorno: 4 per ciascuna delle 3 tipologie
+	var tipi: Array = [
+		{"scena": CAPANNA_SCENE, "nome": "Capanna1", "h": 3.8, "r": 2.3},
+		{"scena": CAPANNA2_SCENE, "nome": "Capanna2", "h": 3.5, "r": 2.45},
+		{"scena": CAPANNA_RIUNIONI_SCENE, "nome": "Riunioni", "h": 3.6, "r": 3.1},
+	]
+	for i in range(12):
+		var tp: Dictionary = tipi[i % 3]
+		var ang := TAU * float(i) / 12.0 + 0.18
+		var x := INSEDIAMENTO_CENTRO.x + cos(ang) * 31.0
+		var z := INSEDIAMENTO_CENTRO.y + sin(ang) * 31.0
+		var dir := INSEDIAMENTO_CENTRO - Vector2(x, z)
+		var yaw := atan2(dir.x, dir.y)
+		var nome := "CapannaTorres_%s_%d" % [String(tp["nome"]), int(i / 3) + 1]
+		_costruisci_edificio(nome, tp["scena"] as PackedScene, Vector3(x, 0.0, z), yaw, float(tp["h"]), float(tp["r"]))
+
+
+func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: float, altezza: float, raggio: float) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.name = nome
+	corpo.position = pos
+	corpo.rotation.y = yaw
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	add_child(corpo)
+	var modello := scena.instantiate() as Node3D
+	modello.name = "Modello"
+	corpo.add_child(modello)
+	var forma := CylinderShape3D.new()
+	forma.radius = raggio
+	forma.height = altezza
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, altezza * 0.5, 0.0)
+	corpo.add_child(col)
+
+
+func _costruisci_santu_antine() -> void:
+	var corpo := StaticBody3D.new()
+	corpo.name = "NuragheSantuAntine"
+	corpo.position = SANTUANTINE_POS_TORRES
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	add_child(corpo)
+	var modello := SANTUANTINE_SCENE.instantiate() as Node3D
+	modello.name = "Modello"
+	modello.scale = Vector3.ONE
+	corpo.add_child(modello)
+	var forma := CylinderShape3D.new()
+	forma.radius = 18.0
+	forma.height = 25.0
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, 12.5, 0.0)
+	corpo.add_child(col)
+
+
+# ---------------------------------------------------------------- fonti nuragiche
+func _crea_fonte(pos: Vector3, rot_deg: float, nome: String) -> void:
+	var radice := Node3D.new()
+	radice.name = "FonteNuragica_" + nome
+	radice.position = pos
+	radice.rotation_degrees.y = rot_deg
+	add_child(radice)
+	var modello := FONTE_NURAGICA.instantiate() as Node3D
+	modello.name = "Modello"
+	radice.add_child(modello)
+	var corpo := StaticBody3D.new()
+	corpo.name = "CollisioneFonte"
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	radice.add_child(corpo)
+	var forma := BoxShape3D.new()
+	forma.size = Vector3(2.9, 2.2, 2.2)
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, 1.1, 0.0)
+	corpo.add_child(col)
+	var inter := FONTE_NURAGICA_SCRIPT.new() as Interactable
+	inter.name = "FonteInteragibile"
+	radice.add_child(inter)
+
+
+func _build_fonti() -> void:
+	# 2 fonti a metà dei sentieri (sulla montagna)
+	var fonti_m: Array = _monte.get("fonti_sentieri") as Array
+	for f_v in fonti_m:
+		var f: Dictionary = f_v
+		var x := float(f["x"])
+		var y := float(f["y"])
+		var z := float(f["z"])
+		var dir := CENTRO_MONTE - Vector2(x, z)
+		var rot := rad_to_deg(atan2(dir.x, dir.y)) if dir.length() > 0.001 else 0.0
+		_crea_fonte(Vector3(x, y + 0.03, z), rot, "Monte" + String(f["nome"]))
+	# 3 fonti in tre aree del territorio di Torres
+	for f_v in FONTI_TERRITORIO:
+		var f: Dictionary = f_v
+		var pos: Vector3 = f["pos"]
+		_crea_fonte(pos, float(f["rot"]), String(f["nome"]))
 
 
 func _prepara_billboard(n: Node3D) -> void:

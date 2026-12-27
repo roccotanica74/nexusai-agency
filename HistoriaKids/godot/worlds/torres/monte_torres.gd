@@ -67,6 +67,8 @@ const _CUPOLA_EXP := 1.22
 var sentieri_xz: Array = []
 var trailheads: Array = []
 var domus_specs: Array = []
+## Posizioni delle 2 fonti d'acqua a metà dei sentieri: {x,y,z,nome,sentiero}.
+var fonti_sentieri: Array = []
 var nuraghe_vetta_pos: Vector3 = NURAGHE_VETTA_POS
 ## Valori esposti anche come proprieta' (letti dai test e dalla mappa).
 var centro_mappa: Vector2 = CENTRO
@@ -116,6 +118,7 @@ func _ready() -> void:
 	add_child(_fisica)
 	_costruisci_sentieri_dati()
 	_costruisci_piazzole_domus()
+	_costruisci_piazzole_fonti_sentieri()
 	_costruisci_terreno()
 	_costruisci_sentieri_visivi()
 	_costruisci_domus()
@@ -282,10 +285,11 @@ func _costruisci_piazzole_domus() -> void:
 			inward = Vector2.DOWN
 		inward = inward.normalized()
 		var dim: Vector3 = d["dim"]
-		# facciata rivolta verso il sentiero; terrazza sul lato a valle (fuori
-		# dal pendio) cosi' dietro la domus non si apre una parete scavata.
-		var off: float = 4.8 + dim.z * 0.5
-		var centro := punto - inward * off
+		# facciata rivolta verso il sentiero; corpo incassato nella parete
+		# della montagna (lato interno/ripido), con piazzola ampia che
+		# appoggia tutta la base della domus sulla roccia.
+		var off: float = 4.6 + dim.z * 0.5
+		var centro := punto + inward * off
 		var front := (punto - centro)
 		if front.length() < 0.001:
 			front = -inward
@@ -302,10 +306,36 @@ func _costruisci_piazzole_domus() -> void:
 		_domus_zone.append({"x": centro.x, "z": centro.y, "r": float(d["zona"])})
 		_piazzole.append({
 			"x": centro.x, "z": centro.y, "fx": front.x, "fz": front.y,
-			"hw": dim.x * 0.5 + 0.35,
-			"ab": -(dim.z * 0.5 + 0.08),
-			"af": dim.z * 0.5 + 4.4,
-			"blend": 7.0, "h": base_y,
+			"hw": dim.x * 0.5 + 2.2,
+			"ab": -(dim.z * 0.5 + 2.0),
+			"af": dim.z * 0.5 + 3.8,
+			"blend": 5.0, "h": base_y,
+		})
+
+
+func _costruisci_piazzole_fonti_sentieri() -> void:
+	# Una fonte d'acqua a metà di ciascuno dei 2 sentieri, su una piccola
+	# spianata a lato del percorso (fuori dalla carreggiata).
+	fonti_sentieri = []
+	for si in range(_sentieri.size()):
+		var sent: Array = _sentieri[si]
+		var idx := clampi(int(round(0.5 * float(PUNTI_SENTIERO))), 0, PUNTI_SENTIERO)
+		var p: Dictionary = sent[idx]
+		var punto := Vector2(float(p["x"]), float(p["z"]))
+		var inward := CENTRO - punto
+		if inward.length() < 0.001:
+			inward = Vector2.DOWN
+		inward = inward.normalized()
+		var outward := -inward
+		var fpos := punto + outward * 6.0
+		var base_y: float = float(p["h"])
+		var nome := "SentieroOvest" if si == 0 else "SentieroEst"
+		fonti_sentieri.append({"x": fpos.x, "y": base_y, "z": fpos.y, "nome": nome, "sentiero": si})
+		_domus_zone.append({"x": fpos.x, "z": fpos.y, "r": 3.4})
+		_piazzole.append({
+			"x": fpos.x, "z": fpos.y, "fx": outward.x, "fz": outward.y,
+			"hw": 2.2, "ab": -2.2, "af": 2.2, "blend": 2.4,
+			"h": base_y, "forza": true,
 		})
 
 

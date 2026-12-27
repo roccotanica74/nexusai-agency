@@ -520,8 +520,11 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# superamento di piccoli ostacoli (gradini fino a STEP_HEIGHT)
-	if dir.length() > 0.1 and is_on_floor() and velocity.y <= 0.1 and (is_on_wall() or get_slide_collision_count() > 0):
+	# superamento di piccoli ostacoli (gradini fino a STEP_HEIGHT).
+	# Solo contro ostacoli verticali/muri: NON contro il pavimento o i pendii,
+	# altrimenti il passo automatico sposta il giocatore in avanti a ogni frame
+	# e sui sentieri in salita la camminata diventa molto piu' veloce del normale.
+	if dir.length() > 0.1 and is_on_floor() and velocity.y <= 0.1 and _ostacolo_verticale_vicino():
 		_prova_salire_gradino(dir)
 
 	if dir.length() > 0.01:
@@ -628,6 +631,19 @@ func _rileggi_superficie_audio() -> String:
 			if col2 is Node and (col2 as Node).has_meta("superficie_audio"):
 				return str((col2 as Node).get_meta("superficie_audio"))
 	return "erba"
+
+
+func _ostacolo_verticale_vicino() -> bool:
+	if is_on_wall():
+		return true
+	for i in range(get_slide_collision_count()):
+		var c := get_slide_collision(i)
+		if c == null:
+			continue
+		var n := c.get_normal()
+		if absf(n.y) < 0.65:
+			return true
+	return false
 
 
 func _prova_salire_gradino(dir: Vector3) -> bool:
