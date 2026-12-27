@@ -9,73 +9,76 @@ extends Control
 ## (riferimento Giudicati_sardi_2.svg), il fiume segue perimetro e confini.
 ## Tutte le costruzioni realizzate sono nel territorio della Gallura; Torres,
 ## Arborea e Calari per ora sono vuote. La spiaggia a nord resta fuori mappa.
-const MONDO_MIN := Vector2(-380.0, -210.0)
-const MONDO_MAX := Vector2(440.0, 390.0)
+const MONDO_MIN := Vector2(-545.0, -260.0)
+const MONDO_MAX := Vector2(440.0, 565.0)
 
-## Contorno esterno dell'isola (senso orario); è anche il percorso del fiume
-## lungo il perimetro della mappa.
+## Contorno esterno del territorio (senso orario): il fiume scorre lungo il
+## perimetro della mappa.
 const RIVER_ESTERNO := [
-	Vector2(-310, -150), Vector2(-120, -160), Vector2(-80, -150), Vector2(60, -150),
-	Vector2(340, -145), Vector2(390, -100), Vector2(410, 20), Vector2(395, 140),
-	Vector2(405, 250), Vector2(330, 345), Vector2(160, 360), Vector2(20, 350),
-	Vector2(-120, 335), Vector2(-240, 290), Vector2(-335, 200), Vector2(-350, 80),
-	Vector2(-345, 25), Vector2(-340, -40),
+	Vector2(-350, -220), Vector2(-80, -170), Vector2(-75, -162), Vector2(285, -162),
+	Vector2(330, -110), Vector2(332, 214), Vector2(410, 290), Vector2(420, 390),
+	Vector2(310, 500), Vector2(120, 540), Vector2(-30, 500), Vector2(-200, 490),
+	Vector2(-410, 450), Vector2(-525, 310), Vector2(-525, 150), Vector2(-525, -125),
 ]
 
 ## Confini interni tra i quattro Giudicati: anche qui scorre il fiume.
 const RIVER_CONFINI := [
 	# Torres - Gallura
-	[Vector2(-80, -150), Vector2(-80, 0), Vector2(-75, 80)],
+	[Vector2(-75, -162), Vector2(-75, 100), Vector2(-146, 100), Vector2(-146, 150)],
 	# Torres - Arborea
-	[Vector2(-75, 80), Vector2(-150, 75), Vector2(-230, 55), Vector2(-300, 35), Vector2(-345, 25)],
+	[Vector2(-525, 150), Vector2(-146, 150)],
 	# Gallura - Arborea
-	[Vector2(-75, 80), Vector2(-60, 185), Vector2(-10, 235)],
+	[Vector2(-146, 150), Vector2(-75, 150), Vector2(-75, 190), Vector2(-25, 216)],
 	# Gallura - Calari
-	[Vector2(-10, 235), Vector2(80, 240), Vector2(230, 245), Vector2(340, 230), Vector2(345, 150), Vector2(395, 140)],
+	[Vector2(-25, 216), Vector2(120, 220), Vector2(332, 214)],
 	# Arborea - Calari
-	[Vector2(-10, 235), Vector2(-80, 270), Vector2(-160, 290), Vector2(-240, 290)],
+	[Vector2(-25, 216), Vector2(-60, 360), Vector2(-200, 490)],
 ]
 
-## Quattro Giudicati sardi (riferimento: Giudicati_sardi_2.svg, Wikimedia Commons).
-## Gallura (blu, nord-est/centro-est) contiene tutte le costruzioni esistenti;
-## Torres (viola, nord-ovest), Arborea (verde, centro-ovest) e Calari
-## (arancione, sud/est) sono per ora vuote e verranno popolate in seguito.
+## Fiume che da sud di Calari risale fino al Ponte antico (152, 82): rende di
+## nuovo visibile il fiume su cui passa il ponte antico.
+const RIVER_PONTE_ANTICO := [
+	Vector2(135, 552), Vector2(175, 480), Vector2(140, 410), Vector2(175, 330),
+	Vector2(150, 245), Vector2(160, 180), Vector2(152, 82),
+]
+
+## Quattro Giudicati sardi (riferimento: Giudicati_sardi_2.svg, Wikimedia Commons),
+## con aree di grandezza simile. Gallura (blu) contiene tutte le costruzioni
+## esistenti (compresi la fonte a ovest e il ponte ovest a nord); Torres (viola),
+## Arborea (verde) e Calari (arancione) sono per ora vuote.
 const ZONE_GUIDICATI := [
 	{
 		"id": "gallura", "nome": "Gallura", "colore": Color(0.36, 0.60, 0.85, 0.86),
-		"label": Vector2(235.0, -92.0),
-		"poly": [Vector2(-80, -150), Vector2(60, -150), Vector2(340, -145), Vector2(390, -100),
-			Vector2(410, 20), Vector2(395, 140), Vector2(345, 150), Vector2(340, 230),
-			Vector2(230, 245), Vector2(80, 240), Vector2(-10, 235), Vector2(-60, 185),
-			Vector2(-75, 80), Vector2(-80, 0)],
+		"label": Vector2(245.0, -110.0),
+		"poly": [Vector2(-75, -162), Vector2(285, -162), Vector2(330, -110), Vector2(332, 214),
+			Vector2(120, 220), Vector2(-25, 216), Vector2(-75, 190), Vector2(-75, 150),
+			Vector2(-146, 150), Vector2(-146, 100), Vector2(-75, 100)],
 	},
 	{
 		"id": "torres", "nome": "Torres", "colore": Color(0.74, 0.55, 0.90, 0.86),
-		"label": Vector2(-205.0, -55.0),
-		"poly": [Vector2(-310, -150), Vector2(-120, -160), Vector2(-80, -150), Vector2(-80, 0),
-			Vector2(-75, 80), Vector2(-150, 75), Vector2(-230, 55), Vector2(-300, 35),
-			Vector2(-345, 25), Vector2(-340, -40)],
+		"label": Vector2(-290.0, -45.0),
+		"poly": [Vector2(-525, -125), Vector2(-350, -220), Vector2(-80, -170), Vector2(-75, -162),
+			Vector2(-75, 100), Vector2(-146, 100), Vector2(-146, 150), Vector2(-525, 150)],
 	},
 	{
 		"id": "arborea", "nome": "Arborea", "colore": Color(0.43, 0.75, 0.38, 0.86),
-		"label": Vector2(-175.0, 165.0),
-		"poly": [Vector2(-345, 25), Vector2(-300, 35), Vector2(-230, 55), Vector2(-150, 75),
-			Vector2(-75, 80), Vector2(-60, 185), Vector2(-10, 235), Vector2(-80, 270),
-			Vector2(-160, 290), Vector2(-240, 290), Vector2(-335, 200), Vector2(-350, 80)],
+		"label": Vector2(-275.0, 290.0),
+		"poly": [Vector2(-525, 150), Vector2(-146, 150), Vector2(-75, 150), Vector2(-75, 190),
+			Vector2(-25, 216), Vector2(-60, 360), Vector2(-200, 490), Vector2(-410, 450),
+			Vector2(-525, 310)],
 	},
 	{
 		"id": "calari", "nome": "Calari", "colore": Color(0.90, 0.65, 0.33, 0.86),
-		"label": Vector2(155.0, 305.0),
-		"poly": [Vector2(-10, 235), Vector2(80, 240), Vector2(230, 245), Vector2(340, 230),
-			Vector2(345, 150), Vector2(395, 140), Vector2(405, 250), Vector2(330, 345),
-			Vector2(160, 360), Vector2(20, 350), Vector2(-120, 335), Vector2(-240, 290),
-			Vector2(-160, 290), Vector2(-80, 270)],
+		"label": Vector2(205.0, 390.0),
+		"poly": [Vector2(-25, 216), Vector2(120, 220), Vector2(332, 214), Vector2(410, 290),
+			Vector2(420, 390), Vector2(310, 500), Vector2(120, 540), Vector2(-30, 500),
+			Vector2(-200, 490), Vector2(-60, 360)],
 	},
 ]
 
 ## Spiaggia a nord: resta FUORI dal territorio/dai confini della mappa (in mare,
 ## oltre il fiume perimetrale), non dentro le quattro aree.
-const SPIAGGIA_ESTERNA := Rect2(Vector2(-70.0, -204.0), Vector2(230.0, 24.0))
+const SPIAGGIA_ESTERNA := Rect2(Vector2(-40.0, -246.0), Vector2(240.0, 22.0))
 
 var _world: Node = null
 var _markers: Array = []
@@ -366,6 +369,13 @@ func _draw() -> void:
 			pts_conf.append(_p2(pc))
 		draw_polyline(pts_conf, Color(0.46, 0.38, 0.24, 0.95), maxf(4.0, 9.0 * _sc), true)
 		draw_polyline(pts_conf, Color(0.20, 0.50, 0.82, 1.0), maxf(2.5, 5.5 * _sc), true)
+	# fiume da sud di Calari fino al Ponte antico
+	var pts_pa := PackedVector2Array()
+	for pv in RIVER_PONTE_ANTICO:
+		var ppa: Vector2 = pv
+		pts_pa.append(_p2(ppa))
+	draw_polyline(pts_pa, Color(0.46, 0.38, 0.24, 0.95), maxf(3.5, 8.0 * _sc), true)
+	draw_polyline(pts_pa, Color(0.20, 0.50, 0.82, 1.0), maxf(2.2, 5.0 * _sc), true)
 	# montagna Monte Pulchiana
 	var cm := _p(245.0, 130.0)
 	draw_circle(cm, 78.0 * _sc, Color(0.40, 0.33, 0.22, 1.0))
@@ -392,7 +402,8 @@ func _draw() -> void:
 		var pl := _p2(z["label"] as Vector2)
 		_testo_centrato(pl, String(z["nome"]), Color(0.99, 0.97, 0.90, 0.96), 21, 5)
 	_testo_mappa(_p(SPIAGGIA_ESTERNA.position.x + 4.0, SPIAGGIA_ESTERNA.position.y + 16.0), "Spiaggia a nord · fuori mappa", Color(0.99, 0.94, 0.78), 12)
-	_testo_mappa(_p(-255.0, -138.0), "Fiume (perimetro e confini)", Color(0.70, 0.88, 1.0), 12)
+	_testo_mappa(_p(-315.0, -128.0), "Fiume (perimetro e confini)", Color(0.70, 0.88, 1.0), 12)
+	_testo_mappa(_p(104.0, 452.0), "Fiume → Ponte antico", Color(0.70, 0.88, 1.0), 12)
 	_testo_mappa(_p(245.0, 130.0) + Vector2(108, -4), "Monte Pulchiana", Color(1.0, 0.88, 0.66), 15)
 	_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
 

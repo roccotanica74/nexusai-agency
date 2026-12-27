@@ -1119,4 +1119,11 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Scelta area prima di iniziare** (`ui/main_menu.gd`, `game_state.gd`): cliccando **Missione 1**, **Visita Divulgativa** o nuova partita si apre il pannello **"Scegli l'area di gioco"** con 4 card colorate; Gallura avvia il caricamento della sua scena, le aree in arrivo mostrano "area in arrivo, sarà popolata prossimamente" senza caricare nulla. La zona scelta è salvata in `GameState.zona_selezionata` e nel salvataggio; si carica solo la scena dell'area scelta (`GameState.scena_zona_corrente()`). Aggiornati i test GUT (`test_scelta_area_giudicati_e_missione_senza_vista`).
 - **Build 1.3.0**: Web 194 MB circa, APK `it.historiakids.game` versionCode **6**, versionName **1.3.0**, 193.965.001 byte, firma v2/v3 stessa keystore; file `Desktop\\HistoriaKids-1.3.0.apk`; portale `.env` aggiornato a 1.3.0 (commit historiapp `4cea255`).
 - **Test pod 68219757**: checker/compile **195 script / 0 rotti**; GUT **43/43**; `test_visita` **TEST_VISITA_OK (25 controlli)**; export Web + APK riusciti.
+
+### Aggiornamento 27/12/2026 - Mappa 1.3.1: 4 aree di grandezza simile + fiume da sud di Calari al Ponte antico
+
+- **Aree più uguali** (`ui/mappa_gioco.gd`): nuovi poligoni per Gallura (155.650 unità²), Torres (~147.000), Arborea (~138.000), Calari (~136.000); tutte le costruzioni restano in Gallura (verificato che nuraghi, pozze, tombe, domus, case, capanne, fonti compresa Fonte FiumeNO a -128,128, ponti compreso Ponte ovest a 42,-152 e Monte Pulchiana siano dentro Gallura). Mappa ingrandita a `(-545,-260)..(440,565)`.
+- **Fiume verso il Ponte antico**: aggiunta polilinea `RIVER_PONTE_ANTICO` da sud di Calari `(135,552)` fino al Ponte antico `(152,82)` (che ora è di nuovo sopra il fiume segnato in mappa), con etichetta "Fiume → Ponte antico". Fiume perimetrale e confini interni aggiornati ai nuovi poligoni; spiaggia nord sempre fuori dal territorio/mappa.
+- **Build 1.3.1**: Web e APK `it.historiakids.game` versionCode **7**, versionName **1.3.1**, 193.965.001 byte, firma v2/v3; file `Desktop\\HistoriaKids-1.3.1.apk`; portale `.env` aggiornato a 1.3.1 (commit historiapp `a908a42`).
+- **Test**: compile **195 script / 0 rotti**; export Web + APK riusciti.
 - **Costi Vast**: pod 68159437 acceso (~0,44-0,47 USD/h).
