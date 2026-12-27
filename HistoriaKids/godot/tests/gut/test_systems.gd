@@ -5,6 +5,7 @@ extends GutTest
 func before_each() -> void:
 	SaveSystem.erase()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	InputActions.ensure()
 
 

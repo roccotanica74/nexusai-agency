@@ -10,6 +10,114 @@ const FACILE := 150
 const MEDIA := 300
 const PRINCIPALE := 600
 
+## Percorso ufficiale: 5 missioni per Giudicato, sempre in sequenza 1 -> 5.
+## Le altre missioni di Gallura (arciere, tessitrice, sacerdotessa) sono
+## "Incontri facoltativi" fuori dal percorso.
+const PERCORSI := {
+	"village": ["contadino_raccolto", "artigiana_forno", "pastore_recinto", "gallura_festa_spiaggia", "prova_capotribu"],
+	"torres": ["torres_pane_cortesia", "torres_gregge_recinto", "torres_domus_sentiero", "torres_fuochi", "torres_veglia_terrazza"],
+	"arborea": ["arborea_lana_fuso", "arborea_recinto", "arborea_tavola_pastori", "arborea_due_cime", "arborea_via_domus"],
+	"calari": ["calari_raccolto_pane", "calari_acqua_gregge", "calari_pane_guardiano", "calari_fuoco_losa", "calari_pozzo_santa_cristina"],
+}
+
+const AREE_ORDINE := ["village", "torres", "arborea", "calari"]
+const NOMI_AREE := {"village": "Gallura", "torres": "Torres", "arborea": "Arborea", "calari": "Calari"}
+
+
+static func area_per_zona(zona: String) -> String:
+	match zona:
+		"gallura", "village", "visita":
+			return "village"
+		"torres":
+			return "torres"
+		"arborea":
+			return "arborea"
+		"calari":
+			return "calari"
+	return "village"
+
+
+static func percorso(area: String) -> Array:
+	return PERCORSI.get(area, [])
+
+
+static func area_di(id: String) -> String:
+	for area in AREE_ORDINE:
+		if id in (PERCORSI[area] as Array):
+			return area
+	return ""
+
+
+static func indice_nel_percorso(id: String) -> int:
+	var area := area_di(id)
+	if area == "":
+		return -1
+	return (PERCORSI[area] as Array).find(id)
+
+
+static func numero_missione(id: String) -> int:
+	return indice_nel_percorso(id) + 1
+
+
+static func precedente(id: String) -> String:
+	var idx := indice_nel_percorso(id)
+	if idx <= 0:
+		return ""
+	var area := area_di(id)
+	return str((PERCORSI[area] as Array)[idx - 1])
+
+
+static func prossima(id: String) -> String:
+	var idx := indice_nel_percorso(id)
+	if idx < 0:
+		return ""
+	var area := area_di(id)
+	var arr: Array = PERCORSI[area] as Array
+	if idx + 1 >= arr.size():
+		return ""
+	return str(arr[idx + 1])
+
+
+static func bloccata_da(id: String, completate: Array) -> String:
+	var prev := precedente(id)
+	if prev != "" and not (prev in completate):
+		return prev
+	return ""
+
+
+static func missione_corrente(area: String, completate: Array) -> String:
+	for qid_v in percorso(area):
+		var qid := str(qid_v)
+		if not (qid in completate):
+			return qid
+	return ""
+
+
+static func completate_area(area: String, completate: Array) -> int:
+	var n := 0
+	for qid_v in percorso(area):
+		if str(qid_v) in completate:
+			n += 1
+	return n
+
+
+static func totale_completate(completate: Array) -> int:
+	var n := 0
+	for area in AREE_ORDINE:
+		n += completate_area(area, completate)
+	return n
+
+
+static func totale_percorso() -> int:
+	return AREE_ORDINE.size() * 5
+
+
+static func riepilogo_percorsi(completate: Array) -> String:
+	var parti: Array[String] = []
+	for area in AREE_ORDINE:
+		parti.append("%s %d/5" % [str(NOMI_AREE[area]), completate_area(area, completate)])
+	return " · ".join(parti)
+
 
 static func tutte() -> Array:
 	var out: Array = []

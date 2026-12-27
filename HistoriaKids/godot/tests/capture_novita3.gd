@@ -7,6 +7,7 @@ extends Node
 func _ready() -> void:
 	SaveSystem.erase()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	InputActions.ensure()
 	Quests.start_mission_1()
 	var sc: PackedScene = load("res://worlds/village/village_demo.tscn") as PackedScene

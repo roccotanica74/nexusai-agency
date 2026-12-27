@@ -12,6 +12,7 @@ var _ui_popup_checked := false
 func _ready() -> void:
 	SaveSystem.erase()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	InputActions.ensure()
 	await get_tree().process_frame
 	Ui.hide_all()

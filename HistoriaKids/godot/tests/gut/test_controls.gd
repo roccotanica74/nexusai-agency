@@ -84,10 +84,10 @@ func test_menu_impostazioni_vista_e_personaggio() -> void:
 	var trovato_missione := false
 	for nodo in menu.find_children("*", "Button", true, false):
 		var b := nodo as Button
-		if b != null and b.text.contains("Missione 1") and b.text.contains("sorgente perduta"):
+		if b != null and b.text.contains("Missione 1 di 5"):
 			trovato_missione = true
 			break
-	assert_true(trovato_missione, "pulsante Missione 1 con titolo completo mancante nel menu")
+	assert_true(trovato_missione, "pulsante Missione 1 di 5 mancante nel menu")
 
 
 func _aggiorna_etichetta(menu: Node) -> void:
@@ -159,7 +159,7 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	menu.call("_request_missione_1")
 	menu.call("_scegli_zona", "gallura")
 	assert_false(char_panel.visible, "in prima persona la Missione 1 non deve chiedere il personaggio")
-	assert_true(GameState.missione_1_attiva, "in prima persona la Missione 1 deve partire subito")
+	assert_true(Quests.is_active("contadino_raccolto"), "in prima persona il Percorso deve partire dalla Missione 1 (Il raccolto)")
 	GameState.new_game("luca")
 	GameState.set_camera_mode("third")
 	menu.call("_request_missione_1")

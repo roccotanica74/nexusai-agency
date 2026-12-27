@@ -29,6 +29,8 @@ func _esegui() -> void:
 	_test_tutte_nuove()
 	_test_azione()
 	_test_suggerimenti()
+	_test_percorso()
+	await _test_help()
 	await _test_mondi()
 	if _errori == 0:
 		print("TEST_MISSIONI_AREE_OK (%d controlli)" % _ok)
@@ -99,8 +101,10 @@ func _test_monete_e_salvataggio() -> void:
 func _test_badge_vecchie() -> void:
 	GameState.new_game("luca")
 	Quests.reset_all()
+	GameState.percorso_strict = false
 	if not Quests.accept("pastore_recinto"):
 		_fail("accettazione pastore_recinto fallita")
+		GameState.percorso_strict = true
 		return
 	Quests.notify_event("repair", "staccionata")
 	Quests.notify_event("meet_animal", "pecora")
@@ -112,9 +116,11 @@ func _test_badge_vecchie() -> void:
 		_fail("monete pastore_recinto insufficienti: %d" % GameState.coins_earned)
 	else:
 		_ok_msg("missione storica: 150 monete + distintivo Pastore del recinto")
+	GameState.percorso_strict = true
 
 
 func _test_tutte_nuove() -> void:
+	GameState.percorso_strict = false
 	for q_v in MissioniAree.tutte():
 		var q := q_v as QuestData
 		GameState.new_game("luca")
@@ -138,6 +144,7 @@ func _test_tutte_nuove() -> void:
 			_fail(q.id + ": distintivo non sbloccato " + q.badge_id)
 		if GameState.coins_earned - base < q.reward_xp:
 			_fail(q.id + ": monete non accreditate (prima %d dopo %d attese >=%d)" % [base, GameState.coins_earned, q.reward_xp])
+	GameState.percorso_strict = true
 	_ok_msg("tutte le 16 missioni: completamento + monete + distintivo")
 
 
@@ -181,6 +188,109 @@ func _test_suggerimenti() -> void:
 		_fail("suggerimento esplicito non cambiato dopo errori ripetuti")
 	else:
 		_ok_msg("suggerimenti progressivi e testo esplicito dopo errori ripetuti")
+
+
+func _completa_missione(q: QuestData) -> void:
+	for obj_v in q.objectives:
+		var o := obj_v as QuestObjective
+		if o == null or o.optional:
+			continue
+		for k in range(o.required):
+			if o.type == "collect_tool":
+				GameState.add_tool(o.target_id)
+			Quests.notify_event(o.type, o.target_id)
+
+
+func _test_percorso() -> void:
+	GameState.percorso_strict = true
+	for area_v in MissioniAree.AREE_ORDINE:
+		var area := str(area_v)
+		GameState.new_game("luca")
+		Quests.reset_all()
+		var seq: Array = MissioniAree.percorso(area)
+		var prima := Quests.avvia_percorso_area(area)
+		if prima != str(seq[0]) or not Quests.is_active(str(seq[0])):
+			_fail(area + ": il percorso non parte dalla Missione 1 (%s, attiva=%s)" % [prima, str(GameState.active_quests)])
+			continue
+		if Quests.can_accept(str(seq[1])):
+			_fail(area + ": Missione 2 accettabile prima di completare la Missione 1")
+		var completate_finora := 0
+		for i in range(seq.size()):
+			var qid := str(seq[i])
+			var q := Quests.get_quest(qid)
+			if q == null:
+				_fail(area + ": missione mancante " + qid)
+				break
+			if i > 0:
+				if not Quests.can_accept(qid):
+					_fail(area + ": Missione %d non sbloccata dopo la precedente" % (i + 1))
+					break
+				if qid == "prova_capotribu":
+					if not Quests.accept(qid):
+						_fail("gallura: missione principale non accettabile come Missione 5")
+						break
+					completate_finora += 1
+					# non completiamo la principale: basta verificare che sia la numero 5
+					if MissioniAree.numero_missione(qid) != 5:
+						_fail("prova_capotribu non numerata 5")
+					break
+				if not Quests.accept(qid):
+					_fail(area + ": accettazione fallita per Missione %d (%s)" % [i + 1, qid])
+					break
+			if qid != "prova_capotribu":
+				_completa_missione(q)
+				if not GameState.is_quest_completed(qid):
+					_fail(area + ": Missione %d non completata negli eventi di test" % (i + 1))
+					break
+				completate_finora += 1
+			if i < seq.size() - 1:
+				var succ := str(seq[i + 1])
+				if str(succ) != "prova_capotribu" and not Quests.can_accept(succ):
+					_fail(area + ": Missione %d non sbloccata dopo la %d" % [i + 2, i + 1])
+					break
+		if completate_finora >= 4 or area != "village":
+			_ok_msg(area + ": percorso 1->5 sequenziale verificato (missione 1 automatica, blocco e sblocco)")
+	# Controllo HUD: punteggio con missioni completate + tracker numerato.
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+	Quests.avvia_percorso_area("torres")
+	Ui.update_status()
+	var st := Ui.get("_status") as Label
+	var qt := Ui.get("_quest_title") as Label
+	if st != null and st.text.contains("Missioni completate: 0/20"):
+		_ok_msg("HUD: punteggio mostra anche Missioni completate")
+	else:
+		_fail("HUD: Missioni completate assenti nel punteggio: " + (st.text if st != null else "null"))
+	if qt != null and qt.text.contains("Missione 1 di 5"):
+		_ok_msg("HUD: tracker mostra Missione 1 di 5")
+	else:
+		_fail("HUD: tracker senza numero missione: " + (qt.text if qt != null else "null"))
+
+
+func _test_help() -> void:
+	var scn := load("res://ui/main_menu.tscn") as PackedScene
+	if scn == null:
+		_fail("Help: menu non caricato")
+		return
+	var menu := scn.instantiate() as Control
+	add_child(menu)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not menu.has_method("_show_help"):
+		_fail("Help: funzione _show_help mancante")
+		menu.queue_free()
+		return
+	menu.call("_show_help")
+	await get_tree().process_frame
+	var panel := menu.get("_help_panel") as PanelContainer
+	var txt := menu.find_child("HelpText", true, false) as Label
+	if panel != null and panel.visible and txt != null and txt.text.contains("Monete del Tempo") and txt.text.contains("Missione 1") and txt.text.contains("Missioni completate") and txt.text.contains("Distintivi"):
+		_ok_msg("Help nel menu: pannello con missioni, punteggi, monete, distintivi e progressi")
+	else:
+		_fail("Help non completo o non visibile")
+	menu.queue_free()
+	await get_tree().process_frame
 
 
 func _test_mondi() -> void:

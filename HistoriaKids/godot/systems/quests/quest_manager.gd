@@ -241,7 +241,9 @@ func is_main_active() -> bool:
 
 
 func start_mission_1() -> void:
-	# Avvia la Missione 1 dal menu: obiettivo iniziale "Raggiungi la capanna".
+	# Avvia la missione principale storica (nel Percorso e' la Missione 5 di Gallura).
+	if GameState.percorso_strict and MissioniAree.bloccata_da(MAIN_QUEST_ID, GameState.completed_quests) != "":
+		return
 	GameState.missione_1_attiva = true
 	if not is_active(MAIN_QUEST_ID) and not is_completed(MAIN_QUEST_ID):
 		_hint_timer = 0.0
@@ -273,7 +275,52 @@ func can_accept(id: String) -> bool:
 	for pre in q.prerequisites:
 		if not GameState.is_quest_completed(str(pre)):
 			return false
+	if GameState.percorso_strict:
+		var prev := MissioniAree.bloccata_da(id, GameState.completed_quests)
+		if prev != "":
+			return false
 	return true
+
+
+## Messaggio chiaro quando una missione del percorso e' ancora bloccata.
+func get_blocco_messaggio(id: String) -> String:
+	var prev := MissioniAree.bloccata_da(id, GameState.completed_quests)
+	if prev == "":
+		return "Prima devi completare un'altra impresa, giovane esploratore."
+	var pq := get_quest(prev)
+	var titolo := pq.title if pq != null else prev
+	var num := MissioniAree.numero_missione(prev)
+	return "Prima devi completare la Missione %d di 5: %s." % [num, titolo]
+
+
+## Avvia (o riprende) il Percorso del Giudicato per l'area: se non c'e' una
+## missione del percorso gia' attiva, accetta automaticamente la prima non
+## completata (tranne la missione principale finale, che si accetta dal NPC).
+func avvia_percorso_area(area: String) -> String:
+	var seq: Array = MissioniAree.percorso(area)
+	if seq.is_empty():
+		return ""
+	for qid_v in seq:
+		if is_active(str(qid_v)):
+			return str(qid_v)
+	var corrente := MissioniAree.missione_corrente(area, GameState.completed_quests)
+	if corrente == "":
+		return ""
+	if corrente == MAIN_QUEST_ID:
+		# La missione finale principale si accetta dal Capotribu.
+		return corrente
+	if can_accept(corrente):
+		accept(corrente)
+		return corrente
+	return corrente
+
+
+## Etichetta per HUD/dialoghi: "Missione N di 5" oppure "Incontro".
+func get_mission_label(id: String) -> String:
+	var num := MissioniAree.numero_missione(id)
+	if num >= 1 and num <= 5:
+		return "Missione %d di 5" % num
+	return "Incontro facoltativo"
 
 
 func accept(id: String) -> bool:
@@ -734,6 +781,13 @@ func _complete(id: String) -> bool:
 			Ui.show_reward(testo)
 	if Ui != null and Ui.has_method("update_quest_tracker"):
 		Ui.update_quest_tracker()
+	# Se questa missione fa parte del Percorso, segnala la successiva sbloccata.
+	var succ := MissioniAree.prossima(id)
+	if succ != "":
+		var sq := get_quest(succ)
+		var stit := sq.title if sq != null else succ
+		if Ui != null:
+			Ui.show_toast("Missione %d di 5 sbloccata: %s" % [MissioniAree.numero_missione(succ), stit])
 	GameState.save_game()
 	quest_completed.emit(id)
 	return true

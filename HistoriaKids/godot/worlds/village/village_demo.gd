@@ -238,13 +238,15 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		await CARICAMENTO.passo(self, 0.95, "Gallura: Pozzo di Santa Cristina...")
 	_build_pozzo_santa_cristina()
 	_occupa(_pozzo_sc_pos, 9.6)
-	# Missione 1: solo nel gioco, mai nella Visita Divulgativa.
-	if not visita and GameState.missione_1_attiva:
+	# Missione principale (Missione 5 di Gallura): solo nel gioco, mai nella Visita.
+	# Il nodo resta pronto anche se la missione non e' ancora sbloccata, cosi'
+	# quando il Capotribu la affida nel Percorso funziona senza ricaricare l'area.
+	if not visita:
 		var missione := MISSIONE_1_VILLAGGIO.new() as Node3D
 		missione.name = "Missione1"
 		missione.set("village", self)
 		add_child(missione)
-		if Quests != null and not Quests.is_active("prova_capotribu") and not Quests.is_completed("prova_capotribu") and Quests.get_main_quest_state() != "FIND_HUT":
+		if Quests != null and GameState.missione_1_attiva and not Quests.is_active("prova_capotribu") and not Quests.is_completed("prova_capotribu") and Quests.get_main_quest_state() != "FIND_HUT":
 			Quests.start_mission_1()
 	for p in FALO_POS:
 		_occupa(p, 2.1)

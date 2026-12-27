@@ -603,7 +603,7 @@ func update_quest_tracker() -> void:
 			_quest_panel.visible = false
 			return
 		_quest_panel.visible = true
-		_quest_title.text = q.title
+		_quest_title.text = "Missione 5 di 5 · " + q.title if MissioniAree.numero_missione(id) > 0 else q.title
 		_quest_objective.text = Quests.get_current_objective_text(id)
 		_quest_progress.text = Quests.get_progress_indicator(id)
 		var info: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {})
@@ -626,6 +626,20 @@ func update_quest_tracker() -> void:
 			sid = qid
 			break
 	if sid == "":
+		# Nessuna missione attiva: mostra la prossima missione sbloccata del percorso.
+		var area_att := MissioniAree.area_per_zona(GameState.current_area if GameState.current_area != "" else GameState.zona_selezionata)
+		var prossima := MissioniAree.missione_corrente(area_att, GameState.completed_quests)
+		var pq: QuestData = Quests.get_quest(prossima) if prossima != "" else null
+		if pq != null and Quests.can_accept(prossima):
+			_quest_panel.visible = true
+			_quest_title.text = "Prossima: Missione %d di 5 · %s" % [MissioniAree.numero_missione(prossima), pq.title]
+			_quest_objective.text = "Parla con " + pq.giver_name + " per accettare la missione."
+			_quest_progress.text = "Missioni completate: %d/%d" % [MissioniAree.totale_completate(GameState.completed_quests), MissioniAree.totale_percorso()]
+			_quest_bar.max_value = 5.0
+			_quest_bar.value = float(MissioniAree.completate_area(area_att, GameState.completed_quests))
+			_quest_hint.text = "Suggerimento: " + pq.hint1 if pq.hint1 != "" else ""
+			_quest_hint.visible = pq.hint1 != ""
+			return
 		_quest_panel.visible = false
 		return
 	var qs: QuestData = Quests.get_quest(sid)
@@ -633,7 +647,11 @@ func update_quest_tracker() -> void:
 		_quest_panel.visible = false
 		return
 	_quest_panel.visible = true
-	_quest_title.text = qs.title
+	var num_s := MissioniAree.numero_missione(sid)
+	if num_s > 0:
+		_quest_title.text = "Missione %d di 5 · %s" % [num_s, qs.title]
+	else:
+		_quest_title.text = "Incontro facoltativo · " + qs.title
 	_quest_objective.text = Quests.get_quest_current_objective(sid)
 	_quest_progress.text = Quests.get_quest_progress_indicator(sid)
 	var tot := 0
@@ -673,7 +691,13 @@ func update_counter() -> void:
 func update_status() -> void:
 	if _status == null:
 		return
-	var testo := "Monete del Tempo: %d" % GameState.coins_earned
+	var area_att := MissioniAree.area_per_zona(GameState.current_area if GameState.current_area != "" else GameState.zona_selezionata)
+	var testo := "Monete del Tempo: %d · Missioni completate: %d/%d (%s %d/5)" % [
+		GameState.coins_earned,
+		MissioniAree.totale_completate(GameState.completed_quests),
+		MissioniAree.totale_percorso(),
+		str(MissioniAree.NOMI_AREE.get(area_att, "Gallura")),
+		MissioniAree.completate_area(area_att, GameState.completed_quests)]
 	if _tool_hint != "":
 		testo += "\n" + _tool_hint
 	var ris: Array[String] = []
@@ -695,6 +719,7 @@ func _aggiorna_progressi_pausa() -> void:
 		return
 	var righe: Array[String] = []
 	righe.append("Monete del Tempo: %d - Distintivi: %d/%d - Capitoli: %d" % [GameState.coins_earned, GameState.medals.size(), MedalCatalog.total(), GameState.chapters.size()])
+	righe.append("Missioni completate: %d/%d (%s)" % [MissioniAree.totale_completate(GameState.completed_quests), MissioniAree.totale_percorso(), MissioniAree.riepilogo_percorsi(GameState.completed_quests)])
 	var ris: Array[String] = []
 	for rid in ["legna", "grano"]:
 		var q := GameState.get_resource(rid)
@@ -976,7 +1001,7 @@ func open_collection() -> void:
 		list.add_child(row)
 	# Sezione Distintivi: uno per ogni missione conclusa.
 	var badge_title := Label.new()
-	badge_title.text = "Distintivi: %d / %d" % [GameState.medals.size(), MedalCatalog.total()]
+	badge_title.text = "Distintivi: %d / %d · Missioni completate: %d / %d" % [GameState.medals.size(), MedalCatalog.total(), MissioniAree.totale_completate(GameState.completed_quests), MissioniAree.totale_percorso()]
 	badge_title.add_theme_font_size_override("font_size", 24)
 	badge_title.add_theme_color_override("font_color", COLOR_GOLD)
 	list.add_child(badge_title)

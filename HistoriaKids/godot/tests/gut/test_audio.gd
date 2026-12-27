@@ -6,6 +6,7 @@ extends GutTest
 func before_each() -> void:
 	SaveSystem.erase()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	GameState.settings = GameState.DEFAULT_SETTINGS.duplicate(true)
 	AudioManager.apply_settings()
 	AudioManager.set_interno(false)
@@ -197,6 +198,7 @@ func test_ui_e_missioni_audio() -> void:
 
 	AudioManager.reset_test_counters()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	assert_true(Quests.accept("pastore_recinto"), "missione pastore non accettata")
 	assert_gt(AudioManager.sfx_played, 0, "nessun suono all'accettazione missione")
 	var stinger_prima := AudioManager.music.get_stinger_count()

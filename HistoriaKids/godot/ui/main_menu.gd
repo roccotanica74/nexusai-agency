@@ -13,6 +13,7 @@ var _char_panel: PanelContainer
 var _mode_panel: PanelContainer
 var _zona_panel: PanelContainer
 var _settings_panel: PanelContainer
+var _help_panel: PanelContainer
 var _char_mode_label: Label
 var _online_panel: Control = null
 var _mode_buttons: Dictionary = {}
@@ -112,12 +113,13 @@ func _build() -> void:
 	sezione.add_theme_color_override("font_color", COLOR_GOLD)
 	_root.add_child(sezione)
 
-	_button("Missione 1 · La prova del Capotribù\nIl mistero della sorgente perduta", _request_missione_1, 0.0, 18, true)
+	_button("Gioca · Missione 1 di 5\nScegli il Giudicato e inizia l'avventura", _request_missione_1, 0.0, 18, true)
 	_button("Visita Divulgativa", _request_visita, 0.0, 21, true)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
 	_button("Account online", _show_online_panel, 0.0, 21, true)
 	_button("Impostazioni", _show_settings)
+	_button("Help", _show_help)
 
 	var spazio := Control.new()
 	spazio.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -151,6 +153,7 @@ func _build() -> void:
 	_build_character_panel()
 	_build_zona_panel()
 	_build_settings_panel()
+	_build_help_panel()
 
 
 func _stile_pannello_menu() -> StyleBoxFlat:
@@ -710,14 +713,12 @@ func _scegli_zona(id: String) -> void:
 
 
 func _avvia_missione_o_esplorazione(id: String) -> void:
-	if id == "gallura":
-		_start_missione_1()
-		return
-	# Le altre aree (Torres, Arborea, Calari) sono esplorazione libera:
-	# niente Missione 1 (che si svolge nel villaggio della Gallura).
+	# Ogni Giudicato parte sempre dalla sua Missione 1 di 5.
 	GameState.imposta_modo_visita(false)
+	GameState.set_zona_selezionata(id)
 	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
 	GameState.new_game(personaggio)
+	Quests.avvia_percorso_area(MissioniAree.area_per_zona(id))
 	GameState.save_game()
 	_avvia_caricamento_scena(_scena_zona_scelta())
 
@@ -809,11 +810,107 @@ func _show_settings() -> void:
 	_settings_panel.visible = true
 
 
+func _build_help_panel() -> void:
+	_help_panel = PanelContainer.new()
+	_help_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_help_panel.position = Vector2(-460.0, -300.0)
+	_help_panel.custom_minimum_size = Vector2(920.0, 600.0)
+	_help_panel.add_theme_stylebox_override("panel", _style())
+	_help_panel.visible = false
+	add_child(_help_panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_help_panel.add_child(vb)
+	var titolo := Label.new()
+	titolo.text = "Help - Come funziona HistoriaKids"
+	titolo.add_theme_font_size_override("font_size", 28)
+	titolo.add_theme_color_override("font_color", COLOR_GOLD)
+	vb.add_child(titolo)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(870.0, 470.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	var corpo := Label.new()
+	corpo.name = "HelpText"
+	corpo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	corpo.custom_minimum_size = Vector2(840.0, 0.0)
+	corpo.add_theme_font_size_override("font_size", 15)
+	corpo.add_theme_color_override("font_color", Color(0.92, 0.94, 0.97))
+	scroll.add_child(corpo)
+	var chiudi := Button.new()
+	chiudi.text = "Chiudi"
+	chiudi.custom_minimum_size = Vector2(140.0, 44.0)
+	chiudi.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_close", -4.0)
+		_help_panel.visible = false
+	)
+	vb.add_child(chiudi)
+
+
+func _show_help() -> void:
+	_mode_panel.visible = false
+	_char_panel.visible = false
+	_zona_panel.visible = false
+	_settings_panel.visible = false
+	if _online_panel != null:
+		_online_panel.visible = false
+	var corpo := _help_panel.find_child("HelpText", true, false) as Label
+	if corpo != null:
+		corpo.text = _help_body_text()
+	_help_panel.visible = true
+
+
+func _help_body_text() -> String:
+	var L: Array[String] = []
+	var tot := MissioniAree.totale_completate(GameState.completed_quests)
+	L.append("OBIETTIVO")
+	L.append("Esplori la Sardegna nuragica in 4 Giudicati: Gallura (villaggio, spiaggia, Monte Pulchiana e Pozzo di Santa Cristina), Torres, Arborea e Calari. Ogni Giudicato ha 5 missioni ufficiali: devi sempre partire dalla Missione 1 e, completandola, sblocchi la Missione 2, poi la 3, la 4 e infine la 5.")
+	L.append("")
+	L.append("MISSIONI E PERCORSO (1 -> 5)")
+	L.append("All'ingresso in un'area la Missione 1 parte automaticamente. Il tracker in alto a sinistra mostra numero, titolo, obiettivo e suggerimento. Parla con il personaggio che ha il punto esclamativo giallo per accettare la missione sbloccata. Le missioni di Gallura di Arciere, Tessitrice e Sacerdotessa sono Incontri facoltativi fuori dal percorso.")
+	L.append("Missioni completate: %d / %d" % [tot, MissioniAree.totale_percorso()])
+	L.append(MissioniAree.riepilogo_percorsi(GameState.completed_quests))
+	for area in MissioniAree.AREE_ORDINE:
+		L.append("")
+		L.append("%s - %d/5" % [str(MissioniAree.NOMI_AREE[area]), MissioniAree.completate_area(area, GameState.completed_quests)])
+		var idx := 0
+		for qid_v in MissioniAree.percorso(area):
+			idx += 1
+			var qid := str(qid_v)
+			var q := Quests.get_quest(qid)
+			var tit := q.title if q != null else qid
+			var segno := "[x]" if qid in GameState.completed_quests else "[ ]"
+			L.append("  %s Missione %d: %s" % [segno, idx, tit])
+	L.append("")
+	L.append("PUNTEGGIO E MONETE DEL TEMPO")
+	L.append("C'e' un solo sistema di punteggio: le Monete del Tempo. Tutto quello che guadagni aumenta le tue monete e il tuo punteggio; spendere monete non abbassa il punteggio. Ogni ricompensa si riceve una sola volta.")
+	L.append("- Missione facile: 150 monete (+50 se completi il facoltativo)")
+	L.append("- Missione media: 300 monete (+100 se completi il facoltativo)")
+	L.append("- Missione principale: 600 monete (+150 se completi il facoltativo)")
+	L.append("- Reperto raro: 100 monete; scoperta o osservazione: 25; incontro con un animale: 15; prima accensione di un fuoco: 10; prima attivazione di una fonte: 10; scheda enciclopedica: 10.")
+	L.append("Le missioni completate sono indicate accanto ai punteggi nell'HUD, nella pausa, nella Collezione e in questa pagina.")
+	L.append("")
+	L.append("DISTINTIVI")
+	L.append("Ogni missione conclusa sblocca un Distintivo unico con nome e descrizione. Li trovi in 'La mia collezione'. I Distintivi non si spendono: sono la prova permanente delle imprese completate.")
+	L.append("")
+	L.append("SUGGERIMENTI E AIUTO")
+	L.append("Se non capisci cosa fare, leggi il riquadro della missione: dopo qualche secondo compare un suggerimento. Se sbagli piu' volte (strumento sbagliato, cinghiale, caduta nel fiume, energia a zero) il gioco mostra subito un suggerimento piu' chiaro con i passi esatti da seguire. Puoi sempre riparlare con il personaggio della missione per rivedere obiettivi e suggerimenti.")
+	L.append("")
+	L.append("COMANDI")
+	L.append("WASD o frecce: muoviti; mouse: guarda e mira; SPAZIO: salta (premi due volte in aria per il doppio salto); E o pulsante MANO: parla, raccogli, osserva, interagisci; R o pulsante AZIONE: usa lo strumento selezionato (Ascia, Cesta, Martello, Arco, Tavola, Vaso...); F: accendi o spegni la Torcia; I o TAB: Strumenti e inventario; SHIFT: corri; CTRL/C: accovacciati; G/Q: lascia un oggetto; ESC: pausa e mappa.")
+	L.append("")
+	L.append("ENERGIA")
+	L.append("Camminare e correre consumano energia. Da fermo recuperi +20% dopo 10 secondi; un cibo recupera +70%; una fonte nuragica +30%; il giaciglio +100%. Se l'energia arriva a 0 riparti dall'inizio dell'area.")
+	return "\n".join(L)
+
+
 func _show_online_panel() -> void:
 	_mode_panel.visible = false
 	_char_panel.visible = false
 	_zona_panel.visible = false
 	_settings_panel.visible = false
+	if _help_panel != null:
+		_help_panel.visible = false
 	if _online_panel == null:
 		_online_panel = ONLINE_PANEL.new() as Control
 		add_child(_online_panel)
@@ -829,6 +926,7 @@ func _start_new_game(char_id: String) -> void:
 	# new_game non azzera GameState.settings.
 	GameState.imposta_modo_visita(false)
 	GameState.new_game(char_id)
+	Quests.avvia_percorso_area(MissioniAree.area_per_zona(GameState.get_zona_selezionata()))
 	GameState.save_game()
 	_avvia_caricamento_scena(_scena_zona_scelta())
 
@@ -840,20 +938,15 @@ func _continue_game(mode: String = "") -> bool:
 		if mode != "":
 			GameState.set_camera_mode(mode)
 			GameState.save_game()
+		Quests.avvia_percorso_area(MissioniAree.area_per_zona(GameState.current_area))
 		_avvia_caricamento_scena(_scena_zona_scelta())
 		return true
 	return false
 
 
 func _start_missione_1() -> void:
-	# La Missione 1 si svolge nel villaggio/ambiente reale, non nella scatola.
-	# La vista e l'area sono già state scelte (Impostazioni e pannello aree).
-	GameState.imposta_modo_visita(false)
-	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
-	GameState.new_game(personaggio)
-	Quests.start_mission_1()
-	GameState.save_game()
-	_avvia_caricamento_scena(_scena_zona_scelta())
+	# Avvia il Percorso del Giudicato dalla Missione 1 di 5 dell'area scelta.
+	_avvia_missione_o_esplorazione(GameState.get_zona_selezionata())
 
 
 func _start_playground() -> void:

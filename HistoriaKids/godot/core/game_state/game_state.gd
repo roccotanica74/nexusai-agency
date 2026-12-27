@@ -52,6 +52,9 @@ var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 # classifica; non diminuisce quando si spendono). xp e score restano come
 # alias in sola lettura per compatibilita' con salvataggi e test storici.
 var coins_earned: int = 0
+## true = il Percorso del Giudicato e' vincolato (Missione 1 -> 5).
+## I test storici delle meccaniche lo disattivano per accettare missioni libere.
+var percorso_strict: bool = true
 var xp: int:
 	get:
 		return coins_earned

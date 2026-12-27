@@ -16,6 +16,7 @@ var _missione: Node
 func _ready() -> void:
 	SaveSystem.erase()
 	GameState.new_game("luca")
+	GameState.percorso_strict = false
 	# Questo test verifica anche il ritorno alla vista preferita dopo gli
 	# interni: imposta esplicitamente la terza persona (il default di gioco e'
 	# la prima persona, coperta dai test GUT e da test_visita).

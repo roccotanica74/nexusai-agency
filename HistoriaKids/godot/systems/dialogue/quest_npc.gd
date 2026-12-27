@@ -358,7 +358,10 @@ func interact() -> void:
 			if Ui != null:
 				Ui.show_dialogue_card(display_name, corpo)
 	elif Quests.can_accept(quest_offer_id):
-		var righe: Array[String] = [dialogue_text, "", "Missione: " + q.title, q.description, ""]
+		var etichetta_m := "Missione"
+		if Quests.has_method("get_mission_label"):
+			etichetta_m = str(Quests.call("get_mission_label", quest_offer_id))
+		var righe: Array[String] = [dialogue_text, "", etichetta_m + ": " + q.title, q.description, ""]
 		if q.show_objectives_in_dialogue and not principale:
 			righe.append("Obiettivi:")
 			for obj in q.objectives:
@@ -375,7 +378,10 @@ func interact() -> void:
 			Ui.show_dialogue_card(display_name, "\n".join(righe), "Accetta la missione", Callable(self, "_accetta_missione"))
 	else:
 		if Ui != null:
-			Ui.show_dialogue_card(display_name, "Prima devi completare un'altra impresa, giovane esploratore.")
+			var msg_blocco := "Prima devi completare un'altra impresa, giovane esploratore."
+			if Quests.has_method("get_blocco_messaggio"):
+				msg_blocco = str(Quests.call("get_blocco_messaggio", quest_offer_id))
+			Ui.show_dialogue_card(display_name, msg_blocco)
 
 
 func _accetta_missione() -> void:
