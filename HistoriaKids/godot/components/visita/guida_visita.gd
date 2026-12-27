@@ -197,10 +197,18 @@ func _process(delta: float) -> void:
 			if not _parlando:
 				_riproduci_stato()
 		if vicino:
-			# si gira verso il visitatore che si avvicina
-			var target := atan2(-d.x, -d.z)
-			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
+			# si gira verso il visitatore che si avvicina. Attenzione: _visual e'
+			# figlio della guida (che ha gia' la rotazione iniziale verso il
+			# monumento), quindi il target va convertito in coordinate locali.
+			var target_mondo := atan2(-d.x, -d.z)
+			var target_locale := wrapf(target_mondo - rotation.y, -PI, PI)
+			_visual.rotation.y = lerp_angle(_visual.rotation.y, target_locale, clampf(delta * 4.5, 0.0, 1.0))
 		else:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
-		if _anim == null:
-			_visual.position.y = sin(_t * 1.5) * 0.012
+		# Piccoli movimenti (respiro/oscillazione) quando il visitatore e' vicino.
+		var y_target := 0.0
+		if vicino:
+			y_target = 0.012 + 0.018 * (0.5 + 0.5 * sin(_t * 2.2))
+		_visual.position.y = lerpf(_visual.position.y, y_target, clampf(delta * 5.0, 0.0, 1.0))
+		if _anim == null and vicino:
+			_visual.position.y += sin(_t * 1.8) * 0.004

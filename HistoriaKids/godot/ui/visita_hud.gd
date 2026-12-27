@@ -30,10 +30,13 @@ var _start_overlay: ColorRect
 var _pause_panel: PanelContainer
 var _map_panel: PanelContainer
 var _map: Control = null
+var _map_title: Label = null
 var _quality_btn: Button = null
 var _joystick: JoystickVirtuale = null
 var _salta_btn: Button = null
 var _char_buttons: Dictionary = {}
+var _char_label: Label = null
+var _char_row: HBoxContainer = null
 
 
 func _ready() -> void:
@@ -259,6 +262,8 @@ func _build_ui() -> void:
 
 	# --- overlay iniziale "Inizia la visita"
 	_build_start_overlay()
+	if not GameState.camera_mode_changed.is_connected(_on_camera_mode_changed):
+		GameState.camera_mode_changed.connect(_on_camera_mode_changed)
 
 
 func _build_start_overlay() -> void:
@@ -308,13 +313,18 @@ func _build_start_overlay() -> void:
 	sc_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	sc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sc_lbl)
+	_char_label = sc_lbl
 	var row_char := HBoxContainer.new()
 	row_char.alignment = BoxContainer.ALIGNMENT_CENTER
 	row_char.add_theme_constant_override("separation", 22)
 	_personaggio_button(row_char, "Luca", "luca")
 	_personaggio_button(row_char, "Sofia", "sofia")
 	vb.add_child(row_char)
+	_char_row = row_char
 	_aggiorna_stile_personaggio()
+	# La scelta Luca/Sofia compare solo in terza persona: in prima persona
+	# (default) non si sceglie nulla e il modello non si vede.
+	_aggiorna_visibilita_personaggio()
 	var controlli := Label.new()
 	controlli.text = "PC: W A S D / frecce, mouse per la visuale, E per ascoltare, Spazio per saltare.\nTouch: joystick a sinistra, trascina a destra per la visuale, SALTA e Ascolta."
 	controlli.add_theme_font_size_override("font_size", 14)
@@ -338,6 +348,18 @@ func _personaggio_button(parent: HBoxContainer, text: String, id: String) -> voi
 	b.pressed.connect(func() -> void: _scegli_personaggio(id))
 	parent.add_child(b)
 	_char_buttons[id] = b
+
+
+func _aggiorna_visibilita_personaggio() -> void:
+	var terza := not GameState.is_first_person()
+	if _char_label != null:
+		_char_label.visible = terza
+	if _char_row != null:
+		_char_row.visible = terza
+
+
+func _on_camera_mode_changed(_mode: String) -> void:
+	_aggiorna_visibilita_personaggio()
 
 
 func _scegli_personaggio(id: String) -> void:
@@ -447,6 +469,7 @@ func _build_mappa() -> void:
 	t.add_theme_color_override("font_color", COLOR_GOLD)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
+	_map_title = t
 	var chiudi := _make_button("Chiudi", 18)
 	chiudi.pressed.connect(_chiudi_mappa)
 	head.add_child(chiudi)
@@ -514,6 +537,8 @@ func _apri_mappa() -> void:
 	_pause_panel.visible = false
 	if _world != null and _map != null:
 		_map.call("apri", _world)
+		if _map_title != null:
+			_map_title.text = "Mappa della visita · " + str(_map.call("nome_zona_attiva"))
 	_map_panel.visible = true
 	_congela_player(true)
 

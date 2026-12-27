@@ -51,10 +51,15 @@ var _panel_encyclopedia: PanelContainer
 var _panel_inventory: PanelContainer
 var _panel_mappa: PanelContainer = null
 var _mappa: Control = null
+var _mappa_titolo: Label = null
 var _mappa_obiettivi_label: Label = null
 var _mappa_stato_label: Label = null
 var _map_btn: Button = null
 var _inventory_grid: GridContainer
+var _inventory_scroll: ScrollContainer = null
+var _inventory_slots: Dictionary = {}
+var _inventory_ids: Array = []
+var _inventory_selected := 0
 var _inv_from_pause := false
 var _detail_title: Label
 var _detail_body: RichTextLabel
@@ -122,6 +127,19 @@ func _process(delta: float) -> void:
 		move_vector = _joystick.value
 	else:
 		move_vector = Vector2.ZERO
+	# Navigazione immediata di Strumenti e inventario (frecce/WASD + Invio/E).
+	if _panel_inventory != null and _panel_inventory.visible:
+		var riga := maxi(_inventory_grid.columns, 1) if _inventory_grid != null else 3
+		if Input.is_action_just_pressed("move_forward") or Input.is_action_just_pressed("ui_up"):
+			_muovi_selezione_inventario(-riga)
+		elif Input.is_action_just_pressed("move_back") or Input.is_action_just_pressed("ui_down"):
+			_muovi_selezione_inventario(riga)
+		elif Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("ui_left"):
+			_muovi_selezione_inventario(-1)
+		elif Input.is_action_just_pressed("move_right") or Input.is_action_just_pressed("ui_right"):
+			_muovi_selezione_inventario(1)
+		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("ui_accept"):
+			_attiva_slot_inventario()
 	if _toast_timer > 0.0:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast != null:
@@ -1085,7 +1103,7 @@ func _build_inventory() -> void:
 	vb.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "Premi su uno strumento posseduto per equipaggiarlo. Tasti: F/R torcia e strumento, I inventario. Su touch usa AZIONE. I cibi danno +70% energia; clicca una fonte nuragica per +30%."
+	subtitle.text = "Scorri con mouse, frecce o W/S per scegliere; premi Invio/E o clicca uno strumento posseduto per equipaggiarlo. Tasti: F/R torcia e strumento, I inventario. Su touch usa AZIONE. I cibi danno +70% energia; clicca una fonte nuragica per +30%."
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.custom_minimum_size = Vector2(820, 0)
 	subtitle.add_theme_font_size_override("font_size", 15)
@@ -1095,7 +1113,9 @@ func _build_inventory() -> void:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(820, 440)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	vb.add_child(scroll)
+	_inventory_scroll = scroll
 
 	_inventory_grid = GridContainer.new()
 	_inventory_grid.name = "Griglia"
@@ -1103,6 +1123,65 @@ func _build_inventory() -> void:
 	_inventory_grid.add_theme_constant_override("h_separation", 12)
 	_inventory_grid.add_theme_constant_override("v_separation", 12)
 	scroll.add_child(_inventory_grid)
+
+	# Costruisce gli slot UNA SOLA VOLTA all'avvio (icone comprese): all'apertura
+	# della schermata si aggiornano solo testi/colori, senza blocchi o ricariche.
+	_inventory_slots = {}
+	_inventory_ids = []
+	for id_v in ToolCatalog.ids():
+		var id := str(id_v)
+		var info: Dictionary = ToolCatalog.get_tool(id)
+		var b := Button.new()
+		b.name = "Slot_" + id
+		b.custom_minimum_size = Vector2(258, 132)
+		b.focus_mode = Control.FOCUS_NONE
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.pressed.connect(_equip_from_inventory.bind(id))
+
+		var icon_path: String = str(info.get("icon", ""))
+		if icon_path != "" and ResourceLoader.exists(icon_path):
+			var tr := TextureRect.new()
+			tr.name = "Icona"
+			var tex: Texture2D = load(icon_path) as Texture2D
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.position = Vector2(10, 12)
+			tr.size = Vector2(96, 96)
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			b.add_child(tr)
+
+		var lbl_name := Label.new()
+		lbl_name.name = "Nome"
+		lbl_name.add_theme_font_size_override("font_size", 20)
+		lbl_name.position = Vector2(114, 12)
+		lbl_name.size = Vector2(136, 28)
+		lbl_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_name)
+
+		var lbl_desc := Label.new()
+		lbl_desc.name = "Descrizione"
+		lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl_desc.add_theme_font_size_override("font_size", 12)
+		lbl_desc.add_theme_color_override("font_color", Color(0.80, 0.83, 0.87))
+		lbl_desc.position = Vector2(114, 42)
+		lbl_desc.size = Vector2(136, 62)
+		lbl_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_desc)
+
+		var lbl_stato := Label.new()
+		lbl_stato.name = "Stato"
+		lbl_stato.add_theme_font_size_override("font_size", 12)
+		lbl_stato.position = Vector2(114, 104)
+		lbl_stato.size = Vector2(138, 22)
+		lbl_stato.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(lbl_stato)
+
+		_inventory_grid.add_child(b)
+		_inventory_slots[id] = b
+		_inventory_ids.append(id)
+	_inventory_selected = 0
+	_refresh_inventory()
 
 	var close := Button.new()
 	close.text = "Chiudi"
@@ -1114,87 +1193,101 @@ func _build_inventory() -> void:
 func _refresh_inventory() -> void:
 	if _inventory_grid == null:
 		return
-	for c in _inventory_grid.get_children():
-		_inventory_grid.remove_child(c)
-		c.queue_free()
 	var player := get_tree().get_first_node_in_group("player")
 	var equipaggiato := ""
 	if player != null:
 		equipaggiato = str(player.get("equipped_tool"))
-	for id_v in ToolCatalog.ids():
+	_inventory_selected = clampi(_inventory_selected, 0, maxi(_inventory_ids.size() - 1, 0))
+	var id_sel := str(_inventory_ids[_inventory_selected]) if _inventory_selected < _inventory_ids.size() else ""
+	for id_v in _inventory_ids:
 		var id := str(id_v)
 		var info: Dictionary = ToolCatalog.get_tool(id)
 		var posseduto := GameState.has_tool(id)
-		var b := Button.new()
-		b.name = "Slot_" + id
-		b.custom_minimum_size = Vector2(258, 132)
-		b.focus_mode = Control.FOCUS_NONE
 		var attivo := posseduto and id == equipaggiato
+		var sel := id == id_sel
+		var b := _inventory_slots.get(id) as Button
+		if b == null:
+			continue
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.20, 0.17, 0.10, 0.96) if attivo else Color(0.12, 0.15, 0.19, 0.94)
-		sb.border_color = COLOR_GOLD if attivo else Color(0.35, 0.40, 0.46)
-		sb.set_border_width_all(2 if attivo else 1)
+		if attivo:
+			sb.bg_color = Color(0.20, 0.17, 0.10, 0.96)
+		elif sel:
+			sb.bg_color = Color(0.14, 0.20, 0.28, 0.96)
+		else:
+			sb.bg_color = Color(0.12, 0.15, 0.19, 0.94)
+		sb.border_color = COLOR_GOLD if attivo else (Color(0.72, 0.85, 1.0) if sel else Color(0.35, 0.40, 0.46))
+		sb.set_border_width_all(3 if sel else (2 if attivo else 1))
 		sb.set_corner_radius_all(12)
 		for st in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(st, sb)
-		b.pressed.connect(_equip_from_inventory.bind(id))
 
-		var icon_path: String = str(info.get("icon", ""))
-		if icon_path != "" and ResourceLoader.exists(icon_path):
-			var tr := TextureRect.new()
-			var tex: Texture2D = load(icon_path) as Texture2D
-			tr.texture = tex
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.position = Vector2(10, 12)
-			tr.size = Vector2(96, 96)
-			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tr := b.get_node_or_null("Icona") as TextureRect
+		if tr != null:
 			tr.modulate = Color(1, 1, 1, 1) if posseduto else Color(0.35, 0.35, 0.35, 0.55)
-			b.add_child(tr)
+		var lbl_name := b.get_node_or_null("Nome") as Label
+		if lbl_name != null:
+			lbl_name.text = str(info.get("name", id)) if posseduto else "??? (da trovare)"
+			lbl_name.add_theme_color_override("font_color", COLOR_GOLD if posseduto else Color(0.6, 0.62, 0.65))
+		var lbl_desc := b.get_node_or_null("Descrizione") as Label
+		if lbl_desc != null:
+			lbl_desc.text = str(info.get("description", "")) if posseduto else "Esplora il mondo per trovarlo."
+		var lbl_stato := b.get_node_or_null("Stato") as Label
+		if lbl_stato != null:
+			if attivo:
+				lbl_stato.text = "EQUIPAGGIATO"
+				lbl_stato.add_theme_color_override("font_color", COLOR_GOLD)
+			elif posseduto:
+				lbl_stato.text = str(info.get("use", "")) if str(info.get("use", "")) != "" else "Premi per equipaggiare"
+				lbl_stato.add_theme_color_override("font_color", Color(0.70, 0.90, 0.72))
+			else:
+				lbl_stato.text = "Non posseduto"
+				lbl_stato.add_theme_color_override("font_color", Color(0.55, 0.57, 0.60))
 
-		var lbl_name := Label.new()
-		lbl_name.text = str(info.get("name", id)) if posseduto else "??? (da trovare)"
-		lbl_name.add_theme_font_size_override("font_size", 20)
-		lbl_name.add_theme_color_override("font_color", COLOR_GOLD if posseduto else Color(0.6, 0.62, 0.65))
-		lbl_name.position = Vector2(114, 12)
-		lbl_name.size = Vector2(136, 28)
-		lbl_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(lbl_name)
 
-		var lbl_desc := Label.new()
-		lbl_desc.text = str(info.get("description", "")) if posseduto else "Esplora il mondo per trovarlo."
-		lbl_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl_desc.add_theme_font_size_override("font_size", 12)
-		lbl_desc.add_theme_color_override("font_color", Color(0.80, 0.83, 0.87))
-		lbl_desc.position = Vector2(114, 42)
-		lbl_desc.size = Vector2(136, 62)
-		lbl_desc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(lbl_desc)
+func _muovi_selezione_inventario(passi: int) -> void:
+	if _inventory_ids.is_empty():
+		return
+	_inventory_selected = clampi(_inventory_selected + passi, 0, _inventory_ids.size() - 1)
+	_refresh_inventory()
+	_assicura_slot_visibile()
 
-		var lbl_stato := Label.new()
-		if attivo:
-			lbl_stato.text = "EQUIPAGGIATO"
-			lbl_stato.add_theme_color_override("font_color", COLOR_GOLD)
-		elif posseduto:
-			lbl_stato.text = str(info.get("use", "")) if str(info.get("use", "")) != "" else "Premi per equipaggiare"
-			lbl_stato.add_theme_color_override("font_color", Color(0.70, 0.90, 0.72))
-		else:
-			lbl_stato.text = "Non posseduto"
-			lbl_stato.add_theme_color_override("font_color", Color(0.55, 0.57, 0.60))
-		lbl_stato.add_theme_font_size_override("font_size", 12)
-		lbl_stato.position = Vector2(114, 104)
-		lbl_stato.size = Vector2(138, 22)
-		lbl_stato.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(lbl_stato)
-		_inventory_grid.add_child(b)
+
+func _assicura_slot_visibile() -> void:
+	if _inventory_scroll == null or _inventory_selected < 0 or _inventory_selected >= _inventory_ids.size():
+		return
+	var id := str(_inventory_ids[_inventory_selected])
+	var b := _inventory_slots.get(id) as Control
+	if b != null:
+		_inventory_scroll.ensure_control_visible(b)
+
+
+func _attiva_slot_inventario() -> void:
+	if _inventory_selected < 0 or _inventory_selected >= _inventory_ids.size():
+		return
+	_equip_from_inventory(str(_inventory_ids[_inventory_selected]))
 
 
 func open_inventory() -> void:
 	AudioManager.play_ui("ui_open", -4.0)
+	# Selezione iniziale: strumento equipaggiato, altrimenti il primo posseduto.
+	var player := get_tree().get_first_node_in_group("player")
+	var eq := ""
+	if player != null:
+		eq = str(player.get("equipped_tool"))
+	var idx := 0
+	if eq != "" and _inventory_ids.has(eq):
+		idx = _inventory_ids.find(eq)
+	else:
+		for i in range(_inventory_ids.size()):
+			if GameState.has_tool(str(_inventory_ids[i])):
+				idx = i
+				break
+	_inventory_selected = idx
 	_refresh_inventory()
 	_panel_inventory.visible = true
 	hide_hud_only()
 	_freeze(true)
+	call_deferred("_assicura_slot_visibile")
 
 
 func close_inventory() -> void:
@@ -1548,10 +1641,11 @@ func _build_map() -> void:
 	testata.add_theme_constant_override("separation", 12)
 	vb.add_child(testata)
 	var titolo := Label.new()
-	titolo.text = "Mappa di HistoriaKids"
+	titolo.text = "Mappa"
 	titolo.add_theme_font_size_override("font_size", 26)
 	titolo.add_theme_color_override("font_color", COLOR_GOLD)
 	testata.add_child(titolo)
+	_mappa_titolo = titolo
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	testata.add_child(sp)
@@ -1626,6 +1720,8 @@ func open_map() -> void:
 	var mondo: Node = pl.get_parent() if pl != null else get_tree().current_scene
 	if _mappa != null:
 		_mappa.call("apri", mondo)
+		if _mappa_titolo != null:
+			_mappa_titolo.text = "Mappa di " + str(_mappa.call("nome_zona_attiva"))
 		var ob: Array = _mappa.call("ottieni_obiettivi_missione")
 		var attiva := bool(_mappa.call("ottieni_missione_attiva"))
 		if _mappa_stato_label != null:

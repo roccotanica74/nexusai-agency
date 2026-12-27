@@ -24,6 +24,7 @@ func _ready() -> void:
 func _esegui() -> void:
 	GameState.modo_visita = true
 	GameState.current_area = "visita"
+	GameState.set_camera_mode("first")
 	Ui.hide_all()
 	var scn := load("res://worlds/village/village_demo.tscn") as PackedScene
 	if scn == null:
@@ -92,9 +93,20 @@ func _esegui() -> void:
 		return
 	var char_btns: Dictionary = hud.get("_char_buttons")
 	if char_btns.has("luca") and char_btns.has("sofia"):
-		_ok_msg("scelta personaggio Luca/Sofia presente nell'overlay")
+		_ok_msg("bottoni Luca/Sofia presenti nell'overlay")
 	else:
 		_fail("bottoni Luca/Sofia mancanti nell'overlay")
+	var char_row := hud.get("_char_row") as HBoxContainer
+	if char_row != null and not char_row.visible:
+		_ok_msg("in prima persona la scelta personaggio non viene mostrata")
+	else:
+		_fail("in prima persona la scelta personaggio non deve comparire")
+	GameState.set_camera_mode("third")
+	await get_tree().process_frame
+	if char_row != null and char_row.visible:
+		_ok_msg("in terza persona compare la scelta Luca/Sofia")
+	else:
+		_fail("in terza persona la scelta Luca/Sofia deve comparire")
 	hud.call("_scegli_personaggio", "sofia")
 	for i in range(3):
 		await get_tree().process_frame
@@ -141,6 +153,29 @@ func _esegui() -> void:
 		_ok_msg("guida si gira e saluta/muove le braccia all'avvicinarsi")
 	else:
 		_fail("guida non sta salutando il visitatore vicino")
+	# La guida deve guardare davvero il visitatore (fronte del modello verso di lui)
+	for i in range(45):
+		await get_tree().process_frame
+	var visual_g := g0.get_node_or_null("Visual") as Node3D
+	if visual_g != null:
+		var fronte := -visual_g.global_transform.basis.z.normalized()
+		var verso_visit := player.global_position - g0.global_position
+		verso_visit.y = 0.0
+		if verso_visit.length() > 0.001:
+			verso_visit = verso_visit.normalized()
+			if fronte.dot(verso_visit) > 0.85:
+				_ok_msg("guida girata verso il visitatore (fronte corretta)")
+			else:
+				_fail("guida non guarda il visitatore: dot=%.2f" % fronte.dot(verso_visit))
+		else:
+			_fail("distanza guida-visitatore nulla")
+	else:
+		_fail("nodo Visual guida mancante")
+	# Piccolo movimento del corpo quando il visitatore e' vicino
+	if visual_g != null and absf(visual_g.position.y) > 0.001:
+		_ok_msg("guida fa piccoli movimenti mentre accoglie il visitatore")
+	else:
+		_fail("nessun piccolo movimento della guida vicino al visitatore")
 	var pannello := hud.get("_guide_panel") as PanelContainer
 	if pannello != null and pannello.visible:
 		_ok_msg("pannello guida visibile")
@@ -176,6 +211,7 @@ func _esegui() -> void:
 
 func _concludi() -> void:
 	GameState.modo_visita = false
+	GameState.set_camera_mode("first")
 	GameState.set_character("luca")
 	if _errori == 0:
 		print("TEST_VISITA_OK (%d controlli)" % _ok)

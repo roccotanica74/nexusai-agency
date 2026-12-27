@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Catalogo delle aree di gioco (4 Giudicati sardi, mappa Giudicati_sardi_2.svg).
 ## Prima di iniziare il giocatore sceglie l'area: si carica solo la sua scena.
-## Per ora è disponibile solo la Gallura (contiene tutte le costruzioni realizzate);
-## Torres, Arborea e Calari sono aree vuote da popolare in seguito.
+## Gallura e Torres sono disponibili; Arborea e Calari sono aree vuote da
+## popolare in seguito.
 
 const ORDINE := ["gallura", "torres", "arborea", "calari"]
 
@@ -20,10 +20,10 @@ const ZONE := {
 	"torres": {
 		"nome": "Torres",
 		"colore": Color(0.74, 0.55, 0.90, 1.0),
-		"disponibile": false,
-		"stato": "In arrivo",
-		"descrizione": "Area vuota: sarà popolata prossimamente.",
-		"scena": "",
+		"disponibile": true,
+		"stato": "Disponibile",
+		"descrizione": "Grande montagna con 2 sentieri, 4 domus e nuraghe monotorre in vetta.",
+		"scena": "res://worlds/torres/torres_demo.tscn",
 	},
 	"arborea": {
 		"nome": "Arborea",

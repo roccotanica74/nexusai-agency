@@ -39,32 +39,47 @@ func test_menu_impostazioni_vista_e_personaggio() -> void:
 	assert_not_null(char_panel, "pannello scelta personaggio mancante")
 	assert_not_null(settings_panel, "pannello impostazioni mancante")
 	assert_false(mode_panel.visible, "pannello vista non deve aprirsi da solo")
-	# Default di piattaforma: prima persona su mobile (Android), terza su desktop.
+	# Default: PRIMA persona su tutte le piattaforme.
 	GameState.settings["camera_mode"] = ""
-	assert_eq(GameState.get_camera_mode(), "first" if OS.has_feature("mobile") else "third", "vista predefinita errata per la piattaforma")
+	assert_eq(GameState.get_camera_mode(), "first", "vista predefinita errata: deve essere prima persona")
 	menu.call("_show_settings")
 	assert_true(settings_panel.visible, "pannello impostazioni non aperto")
 	var bottoni: Dictionary = menu.get("_view_buttons")
 	assert_true(bottoni.has("first") and bottoni.has("third"), "selettore vista assente nelle impostazioni")
+	var pers_btn: Dictionary = menu.get("_personaggio_buttons")
+	assert_true(pers_btn.has("luca") and pers_btn.has("sofia"), "scelta personaggio assente nelle impostazioni")
+	(pers_btn["sofia"] as Button).emit_signal("pressed")
+	assert_eq(GameState.selected_character, "sofia", "personaggio non aggiornato dalle impostazioni")
+	(pers_btn["luca"] as Button).emit_signal("pressed")
+	assert_eq(GameState.selected_character, "luca", "personaggio non tornato a Luca")
 	GameState.set_camera_mode("first")
 	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
+	# Prima persona: nessun popup personaggio, si parte direttamente.
+	menu.set("_loading_active", true)
 	menu.call("_request_new_game")
 	var zona_panel := menu.get("_zona_panel") as PanelContainer
 	assert_not_null(zona_panel, "pannello scelta area mancante")
 	assert_true(zona_panel.visible, "prima della partita deve aprirsi la scelta area")
 	menu.call("_scegli_zona", "gallura")
 	assert_false(zona_panel.visible, "scelta area non chiusa dopo Gallura")
-	assert_false(settings_panel.visible, "impostazioni non chiuse aprendo la scelta personaggio")
-	assert_false(mode_panel.visible, "la scelta vista non deve più comparire")
-	assert_true(char_panel.visible, "deve aprirsi direttamente la scelta personaggio")
+	assert_false(char_panel.visible, "in prima persona non deve comparire il popup Luca/Sofia")
+	# Terza persona: compare il popup Luca/Sofia.
+	GameState.new_game("luca")
+	GameState.set_camera_mode("third")
+	menu.call("_request_new_game")
+	menu.call("_scegli_zona", "gallura")
+	assert_false(zona_panel.visible, "scelta area non chiusa dopo Gallura (terza persona)")
+	assert_false(mode_panel.visible, "la scelta vista non deve comparire")
+	assert_true(char_panel.visible, "in terza persona deve comparire la scelta personaggio")
 	_aggiorna_etichetta(menu)
 	var etichetta := menu.get("_char_mode_label") as Label
 	assert_not_null(etichetta, "etichetta vista nel pannello personaggio mancante")
-	assert_true(etichetta.text.contains("Prima persona"), "etichetta vista non aggiornata: " + etichetta.text)
-	GameState.set_camera_mode("third")
+	assert_true(etichetta.text.contains("Terza persona"), "etichetta vista non aggiornata: " + etichetta.text)
+	GameState.set_camera_mode("first")
 	_aggiorna_etichetta(menu)
-	assert_false(GameState.is_first_person(), "scelta terza persona non registrata")
-	assert_true(etichetta.text.contains("Terza persona"), "etichetta terza persona errata: " + etichetta.text)
+	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
+	assert_true(etichetta.text.contains("Prima persona"), "etichetta prima persona errata: " + etichetta.text)
+	menu.set("_loading_active", false)
 	# pulsante Missione 1 nel menu principale
 	var trovato_missione := false
 	for nodo in menu.find_children("*", "Button", true, false):
@@ -93,7 +108,8 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	assert_false(mode_panel.visible, "pannello vista deve restare nascosto")
 	assert_eq(ZoneCatalog.ORDINE, ["gallura", "torres", "arborea", "calari"], "nomi aree Giudicati errati")
 	assert_true(ZoneCatalog.disponibile("gallura"), "Gallura deve essere disponibile")
-	assert_false(ZoneCatalog.disponibile("torres"), "Torres deve essere vuota/in arrivo")
+	assert_true(ZoneCatalog.disponibile("torres"), "Torres deve essere disponibile (montagna con sentieri, domus e nuraghe)")
+	assert_eq(ZoneCatalog.scena_zona("torres"), "res://worlds/torres/torres_demo.tscn", "scena di Torres errata")
 	assert_false(ZoneCatalog.disponibile("arborea"), "Arborea deve essere vuota/in arrivo")
 	assert_false(ZoneCatalog.disponibile("calari"), "Calari deve essere vuota/in arrivo")
 	var bottoni: Dictionary = menu.get("_zona_buttons")
@@ -103,19 +119,70 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	assert_true(zona_panel.visible, "Missione 1 deve aprire la scelta area")
 	assert_false(mode_panel.visible, "Missione 1 non deve mostrare il pannello vista")
 	var stato := menu.get("_zona_stato_label") as Label
-	menu.call("_scegli_zona", "torres")
+	menu.call("_scegli_zona", "arborea")
 	assert_true(zona_panel.visible, "area non disponibile non deve far partire il gioco")
-	assert_true(stato != null and stato.text.contains("Torres"), "messaggio area in arrivo mancante")
+	assert_true(stato != null and stato.text.contains("Arborea"), "messaggio area in arrivo mancante")
 	menu.call("_annulla_scelta_zona")
 	assert_false(zona_panel.visible, "Indietro non chiude la scelta area")
-	# Nuova partita: Gallura -> scelta personaggio
+	# Nuova partita in terza persona: Gallura -> scelta personaggio
+	GameState.set_camera_mode("third")
 	menu.call("_request_new_game")
 	assert_true(zona_panel.visible, "nuova partita deve aprire la scelta area")
 	menu.call("_scegli_zona", "gallura")
-	assert_true(char_panel.visible, "dopo Gallura si apre la scelta personaggio")
+	assert_true(char_panel.visible, "in terza persona dopo Gallura si apre la scelta personaggio")
 	assert_false(zona_panel.visible, "pannello area deve chiudersi")
 	assert_false(mode_panel.visible, "non deve chiedere la vista")
 	assert_eq(GameState.zona_selezionata, "gallura", "zona selezionata non impostata")
+	# Torres disponibile: in terza persona si apre la scelta personaggio
+	menu.call("_request_new_game")
+	assert_true(zona_panel.visible, "nuova partita deve riaprire la scelta area")
+	menu.call("_scegli_zona", "torres")
+	assert_false(zona_panel.visible, "Torres disponibile deve chiudere la scelta area")
+	assert_true(char_panel.visible, "dopo Torres si apre la scelta personaggio")
+	assert_eq(GameState.zona_selezionata, "torres", "zona selezionata Torres non impostata")
+	# Missione 1 in prima persona: nessun popup personaggio, parte subito.
+	GameState.new_game("luca")
+	GameState.set_camera_mode("first")
+	menu.set("_loading_active", true)
+	menu.call("_request_missione_1")
+	menu.call("_scegli_zona", "gallura")
+	assert_false(char_panel.visible, "in prima persona la Missione 1 non deve chiedere il personaggio")
+	assert_true(GameState.missione_1_attiva, "in prima persona la Missione 1 deve partire subito")
+	GameState.new_game("luca")
+	GameState.set_camera_mode("third")
+	menu.call("_request_missione_1")
+	menu.call("_scegli_zona", "torres")
+	assert_true(char_panel.visible, "in terza persona la Missione 1/area deve chiedere il personaggio")
+	menu.set("_loading_active", false)
+
+
+func test_inventario_pronto_senza_ricostruzione_e_navigabile() -> void:
+	Ui.hide_all()
+	GameState.new_game("luca")
+	GameState.add_tool("torcia")
+	Ui.open_inventory()
+	await get_tree().process_frame
+	var panel := Ui.get("_panel_inventory") as PanelContainer
+	assert_true(panel != null and panel.visible, "pannello inventario non visibile")
+	var griglia := Ui.get("_inventory_grid") as GridContainer
+	var ids_attesi: Array = ToolCatalog.ids()
+	assert_eq(griglia.get_child_count(), ids_attesi.size(), "slot inventario non pre-costruiti")
+	var primo := griglia.get_child(0)
+	var slots: Dictionary = Ui.get("_inventory_slots")
+	assert_eq(slots.size(), ids_attesi.size(), "slot non registrati nell'inventario")
+	# Il refresh non deve distruggere/ricreare gli slot: apertura immediata e stabile.
+	Ui.call("_refresh_inventory")
+	assert_true(is_instance_valid(primo) and griglia.get_child_count() == ids_attesi.size(), "il refresh ricrea gli slot dell'inventario")
+	assert_eq(griglia.get_child(0), primo, "gli slot devono restare gli stessi oggetti")
+	# Navigazione su/giu' con selezione e scroll.
+	var sel0 := int(Ui.get("_inventory_selected"))
+	Ui.call("_muovi_selezione_inventario", 3)
+	var sel1 := int(Ui.get("_inventory_selected"))
+	assert_eq(sel1, sel0 + 3, "spostamento giu' di una riga errato")
+	Ui.call("_muovi_selezione_inventario", -3)
+	assert_eq(int(Ui.get("_inventory_selected")), sel0, "spostamento su' di una riga errato")
+	Ui.close_inventory()
+	Ui.hide_all()
 
 
 func test_pulsante_mano_sopra_salta_parla() -> void:

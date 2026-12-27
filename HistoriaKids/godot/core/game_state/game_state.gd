@@ -156,8 +156,9 @@ func scena_zona_corrente() -> String:
 # ---------------------------------------------------------------- vista camera
 
 func default_camera_mode() -> String:
-	# Sull'app Android (mobile) la vista predefinita è la prima persona.
-	return "first" if OS.has_feature("mobile") else "third"
+	# Vista predefinita: PRIMA persona su tutte le piattaforme (visita e missioni).
+	# La terza persona si sceglie solo dalle Impostazioni.
+	return "first"
 
 
 func get_camera_mode() -> String:

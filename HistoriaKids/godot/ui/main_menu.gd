@@ -1,8 +1,8 @@
 extends Control
 
-## Menu principale: avvio avventura (scelta vista prima/terza persona e
-## personaggio), continuazione, Playground, enciclopedia, collezione e
-## impostazioni audio/vista.
+## Menu principale: avvio avventura, continuazione, Playground, enciclopedia,
+## collezione e impostazioni audio/vista/personaggio. Prima persona di default:
+## nessun popup personaggio; in terza persona compare la scelta Luca/Sofia.
 
 const COLOR_GOLD := Color(1.0, 0.86, 0.45)
 const ONLINE_PANEL := preload("res://ui/online_panel.gd")
@@ -18,8 +18,12 @@ var _online_panel: Control = null
 var _mode_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
 var _quality_buttons: Dictionary = {}
+var _personaggio_buttons: Dictionary = {}
 var _zona_buttons: Dictionary = {}
 var _zona_stato_label: Label = null
+## Azione da eseguire dopo la scelta del personaggio (solo in terza persona):
+## "new" o "mission1".
+var _pending_char_action := ""
 ## Flusso in attesa della scelta dell'area (Giudicato): "mission1", "visita", "new", "continue".
 var _pending_zona := ""
 ## Flusso in attesa della scelta obbligatoria prima/terza persona:
@@ -41,6 +45,7 @@ func _ready() -> void:
 	_aggiorna_stile_modalita()
 	_aggiorna_stile_vista()
 	_aggiorna_stile_qualita()
+	_aggiorna_stile_personaggio()
 	if GameState.is_web() and not GameState.url_visita_gestito and GameState.url_chiede_visita():
 		GameState.url_visita_gestito = true
 		_request_visita.call_deferred()
@@ -329,21 +334,12 @@ func _build_character_panel() -> void:
 	row_back.add_theme_constant_override("separation", 12)
 	vb.add_child(row_back)
 
-	var cambia := Button.new()
-	cambia.text = "Cambia vista"
-	cambia.custom_minimum_size = Vector2(160, 44)
-	cambia.pressed.connect(func() -> void:
-		AudioManager.play_ui("ui_back", -4.0)
-		_char_panel.visible = false
-		_show_mode_select()
-	)
-	row_back.add_child(cambia)
-
 	var back := Button.new()
 	back.text = "Indietro"
 	back.custom_minimum_size = Vector2(140, 44)
 	back.pressed.connect(func() -> void:
 		AudioManager.play_ui("ui_back", -4.0)
+		_pending_char_action = ""
 		_char_panel.visible = false
 	)
 	row_back.add_child(back)
@@ -362,7 +358,7 @@ func _char_button(parent: HBoxContainer, name_txt: String, col: Color, id: Strin
 	sb.corner_radius_bottom_right = 16
 	b.add_theme_stylebox_override("normal", sb)
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_confirm", -3.0))
-	b.pressed.connect(_start_new_game.bind(id))
+	b.pressed.connect(_scegli_personaggio_avvia.bind(id))
 	parent.add_child(b)
 
 
@@ -394,6 +390,18 @@ func _build_settings_panel() -> void:
 	_view_button(vista_row, "Terza persona", "third")
 	_view_button(vista_row, "Prima persona", "first")
 	vb.add_child(vista_row)
+
+	# Scelta del personaggio: si fa qui nelle Impostazioni; il popup di scelta
+	# compare solo se è attiva la terza persona.
+	var pers_row := HBoxContainer.new()
+	pers_row.add_theme_constant_override("separation", 10)
+	var pl := Label.new()
+	pl.text = "Personaggio"
+	pl.custom_minimum_size = Vector2(120, 0)
+	pers_row.add_child(pl)
+	_personaggio_button(pers_row, "Luca", "luca")
+	_personaggio_button(pers_row, "Sofia", "sofia")
+	vb.add_child(pers_row)
 
 	# Qualità grafica: visibile solo nella build Web (Android resta invariato).
 	if GameState.is_web():
@@ -441,6 +449,50 @@ func _view_button(parent: HBoxContainer, text: String, mode: String) -> void:
 	)
 	parent.add_child(b)
 	_view_buttons[mode] = b
+
+
+func _personaggio_button(parent: HBoxContainer, text: String, id: String) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(150, 40)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 15)
+	b.pressed.connect(func() -> void:
+		AudioManager.play_ui("ui_click", -3.0)
+		GameState.set_character(id)
+		_aggiorna_stile_personaggio()
+	)
+	parent.add_child(b)
+	_personaggio_buttons[id] = b
+
+
+func _aggiorna_stile_personaggio() -> void:
+	var scelta := GameState.selected_character if GameState.selected_character == "sofia" else "luca"
+	for id_v in _personaggio_buttons.keys():
+		var b := _personaggio_buttons[id_v] as Button
+		if b == null:
+			continue
+		var selezionato := str(id_v) == scelta
+		b.add_theme_color_override("font_color", COLOR_GOLD if selezionato else Color(0.82, 0.86, 0.90))
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.24, 0.20, 0.11, 0.96) if selezionato else Color(0.12, 0.15, 0.19, 0.94)
+			sb.border_color = COLOR_GOLD if selezionato else Color(0.35, 0.40, 0.46)
+			sb.set_border_width_all(2 if selezionato else 1)
+			sb.set_corner_radius_all(8)
+			b.add_theme_stylebox_override(stato, sb)
+
+
+func _scegli_personaggio_avvia(id: String) -> void:
+	GameState.set_character("sofia" if id == "sofia" else "luca")
+	_aggiorna_stile_personaggio()
+	_char_panel.visible = false
+	var azione := _pending_char_action
+	_pending_char_action = ""
+	if azione == "mission1":
+		_avvia_missione_o_esplorazione(GameState.get_zona_selezionata())
+	else:
+		_start_new_game(GameState.selected_character)
 
 
 func _quality_button(parent: HBoxContainer, text: String, mode: String) -> void:
@@ -548,7 +600,7 @@ func _build_zona_panel() -> void:
 	t.add_theme_color_override("font_color", COLOR_GOLD)
 	vb.add_child(t)
 	var sub := Label.new()
-	sub.text = "Seleziona il Giudicato che vuoi visitare: carichiamo solo l’area scelta, così il gioco resta leggero. Per ora è disponibile la Gallura con tutte le costruzioni; le altre aree verranno popolate prossimamente."
+	sub.text = "Seleziona il Giudicato che vuoi visitare: carichiamo solo l’area scelta, così il gioco resta leggero. Per ora sono disponibili la Gallura e Torres; le altre aree verranno popolate prossimamente."
 	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -630,16 +682,44 @@ func _scegli_zona(id: String) -> void:
 	var flusso := _pending_zona
 	_pending_zona = ""
 	if flusso == "mission1":
-		_start_missione_1()
+		if GameState.is_first_person():
+			_avvia_missione_o_esplorazione(id)
+		else:
+			# Terza persona: popup di scelta Luca/Sofia prima di iniziare.
+			_pending_char_action = "mission1"
+			_show_character_select()
 	elif flusso == "visita":
 		GameState.imposta_modo_visita(true)
 		GameState.current_area = "visita"
 		_avvia_caricamento_scena(_scena_zona_scelta())
 	elif flusso == "continue":
 		if not _continue_game(""):
-			_show_character_select()
+			if GameState.is_first_person():
+				_start_new_game(GameState.selected_character if GameState.selected_character != "" else "luca")
+			else:
+				_pending_char_action = "new"
+				_show_character_select()
 	elif flusso == "new":
-		_show_character_select()
+		if GameState.is_first_person():
+			# Prima persona (default): nessuna scelta del personaggio.
+			_start_new_game(GameState.selected_character if GameState.selected_character != "" else "luca")
+		else:
+			# Terza persona: popup di scelta Luca/Sofia.
+			_pending_char_action = "new"
+			_show_character_select()
+
+
+func _avvia_missione_o_esplorazione(id: String) -> void:
+	if id == "gallura":
+		_start_missione_1()
+		return
+	# Le altre aree (es. Torres) sono per ora esplorazione libera:
+	# niente Missione 1 (che si svolge nel villaggio della Gallura).
+	GameState.imposta_modo_visita(false)
+	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
+	GameState.new_game(personaggio)
+	GameState.save_game()
+	_avvia_caricamento_scena(_scena_zona_scelta())
 
 
 func _annulla_scelta_zona() -> void:
@@ -725,6 +805,7 @@ func _show_settings() -> void:
 		_online_panel.visible = false
 	_aggiorna_stile_vista()
 	_aggiorna_stile_qualita()
+	_aggiorna_stile_personaggio()
 	_settings_panel.visible = true
 
 

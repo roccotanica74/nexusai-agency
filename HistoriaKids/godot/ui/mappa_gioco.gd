@@ -56,7 +56,7 @@ const ZONE_GUIDICATI := [
 	},
 	{
 		"id": "torres", "nome": "Torres", "colore": Color(0.74, 0.55, 0.90, 0.86),
-		"label": Vector2(-290.0, -45.0),
+		"label": Vector2(-290.0, -158.0),
 		"poly": [Vector2(-525, -125), Vector2(-350, -220), Vector2(-80, -170), Vector2(-75, -162),
 			Vector2(-75, 100), Vector2(-146, 100), Vector2(-146, 150), Vector2(-525, 150)],
 	},
@@ -80,9 +80,20 @@ const ZONE_GUIDICATI := [
 ## oltre il fiume perimetrale), non dentro le quattro aree.
 const SPIAGGIA_ESTERNA := Rect2(Vector2(-40.0, -246.0), Vector2(240.0, 22.0))
 
+## Grande montagna di Torres (lato basso/sud del Giudicato di Torres):
+## piu' grande e piu' alta del Monte Pulchiana, con 2 sentieri, 4 domus e
+## il nuraghe monotorre in vetta.
+const MONTE_TORRES_CENTRO := Vector2(-300.0, 35.0)
+const MONTE_TORRES_RAGGIO := 104.0
+
 var _world: Node = null
 var _markers: Array = []
 var _sentiero: Array = []
+var _sentieri_torres: Array = []
+## Area/Giudicato mostrato nella mappa: si vede SOLO l'area scelta dal giocatore.
+var _zona_mappa: String = "gallura"
+var _area_min := Vector2.ZERO
+var _area_max := Vector2.ZERO
 var _fase := 0.0
 var _sc := 1.0
 var _ox := 16.0
@@ -108,7 +119,18 @@ func apri(world_node: Node) -> void:
 	_world = world_node
 	_markers = []
 	_sentiero = []
+	_sentieri_torres = []
 	_ha_world = _world != null
+	# Riconosce l'area dall'oggetto mondo caricato (visita o gioco), con
+	# fallback sulla zona selezionata salvata in GameState.
+	_zona_mappa = ""
+	if _world != null:
+		if _world.get_node_or_null("MonteTorres") != null:
+			_zona_mappa = "torres"
+		elif _world.find_child("MontePulchiana", true, false) != null:
+			_zona_mappa = "gallura"
+	if _zona_mappa == "":
+		_zona_mappa = GameState.get_zona_selezionata()
 	if _world != null:
 		_raccogli_marker()
 		var monte := _nodo("MontePulchiana")
@@ -118,6 +140,16 @@ func apri(world_node: Node) -> void:
 				for p_v in pts:
 					var p: Vector2 = p_v
 					_sentiero.append(p)
+		var monte_t := _nodo("MonteTorres")
+		if monte_t != null:
+			var sts = monte_t.get("sentieri_xz")
+			if sts != null and typeof(sts) == TYPE_ARRAY:
+				for s_v in sts:
+					var s_arr: Array = s_v
+					var poly: Array = []
+					for p_v in s_arr:
+						poly.append(p_v as Vector2)
+					_sentieri_torres.append(poly)
 		# percorso dal villaggio ai ponti
 	_fase = 0.0
 	queue_redraw()
@@ -196,6 +228,20 @@ func _raccogli_marker() -> void:
 		if n != null:
 			var off_n: Vector2 = def_v[2]
 			_aggiungi(n.global_position, "nuraghe", String(def_v[1]), false, off_n)
+	# Torres: nuraghe monotorre in vetta e 4 domus (2 per sentiero)
+	var nuraghe_t := _nodo("NuragheTorres")
+	if nuraghe_t != null:
+		_aggiungi(nuraghe_t.global_position, "nuraghe", "Nuraghe monotorre", false, Vector2(-78.0, 26.0))
+	for def_dt in [
+		["DomusTorres1", "Domus 1", Vector2(14.0, -12.0)],
+		["DomusTorres2", "Domus 2", Vector2(-66.0, -14.0)],
+		["DomusTorres3", "Domus 3", Vector2(14.0, -12.0)],
+		["DomusTorres4", "Domus 4", Vector2(-66.0, 10.0)],
+	]:
+		var ndt := _nodo(String(def_dt[0]))
+		if ndt != null:
+			var off_dt: Vector2 = def_dt[2]
+			_aggiungi(ndt.global_position, "domus", String(def_dt[1]), false, off_dt)
 	# Capanne e case
 	for c in _world.get_children():
 		if not (c is Node3D):
@@ -256,10 +302,38 @@ func _raccogli_marker() -> void:
 
 
 # ================================================================ coordinate mappa
+func _zona_attiva() -> Dictionary:
+	for z_v in ZONE_GUIDICATI:
+		var z: Dictionary = z_v
+		if String(z["id"]) == _zona_mappa:
+			return z
+	return ZONE_GUIDICATI[0]
+
+
+func nome_zona_attiva() -> String:
+	return String(_zona_attiva().get("nome", "Gallura"))
+
+
 func _aggiorna_trasformazione() -> void:
+	# La mappa mostra SOLO l'area scelta: si calcolano i confini del suo
+	# poligono (piu' un piccolo margine per il fiume) e si ingrandisce fino
+	# a riempire il pannello.
+	var z := _zona_attiva()
+	var poly: Array = z["poly"]
+	var mn := Vector2(1.0e9, 1.0e9)
+	var mx := Vector2(-1.0e9, -1.0e9)
+	for pv in poly:
+		var p: Vector2 = pv
+		mn.x = minf(mn.x, p.x)
+		mn.y = minf(mn.y, p.y)
+		mx.x = maxf(mx.x, p.x)
+		mx.y = maxf(mx.y, p.y)
+	var margine := Vector2(14.0, 14.0)
+	_area_min = mn - margine
+	_area_max = mx + margine
 	var pad := 16.0
-	var mw := MONDO_MAX.x - MONDO_MIN.x
-	var mh := MONDO_MAX.y - MONDO_MIN.y
+	var mw := maxf(_area_max.x - _area_min.x, 10.0)
+	var mh := maxf(_area_max.y - _area_min.y, 10.0)
 	var w := maxf(size.x - pad * 2.0, 10.0)
 	var h := maxf(size.y - pad * 2.0, 10.0)
 	_sc = minf(w / mw, h / mh)
@@ -268,11 +342,32 @@ func _aggiorna_trasformazione() -> void:
 
 
 func _p(x: float, z: float) -> Vector2:
-	return Vector2(_ox + (x - MONDO_MIN.x) * _sc, _oy + (z - MONDO_MIN.y) * _sc)
+	return Vector2(_ox + (x - _area_min.x) * _sc, _oy + (z - _area_min.y) * _sc)
 
 
 func _p2(v: Vector2) -> Vector2:
 	return _p(v.x, v.y)
+
+
+func _punti_poligono_world(z: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for pv in (z["poly"] as Array):
+		out.append(pv as Vector2)
+	return out
+
+
+func _disegna_fiume_in_zona(punti_world: PackedVector2Array, poly_world: PackedVector2Array) -> void:
+	# Ritaglia il fiume sul poligono dell'area scelta (nessun tratto fuori area).
+	var parti: Array = Geometry2D.intersect_polyline_with_polygon(punti_world, poly_world)
+	for parte_v in parti:
+		var parte: PackedVector2Array = parte_v
+		if parte.size() < 2:
+			continue
+		var sp := PackedVector2Array()
+		for pv in parte:
+			sp.append(_p2(pv))
+		draw_polyline(sp, Color(0.46, 0.38, 0.24, 0.95), maxf(4.0, 9.0 * _sc), true)
+		draw_polyline(sp, Color(0.20, 0.50, 0.82, 1.0), maxf(2.5, 5.5 * _sc), true)
 
 
 func _testo_mappa(pos: Vector2, txt: String, colore: Color, taglia: int = 13, outlinesize: int = 4) -> void:
@@ -331,81 +426,91 @@ func _draw() -> void:
 	var rect_mappa := Rect2(Vector2(4, 4), size - Vector2(8, 8))
 	draw_rect(rect_mappa, Color(0.05, 0.09, 0.13, 1.0), true)
 	draw_rect(rect_mappa, Color(0.72, 0.62, 0.38, 0.65), false, 2.0)
-	var area := Rect2(_p(MONDO_MIN.x, MONDO_MIN.y), Vector2((MONDO_MAX.x - MONDO_MIN.x) * _sc, (MONDO_MAX.y - MONDO_MIN.y) * _sc))
-	# mare attorno all'isola
-	draw_rect(area, Color(0.10, 0.21, 0.31, 1.0), true)
-	# Quattro Giudicati sardi (riferimento mappa Giudicati_sardi_2.svg)
-	for z_v in ZONE_GUIDICATI:
-		var z: Dictionary = z_v
-		var poly: Array = z["poly"]
-		var pts_z := PackedVector2Array()
-		for pv in poly:
-			var pz: Vector2 = pv
-			pts_z.append(_p2(pz))
-		draw_colored_polygon(pts_z, z["colore"] as Color)
-		var bordo_z := PackedVector2Array(pts_z)
-		bordo_z.append(pts_z[0])
-		draw_polyline(bordo_z, Color(0.06, 0.10, 0.12, 0.80), 2.2, true)
-	# spiaggia a nord: FUORI dal territorio e dai confini della mappa (in mare)
-	var spiaggia := Rect2(_p(SPIAGGIA_ESTERNA.position.x, SPIAGGIA_ESTERNA.position.y), SPIAGGIA_ESTERNA.size * _sc)
-	draw_rect(spiaggia, Color(0.93, 0.84, 0.58, 0.55), true)
-	draw_rect(spiaggia, Color(0.98, 0.92, 0.70, 0.80), false, 1.5)
-	# prato/macchia attorno al villaggio
-	draw_circle(_p(0.0, 0.0), 42.0 * _sc, Color(0.24, 0.32, 0.19, 0.55))
-	# fiume lungo il perimetro della mappa
-	var bordo_est := PackedVector2Array()
-	for pv in RIVER_ESTERNO:
-		var pe: Vector2 = pv
-		bordo_est.append(_p2(pe))
-	bordo_est.append(bordo_est[0])
-	draw_polyline(bordo_est, Color(0.46, 0.38, 0.24, 0.95), maxf(4.0, 9.0 * _sc), true)
-	draw_polyline(bordo_est, Color(0.20, 0.50, 0.82, 1.0), maxf(2.5, 5.5 * _sc), true)
-	# fiume lungo i confini delle 4 aree (Giudicati)
+	# SOLO l'area scelta (Giudicato): poligono ingrandito a tutto pannello.
+	var zona := _zona_attiva()
+	var zona_id := String(zona["id"])
+	var poly_attivo := _punti_poligono_world(zona)
+	var pts_z := PackedVector2Array()
+	for pz in poly_attivo:
+		pts_z.append(_p2(pz))
+	draw_colored_polygon(pts_z, zona["colore"] as Color)
+	# fiume lungo il confine dell'area (bordo del poligono)
+	var bordo_z := PackedVector2Array(pts_z)
+	bordo_z.append(pts_z[0])
+	draw_polyline(bordo_z, Color(0.46, 0.38, 0.24, 0.95), maxf(5.0, 11.0 * _sc), true)
+	draw_polyline(bordo_z, Color(0.20, 0.50, 0.82, 1.0), maxf(3.0, 6.5 * _sc), true)
+	# prato/macchia attorno al villaggio (solo Gallura)
+	if zona_id == "gallura":
+		draw_circle(_p(0.0, 0.0), 42.0 * _sc, Color(0.24, 0.32, 0.19, 0.55))
+	# fiumi interni all'area scelta, ritagliati sul poligono
 	for conf_v in RIVER_CONFINI:
 		var conf: Array = conf_v
 		var pts_conf := PackedVector2Array()
 		for pv in conf:
-			var pc: Vector2 = pv
-			pts_conf.append(_p2(pc))
-		draw_polyline(pts_conf, Color(0.46, 0.38, 0.24, 0.95), maxf(4.0, 9.0 * _sc), true)
-		draw_polyline(pts_conf, Color(0.20, 0.50, 0.82, 1.0), maxf(2.5, 5.5 * _sc), true)
-	# fiume da sud di Calari fino al Ponte antico
+			pts_conf.append(pv as Vector2)
+		_disegna_fiume_in_zona(pts_conf, poly_attivo)
 	var pts_pa := PackedVector2Array()
 	for pv in RIVER_PONTE_ANTICO:
-		var ppa: Vector2 = pv
-		pts_pa.append(_p2(ppa))
-	draw_polyline(pts_pa, Color(0.46, 0.38, 0.24, 0.95), maxf(3.5, 8.0 * _sc), true)
-	draw_polyline(pts_pa, Color(0.20, 0.50, 0.82, 1.0), maxf(2.2, 5.0 * _sc), true)
-	# montagna Monte Pulchiana
-	var cm := _p(245.0, 130.0)
-	draw_circle(cm, 78.0 * _sc, Color(0.40, 0.33, 0.22, 1.0))
-	draw_circle(cm, 78.0 * _sc, Color(0.75, 0.60, 0.36, 0.8), false, 2.0)
-	draw_circle(cm, 52.0 * _sc, Color(0.47, 0.39, 0.26, 1.0))
-	draw_circle(cm, 25.0 * _sc, Color(0.55, 0.46, 0.30, 1.0))
-	# sentiero del monte
-	if _sentiero.size() >= 2:
+		pts_pa.append(pv as Vector2)
+	_disegna_fiume_in_zona(pts_pa, poly_attivo)
+	# montagna Monte Pulchiana (solo Gallura)
+	if zona_id == "gallura":
+		var cm := _p(245.0, 130.0)
+		draw_circle(cm, 78.0 * _sc, Color(0.40, 0.33, 0.22, 1.0))
+		draw_circle(cm, 78.0 * _sc, Color(0.75, 0.60, 0.36, 0.8), false, 2.0)
+		draw_circle(cm, 52.0 * _sc, Color(0.47, 0.39, 0.26, 1.0))
+		draw_circle(cm, 25.0 * _sc, Color(0.55, 0.46, 0.30, 1.0))
+	# grande montagna di Torres (solo Torres)
+	if zona_id == "torres":
+		var cmt := _p2(MONTE_TORRES_CENTRO)
+		draw_circle(cmt, MONTE_TORRES_RAGGIO * _sc, Color(0.40, 0.33, 0.22, 1.0))
+		draw_circle(cmt, MONTE_TORRES_RAGGIO * _sc, Color(0.75, 0.60, 0.36, 0.85), false, 2.2)
+		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.68 * _sc, Color(0.47, 0.39, 0.26, 1.0))
+		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.38 * _sc, Color(0.55, 0.46, 0.30, 1.0))
+		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.16 * _sc, Color(0.64, 0.54, 0.36, 1.0))
+	# sentiero del monte (Gallura)
+	if zona_id == "gallura" and _sentiero.size() >= 2:
 		var pts_s := PackedVector2Array()
 		for pv in _sentiero:
 			var pp: Vector2 = pv
 			pts_s.append(_p2(pp))
-		draw_polyline(pts_s, Color(0.86, 0.72, 0.44, 0.95), 2.6, true)
-	# collegamenti villaggio-bridge
-	var p_o := _p(42.0, -152.0)
-	var p_e := _p(152.0, 82.0)
-	draw_line(_p(0.0, 0.0), p_o, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
-	draw_line(_p(0.0, 0.0), p_e, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
-	if _sentiero.size() >= 1:
-		draw_line(p_e, _p2(_sentiero[0]), Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
-	# etichette geografiche e dei quattro Giudicati
-	for z_v in ZONE_GUIDICATI:
-		var z: Dictionary = z_v
-		var pl := _p2(z["label"] as Vector2)
-		_testo_centrato(pl, String(z["nome"]), Color(0.99, 0.97, 0.90, 0.96), 21, 5)
-	_testo_mappa(_p(SPIAGGIA_ESTERNA.position.x + 4.0, SPIAGGIA_ESTERNA.position.y + 16.0), "Spiaggia a nord · fuori mappa", Color(0.99, 0.94, 0.78), 12)
-	_testo_mappa(_p(-315.0, -128.0), "Fiume (perimetro e confini)", Color(0.70, 0.88, 1.0), 12)
-	_testo_mappa(_p(104.0, 452.0), "Fiume → Ponte antico", Color(0.70, 0.88, 1.0), 12)
-	_testo_mappa(_p(245.0, 130.0) + Vector2(108, -4), "Monte Pulchiana", Color(1.0, 0.88, 0.66), 15)
-	_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
+		draw_polyline(pts_s, Color(0.86, 0.72, 0.44, 0.95), maxf(2.6, 3.2 * _sc), true)
+	# i due sentieri della montagna di Torres (quando si gioca nell'area di Torres)
+	if zona_id == "torres":
+		for st_v in _sentieri_torres:
+			var st_poly: Array = st_v
+			if st_poly.size() >= 2:
+				var pts_st := PackedVector2Array()
+				for pv in st_poly:
+					var pst: Vector2 = pv
+					pts_st.append(_p2(pst))
+				draw_polyline(pts_st, Color(0.90, 0.76, 0.46, 0.98), maxf(2.8, 3.6 * _sc), true)
+				draw_polyline(pts_st, Color(0.36, 0.25, 0.12, 0.55), maxf(1.0, 1.4 * _sc), true)
+	# collegamenti villaggio-bridge (solo Gallura)
+	if zona_id == "gallura":
+		var p_o := _p(42.0, -152.0)
+		var p_e := _p(152.0, 82.0)
+		draw_line(_p(0.0, 0.0), p_o, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+		draw_line(_p(0.0, 0.0), p_e, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+		if _sentiero.size() >= 1:
+			draw_line(p_e, _p2(_sentiero[0]), Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
+	# etichette dell'area scelta
+	var pl_zona := _p2(zona["label"] as Vector2)
+	_testo_centrato(pl_zona, String(zona["nome"]), Color(0.99, 0.97, 0.90, 0.96), 24, 6)
+	if zona_id == "gallura":
+		_testo_mappa(_p(60.0, 118.0), "Fiume → Ponte antico", Color(0.70, 0.88, 1.0), 12)
+		_testo_mappa(_p(245.0, 130.0) + Vector2(108, -4), "Monte Pulchiana", Color(1.0, 0.88, 0.66), 15)
+		_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
+	if zona_id == "torres":
+		_testo_centrato(_p(MONTE_TORRES_CENTRO.x, MONTE_TORRES_CENTRO.y - MONTE_TORRES_RAGGIO - 14.0), "Montagna di Torres", Color(1.0, 0.88, 0.66), 15, 4)
+		if _sentieri_torres.size() >= 2:
+			var st0: Array = _sentieri_torres[0]
+			var st1: Array = _sentieri_torres[1]
+			if st0.size() > 8 and st1.size() > 8:
+				var p0t: Vector2 = st0[8]
+				var p1t: Vector2 = st1[8]
+				_testo_mappa(_p2(p0t) + Vector2(-118.0, 16.0), "Sentiero Ovest", Color(0.95, 0.82, 0.54), 12)
+				_testo_mappa(_p2(p1t) + Vector2(12.0, 16.0), "Sentiero Est", Color(0.95, 0.82, 0.54), 12)
 
 	# lampeggio obiettivi missione
 	var missione_attiva := _missione_attiva()
@@ -415,6 +520,8 @@ func _draw() -> void:
 		for m_v in _markers:
 			var m: Dictionary = m_v
 			if not bool(m.get("missione", false)):
+				continue
+			if not Geometry2D.is_point_in_polygon(m["pos"] as Vector2, poly_attivo):
 				continue
 			var pm := _p2(m["pos"] as Vector2)
 			var pulse := 0.5 + 0.5 * sin(_fase * 4.4 + float(idx_ob) * 0.8)
@@ -427,9 +534,11 @@ func _draw() -> void:
 				draw_arc(pm, raggio + 5.0 + 2.0 * pulse, 0.0, TAU, 30, Color(1.0, 0.95, 0.75, 0.25 + 0.35 * pulse), 1.5, true)
 			idx_ob += 1
 
-	# marker statici
+	# marker statici (solo quelli dentro l'area scelta)
 	for m_v in _markers:
 		var m: Dictionary = m_v
+		if not Geometry2D.is_point_in_polygon(m["pos"] as Vector2, poly_attivo):
+			continue
 		var tipo := String(m.get("tipo", ""))
 		var pm := _p2(m["pos"] as Vector2)
 		var label := String(m.get("label", ""))
@@ -509,4 +618,4 @@ func _draw() -> void:
 		var pul := 0.6 + 0.4 * sin(_fase * 4.4)
 		_testo_mappa(Vector2(18, 26), "Obiettivi Missione 1: cerchi lampeggianti", Color(1.0, 0.86, 0.36, pul), 14)
 	else:
-		_testo_mappa(Vector2(18, 26), "Mappa dei 4 Giudicati sardi · costruzioni in Gallura", Color(0.92, 0.88, 0.72), 14)
+		_testo_mappa(Vector2(18, 26), "Mappa di " + String(zona["nome"]) + " · area selezionata", Color(0.92, 0.88, 0.72), 14)

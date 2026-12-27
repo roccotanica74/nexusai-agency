@@ -31,6 +31,14 @@ retro chiuso, nessuna apertura oltre all'ingresso principale
 (`capanna2_retro_chiuso.png`). Materiale doubleSided: sì (interno visibile
 attraverso l'ingresso).
 
+**Correzione 27/12 — spacco residuo sul retro**: il controllo con raycast
+radiale a più quote ha rilevato un piccolo spacco verticale tra i conci sul
+retro (circa 80–82°). Chiuso con `tools/ripara_capanna2.py`, che duplica un
+settore di parete sano (88–128°), lo ruota di -18° e lo porta leggermente
+all'interno (raggio 0,97). Verifica dopo la correzione: unico varco a
+256–278° (ingresso principale), nessuna apertura nel resto del perimetro.
+SHA-256 `Capanna2_v01.glb`: `5f22b8a896b349e368472e67e327593c5b386cb1b90d93ece7804e5a1a28f815`.
+
 ## CapannaRiunioni_v01 (capanna delle riunioni — una sola)
 
 ```
