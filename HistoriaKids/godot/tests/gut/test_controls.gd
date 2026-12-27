@@ -49,6 +49,11 @@ func test_menu_impostazioni_vista_e_personaggio() -> void:
 	GameState.set_camera_mode("first")
 	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
 	menu.call("_request_new_game")
+	var zona_panel := menu.get("_zona_panel") as PanelContainer
+	assert_not_null(zona_panel, "pannello scelta area mancante")
+	assert_true(zona_panel.visible, "prima della partita deve aprirsi la scelta area")
+	menu.call("_scegli_zona", "gallura")
+	assert_false(zona_panel.visible, "scelta area non chiusa dopo Gallura")
 	assert_false(settings_panel.visible, "impostazioni non chiuse aprendo la scelta personaggio")
 	assert_false(mode_panel.visible, "la scelta vista non deve più comparire")
 	assert_true(char_panel.visible, "deve aprirsi direttamente la scelta personaggio")
@@ -74,7 +79,7 @@ func _aggiorna_etichetta(menu: Node) -> void:
 	menu.call("_aggiorna_etichetta_modalita")
 
 
-func test_missione_non_chiede_vista() -> void:
+func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	var sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
 	assert_not_null(sc, "menu principale non caricato")
 	var menu: Node = sc.instantiate()
@@ -82,14 +87,35 @@ func test_missione_non_chiede_vista() -> void:
 	await get_tree().process_frame
 	var mode_panel := menu.get("_mode_panel") as PanelContainer
 	var char_panel := menu.get("_char_panel") as PanelContainer
+	var zona_panel := menu.get("_zona_panel") as PanelContainer
 	assert_not_null(mode_panel, "pannello scelta vista mancante")
-	assert_true(mode_panel.get_parent() != null, "pannello vista non costruito")
+	assert_not_null(zona_panel, "pannello scelta area mancante")
 	assert_false(mode_panel.visible, "pannello vista deve restare nascosto")
-	menu.call("_request_new_game")
-	assert_true(char_panel.visible, "nuova partita deve aprire direttamente la scelta personaggio")
-	assert_false(mode_panel.visible, "nuova partita non deve chiedere la vista")
-	# la funzione Missione 1 non richiama più la scelta vista (usa impostazioni)
+	assert_eq(ZoneCatalog.ORDINE, ["gallura", "torres", "arborea", "calari"], "nomi aree Giudicati errati")
+	assert_true(ZoneCatalog.disponibile("gallura"), "Gallura deve essere disponibile")
+	assert_false(ZoneCatalog.disponibile("torres"), "Torres deve essere vuota/in arrivo")
+	assert_false(ZoneCatalog.disponibile("arborea"), "Arborea deve essere vuota/in arrivo")
+	assert_false(ZoneCatalog.disponibile("calari"), "Calari deve essere vuota/in arrivo")
+	var bottoni: Dictionary = menu.get("_zona_buttons")
+	assert_true(bottoni.has("gallura") and bottoni.has("torres") and bottoni.has("arborea") and bottoni.has("calari"), "pulsanti delle 4 aree mancanti")
+	# Missione 1: prima si sceglie l'area, niente scelta vista
+	menu.call("_request_missione_1")
+	assert_true(zona_panel.visible, "Missione 1 deve aprire la scelta area")
 	assert_false(mode_panel.visible, "Missione 1 non deve mostrare il pannello vista")
+	var stato := menu.get("_zona_stato_label") as Label
+	menu.call("_scegli_zona", "torres")
+	assert_true(zona_panel.visible, "area non disponibile non deve far partire il gioco")
+	assert_true(stato != null and stato.text.contains("Torres"), "messaggio area in arrivo mancante")
+	menu.call("_annulla_scelta_zona")
+	assert_false(zona_panel.visible, "Indietro non chiude la scelta area")
+	# Nuova partita: Gallura -> scelta personaggio
+	menu.call("_request_new_game")
+	assert_true(zona_panel.visible, "nuova partita deve aprire la scelta area")
+	menu.call("_scegli_zona", "gallura")
+	assert_true(char_panel.visible, "dopo Gallura si apre la scelta personaggio")
+	assert_false(zona_panel.visible, "pannello area deve chiudersi")
+	assert_false(mode_panel.visible, "non deve chiedere la vista")
+	assert_eq(GameState.zona_selezionata, "gallura", "zona selezionata non impostata")
 
 
 func test_pulsante_mano_sopra_salta_parla() -> void:

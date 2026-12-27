@@ -11,12 +11,17 @@ const MENU_BG := preload("res://assets/ui/menu_bg.png")
 var _root: VBoxContainer
 var _char_panel: PanelContainer
 var _mode_panel: PanelContainer
+var _zona_panel: PanelContainer
 var _settings_panel: PanelContainer
 var _char_mode_label: Label
 var _online_panel: Control = null
 var _mode_buttons: Dictionary = {}
 var _view_buttons: Dictionary = {}
 var _quality_buttons: Dictionary = {}
+var _zona_buttons: Dictionary = {}
+var _zona_stato_label: Label = null
+## Flusso in attesa della scelta dell'area (Giudicato): "mission1", "visita", "new", "continue".
+var _pending_zona := ""
 ## Flusso in attesa della scelta obbligatoria prima/terza persona:
 ## "new", "continue" o "mission1".
 var _pending_flow := ""
@@ -139,6 +144,7 @@ func _build() -> void:
 
 	_build_mode_panel()
 	_build_character_panel()
+	_build_zona_panel()
 	_build_settings_panel()
 
 
@@ -525,8 +531,133 @@ func _aggiorna_etichetta_modalita() -> void:
 		_char_mode_label.text = "Vista: " + ("Prima persona" if GameState.is_first_person() else "Terza persona")
 
 
+func _build_zona_panel() -> void:
+	_zona_panel = PanelContainer.new()
+	_zona_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_zona_panel.position = Vector2(-440.0, -265.0)
+	_zona_panel.custom_minimum_size = Vector2(880.0, 530.0)
+	_zona_panel.add_theme_stylebox_override("panel", _style())
+	_zona_panel.visible = false
+	add_child(_zona_panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	_zona_panel.add_child(vb)
+	var t := Label.new()
+	t.text = "Scegli l’area di gioco"
+	t.add_theme_font_size_override("font_size", 28)
+	t.add_theme_color_override("font_color", COLOR_GOLD)
+	vb.add_child(t)
+	var sub := Label.new()
+	sub.text = "Seleziona il Giudicato che vuoi visitare: carichiamo solo l’area scelta, così il gioco resta leggero. Per ora è disponibile la Gallura con tutte le costruzioni; le altre aree verranno popolate prossimamente."
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.add_theme_color_override("font_color", Color(0.84, 0.88, 0.92))
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(sub)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	vb.add_child(grid)
+	for zona_v in ZoneCatalog.zone_ordinate():
+		var z: Dictionary = zona_v
+		var id := str(z["id"])
+		var dati: Dictionary = z["dati"]
+		var b := Button.new()
+		b.name = "Zona_" + id
+		b.text = "%s  ·  %s\n%s" % [str(dati.get("nome", id)), str(dati.get("stato", "")), str(dati.get("descrizione", ""))]
+		b.custom_minimum_size = Vector2(405.0, 118.0)
+		b.focus_mode = Control.FOCUS_NONE
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
+		var col: Color = dati.get("colore", Color(0.5, 0.5, 0.5))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(col.r * 0.28, col.g * 0.28, col.b * 0.28, 0.96)
+		sb.border_color = col if bool(dati.get("disponibile", false)) else Color(col.r, col.g, col.b, 0.55)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(14)
+		sb.content_margin_left = 18.0
+		sb.content_margin_right = 18.0
+		sb.content_margin_top = 12.0
+		sb.content_margin_bottom = 12.0
+		var sbh := sb.duplicate() as StyleBoxFlat
+		sbh.bg_color = Color(col.r * 0.40, col.g * 0.40, col.b * 0.40, 0.98)
+		sbh.border_color = COLOR_GOLD
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(stato, sbh if stato != "normal" else sb)
+		b.pressed.connect(func() -> void:
+			AudioManager.play_ui("ui_click", -3.0)
+			_scegli_zona(id)
+		)
+		grid.add_child(b)
+		_zona_buttons[id] = b
+	_zona_stato_label = Label.new()
+	_zona_stato_label.text = ""
+	_zona_stato_label.custom_minimum_size = Vector2(0.0, 26.0)
+	_zona_stato_label.add_theme_font_size_override("font_size", 15)
+	_zona_stato_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	_zona_stato_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(_zona_stato_label)
+	var back := Button.new()
+	back.text = "Indietro"
+	back.custom_minimum_size = Vector2(140.0, 44.0)
+	back.pressed.connect(_annulla_scelta_zona)
+	vb.add_child(back)
+
+
+func _mostra_scelta_zona(flusso: String) -> void:
+	_pending_zona = flusso
+	_pending_flow = ""
+	_mode_panel.visible = false
+	_char_panel.visible = false
+	_settings_panel.visible = false
+	if _online_panel != null:
+		_online_panel.visible = false
+	if _zona_stato_label != null:
+		_zona_stato_label.text = "Area attuale: " + ZoneCatalog.nome_zona(GameState.get_zona_selezionata())
+	_zona_panel.visible = true
+
+
+func _scegli_zona(id: String) -> void:
+	var info := ZoneCatalog.get_zona(id)
+	if not bool(info.get("disponibile", false)):
+		if _zona_stato_label != null:
+			_zona_stato_label.text = "%s: area in arrivo, sarà popolata prossimamente." % str(info.get("nome", id))
+		return
+	GameState.set_zona_selezionata(id)
+	_zona_panel.visible = false
+	var flusso := _pending_zona
+	_pending_zona = ""
+	if flusso == "mission1":
+		_start_missione_1()
+	elif flusso == "visita":
+		GameState.imposta_modo_visita(true)
+		GameState.current_area = "visita"
+		_avvia_caricamento_scena(_scena_zona_scelta())
+	elif flusso == "continue":
+		if not _continue_game(""):
+			_show_character_select()
+	elif flusso == "new":
+		_show_character_select()
+
+
+func _annulla_scelta_zona() -> void:
+	_pending_zona = ""
+	if _zona_panel != null:
+		_zona_panel.visible = false
+
+
+func _scena_zona_scelta() -> String:
+	var scena := GameState.scena_zona_corrente()
+	if scena == "":
+		scena = "res://worlds/village/village_demo.tscn"
+	return scena
+
+
 func _show_character_select() -> void:
 	_mode_panel.visible = false
+	_zona_panel.visible = false
 	_settings_panel.visible = false
 	if _online_panel != null:
 		_online_panel.visible = false
@@ -535,29 +666,23 @@ func _show_character_select() -> void:
 
 
 func _request_new_game() -> void:
-	_pending_flow = "new"
-	_show_character_select()
+	_mostra_scelta_zona("new")
 
 
 func _request_continue() -> void:
 	if not GameState.has_save():
 		return
-	_pending_flow = ""
-	if not _continue_game(""):
-		_show_character_select()
+	_mostra_scelta_zona("continue")
 
 
 func _request_missione_1() -> void:
-	# Nessuna scelta vista: si usa quella impostata in Impostazioni.
-	_pending_flow = ""
-	_mode_panel.visible = false
-	_start_missione_1()
+	# Prima si sceglie l'area (Giudicato) da caricare; nessuna scelta vista.
+	_mostra_scelta_zona("mission1")
 
 
 func _request_visita() -> void:
-	GameState.imposta_modo_visita(true)
-	GameState.current_area = "visita"
-	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
+	# Prima si sceglie l'area (Giudicato) da caricare.
+	_mostra_scelta_zona("visita")
 
 
 func _annulla_scelta_modalita() -> void:
@@ -595,6 +720,7 @@ func _scegli_modalita(mode: String) -> void:
 func _show_settings() -> void:
 	_mode_panel.visible = false
 	_char_panel.visible = false
+	_zona_panel.visible = false
 	if _online_panel != null:
 		_online_panel.visible = false
 	_aggiorna_stile_vista()
@@ -605,6 +731,7 @@ func _show_settings() -> void:
 func _show_online_panel() -> void:
 	_mode_panel.visible = false
 	_char_panel.visible = false
+	_zona_panel.visible = false
 	_settings_panel.visible = false
 	if _online_panel == null:
 		_online_panel = ONLINE_PANEL.new() as Control
@@ -622,7 +749,7 @@ func _start_new_game(char_id: String) -> void:
 	GameState.imposta_modo_visita(false)
 	GameState.new_game(char_id)
 	GameState.save_game()
-	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
+	_avvia_caricamento_scena(_scena_zona_scelta())
 
 
 func _continue_game(mode: String = "") -> bool:
@@ -632,20 +759,20 @@ func _continue_game(mode: String = "") -> bool:
 		if mode != "":
 			GameState.set_camera_mode(mode)
 			GameState.save_game()
-		_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
+		_avvia_caricamento_scena(_scena_zona_scelta())
 		return true
 	return false
 
 
 func _start_missione_1() -> void:
 	# La Missione 1 si svolge nel villaggio/ambiente reale, non nella scatola.
-	# La vista prima/terza persona e' gia' stata scelta nel pannello precedente.
+	# La vista e l'area sono già state scelte (Impostazioni e pannello aree).
 	GameState.imposta_modo_visita(false)
 	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"
 	GameState.new_game(personaggio)
 	Quests.start_mission_1()
 	GameState.save_game()
-	_avvia_caricamento_scena("res://worlds/village/village_demo.tscn")
+	_avvia_caricamento_scena(_scena_zona_scelta())
 
 
 func _start_playground() -> void:
@@ -667,6 +794,7 @@ func _avvia_caricamento_scena(percorso: String) -> void:
 	_loading_prep_t = 0.0
 	_mode_panel.visible = false
 	_char_panel.visible = false
+	_zona_panel.visible = false
 	_settings_panel.visible = false
 	Ui.mostra_caricamento("Caricamento del villaggio...")
 	var errore := ResourceLoader.load_threaded_request(percorso)

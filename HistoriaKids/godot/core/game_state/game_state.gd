@@ -35,6 +35,9 @@ var web_renderer_software: bool = false
 
 var selected_character: String = "luca"
 var current_area: String = "village"
+## Giudicato/area scelta prima di iniziare a giocare ("gallura", "torres", "arborea", "calari").
+## Per ora è disponibile solo la Gallura; si carica solo la scena dell'area scelta.
+var zona_selezionata: String = "gallura"
 ## True mentre si gioca la Visita Divulgativa (nessuna funzione di gioco).
 var modo_visita: bool = false
 ## Evita di riavviare la visita in loop se l'URL web contiene ?modo=visita.
@@ -97,6 +100,7 @@ func _rileva_renderer_software() -> bool:
 func reset_progress() -> void:
 	selected_character = "luca"
 	current_area = "village"
+	zona_selezionata = "gallura"
 	last_checkpoint = "start"
 	collected = []
 	heard = []
@@ -130,6 +134,23 @@ func reset_progress() -> void:
 func set_character(id: String) -> void:
 	selected_character = id
 	character_changed.emit()
+
+
+# ---------------------------------------------------------------- area di gioco
+
+func set_zona_selezionata(id: String) -> void:
+	if ZoneCatalog.ZONE.has(id):
+		zona_selezionata = id
+
+
+func get_zona_selezionata() -> String:
+	if ZoneCatalog.ZONE.has(zona_selezionata):
+		return zona_selezionata
+	return "gallura"
+
+
+func scena_zona_corrente() -> String:
+	return ZoneCatalog.scena_zona(get_zona_selezionata())
 
 
 # ---------------------------------------------------------------- vista camera
@@ -427,6 +448,7 @@ func save_game() -> bool:
 		"version": SAVE_VERSION,
 		"character": selected_character,
 		"area": current_area,
+		"zona": get_zona_selezionata(),
 		"checkpoint": last_checkpoint,
 		"collected": collected,
 		"heard": heard,
@@ -470,6 +492,8 @@ func load_game() -> bool:
 		return false
 	selected_character = str(data.get("character", "luca"))
 	current_area = str(data.get("area", "village"))
+	var zona_salvata := str(data.get("zona", "gallura"))
+	zona_selezionata = zona_salvata if ZoneCatalog.ZONE.has(zona_salvata) else "gallura"
 	last_checkpoint = str(data.get("checkpoint", "start"))
 	collected = _leggi_stringhe(data.get("collected", []))
 	heard = _leggi_stringhe(data.get("heard", []))
