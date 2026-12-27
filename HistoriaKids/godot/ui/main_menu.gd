@@ -525,21 +525,33 @@ func _aggiorna_etichetta_modalita() -> void:
 		_char_mode_label.text = "Vista: " + ("Prima persona" if GameState.is_first_person() else "Terza persona")
 
 
+func _show_character_select() -> void:
+	_mode_panel.visible = false
+	_settings_panel.visible = false
+	if _online_panel != null:
+		_online_panel.visible = false
+	_aggiorna_etichetta_modalita()
+	_char_panel.visible = true
+
+
 func _request_new_game() -> void:
 	_pending_flow = "new"
-	_show_mode_select()
+	_show_character_select()
 
 
 func _request_continue() -> void:
 	if not GameState.has_save():
 		return
-	_pending_flow = "continue"
-	_show_mode_select()
+	_pending_flow = ""
+	if not _continue_game(""):
+		_show_character_select()
 
 
 func _request_missione_1() -> void:
-	_pending_flow = "mission1"
-	_show_mode_select()
+	# Nessuna scelta vista: si usa quella impostata in Impostazioni.
+	_pending_flow = ""
+	_mode_panel.visible = false
+	_start_missione_1()
 
 
 func _request_visita() -> void:

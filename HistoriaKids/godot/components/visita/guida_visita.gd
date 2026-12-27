@@ -19,13 +19,17 @@ var _anim: AnimationPlayer
 var _audio: AudioStreamPlayer
 var _player: Node3D
 var _parlando := false
+var _vicino := false
 var _t := 0.0
 var _anim_idle := ""
 var _anim_talk := ""
+var _anim_saluto := ""
+var raggio_saluto := 10.0
 
 
 func _ready() -> void:
 	add_to_group("guide_visita")
+	raggio_saluto = maxf(10.0, raggio_attivazione + 2.0)
 	_build()
 
 
@@ -52,10 +56,24 @@ func _build() -> void:
 					if nomi.has(candidato):
 						_anim_talk = candidato
 						break
+				# Animazione di saluto/gesto con le braccia quando il visitatore si avvicina:
+				# prima "saluta", altrimenti "work"/"talk" o la prima animazione non idle.
+				for candidato in ["saluta", "Saluta", "work", "lavora", "talk", "Talk", "parla"]:
+					if nomi.has(candidato):
+						_anim_saluto = candidato
+						break
+				if _anim_saluto == "":
+					for n in nomi:
+						if str(n) != _anim_idle:
+							_anim_saluto = str(n)
+							break
 				if _anim_idle != "" and _anim.has_animation(_anim_idle):
 					var anim: Animation = _anim.get_animation(_anim_idle)
 					anim.loop_mode = Animation.LOOP_LINEAR
 					_anim.play(_anim_idle)
+				if _anim_saluto != "" and _anim.has_animation(_anim_saluto):
+					var anim_s: Animation = _anim.get_animation(_anim_saluto)
+					anim_s.loop_mode = Animation.LOOP_LINEAR
 	else:
 		var corpo_mesh := MeshInstance3D.new()
 		var cap := CapsuleMesh.new()
@@ -121,8 +139,7 @@ func parla() -> bool:
 	_audio.stream = stream
 	_audio.play()
 	_parlando = true
-	if _anim != null and _anim_talk != "" and _anim.has_animation(_anim_talk):
-		_anim.play(_anim_talk)
+	_riproduci_stato()
 	return true
 
 
@@ -130,18 +147,39 @@ func ferma() -> void:
 	_parlando = false
 	if _audio != null and _audio.playing:
 		_audio.stop()
-	if _anim != null and _anim_idle != "" and _anim.has_animation(_anim_idle):
-		_anim.play(_anim_idle)
+	_riproduci_stato()
 
 
 func sta_parlando() -> bool:
 	return _parlando
 
 
+func ha_animazione_saluto() -> bool:
+	return _anim != null and _anim_saluto != "" and _anim.has_animation(_anim_saluto)
+
+
+func sta_salutando() -> bool:
+	return _vicino and ha_animazione_saluto()
+
+
+func _riproduci_stato() -> void:
+	if _anim == null:
+		return
+	var nome := _anim_idle
+	if _vicino and not _parlando and _anim_saluto != "":
+		nome = _anim_saluto
+	elif _parlando and _anim_talk != "":
+		nome = _anim_talk
+	elif _vicino and _anim_saluto != "":
+		nome = _anim_saluto
+	if nome != "" and _anim.has_animation(nome):
+		if String(_anim.current_animation) != nome:
+			_anim.play(nome, 0.25)
+
+
 func _on_audio_finito() -> void:
 	_parlando = false
-	if _anim != null and _anim_idle != "" and _anim.has_animation(_anim_idle):
-		_anim.play(_anim_idle)
+	_riproduci_stato()
 
 
 func _process(delta: float) -> void:
@@ -153,9 +191,15 @@ func _process(delta: float) -> void:
 	if _player != null:
 		var d: Vector3 = _player.global_position - global_position
 		d.y = 0.0
-		if d.length() < 14.0 and d.length_squared() > 0.01:
+		var vicino := d.length() < raggio_saluto and d.length_squared() > 0.01
+		if vicino != _vicino:
+			_vicino = vicino
+			if not _parlando:
+				_riproduci_stato()
+		if vicino:
+			# si gira verso il visitatore che si avvicina
 			var target := atan2(-d.x, -d.z)
-			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 3.5, 0.0, 1.0))
+			_visual.rotation.y = lerp_angle(_visual.rotation.y, target, clampf(delta * 4.0, 0.0, 1.0))
 		else:
 			_visual.rotation.y = lerp_angle(_visual.rotation.y, 0.0, clampf(delta * 2.0, 0.0, 1.0))
 		if _anim == null:

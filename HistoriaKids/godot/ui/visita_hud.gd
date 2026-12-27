@@ -33,6 +33,7 @@ var _map: Control = null
 var _quality_btn: Button = null
 var _joystick: JoystickVirtuale = null
 var _salta_btn: Button = null
+var _char_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -274,8 +275,8 @@ func _build_start_overlay() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -360.0
 	panel.offset_right = 360.0
-	panel.offset_top = -230.0
-	panel.offset_bottom = 230.0
+	panel.offset_top = -285.0
+	panel.offset_bottom = 285.0
 	panel.add_theme_stylebox_override("panel", _style(0.97))
 	_start_overlay.add_child(panel)
 	var vb := VBoxContainer.new()
@@ -301,6 +302,19 @@ func _build_start_overlay() -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(info)
+	var sc_lbl := Label.new()
+	sc_lbl.text = "Scegli il tuo esploratore"
+	sc_lbl.add_theme_font_size_override("font_size", 18)
+	sc_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	sc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sc_lbl)
+	var row_char := HBoxContainer.new()
+	row_char.alignment = BoxContainer.ALIGNMENT_CENTER
+	row_char.add_theme_constant_override("separation", 22)
+	_personaggio_button(row_char, "Luca", "luca")
+	_personaggio_button(row_char, "Sofia", "sofia")
+	vb.add_child(row_char)
+	_aggiorna_stile_personaggio()
 	var controlli := Label.new()
 	controlli.text = "PC: W A S D / frecce, mouse per la visuale, E per ascoltare, Spazio per saltare.\nTouch: joystick a sinistra, trascina a destra per la visuale, SALTA e Ascolta."
 	controlli.add_theme_font_size_override("font_size", 14)
@@ -316,6 +330,36 @@ func _build_start_overlay() -> void:
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn.pressed.connect(_inizia_visita)
 	vb.add_child(btn)
+
+
+func _personaggio_button(parent: HBoxContainer, text: String, id: String) -> void:
+	var b := _make_button(text, 22)
+	b.custom_minimum_size = Vector2(170, 54)
+	b.pressed.connect(func() -> void: _scegli_personaggio(id))
+	parent.add_child(b)
+	_char_buttons[id] = b
+
+
+func _scegli_personaggio(id: String) -> void:
+	GameState.set_character("sofia" if id == "sofia" else "luca")
+	_aggiorna_stile_personaggio()
+
+
+func _aggiorna_stile_personaggio() -> void:
+	var scelta := GameState.selected_character if GameState.selected_character == "sofia" else "luca"
+	for id_v in _char_buttons.keys():
+		var b := _char_buttons[id_v] as Button
+		if b == null:
+			continue
+		var sel := str(id_v) == scelta
+		b.add_theme_color_override("font_color", COLOR_GOLD if sel else Color(0.86, 0.90, 0.94))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.24, 0.20, 0.11, 0.96) if sel else Color(0.12, 0.16, 0.20, 0.95)
+		sb.border_color = COLOR_GOLD if sel else Color(0.45, 0.52, 0.58, 0.6)
+		sb.set_border_width_all(2 if sel else 1)
+		sb.set_corner_radius_all(12)
+		for stato in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(stato, sb)
 
 
 func _build_touch() -> void:

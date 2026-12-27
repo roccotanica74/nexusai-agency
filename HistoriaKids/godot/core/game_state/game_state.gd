@@ -20,7 +20,7 @@ const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "cont
 const DEFAULT_SETTINGS := {
 	"master": 0.9, "music": 0.8, "ambience": 0.75, "sfx": 0.85,
 	"animals": 0.75, "footsteps": 0.75, "ui": 0.8, "voice": 0.85,
-	"touch_controls": true, "camera_mode": "third",
+	"touch_controls": true, "camera_mode": "",
 	"web_graphics_mode": "auto",
 }
 ## Fattore di scala della risoluzione 3D nella modalità Prestazioni Web.
@@ -134,8 +134,16 @@ func set_character(id: String) -> void:
 
 # ---------------------------------------------------------------- vista camera
 
+func default_camera_mode() -> String:
+	# Sull'app Android (mobile) la vista predefinita è la prima persona.
+	return "first" if OS.has_feature("mobile") else "third"
+
+
 func get_camera_mode() -> String:
-	return "first" if str(settings.get("camera_mode", "third")) == "first" else "third"
+	var v := str(settings.get("camera_mode", ""))
+	if v == "first" or v == "third":
+		return v
+	return default_camera_mode()
 
 
 func is_first_person() -> bool:
@@ -144,7 +152,7 @@ func is_first_person() -> bool:
 
 func set_camera_mode(mode: String) -> void:
 	var m := "first" if mode == "first" else "third"
-	var cambiato := str(settings.get("camera_mode", "third")) != m
+	var cambiato := get_camera_mode() != m
 	settings["camera_mode"] = m
 	settings_changed.emit()
 	if cambiato:

@@ -66,6 +66,15 @@ func _esegui() -> void:
 			_fail("guida mancante: " + atteso)
 	if ids_visti.size() == 12:
 		_ok_msg("tutte le guide previste presenti")
+	var guide_animate := 0
+	for g_v in guide:
+		var g := g_v as GuidaVisita
+		if g != null and g.ha_animazione_saluto():
+			guide_animate += 1
+	if guide_animate == 12:
+		_ok_msg("tutte le 12 guide hanno animazione di saluto/braccia")
+	else:
+		_fail("guide con animazione saluto: %d (attese 12)" % guide_animate)
 	var hud := mondo.get_node_or_null("VisitaHud") as CanvasLayer
 	if hud == null:
 		_fail("VisitaHud mancante")
@@ -81,6 +90,27 @@ func _esegui() -> void:
 		_fail("player mancante")
 		_concludi()
 		return
+	var char_btns: Dictionary = hud.get("_char_buttons")
+	if char_btns.has("luca") and char_btns.has("sofia"):
+		_ok_msg("scelta personaggio Luca/Sofia presente nell'overlay")
+	else:
+		_fail("bottoni Luca/Sofia mancanti nell'overlay")
+	hud.call("_scegli_personaggio", "sofia")
+	for i in range(3):
+		await get_tree().process_frame
+	var vd_sofia := player.get("_visual_data") as CharacterVisualData
+	if GameState.selected_character == "sofia" and vd_sofia != null and vd_sofia.id == "sofia":
+		_ok_msg("modello Sofia applicato al visitatore")
+	else:
+		_fail("selezione Sofia non applicata")
+	hud.call("_scegli_personaggio", "luca")
+	for i in range(2):
+		await get_tree().process_frame
+	var vd_luca := player.get("_visual_data") as CharacterVisualData
+	if GameState.selected_character == "luca" and vd_luca != null and vd_luca.id == "luca":
+		_ok_msg("modello Luca applicato al visitatore")
+	else:
+		_fail("selezione Luca non applicata")
 	if player is PlayerController and (player as PlayerController).frozen:
 		_ok_msg("player congelato durante overlay")
 	else:
@@ -107,6 +137,10 @@ func _esegui() -> void:
 		_ok_msg("guida selezionata per vicinanza")
 	else:
 		_fail("guida attiva errata")
+	if g0.sta_salutando():
+		_ok_msg("guida si gira e saluta/muove le braccia all'avvicinarsi")
+	else:
+		_fail("guida non sta salutando il visitatore vicino")
 	var pannello := hud.get("_guide_panel") as PanelContainer
 	if pannello != null and pannello.visible:
 		_ok_msg("pannello guida visibile")
@@ -133,11 +167,16 @@ func _esegui() -> void:
 		_ok_msg("pannello nascosto lontano dalle guide")
 	else:
 		_fail("pannello ancora visibile lontano")
+	if not g0.sta_salutando():
+		_ok_msg("guida torna in attesa quando il visitatore si allontana")
+	else:
+		_fail("guida ancora in saluto dopo l'allontanamento")
 	_concludi()
 
 
 func _concludi() -> void:
 	GameState.modo_visita = false
+	GameState.set_character("luca")
 	if _errori == 0:
 		print("TEST_VISITA_OK (%d controlli)" % _ok)
 	else:

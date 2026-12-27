@@ -157,7 +157,8 @@ const MISSIONE_1_VILLAGGIO := preload("res://worlds/village/missione_1_village.g
 const LOTTI_VILLAGGIO := preload("res://worlds/village/lotti_villaggio.gd")
 const GUIDA_VISITA_SCRIPT := preload("res://components/visita/guida_visita.gd")
 const VISITA_HUD_SCRIPT := preload("res://ui/visita_hud.gd")
-const GUIDA_MODELLO_ZAPPATORE := preload("res://assets/models/personaggi/ContadinoZappatore.glb")
+const GUIDA_MODELLO_ZAPPA := preload("res://assets/models/personaggi/ContadinoZappa.glb")
+const GUIDA_MODELLO_FABBRO := preload("res://assets/models/Fabbro_v01.glb")
 ## falò di legna: di giorno spenti, di notte accesi e illuminano l'ambiente
 const FALO_POS := [
 	Vector3(-5.5, 0, 8.5), Vector3(-3.2, 0, -84.5), Vector3(5.0, 0, 32.0),
@@ -1629,21 +1630,20 @@ func _crea_guida_visita(lista: Array, id: String, nome: String, titolo: String, 
 
 func _build_guida_visita(monte: Node3D) -> void:
 	var lista: Array = []
-	var m_sac: PackedScene = PERSONAGGI_VILLAGGIO["Sacerdotessa"]
+	# Modelli riggati/animati (idle + saluta/talk): le guide possono muovere le braccia.
+	var m_cont: PackedScene = PERSONAGGI_VILLAGGIO["Contadino"]
 	var m_capo: PackedScene = PERSONAGGI_VILLAGGIO["Capotribu"]
-	var m_arciere: PackedScene = PERSONAGGI_VILLAGGIO["Arciere"]
-	var m_donna: PackedScene = PERSONAGGI_VILLAGGIO["DonnaOfferente"]
-	var m_suon: PackedScene = PERSONAGGI_VILLAGGIO["Suonatore"]
 	var m_pell: PackedScene = PERSONAGGI_VILLAGGIO["Pellegrino"]
 	var m_artig: PackedScene = PERSONAGGI_VILLAGGIO["Artigiana"]
-	var m_tess: PackedScene = PERSONAGGI_VILLAGGIO["Tessitrice"]
-	var m_pastore: PackedScene = PERSONAGGI_VILLAGGIO["Pastore"]
 	var m_aiuto: PackedScene = PERSONAGGI_VILLAGGIO["AiutoContadino"]
+	var m_pastore: PackedScene = PERSONAGGI_VILLAGGIO["Pastore"]
+	var m_zappa: PackedScene = GUIDA_MODELLO_ZAPPA
+	var m_fabbro: PackedScene = GUIDA_MODELLO_FABBRO
 
 	# 1. Nuraghe monotorre del villaggio
-	_crea_guida_visita(lista, "nuraghe_monotorre", "Sacerdotessa", "Nuraghe monotorre",
+	_crea_guida_visita(lista, "nuraghe_monotorre", "Contadino nuragico", "Nuraghe monotorre",
 		"Siamo davanti a un nuraghe monotorre, la torre simbolo della civiltà nuragica. È costruito con grandi pietre a secco, senza malta; all'interno una camera a tholos custodiva oggetti e cibo, mentre dalla terrazza si controllava il territorio. La scala in pietra permetteva di salire fino in cima.",
-		m_sac, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7))
+		m_cont, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7))
 
 	# 2. Nuraghe Santu Antine
 	var sa := _davanti_porta(SANTUANTINE_POS, 90.0, Vector2(-10.5, 6.97), NURAGHE_SCALA_GRANDE, 4.2, 2.6)
@@ -1653,23 +1653,23 @@ func _build_guida_visita(monte: Node3D) -> void:
 
 	# 3. Nuraghe Losa
 	var lo := _davanti_porta(LOSA_POS, -90.0, Vector2(0.0, 12.62), NURAGHE_SCALA_GRANDE, 4.0, 2.4)
-	_crea_guida_visita(lista, "nuraghe_losa", "Arciere", "Nuraghe Losa",
+	_crea_guida_visita(lista, "nuraghe_losa", "Viandante", "Nuraghe Losa",
 		"Il nuraghe Losa è un complesso polilobato con possenti bastioni e torri. Le camere interne, la scala e la terrazza raccontano la vita di una comunità che controllava le vie di comunicazione e le risorse del territorio.",
-		m_arciere, lo["pos"], lo["porta"])
+		m_pell, lo["pos"], lo["porta"])
 
 	# 4. Pozzo di Santa Cristina (Monte Pulchiana)
 	var t_p := Transform3D(Basis(Vector3.UP, deg_to_rad(_pozzo_sc_rot)), _pozzo_sc_pos)
 	var guarda_p := t_p * Vector3(0.0, 0.0, 4.9) + Vector3(0.0, 0.05, 0.0)
 	var pos_p := t_p * Vector3(2.8, 0.0, 10.6)
 	pos_p.y = _pozzo_sc_pos.y + 0.05
-	_crea_guida_visita(lista, "pozzo_santa_cristina", "Donna offerente", "Pozzo di Santa Cristina",
+	_crea_guida_visita(lista, "pozzo_santa_cristina", "Artigiana", "Pozzo di Santa Cristina",
 		"Il Pozzo di Santa Cristina è un celebre pozzo sacro nuragico. La scala scende fino a una camera a tholos e a una vasca dove scorreva l'acqua: qui si svolgevano riti legati al culto delle acque e al ciclo delle stagioni.",
-		m_donna, pos_p, guarda_p)
+		m_artig, pos_p, guarda_p)
 
 	# 5. Pozzo Su Tempiesu
-	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Suonatore", "Pozzo Su Tempiesu",
+	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Aiuto contadino", "Pozzo Su Tempiesu",
 		"Il Pozzo Su Tempiesu è un pozzo sacro costruito con pietre accuratamente squadrate. La copertura a tholos e la vasca interna lo rendono uno straordinario esempio di architettura legata all'acqua e alla religiosità nuragica.",
-		m_suon, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0))
+		m_aiuto, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0))
 
 	# 6. Tomba dei giganti (sud-ovest)
 	var dir_t := Vector3(-TOMBA_POS.x, 0.0, -TOMBA_POS.z).normalized()
@@ -1694,26 +1694,26 @@ func _build_guida_visita(monte: Node3D) -> void:
 				var pos_d := centro + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5 + 3.3) + Vector3(lat.x, 0.0, lat.y) * 2.4 + Vector3(0.0, 0.05, 0.0)
 				var guarda_d := centro + Vector3(front.x, 0.0, front.y) * (dim.z * 0.5)
 				if tipo == "inizio":
-					_crea_guida_visita(lista, "domus_janas", "Artigiana", "Domus de Janas",
+					_crea_guida_visita(lista, "domus_janas", "Contadino", "Domus de Janas",
 						"Le Domus de Janas sono tombe scavate nella roccia già prima dell'età nuragica. Qui sul Monte Pulchiana gli antichi hanno ricavato camere e corridoi per seppellire i propri morti e celebrare i riti degli antenati.",
-						m_artig, pos_d, guarda_d, 7.5)
+						m_zappa, pos_d, guarda_d, 7.5)
 				elif tipo == "fate":
-					_crea_guida_visita(lista, "domus_fate", "Tessitrice", "Domus delle Fate",
+					_crea_guida_visita(lista, "domus_fate", "Artigiana", "Domus delle Fate",
 						"La Domus delle Fate è una tomba ipogeica con camera interna visitabile. Le pareti scolpite nella roccia ci mostrano come le comunità prenuragiche e nuragiche trasformavano la montagna in un luogo sacro.",
-						m_tess, pos_d, guarda_d, 7.5)
+						m_artig, pos_d, guarda_d, 7.5)
 				else:
-					_crea_guida_visita(lista, "domus_necropoli", "Donna offerente", "Necropoli di domus",
+					_crea_guida_visita(lista, "domus_necropoli", "Pellegrino", "Necropoli di domus",
 						"La necropoli riunisce più domus de Janas scavate lungo il fianco del Monte Pulchiana. Ogni tomba era un luogo di memoria per la famiglia e per il gruppo: insieme formano un paesaggio funerario di grande suggestione.",
-						m_donna, pos_d, guarda_d, 7.5)
+						m_pell, pos_d, guarda_d, 7.5)
 
 	# 8/11. Capanna visitabile con fucina = Capanna del Capotribù
 	var dir_av := Vector3(sin(deg_to_rad(CAP_VIS_ROT)), 0.0, cos(deg_to_rad(CAP_VIS_ROT)))
 	var lat_av := Vector3(-dir_av.z, 0.0, dir_av.x)
 	var pos_cap := CAP_VIS_POS + dir_av * 5.4 + lat_av * 2.2 + Vector3(0.0, 0.05, 0.0)
 	var guarda_cap := CAP_VIS_POS + dir_av * 3.2 + Vector3(0.0, 0.05, 0.0)
-	_crea_guida_visita(lista, "capanna_capotribu", "Aiuto contadino", "Capanna del Capotribù e fucina",
+	_crea_guida_visita(lista, "capanna_capotribu", "Fabbro", "Capanna del Capotribù e fucina",
 		"Questa capanna circolare in pietra è la Capanna del Capotribù, con la fucina del fabbro. Il tetto conico, il focolare e gli oggetti quotidiani mostrano come si viveva e si lavorava nel villaggio nuragico; il capo guidava la comunità e organizzava le risorse.",
-		m_aiuto, pos_cap, guarda_cap)
+		m_fabbro, pos_cap, guarda_cap)
 
 	# 9. Casa del pastore sul Monte Pulchiana
 	if monte != null:
@@ -1744,7 +1744,7 @@ func _build_guida_visita(monte: Node3D) -> void:
 		var guarda_f := porta_f + Vector3(0.0, 0.05, 0.0)
 		_crea_guida_visita(lista, "casa_pastore_fiume", "Contadino", "Casa del pastore vicino al fiume",
 			"Questa seconda casa del pastore, vicino al fiume e al Nuraghe 12, mostra come l'economia nuragica unisse allevamento, agricoltura e uso dell'acqua. Le pecore nel recinto e gli oggetti della casa raccontano una vita semplice e ben organizzata.",
-			GUIDA_MODELLO_ZAPPATORE, pos_f, guarda_f)
+			m_zappa, pos_f, guarda_f)
 
 	_hud_visita = VISITA_HUD_SCRIPT.new() as CanvasLayer
 	_hud_visita.name = "VisitaHud"

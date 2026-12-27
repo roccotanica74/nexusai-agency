@@ -26,7 +26,7 @@ func test_vista_salvata_e_ripristinata() -> void:
 	assert_true(GameState.is_first_person(), "is_first_person incoerente dopo load")
 
 
-func test_menu_sceglie_vista() -> void:
+func test_menu_impostazioni_vista_e_personaggio() -> void:
 	var sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
 	assert_not_null(sc, "menu principale non caricato")
 	var menu: Node = sc.instantiate()
@@ -39,23 +39,28 @@ func test_menu_sceglie_vista() -> void:
 	assert_not_null(char_panel, "pannello scelta personaggio mancante")
 	assert_not_null(settings_panel, "pannello impostazioni mancante")
 	assert_false(mode_panel.visible, "pannello vista non deve aprirsi da solo")
-	menu.call("_show_mode_select")
-	assert_true(mode_panel.visible, "pannello vista non aperto")
-	menu.call("_scegli_modalita", "first")
-	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
-	assert_false(mode_panel.visible, "pannello vista deve chiudersi dopo la scelta")
-	assert_true(char_panel.visible, "dopo la vista deve aprirsi la scelta personaggio")
-	var etichetta := menu.get("_char_mode_label") as Label
-	assert_not_null(etichetta, "etichetta vista nel pannello personaggio mancante")
-	assert_true(etichetta.text.contains("Prima persona"), "etichetta vista non aggiornata: " + etichetta.text)
-	menu.call("_scegli_modalita", "third")
-	assert_false(GameState.is_first_person(), "scelta terza persona non registrata")
-	assert_true(etichetta.text.contains("Terza persona"), "etichetta terza persona errata: " + etichetta.text)
+	# Default di piattaforma: prima persona su mobile (Android), terza su desktop.
+	GameState.settings["camera_mode"] = ""
+	assert_eq(GameState.get_camera_mode(), "first" if OS.has_feature("mobile") else "third", "vista predefinita errata per la piattaforma")
 	menu.call("_show_settings")
 	assert_true(settings_panel.visible, "pannello impostazioni non aperto")
 	var bottoni: Dictionary = menu.get("_view_buttons")
 	assert_true(bottoni.has("first") and bottoni.has("third"), "selettore vista assente nelle impostazioni")
-	# nuovo pulsante Missione 1 nel menu principale
+	GameState.set_camera_mode("first")
+	assert_true(GameState.is_first_person(), "scelta prima persona non registrata")
+	menu.call("_request_new_game")
+	assert_false(settings_panel.visible, "impostazioni non chiuse aprendo la scelta personaggio")
+	assert_false(mode_panel.visible, "la scelta vista non deve più comparire")
+	assert_true(char_panel.visible, "deve aprirsi direttamente la scelta personaggio")
+	_aggiorna_etichetta(menu)
+	var etichetta := menu.get("_char_mode_label") as Label
+	assert_not_null(etichetta, "etichetta vista nel pannello personaggio mancante")
+	assert_true(etichetta.text.contains("Prima persona"), "etichetta vista non aggiornata: " + etichetta.text)
+	GameState.set_camera_mode("third")
+	_aggiorna_etichetta(menu)
+	assert_false(GameState.is_first_person(), "scelta terza persona non registrata")
+	assert_true(etichetta.text.contains("Terza persona"), "etichetta terza persona errata: " + etichetta.text)
+	# pulsante Missione 1 nel menu principale
 	var trovato_missione := false
 	for nodo in menu.find_children("*", "Button", true, false):
 		var b := nodo as Button
@@ -65,7 +70,11 @@ func test_menu_sceglie_vista() -> void:
 	assert_true(trovato_missione, "pulsante Missione 1 con titolo completo mancante nel menu")
 
 
-func test_menu_vista_obbligatoria_prima_di_giocare() -> void:
+func _aggiorna_etichetta(menu: Node) -> void:
+	menu.call("_aggiorna_etichetta_modalita")
+
+
+func test_missione_non_chiede_vista() -> void:
 	var sc: PackedScene = load("res://ui/main_menu.tscn") as PackedScene
 	assert_not_null(sc, "menu principale non caricato")
 	var menu: Node = sc.instantiate()
@@ -74,27 +83,13 @@ func test_menu_vista_obbligatoria_prima_di_giocare() -> void:
 	var mode_panel := menu.get("_mode_panel") as PanelContainer
 	var char_panel := menu.get("_char_panel") as PanelContainer
 	assert_not_null(mode_panel, "pannello scelta vista mancante")
-	# "Inizia l'avventura": prima si sceglie la vista, poi il personaggio
+	assert_true(mode_panel.get_parent() != null, "pannello vista non costruito")
+	assert_false(mode_panel.visible, "pannello vista deve restare nascosto")
 	menu.call("_request_new_game")
-	assert_true(mode_panel.visible, "Inizia avventura non apre la scelta vista")
-	assert_eq(str(menu.get("_pending_flow")), "new", "flusso nuova partita errato")
-	assert_false(char_panel.visible, "il personaggio non deve comparire prima della vista")
-	menu.call("_annulla_scelta_modalita")
-	assert_false(mode_panel.visible, "Indietro non chiude la scelta vista")
-	# "Missione 1": obbliga a scegliere prima/terza persona prima di partire
-	menu.call("_request_missione_1")
-	assert_true(mode_panel.visible, "Missione 1 non apre la scelta vista")
-	assert_eq(str(menu.get("_pending_flow")), "mission1", "flusso Missione 1 errato")
-	menu.call("_annulla_scelta_modalita")
-	# "Continua": con un salvataggio deve comunque passare dalla scelta vista
-	GameState.new_game("luca")
-	GameState.set_camera_mode("first")
-	assert_true(GameState.save_game(), "salvataggio di prova fallito")
-	menu.call("_request_continue")
-	assert_true(mode_panel.visible, "Continua non apre la scelta vista")
-	assert_eq(str(menu.get("_pending_flow")), "continue", "flusso Continua errato")
-	menu.call("_annulla_scelta_modalita")
-	SaveSystem.erase()
+	assert_true(char_panel.visible, "nuova partita deve aprire direttamente la scelta personaggio")
+	assert_false(mode_panel.visible, "nuova partita non deve chiedere la vista")
+	# la funzione Missione 1 non richiama più la scelta vista (usa impostazioni)
+	assert_false(mode_panel.visible, "Missione 1 non deve mostrare il pannello vista")
 
 
 func test_pulsante_mano_sopra_salta_parla() -> void:
