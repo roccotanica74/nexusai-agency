@@ -1,7 +1,8 @@
 extends Node
 
-## Test della Visita Divulgativa: mondo senza sistemi di gioco, 12 guide con
-## testo, HUD visita, selezione guida per vicinanza e pulsante voce assente.
+## Test della Visita Divulgativa: mondo senza sistemi di gioco, 10 guide con
+## testo, HUD visita, selezione guida per vicinanza, freccia direzionale e
+## tipologia del monumento, pulsante voce assente.
 
 var _errori := 0
 var _ok := 0
@@ -45,10 +46,10 @@ func _esegui() -> void:
 		else:
 			_fail("presente nodo di gioco " + nodo_vietato)
 	var guide := get_tree().get_nodes_in_group("guide_visita")
-	if guide.size() == 12:
-		_ok_msg("12 guide")
+	if guide.size() == 10:
+		_ok_msg("10 guide")
 	else:
-		_fail("guide trovate: %d (attese 12)" % guide.size())
+		_fail("guide trovate: %d (attese 10)" % guide.size())
 	var ids_visti: Array = []
 	for g_v in guide:
 		var g := g_v as GuidaVisita
@@ -58,24 +59,29 @@ func _esegui() -> void:
 		ids_visti.append(g.guida_id)
 		if g.nome == "" or g.titolo == "" or g.testo.length() < 40 or g.audio_path == "":
 			_fail("dati incompleti guida " + g.guida_id)
+		if g.tipo_monumento == "" or not g.tipo_monumento.begins_with("Visita "):
+			_fail("tipologia monumento mancante per " + g.guida_id)
 		if g.audio_path != "res://assets/audio/visita/%s.ogg" % g.guida_id:
 			_fail("audio_path errato " + g.guida_id)
 		if g.position.y < -5.0 or g.position.y > 90.0:
 			_fail("quota guida fuori intervallo " + g.guida_id + " y=" + str(g.position.y))
-	for atteso in ["nuraghe_monotorre", "santu_antine", "nuraghe_losa", "pozzo_santa_cristina", "pozzo_su_tempiesu", "tomba_giganti", "domus_janas", "domus_fate", "domus_necropoli", "capanna_capotribu", "casa_pastore_monte", "casa_pastore_fiume"]:
+	for atteso in ["nuraghe_monotorre", "santu_antine", "pozzo_santa_cristina", "pozzo_su_tempiesu", "tomba_giganti", "domus_janas", "domus_fate", "domus_necropoli", "capanna_capotribu", "casa_pastore_monte"]:
 		if not ids_visti.has(atteso):
 			_fail("guida mancante: " + atteso)
-	if ids_visti.size() == 12:
-		_ok_msg("tutte le guide previste presenti")
+	for rimosso in ["nuraghe_losa", "casa_pastore_fiume"]:
+		if ids_visti.has(rimosso):
+			_fail("guida che non doveva esserci: " + rimosso)
+	if ids_visti.size() == 10:
+		_ok_msg("tutte le 10 guide previste presenti, senza Losa e casa pastore fiume")
 	var guide_animate := 0
 	for g_v in guide:
 		var g := g_v as GuidaVisita
 		if g != null and g.ha_animazione_saluto():
 			guide_animate += 1
-	if guide_animate == 12:
-		_ok_msg("tutte le 12 guide hanno animazione di saluto/braccia")
+	if guide_animate == 10:
+		_ok_msg("tutte le 10 guide hanno animazione di saluto/braccia")
 	else:
-		_fail("guide con animazione saluto: %d (attese 12)" % guide_animate)
+		_fail("guide con animazione saluto: %d (attese 10)" % guide_animate)
 	var hud := mondo.get_node_or_null("VisitaHud") as CanvasLayer
 	if hud == null:
 		_fail("VisitaHud mancante")
@@ -139,6 +145,28 @@ func _esegui() -> void:
 		_ok_msg("indicazione guida più vicina visibile all'avvio")
 	else:
 		_fail("indicazione guida più vicina mancante all'avvio")
+	if vicina_lbl != null and vicina_lbl.text.contains("Visita "):
+		_ok_msg("tipologia del monumento mostrata nell'indicazione")
+	else:
+		_fail("tipologia del monumento mancante nell'indicazione: " + (vicina_lbl.text if vicina_lbl != null else "label assente"))
+	var nearest_box := hud.get("_nearest_box") as HBoxContainer
+	var nearest_arrow := hud.get("_nearest_arrow") as Control
+	if nearest_box != null and nearest_box.visible and nearest_arrow != null and nearest_arrow.visible:
+		_ok_msg("freccia direzionale visibile accanto alla guida più vicina")
+	else:
+		_fail("freccia direzionale o contenitore indicazione mancante")
+	if nearest_arrow != null:
+		var rot1 := nearest_arrow.rotation
+		var yaw0 := float(player.get("yaw")) if "yaw" in player else 0.0
+		player.set("yaw", yaw0 + PI * 0.5)
+		for i in range(3):
+			await get_tree().process_frame
+		var rot2 := nearest_arrow.rotation
+		player.set("yaw", yaw0)
+		if absf(wrapf(rot2 - rot1, -PI, PI)) > 0.4:
+			_ok_msg("la freccia ruota seguendo la direzione del visitatore")
+		else:
+			_fail("la freccia non ruota con la direzione del visitatore (%.2f -> %.2f)" % [rot1, rot2])
 	# Avvicina il player alla prima guida: il pannello deve mostrare il testo
 	var g0 := guide[0] as GuidaVisita
 	player.global_position = g0.global_position + Vector3(1.6, 0.2, 0.0)
@@ -181,6 +209,11 @@ func _esegui() -> void:
 		_ok_msg("pannello guida visibile")
 	else:
 		_fail("pannello guida non visibile")
+	var tipo_lbl := hud.get("_guide_type") as Label
+	if tipo_lbl != null and tipo_lbl.text.contains("Visita un nuraghe"):
+		_ok_msg("tipologia monumento nel pannello guida (Visita un nuraghe)")
+	else:
+		_fail("tipologia monumento errata nel pannello guida: " + (tipo_lbl.text if tipo_lbl != null else "label assente"))
 	if vicina_lbl != null and not vicina_lbl.visible:
 		_ok_msg("indicazione guida più vicina nascosta vicino alla guida")
 	else:

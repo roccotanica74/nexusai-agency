@@ -8,6 +8,31 @@ const COLOR_GOLD := Color(1.0, 0.86, 0.45)
 const COLOR_BG := Color(0.07, 0.09, 0.12, 0.94)
 const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
 
+
+class FrecciaGuida extends Control:
+	## Freccia disegnata dal codice: punta in alto con rotazione 0 e viene
+	## ruotata verso la guida più vicina rispetto alla direzione del visitatore.
+	var colore := Color(1.0, 0.86, 0.42)
+
+	func _ready() -> void:
+		custom_minimum_size = Vector2(40, 40)
+		pivot_offset = Vector2(20, 20)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var s := minf(size.x, size.y) * 0.5
+		var pts := PackedVector2Array([
+			c + Vector2(0.0, -s * 0.88),
+			c + Vector2(s * 0.72, s * 0.60),
+			c + Vector2(0.0, s * 0.28),
+			c + Vector2(-s * 0.72, s * 0.60),
+		])
+		draw_colored_polygon(pts, colore)
+		var bordo := PackedVector2Array([pts[0], pts[1], pts[2], pts[3], pts[0]])
+		draw_polyline(bordo, Color(0.05, 0.07, 0.09, 0.95), 2.2, true)
+
+
 var _world: Node3D = null
 var _guide: Array = []
 var _guida_attiva: GuidaVisita = null
@@ -19,9 +44,12 @@ var _root: Control
 var _top_panel: PanelContainer
 var _guide_panel: PanelContainer
 var _guide_title: Label
+var _guide_type: Label
 var _guide_body: Label
 var _listen_btn: Button
 var _voice_note: Label
+var _nearest_box: HBoxContainer = null
+var _nearest_arrow: Control = null
 var _nearest_label: Label
 var _mouse_hint: Label
 var _toast: Label
@@ -184,6 +212,11 @@ func _build_ui() -> void:
 	_listen_btn.custom_minimum_size = Vector2(150, 40)
 	_listen_btn.pressed.connect(_ascolta)
 	gh.add_child(_listen_btn)
+	_guide_type = Label.new()
+	_guide_type.name = "TipoMonumento"
+	_guide_type.add_theme_font_size_override("font_size", 14)
+	_guide_type.add_theme_color_override("font_color", Color(0.72, 0.88, 1.0))
+	gv.add_child(_guide_type)
 	_guide_body = Label.new()
 	_guide_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_guide_body.add_theme_font_size_override("font_size", 17)
@@ -195,23 +228,37 @@ func _build_ui() -> void:
 	_voice_note.add_theme_color_override("font_color", Color(0.75, 0.80, 0.85))
 	gv.add_child(_voice_note)
 
-	# --- indicazione della guida più vicina (quando nessuna è nel raggio)
+	# --- indicazione della guida più vicina (quando nessuna è nel raggio):
+	#     freccia direzionale + nome + tipo di monumento da visitare
+	_nearest_box = HBoxContainer.new()
+	_nearest_box.name = "IndicazioneGuidaVicina"
+	_nearest_box.anchor_left = 0.5
+	_nearest_box.anchor_right = 0.5
+	_nearest_box.anchor_top = 0.0
+	_nearest_box.anchor_bottom = 0.0
+	_nearest_box.offset_left = -500.0
+	_nearest_box.offset_right = 500.0
+	_nearest_box.offset_top = 112.0
+	_nearest_box.offset_bottom = 158.0
+	_nearest_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_nearest_box.add_theme_constant_override("separation", 10)
+	_nearest_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_nearest_box.visible = false
+	_root.add_child(_nearest_box)
+	_nearest_arrow = FrecciaGuida.new()
+	_nearest_arrow.name = "FrecciaDirezione"
+	_nearest_arrow.custom_minimum_size = Vector2(40, 40)
+	_nearest_arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_nearest_box.add_child(_nearest_arrow)
 	_nearest_label = Label.new()
-	_nearest_label.anchor_left = 0.5
-	_nearest_label.anchor_right = 0.5
-	_nearest_label.anchor_top = 0.0
-	_nearest_label.anchor_bottom = 0.0
-	_nearest_label.offset_left = -420.0
-	_nearest_label.offset_right = 420.0
-	_nearest_label.offset_top = 118.0
-	_nearest_label.offset_bottom = 144.0
-	_nearest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_nearest_label.add_theme_font_size_override("font_size", 17)
+	_nearest_label.add_theme_font_size_override("font_size", 16)
 	_nearest_label.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62))
 	_nearest_label.add_theme_color_override("font_outline_color", Color(0.03, 0.05, 0.08, 0.95))
 	_nearest_label.add_theme_constant_override("outline_size", 5)
+	_nearest_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_nearest_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nearest_label.visible = false
-	_root.add_child(_nearest_label)
+	_nearest_box.add_child(_nearest_label)
 
 	# --- indicazione mouse (quando il cursore è libero)
 	_mouse_hint = Label.new()
@@ -627,6 +674,9 @@ func _seleziona_guida(g: GuidaVisita) -> void:
 		_guide_panel.visible = false
 		return
 	_guide_title.text = g.nome + "  ·  " + g.titolo
+	if _guide_type != null:
+		_guide_type.text = g.tipo_monumento
+		_guide_type.visible = g.tipo_monumento != ""
 	_guide_body.text = g.testo
 	var voce := g.ha_voce()
 	_listen_btn.disabled = not voce
@@ -647,6 +697,50 @@ func _ascolta() -> void:
 	else:
 		_mostra_avviso("Voce in preparazione: per ora leggi il testo della guida.")
 		_listen_btn.text = "▶ Ascolta"
+
+
+func _nascondi_indicazione_vicina() -> void:
+	if _nearest_box != null:
+		_nearest_box.visible = false
+	if _nearest_label != null:
+		_nearest_label.visible = false
+	if _nearest_arrow != null:
+		_nearest_arrow.visible = false
+
+
+func _aggiorna_indicazione_vicina(vicina: GuidaVisita) -> void:
+	if _player == null or not is_instance_valid(_player):
+		_nascondi_indicazione_vicina()
+		return
+	var dist := _player.global_position.distance_to(vicina.global_position)
+	var testo := "Guida più vicina: %s · %s  (%.0f m)" % [vicina.nome, vicina.titolo, dist]
+	if vicina.tipo_monumento != "":
+		testo += "  —  " + vicina.tipo_monumento
+	if _nearest_label != null:
+		_nearest_label.text = testo
+		_nearest_label.visible = true
+	if _nearest_box != null:
+		_nearest_box.visible = true
+	if _nearest_arrow != null:
+		_nearest_arrow.visible = true
+		_ruota_freccia_verso(vicina)
+
+
+func _ruota_freccia_verso(vicina: GuidaVisita) -> void:
+	if _nearest_arrow == null or _player == null or not is_instance_valid(_player):
+		return
+	var to_g := vicina.global_position - _player.global_position
+	to_g.y = 0.0
+	if to_g.length_squared() < 0.0001:
+		_nearest_arrow.rotation = 0.0
+		return
+	var dirv := Vector2(to_g.x, to_g.z).normalized()
+	var yaw_p := 0.0
+	if "yaw" in _player:
+		yaw_p = float(_player.get("yaw"))
+	var fwd := Vector2(-sin(yaw_p), -cos(yaw_p))
+	var right := Vector2(cos(yaw_p), -sin(yaw_p))
+	_nearest_arrow.rotation = atan2(dirv.dot(right), dirv.dot(fwd))
 
 
 func _process(delta: float) -> void:
@@ -671,20 +765,18 @@ func _process(delta: float) -> void:
 	if not _pause_panel.visible and not _map_panel.visible:
 		var g := _guida_piu_vicina()
 		_seleziona_guida(g)
-		if _guida_attiva == null and _nearest_label != null:
+		if _guida_attiva == null:
 			var vicina := _guida_piu_vicina_ovunque()
-			if vicina != null and _player != null and is_instance_valid(_player):
-				var dist := _player.global_position.distance_to(vicina.global_position)
-				_nearest_label.text = "Guida più vicina: %s · %s  (%.0f m)" % [vicina.nome, vicina.titolo, dist]
-				_nearest_label.visible = true
+			if vicina != null:
+				_aggiorna_indicazione_vicina(vicina)
 			else:
-				_nearest_label.visible = false
-		elif _nearest_label != null:
-			_nearest_label.visible = false
+				_nascondi_indicazione_vicina()
+		else:
+			_nascondi_indicazione_vicina()
 		if _guida_attiva != null and Input.is_action_just_pressed("interact"):
 			_ascolta()
-	elif _nearest_label != null:
-		_nearest_label.visible = false
+	else:
+		_nascondi_indicazione_vicina()
 
 
 func _unhandled_input(event: InputEvent) -> void:

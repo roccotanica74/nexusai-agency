@@ -9,6 +9,8 @@ var guida_id: String = ""
 var titolo: String = ""
 var nome: String = ""
 var testo: String = ""
+## Tipologia del monumento mostrata nella visita, es. "Visita un nuraghe".
+var tipo_monumento: String = ""
 var audio_path: String = ""
 var modello_scene: PackedScene = null
 var altezza := 1.55

@@ -1609,13 +1609,14 @@ func _davanti_porta(pos: Vector3, rot_y: float, porta_model: Vector2, scala: flo
 	return {"pos": p, "porta": porta + Vector3(0.0, 0.05, 0.0)}
 
 
-func _crea_guida_visita(lista: Array, id: String, nome: String, titolo: String, testo: String, modello: PackedScene, pos: Vector3, guarda: Vector3, raggio: float = 8.5) -> void:
+func _crea_guida_visita(lista: Array, id: String, nome: String, titolo: String, testo: String, modello: PackedScene, pos: Vector3, guarda: Vector3, raggio: float = 8.5, tipo: String = "") -> void:
 	var g := GUIDA_VISITA_SCRIPT.new() as GuidaVisita
 	g.name = "Guida_" + id
 	g.guida_id = id
 	g.nome = nome
 	g.titolo = titolo
 	g.testo = testo
+	g.tipo_monumento = tipo
 	g.audio_path = "res://assets/audio/visita/%s.ogg" % id
 	g.modello_scene = modello
 	g.raggio_attivazione = raggio
@@ -1643,19 +1644,13 @@ func _build_guida_visita(monte: Node3D) -> void:
 	# 1. Nuraghe monotorre del villaggio
 	_crea_guida_visita(lista, "nuraghe_monotorre", "Contadino nuragico", "Nuraghe monotorre",
 		"Siamo davanti a un nuraghe monotorre, la torre simbolo della civiltà nuragica. È costruito con grandi pietre a secco, senza malta; all'interno una camera a tholos custodiva oggetti e cibo, mentre dalla terrazza si controllava il territorio. La scala in pietra permetteva di salire fino in cima.",
-		m_cont, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7))
+		m_cont, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7), 8.5, "Visita un nuraghe")
 
 	# 2. Nuraghe Santu Antine
 	var sa := _davanti_porta(SANTUANTINE_POS, 90.0, Vector2(-10.5, 6.97), NURAGHE_SCALA_GRANDE, 4.2, 2.6)
 	_crea_guida_visita(lista, "santu_antine", "Capotribù", "Nuraghe Santu Antine",
 		"Il complesso di Santu Antine è uno dei più imponenti della Sardegna nuragica. Attorno alla torre centrale si sviluppano bastioni, cortili, camere e corridoi: un vero villaggio fortificato che mostra l'abilità degli architetti nuragici.",
-		m_capo, sa["pos"], sa["porta"])
-
-	# 3. Nuraghe Losa
-	var lo := _davanti_porta(LOSA_POS, -90.0, Vector2(0.0, 12.62), NURAGHE_SCALA_GRANDE, 4.0, 2.4)
-	_crea_guida_visita(lista, "nuraghe_losa", "Viandante", "Nuraghe Losa",
-		"Il nuraghe Losa è un complesso polilobato con possenti bastioni e torri. Le camere interne, la scala e la terrazza raccontano la vita di una comunità che controllava le vie di comunicazione e le risorse del territorio.",
-		m_pell, lo["pos"], lo["porta"])
+		m_capo, sa["pos"], sa["porta"], 8.5, "Visita un nuraghe")
 
 	# 4. Pozzo di Santa Cristina (Monte Pulchiana)
 	var t_p := Transform3D(Basis(Vector3.UP, deg_to_rad(_pozzo_sc_rot)), _pozzo_sc_pos)
@@ -1664,19 +1659,19 @@ func _build_guida_visita(monte: Node3D) -> void:
 	pos_p.y = _pozzo_sc_pos.y + 0.05
 	_crea_guida_visita(lista, "pozzo_santa_cristina", "Artigiana", "Pozzo di Santa Cristina",
 		"Il Pozzo di Santa Cristina è un celebre pozzo sacro nuragico. La scala scende fino a una camera a tholos e a una vasca dove scorreva l'acqua: qui si svolgevano riti legati al culto delle acque e al ciclo delle stagioni.",
-		m_artig, pos_p, guarda_p)
+		m_artig, pos_p, guarda_p, 8.5, "Visita un pozzo sacro")
 
 	# 5. Pozzo Su Tempiesu
 	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Aiuto contadino", "Pozzo Su Tempiesu",
 		"Il Pozzo Su Tempiesu è un pozzo sacro costruito con pietre accuratamente squadrate. La copertura a tholos e la vasca interna lo rendono uno straordinario esempio di architettura legata all'acqua e alla religiosità nuragica.",
-		m_aiuto, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0))
+		m_aiuto, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0), 8.5, "Visita un pozzo sacro")
 
 	# 6. Tomba dei giganti (sud-ovest)
 	var dir_t := Vector3(-TOMBA_POS.x, 0.0, -TOMBA_POS.z).normalized()
 	var pos_t := TOMBA_POS + dir_t * 11.5 + Vector3(0.0, 0.05, 0.0)
 	_crea_guida_visita(lista, "tomba_giganti", "Pellegrino", "Tomba dei giganti",
 		"La Tomba dei giganti è una sepoltura collettanea nuragica. La stele centinata e l'esedra di pietre accoglievano i riti funebri della comunità: qui gli antenati del villaggio venivano onorati e ricordati.",
-		m_pell, pos_t, TOMBA_POS + Vector3(0.0, 0.05, 0.0))
+		m_pell, pos_t, TOMBA_POS + Vector3(0.0, 0.05, 0.0), 8.5, "Visita una tomba dei giganti")
 
 	# 7. Domus de Janas / Domus delle Fate e necropoli sul Monte Pulchiana
 	if monte != null:
@@ -1696,15 +1691,15 @@ func _build_guida_visita(monte: Node3D) -> void:
 				if tipo == "inizio":
 					_crea_guida_visita(lista, "domus_janas", "Contadino", "Domus de Janas",
 						"Le Domus de Janas sono tombe scavate nella roccia già prima dell'età nuragica. Qui sul Monte Pulchiana gli antichi hanno ricavato camere e corridoi per seppellire i propri morti e celebrare i riti degli antenati.",
-						m_zappa, pos_d, guarda_d, 7.5)
+						m_zappa, pos_d, guarda_d, 7.5, "Visita una Domus")
 				elif tipo == "fate":
 					_crea_guida_visita(lista, "domus_fate", "Artigiana", "Domus delle Fate",
 						"La Domus delle Fate è una tomba ipogeica con camera interna visitabile. Le pareti scolpite nella roccia ci mostrano come le comunità prenuragiche e nuragiche trasformavano la montagna in un luogo sacro.",
-						m_artig, pos_d, guarda_d, 7.5)
+						m_artig, pos_d, guarda_d, 7.5, "Visita una Domus")
 				else:
 					_crea_guida_visita(lista, "domus_necropoli", "Pellegrino", "Necropoli di domus",
 						"La necropoli riunisce più domus de Janas scavate lungo il fianco del Monte Pulchiana. Ogni tomba era un luogo di memoria per la famiglia e per il gruppo: insieme formano un paesaggio funerario di grande suggestione.",
-						m_pell, pos_d, guarda_d, 7.5)
+						m_pell, pos_d, guarda_d, 7.5, "Visita una necropoli di Domus")
 
 	# 8/11. Capanna visitabile con fucina = Capanna del Capotribù
 	var dir_av := Vector3(sin(deg_to_rad(CAP_VIS_ROT)), 0.0, cos(deg_to_rad(CAP_VIS_ROT)))
@@ -1713,7 +1708,7 @@ func _build_guida_visita(monte: Node3D) -> void:
 	var guarda_cap := CAP_VIS_POS + dir_av * 3.2 + Vector3(0.0, 0.05, 0.0)
 	_crea_guida_visita(lista, "capanna_capotribu", "Fabbro", "Capanna del Capotribù e fucina",
 		"Questa capanna circolare in pietra è la Capanna del Capotribù, con la fucina del fabbro. Il tetto conico, il focolare e gli oggetti quotidiani mostrano come si viveva e si lavorava nel villaggio nuragico; il capo guidava la comunità e organizzava le risorse.",
-		m_fabbro, pos_cap, guarda_cap)
+		m_fabbro, pos_cap, guarda_cap, 8.5, "Visita una capanna")
 
 	# 9. Casa del pastore sul Monte Pulchiana
 	if monte != null:
@@ -1730,21 +1725,7 @@ func _build_guida_visita(monte: Node3D) -> void:
 			var guarda_c := porta_c + Vector3(0.0, 0.05, 0.0)
 			_crea_guida_visita(lista, "casa_pastore_monte", "Pastore antico", "Casa del pastore sul Monte Pulchiana",
 				"La casa del pastore ci apre una finestra sulla vita quotidiana nuragica. Il focolare riscaldava e illuminava l'ambiente, il telaio serviva per filare e tessere la lana, mentre il recinto e il gregge ricordano il ruolo centrale della pastorizia.",
-				m_pastore, pos_c, guarda_c)
-
-	# 10. Casa del pastore vicino al fiume / Nuraghe 12
-	var radice_fiume := get_node_or_null("CasaPastoreFiume") as Node3D
-	if radice_fiume != null:
-		var dim_f := Vector3(8.5, 4.646, 6.926)
-		var porta_f := radice_fiume.to_global(Vector3(2.7, 0.0, dim_f.z * 0.5 + 0.10))
-		var fronte_f := Vector3(0.0, 0.0, 1.0)
-		var lat_f := Vector3(-fronte_f.z, 0.0, fronte_f.x)
-		var pos_f := porta_f + fronte_f * 3.4 + lat_f * 2.4
-		pos_f.y = radice_fiume.global_position.y + 0.05
-		var guarda_f := porta_f + Vector3(0.0, 0.05, 0.0)
-		_crea_guida_visita(lista, "casa_pastore_fiume", "Contadino", "Casa del pastore vicino al fiume",
-			"Questa seconda casa del pastore, vicino al fiume e al Nuraghe 12, mostra come l'economia nuragica unisse allevamento, agricoltura e uso dell'acqua. Le pecore nel recinto e gli oggetti della casa raccontano una vita semplice e ben organizzata.",
-			m_zappa, pos_f, guarda_f)
+				m_pastore, pos_c, guarda_c, 8.5, "Visita una casa del pastore")
 
 	_hud_visita = VISITA_HUD_SCRIPT.new() as CanvasLayer
 	_hud_visita.name = "VisitaHud"
