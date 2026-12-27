@@ -6,6 +6,7 @@ extends Node3D
 
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const MONTE_TORRES := preload("res://worlds/torres/monte_torres.gd")
+const ORIZZONTE_TORRES := preload("res://worlds/torres/orizzonte_torres.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -73,6 +74,9 @@ func _ready() -> void:
 	_rng.seed = 31977
 	_build_sky()
 	_build_ground()
+	var orizzonte := ORIZZONTE_TORRES.new() as Node3D
+	orizzonte.name = "AmbienteEsteso"
+	add_child(orizzonte)
 	_monte = MONTE_TORRES.new() as Node3D
 	_monte.name = "MonteTorres"
 	add_child(_monte)
@@ -397,8 +401,9 @@ func _build_fonti() -> void:
 		var x := float(f["x"])
 		var y := float(f["y"])
 		var z := float(f["z"])
-		var dir := CENTRO_MONTE - Vector2(x, z)
-		var rot := rad_to_deg(atan2(dir.x, dir.y)) if dir.length() > 0.001 else 0.0
+		var fx := float(f.get("fx", 0.0))
+		var fz := float(f.get("fz", 1.0))
+		var rot := rad_to_deg(atan2(fx, fz)) if absf(fx) + absf(fz) > 0.001 else 0.0
 		_crea_fonte(Vector3(x, y + 0.03, z), rot, "Monte" + String(f["nome"]))
 	# 3 fonti in tre aree del territorio di Torres
 	for f_v in FONTI_TERRITORIO:

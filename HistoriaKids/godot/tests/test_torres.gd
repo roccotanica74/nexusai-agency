@@ -178,6 +178,22 @@ func _esegui() -> void:
 		_ok_msg("6 capanne vicino all'ingresso di Santu Antine")
 	else:
 		_fail("capanne vicino a Santu Antine: %d (attese 6)" % capanne_sa)
+	# Orizzonte: montagne nuove di stile gallurese ma con sagome differenti
+	var oriz := mondo.get_node_or_null("AmbienteEsteso")
+	var n_mont := 0
+	var forme: Dictionary = {}
+	if oriz != null:
+		for c in oriz.get_children():
+			if c is MeshInstance3D:
+				var mm := (c as MeshInstance3D).material_override as ShaderMaterial
+				if mm != null and mm.shader != null and String(mm.shader.resource_path).contains("montagna_sfondo_torres"):
+					n_mont += 1
+					var fk := "%.2f_%.2f_%.2f" % [float(mm.get_shader_parameter("profilo_picchi")), float(mm.get_shader_parameter("profilo_asimmetria")), float(mm.get_shader_parameter("profilo_frattura"))]
+					forme[fk] = true
+	if n_mont >= 20 and forme.size() >= 8:
+		_ok_msg("orizzonte montuoso Torres: %d montagne nuove con %d sagome diverse" % [n_mont, forme.size()])
+	else:
+		_fail("orizzonte Torres insufficiente: montagne=%d sagome=%d" % [n_mont, forme.size()])
 	# Case del pastore: una stile Monte Pulchiana (nord-ovest) e una con recinto (est)
 	var casa_m := mondo.get_node_or_null("CasaPastore")
 	if casa_m != null:
@@ -263,14 +279,22 @@ func _esegui() -> void:
 	if fonti_s != null and typeof(fonti_s) == TYPE_ARRAY and (fonti_s as Array).size() == 2:
 		var fm: Array = fonti_s as Array
 		var ok_quota := true
+		var ok_parete := true
 		for f_v in fm:
 			var fd: Dictionary = f_v
 			if float(fd["y"]) < 10.0 or float(fd["y"]) > altezza:
 				ok_quota = false
+			# lato parete = piu' vicino al centro rispetto al sentiero a metà giro
+			if Vector2(float(fd["x"]), float(fd["z"])).distance_to(centro) > 54.0:
+				ok_parete = false
 		if ok_quota:
 			_ok_msg("2 fonti a metà dei sentieri, sulla montagna")
 		else:
 			_fail("quota fonti sentieri errata")
+		if ok_parete:
+			_ok_msg("fonti dei sentieri addossate alla parete della montagna")
+		else:
+			_fail("fonti dei sentieri non sulla parete della montagna")
 	else:
 		_fail("fonti_sentieri non contiene 2 elementi")
 	# Velocità camminata sul sentiero come nel resto del gioco (~3 m/s)

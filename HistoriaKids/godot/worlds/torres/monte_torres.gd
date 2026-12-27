@@ -326,15 +326,17 @@ func _costruisci_piazzole_fonti_sentieri() -> void:
 		if inward.length() < 0.001:
 			inward = Vector2.DOWN
 		inward = inward.normalized()
-		var outward := -inward
-		var fpos := punto + outward * 6.0
+		# La fonte va addossata alla parete della montagna (lato interno/ripido),
+		# con la facciata rivolta verso il sentiero.
+		var front := -inward
+		var fpos := punto + inward * 5.4
 		var base_y: float = float(p["h"])
 		var nome := "SentieroOvest" if si == 0 else "SentieroEst"
-		fonti_sentieri.append({"x": fpos.x, "y": base_y, "z": fpos.y, "nome": nome, "sentiero": si})
+		fonti_sentieri.append({"x": fpos.x, "y": base_y, "z": fpos.y, "nome": nome, "sentiero": si, "fx": front.x, "fz": front.y})
 		_domus_zone.append({"x": fpos.x, "z": fpos.y, "r": 3.4})
 		_piazzole.append({
-			"x": fpos.x, "z": fpos.y, "fx": outward.x, "fz": outward.y,
-			"hw": 2.2, "ab": -2.2, "af": 2.2, "blend": 2.4,
+			"x": fpos.x, "z": fpos.y, "fx": front.x, "fz": front.y,
+			"hw": 2.0, "ab": -2.0, "af": 2.0, "blend": 2.4,
 			"h": base_y, "forza": true,
 		})
 
