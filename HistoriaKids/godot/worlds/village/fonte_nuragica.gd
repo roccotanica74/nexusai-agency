@@ -57,5 +57,10 @@ func interact() -> void:
 		AudioManager.play_sfx("water_fill", -2.0)
 	if Ui.has_method("show_toast"):
 		Ui.show_toast("Fonte nuragica: Energia +%d%% (ora %d%%)" % [int(RICARICA_ENERGIA), int(round(nuova))])
+	# Monete del Tempo: prima attivazione della fonte (una tantum).
+	var chiave_fonte := "fonte." + str(get_parent().name if get_parent() != null else name) + "." + str(global_position.snapped(Vector3(1.0, 1.0, 1.0)))
+	if GameState.award_once(chiave_fonte, ProgressionRules.coins_for("fonte")):
+		if Ui.has_method("show_toast"):
+			Ui.show_toast("Fonte nuragica: +%d monete" % ProgressionRules.coins_for("fonte"))
 	if Quests != null:
 		Quests.notify_event("use_fountain", "fonte_nuragica")

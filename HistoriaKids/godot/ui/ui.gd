@@ -314,7 +314,7 @@ func _build_hud() -> void:
 	vb.add_child(_counter)
 
 	_status = Label.new()
-	_status.text = "Livello 1 · XP 0"
+	_status.text = "Monete del Tempo: 0"
 	_status.add_theme_font_size_override("font_size", 15)
 	_status.add_theme_color_override("font_color", Color(0.86, 0.92, 0.96))
 	vb.add_child(_status)
@@ -595,26 +595,62 @@ func _on_quest_state_changed(_quest_id: String, _new_state: String) -> void:
 func update_quest_tracker() -> void:
 	if _quest_panel == null or Quests == null:
 		return
-	var id := Quests.MAIN_QUEST_ID
-	if not Quests.is_main_active() and not Quests.is_completed(id):
+	# 1) Missione principale attiva: tracker storico a fasi.
+	if Quests.is_main_active() or Quests.is_completed(Quests.MAIN_QUEST_ID):
+		var id := Quests.MAIN_QUEST_ID
+		var q: QuestData = Quests.get_quest(id)
+		if q == null:
+			_quest_panel.visible = false
+			return
+		_quest_panel.visible = true
+		_quest_title.text = q.title
+		_quest_objective.text = Quests.get_current_objective_text(id)
+		_quest_progress.text = Quests.get_progress_indicator(id)
+		var info: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {})
+		_quest_bar.max_value = float(info.get("totale", 7))
+		_quest_bar.value = float(info.get("fase", 1))
+		if Quests.is_completed(id):
+			_quest_bar.value = _quest_bar.max_value
+		var hint := Quests.get_current_hint(id)
+		if hint != "" and not Quests.is_completed(id):
+			_quest_hint.text = "Suggerimento: " + hint
+			_quest_hint.visible = true
+		else:
+			_quest_hint.visible = false
+		return
+	# 2) Nessuna missione principale attiva: mostra la prima missione secondaria attiva.
+	var sid := ""
+	for qid_v in GameState.active_quests:
+		var qid := str(qid_v)
+		if Quests.get_quest(qid) != null:
+			sid = qid
+			break
+	if sid == "":
 		_quest_panel.visible = false
 		return
-	var q: QuestData = Quests.get_quest(id)
-	if q == null:
+	var qs: QuestData = Quests.get_quest(sid)
+	if qs == null:
 		_quest_panel.visible = false
 		return
 	_quest_panel.visible = true
-	_quest_title.text = q.title
-	_quest_objective.text = Quests.get_current_objective_text(id)
-	_quest_progress.text = Quests.get_progress_indicator(id)
-	var info: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {})
-	_quest_bar.max_value = float(info.get("totale", 7))
-	_quest_bar.value = float(info.get("fase", 1))
-	if Quests.is_completed(id):
-		_quest_bar.value = _quest_bar.max_value
-	var hint := Quests.get_current_hint(id)
-	if hint != "" and not Quests.is_completed(id):
-		_quest_hint.text = "Suggerimento: " + hint
+	_quest_title.text = qs.title
+	_quest_objective.text = Quests.get_quest_current_objective(sid)
+	_quest_progress.text = Quests.get_quest_progress_indicator(sid)
+	var tot := 0
+	var fatti := 0
+	for obj in qs.objectives:
+		var o := obj as QuestObjective
+		if o != null and not o.optional:
+			tot += 1
+			if Quests.get_progress(sid, o.id) >= o.required:
+				fatti += 1
+	_quest_bar.max_value = float(maxi(tot, 1))
+	_quest_bar.value = float(fatti)
+	var hint_s := Quests.get_current_hint(sid)
+	if hint_s == "" and qs.hint1 != "":
+		hint_s = qs.hint1
+	if hint_s != "":
+		_quest_hint.text = "Suggerimento: " + hint_s
 		_quest_hint.visible = true
 	else:
 		_quest_hint.visible = false
@@ -637,7 +673,7 @@ func update_counter() -> void:
 func update_status() -> void:
 	if _status == null:
 		return
-	var testo := "Livello %d · XP %d" % [GameState.get_level(), GameState.xp]
+	var testo := "Monete del Tempo: %d" % GameState.coins_earned
 	if _tool_hint != "":
 		testo += "\n" + _tool_hint
 	var ris: Array[String] = []
@@ -658,9 +694,7 @@ func _aggiorna_progressi_pausa() -> void:
 	if _progress_label == null:
 		return
 	var righe: Array[String] = []
-	righe.append("Livello %d · XP %d · Medaglie %d/%d · Capitoli %d" % [
-		GameState.get_level(), GameState.xp, GameState.medals.size(),
-		MedalCatalog.total(), GameState.chapters.size()])
+	righe.append("Monete del Tempo: %d - Distintivi: %d/%d - Capitoli: %d" % [GameState.coins_earned, GameState.medals.size(), MedalCatalog.total(), GameState.chapters.size()])
 	var ris: Array[String] = []
 	for rid in ["legna", "grano"]:
 		var q := GameState.get_resource(rid)
@@ -940,6 +974,39 @@ func open_collection() -> void:
 		d.add_theme_color_override("font_color", Color(0.8, 0.82, 0.85))
 		vb2.add_child(d)
 		list.add_child(row)
+	# Sezione Distintivi: uno per ogni missione conclusa.
+	var badge_title := Label.new()
+	badge_title.text = "Distintivi: %d / %d" % [GameState.medals.size(), MedalCatalog.total()]
+	badge_title.add_theme_font_size_override("font_size", 24)
+	badge_title.add_theme_color_override("font_color", COLOR_GOLD)
+	list.add_child(badge_title)
+	for mid_v in MedalCatalog.MEDALS.keys():
+		var mid := str(mid_v)
+		var preso := mid in GameState.medals
+		var info_m: Dictionary = MedalCatalog.get_medal(mid)
+		var brow := PanelContainer.new()
+		brow.add_theme_stylebox_override("panel", _style(Color(0.12, 0.15, 0.19, 0.9) if preso else Color(0.09, 0.10, 0.12, 0.7), 10))
+		var bhb := HBoxContainer.new()
+		bhb.add_theme_constant_override("separation", 12)
+		brow.add_child(bhb)
+		var medaglia := ColorRect.new()
+		medaglia.custom_minimum_size = Vector2(42, 42)
+		medaglia.color = Color(1.0, 0.78, 0.25) if preso else Color(0.24, 0.26, 0.29)
+		bhb.add_child(medaglia)
+		var bvb := VBoxContainer.new()
+		bhb.add_child(bvb)
+		var bn := Label.new()
+		bn.text = str(info_m.get("name", mid)) if preso else "??? (missione da completare)"
+		bn.add_theme_font_size_override("font_size", 18)
+		bvb.add_child(bn)
+		var bd := Label.new()
+		bd.text = str(info_m.get("description", "")) if preso else "Completa la missione per ottenere questo distintivo."
+		bd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bd.custom_minimum_size = Vector2(640, 0)
+		bd.add_theme_font_size_override("font_size", 13)
+		bd.add_theme_color_override("font_color", Color(0.8, 0.82, 0.85))
+		bvb.add_child(bd)
+		list.add_child(brow)
 	_panel_collection.visible = true
 	hide_hud_only()
 
@@ -1597,6 +1664,8 @@ func _azzera_progressi_energia_zero() -> void:
 		close_inventory()
 	_aggiorna_visual_energia()
 	show_reward("Energia esaurita! Progressi della missione azzerati: riparti dall'inizio.")
+	if Quests != null and Quests.has_method("report_struggle"):
+		Quests.report_struggle("energia")
 	if AudioManager != null:
 		AudioManager.play_ui("ui_error", -3.0)
 

@@ -7,8 +7,15 @@ extends Resource
 @export var id: String = ""
 @export var title: String = ""
 @export_multiline var description: String = ""
+@export var area_id: String = "village"
+@export var difficulty: String = ""
 @export var giver_id: String = ""
 @export var giver_name: String = ""
+## Suggerimenti progressivi (usati dal tracker HUD e dal dialogo NPC).
+@export_multiline var hint1: String = ""
+@export_multiline var hint2: String = ""
+@export_multiline var hint3: String = ""
+@export var badge_id: String = ""
 @export var main_quest: bool = true
 @export var prerequisites: Array = []
 @export var objectives: Array = []

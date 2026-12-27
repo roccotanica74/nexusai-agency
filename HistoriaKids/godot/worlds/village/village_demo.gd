@@ -262,6 +262,8 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		_build_npc()
 		_build_item()
 	_build_fuochi_extra()
+	if not visita:
+		MissioniAreeMondo.popola_gallura(self, extra)
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.99, "Gallura: ultimazione...")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -2025,7 +2027,10 @@ func _build_personaggi_nuragici() -> void:
 		{"n": "Artigiana", "id": "artigiana", "nome": "Artigiana della ceramica", "pos": Vector3(-5.6, 0.0, -1.8), "h": 1.52,
 			"testo": "Modello l'argilla e cuocio vasi nel forno: ogni vaso serve per l'acqua, il grano o le offerte."},
 		{"n": "Suonatore", "id": "suonatore", "nome": "Suonatore sardo", "pos": Vector3(-3.0, 0.0, 11.8), "h": 1.52,
-			"testo": "Le launeddas accompagnano le feste del villaggio. Ascolta il vento e la musica della terra."},
+			"testo": "Le launeddas accompagnano le feste del villaggio. Ascolta il vento e la musica della terra.",
+			"quest": "gallura_festa_spiaggia",
+			"attivo": "La festa del tramonto si avvicina! Prendi una torcia, scendi alla spiaggia e prepara il falo', la ciotola e l'osservazione dei fenicotteri.",
+			"completato": "Che festa indimenticabile! La musica delle launeddas e il fuoco sulla spiaggia resteranno nel cuore del villaggio."},
 		{"n": "Pellegrino", "id": "pellegrino", "nome": "Pellegrino nuragico", "pos": Vector3(4.5, 0.0, 11.8), "h": 1.56,
 			"testo": "Arrivo da lontano portando notizie tra i villaggi. Anche tu sei un viaggiatore curioso!"},
 		{"n": "Tessitrice", "id": "tessitrice", "nome": "Tessitrice sarda", "pos": Vector3(-13.0, 0.0, -4.5), "h": 1.52,
@@ -2047,6 +2052,10 @@ func _build_personaggi_nuragici() -> void:
 		npc.model_scene = PERSONAGGI_VILLAGGIO[voce["n"]]
 		npc.body_height = float(voce["h"])
 		npc.dialogue_text = str(voce["testo"])
+		if voce.has("quest"):
+			npc.quest_offer_id = str(voce["quest"])
+			npc.active_text = str(voce.get("attivo", npc.active_text))
+			npc.completed_text = str(voce.get("completato", npc.completed_text))
 		npc.position = voce["pos"]
 		add_child(npc)
 		_occupa(voce["pos"], 1.4)

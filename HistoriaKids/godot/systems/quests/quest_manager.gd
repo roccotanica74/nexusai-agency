@@ -100,6 +100,11 @@ var _hint_timer := 0.0
 var _hint_stage := 0
 var _hint_state := ""
 var _help_emesso := false
+## Suggerimenti progressivi e "fatica" del giocatore per le missioni secondarie.
+var _hint_timer_q: Dictionary = {}
+var _hint_stage_q: Dictionary = {}
+var _hint_progress_q: Dictionary = {}
+var _struggle_q: Dictionary = {}
 
 
 func _ready() -> void:
@@ -107,10 +112,15 @@ func _ready() -> void:
 		var qd := q as QuestData
 		if qd != null:
 			quests[qd.id] = qd
+	for q_v in MissioniAree.tutte():
+		var qn := q_v as QuestData
+		if qn != null:
+			quests[qn.id] = qn
 	_hint_state = get_main_quest_state()
 
 
 func _process(delta: float) -> void:
+	_process_secondary_hints(delta)
 	if not is_main_active():
 		return
 	var stato := get_main_quest_state()
@@ -134,6 +144,80 @@ func _process(delta: float) -> void:
 	if stato == "FIND_HUT" and _hint_stage >= 2 and not _help_emesso:
 		_help_emesso = true
 		mission_help_triggered.emit(MAIN_QUEST_ID)
+
+
+func _process_secondary_hints(delta: float) -> void:
+	var cambia := false
+	for id_v in GameState.active_quests:
+		var id := str(id_v)
+		var q := get_quest(id)
+		if q == null or q.sequential:
+			continue
+		var firma := _firma_progresso(id, q)
+		if str(_hint_progress_q.get(id, "")) != firma:
+			_hint_progress_q[id] = firma
+			_hint_timer_q[id] = 0.0
+			if int(_hint_stage_q.get(id, 0)) > 0:
+				_hint_stage_q[id] = 0
+				cambia = true
+		var t := float(_hint_timer_q.get(id, 0.0)) + delta
+		_hint_timer_q[id] = t
+		var st := int(_hint_stage_q.get(id, 0))
+		var nuovo := 0
+		if t >= HINT_DELAY_2:
+			nuovo = 2
+		elif t >= HINT_DELAY_1:
+			nuovo = 1
+		# Se il giocatore ha gia' sbagliato piu' volte, mostra subito il testo chiaro.
+		if int(_struggle_q.get(id, 0)) >= 2:
+			nuovo = 3
+		if nuovo > st:
+			_hint_stage_q[id] = nuovo
+			cambia = true
+	if cambia and Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
+
+
+func _firma_progresso(id: String, q: QuestData) -> String:
+	var parti: Array[String] = []
+	for obj in q.objectives:
+		var o := obj as QuestObjective
+		if o != null:
+			parti.append("%s=%d" % [o.id, get_progress(id, o.id)])
+	return ",".join(parti)
+
+
+## Segnala che il giocatore sta incontrando dificolta' (energia a zero, caduta
+## nel fiume, cinghiale, strumento sbagliato...). Dopo 2 segnali il suggerimento
+## diventa quello esplicito (hint3) e viene mostrato subito.
+func report_struggle(reason: String = "") -> void:
+	var mostra := ""
+	var attivi: Array = GameState.active_quests.duplicate()
+	if is_main_active():
+		attivi.push_front(MAIN_QUEST_ID)
+	for id_v in attivi:
+		var id := str(id_v)
+		var q := get_quest(id)
+		if q == null:
+			continue
+		_struggle_q[id] = int(_struggle_q.get(id, 0)) + 1
+		if q.sequential:
+			_hint_stage = 2
+			var h := str(get_quest_hint(id))
+			if h != "":
+				mostra = h
+		else:
+			if int(_hint_stage_q.get(id, 0)) < 3:
+				_hint_stage_q[id] = 3
+			var h2 := get_quest_hint(id)
+			if h2 != "":
+				mostra = h2
+		if mostra != "":
+			break
+	if mostra != "" and Ui != null:
+		Ui.show_reward("Suggerimento: " + mostra)
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
 
 
 func get_quest(id: String) -> QuestData:
@@ -206,6 +290,16 @@ func accept(id: String) -> bool:
 			if o != null:
 				prog[o.id] = 0
 		GameState.quest_progress[id] = prog
+	# Azioni gia' compiute in anticipo: strumenti posseduti (anche da altre aree).
+	for obj in q.objectives:
+		var o2 := obj as QuestObjective
+		if o2 != null and o2.type == "collect_tool" and GameState.has_tool(o2.target_id):
+			_set_progress_silent(id, o2.id, o2.required)
+	if not q.sequential:
+		_hint_timer_q[id] = 0.0
+		_hint_stage_q[id] = 0
+		_hint_progress_q[id] = _firma_progresso(id, q)
+		_struggle_q[id] = 0
 	if q.sequential:
 		GameState.quest_states[id] = "ACCEPTED"
 		_hint_timer = 0.0
@@ -383,7 +477,7 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 			if Ui != null:
 				var testo := "Acqua del Pozzo di Santa Cristina scoperta!"
 				if prima:
-					testo += " +100 XP"
+					testo += " +100 monete"
 				if nuova_scheda:
 					testo += " · Scheda enciclopedica sbloccata"
 				Ui.show_reward(testo)
@@ -402,6 +496,66 @@ func get_current_objective_text(id: String = MAIN_QUEST_ID) -> String:
 		return str(FASI_MAIN[stato].get("obiettivo", ""))
 	var q := get_quest(id)
 	return q.title if q != null else ""
+
+
+## Testo dell'obiettivo corrente per una missione secondaria (primo obiettivo
+## non ancora completato; se tutti completati, invita a tornare dal giver).
+func get_quest_current_objective(id: String) -> String:
+	var q := get_quest(id)
+	if q == null:
+		return ""
+	for obj in q.objectives:
+		var o := obj as QuestObjective
+		if o != null and not o.optional and get_progress(id, o.id) < o.required:
+			return o.description
+	return "Torna da " + q.giver_name + " per il ringraziamento"
+
+
+func get_quest_hint(id: String) -> String:
+	var q := get_quest(id)
+	if q == null:
+		return ""
+	var stage := 0
+	if q.sequential:
+		stage = _hint_stage
+	else:
+		stage = int(_hint_stage_q.get(id, 0))
+	if stage <= 0:
+		return ""
+	if stage >= 3:
+		if q.hint3 != "":
+			return q.hint3
+		if q.hint2 != "":
+			return q.hint2
+	if stage == 2:
+		if q.hint2 != "":
+			return q.hint2
+		if q.hint1 != "":
+			return q.hint1
+	if q.hint1 != "":
+		return q.hint1
+	# Fallback esplicito per le missioni storiche senza hint dedicati.
+	if not q.objectives.is_empty():
+		var o0 := q.objectives[0] as QuestObjective
+		if o0 != null:
+			return "Obiettivo: " + o0.description
+	return ""
+
+
+func get_quest_progress_indicator(id: String) -> String:
+	var q := get_quest(id)
+	if q == null:
+		return ""
+	var tot := 0
+	var fatti := 0
+	for obj in q.objectives:
+		var o := obj as QuestObjective
+		if o == null or o.optional:
+			continue
+		tot += 1
+		if get_progress(id, o.id) >= o.required:
+			fatti += 1
+	return "Obiettivi: %d/%d" % [fatti, tot]
 
 
 func get_progress_indicator(id: String = MAIN_QUEST_ID) -> String:
@@ -425,7 +579,9 @@ func get_progress_fraction(id: String = MAIN_QUEST_ID) -> float:
 
 
 func get_current_hint(id: String = MAIN_QUEST_ID) -> String:
-	if not is_main_quest(id) or _hint_stage <= 0:
+	if not is_main_quest(id):
+		return get_quest_hint(id)
+	if _hint_stage <= 0:
 		return ""
 	var stato := get_main_quest_state(id)
 	var info: Dictionary = FASI_MAIN.get(stato, {})
@@ -527,7 +683,20 @@ func _complete(id: String) -> bool:
 		return false
 	if not GameState.complete_quest(id, q.reward_xp):
 		return false
+	# Bonus una tantum se sono stati completati anche tutti gli obiettivi facoltativi.
+	var bonus := 0
+	if q.difficulty == "facile":
+		bonus = ProgressionRules.coins_for("missione_facile_bonus")
+	elif q.difficulty == "media":
+		bonus = ProgressionRules.coins_for("missione_media_bonus")
+	elif id == MAIN_QUEST_ID:
+		bonus = ProgressionRules.coins_for("missione_principale_bonus")
+	if bonus > 0 and _facoltativi_completi(id, q):
+		GameState.award_once("quest_bonus." + id, bonus)
 	GameState.active_quests.erase(id)
+	_hint_stage_q.erase(id)
+	_hint_timer_q.erase(id)
+	_struggle_q.erase(id)
 	if q.sequential:
 		var vecchio := str(GameState.quest_states.get(id, "RETURNED_TO_CHIEF"))
 		GameState.quest_states[id] = "COMPLETED"
@@ -547,16 +716,21 @@ func _complete(id: String) -> bool:
 		if GameState.unlock_chapter("capitolo_1", ProgressionRules.points_for("capitolo")):
 			AudioManager.play_sfx("chapter", -2.0)
 			if Ui != null:
-				Ui.show_toast("Capitolo completato: Il mistero della sorgente (+%d XP)" % ProgressionRules.points_for("capitolo"))
+				Ui.show_toast("Capitolo completato: Il mistero della sorgente (+%d monete)" % ProgressionRules.points_for("capitolo"))
 	GameState.quest_changed.emit()
 	AudioManager.play_sfx("quest_complete", -1.0)
 	AudioManager.play_music_stinger("ricompensa")
 	if Ui != null:
-		Ui.show_toast("Missione completata: " + q.title + " (+%d XP)" % q.reward_xp)
+		var badge_id := MedalCatalog.badge_for_quest(id)
+		var badge_info: Dictionary = MedalCatalog.get_medal(badge_id) if badge_id != "" else {}
+		var badge_name := str(badge_info.get("name", ""))
+		Ui.show_toast("Missione completata: " + q.title + " (+%d monete)" % (q.reward_xp + bonus))
 		if Ui.has_method("show_reward"):
-			var testo := "Missione completata: +%d XP" % q.reward_xp
+			var testo := "Missione completata: +%d monete" % (q.reward_xp + bonus)
+			if badge_name != "":
+				testo += " · Distintivo: " + badge_name
 			if q.main_quest:
-				testo += " · Capitolo 1 · Distintivo: Custode della sorgente"
+				testo += " · Capitolo 1"
 			Ui.show_reward(testo)
 	if Ui != null and Ui.has_method("update_quest_tracker"):
 		Ui.update_quest_tracker()
@@ -565,7 +739,23 @@ func _complete(id: String) -> bool:
 	return true
 
 
+func _facoltativi_completi(id: String, q: QuestData) -> bool:
+	var ha_facoltativi := false
+	for obj in q.objectives:
+		var o := obj as QuestObjective
+		if o == null or not o.optional:
+			continue
+		ha_facoltativi = true
+		if get_progress(id, o.id) < o.required:
+			return false
+	return ha_facoltativi
+
+
 func reset_all() -> void:
+	_hint_timer_q.clear()
+	_hint_stage_q.clear()
+	_hint_progress_q.clear()
+	_struggle_q.clear()
 	GameState.active_quests = []
 	GameState.completed_quests = []
 	GameState.quest_progress = {}

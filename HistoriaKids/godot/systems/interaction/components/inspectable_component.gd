@@ -43,4 +43,4 @@ func interact() -> void:
 	if reward_key != "":
 		if GameState.award_once(reward_key, reward_xp):
 			if Ui != null:
-				Ui.show_toast("Scoperta: " + title + " (+%d XP)" % reward_xp)
+				Ui.show_toast("Scoperta: " + title + " (+%d monete)" % reward_xp)

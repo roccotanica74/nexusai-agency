@@ -118,7 +118,7 @@ func test_missione_prova_capotribu() -> void:
 	Quests.notify_event("discover", "sorgente")
 	assert_eq(Quests.get_main_quest_state(), "SPRING_DISCOVERED", "stato sorgente errato")
 	assert_true("content.acqua_nuragica" in GameState.discovered, "contenuto missione non sbloccato")
-	assert_eq(GameState.xp, 100, "ricompensa scoperta sorgente errata")
+	assert_eq(GameState.xp, 110, "ricompensa monete scoperta sorgente errata")
 	Quests.notify_event("fill_vase", "sorgente")
 	assert_eq(Quests.get_main_quest_state(), "WATER_COLLECTED", "stato vaso pieno errato")
 	assert_true(Quests.can_deliver_main(), "consegna non disponibile con vaso pieno")
@@ -127,14 +127,14 @@ func test_missione_prova_capotribu() -> void:
 	assert_false(Quests.is_active("prova_capotribu"), "missione ancora attiva")
 	assert_eq(Quests.get_main_quest_state(), "COMPLETED", "stato finale errato")
 	assert_eq(Quests.get_progress("prova_capotribu", "consegna_vaso"), 1, "progresso consegna errato")
-	assert_eq(GameState.xp, 1600, "ricompensa XP missione+capitolo+sorgente errata")
+	assert_eq(GameState.xp, 1710, "ricompensa monete missione+capitolo+sorgente+scheda errata")
 	assert_true("capitolo_1" in GameState.chapters, "capitolo non sbloccato")
 	assert_true("capitolo_1" in GameState.medals, "medaglia capitolo non sbloccata")
 	assert_true("esploratore" in GameState.medals, "medaglia esploratore non sbloccata")
 	assert_true("custode_sorgente" in GameState.medals, "distintivo Custode della sorgente non sbloccato")
 	assert_false(Quests.accept("prova_capotribu"), "missione completata riaccettata")
 	assert_false(Quests.deliver_main_quest(), "seconda consegna non deve riuscire")
-	assert_eq(GameState.xp, 1600, "XP duplicati dopo seconda consegna")
+	assert_eq(GameState.xp, 1710, "monete duplicate dopo seconda consegna")
 
 
 func test_missione_1_partenza_e_aiuto_capanna() -> void:
@@ -217,7 +217,7 @@ func test_missioni_secondarie_logica() -> void:
 	assert_true(GameState.is_quest_completed("tessitrice_fuso"), "quest tessitrice non completata")
 	Quests.notify_event("inspect", "pg.ciotola")
 	assert_true(GameState.is_quest_completed("sacerdotessa_offerta"), "quest sacerdotessa non completata")
-	assert_eq(GameState.xp, 250 * 6, "XP missioni secondarie errate")
+	assert_eq(GameState.xp, 150 * 6, "monete missioni secondarie errate")
 	assert_true("aiutante_villaggio" in GameState.medals, "medaglia aiutante non sbloccata")
 	assert_true("primo_enigma" not in GameState.medals, "medaglia enigma non dovuta")
 	# enigma sblocca medaglia
@@ -257,7 +257,7 @@ func test_salvataggio_progressione() -> void:
 	GameState.new_game("luca")
 	assert_eq(GameState.xp, 0, "new_game non azzera XP")
 	assert_true(GameState.load_game(), "lettura salvataggio")
-	assert_eq(GameState.xp, 250, "XP non ripristinati")
+	assert_eq(GameState.xp, 260, "monete non ripristinate (250 + 10 scheda)")
 	assert_true(GameState.has_tool("torcia"), "strumento non ripristinato")
 	assert_true(GameState.is_puzzle_solved("p_save"), "puzzle non ripristinato")
 	assert_true("content.acqua_nuragica" in GameState.discovered, "scoperta non ripristinata")

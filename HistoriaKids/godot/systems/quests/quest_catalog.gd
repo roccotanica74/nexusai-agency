@@ -19,6 +19,9 @@ static func get_quest(id: String) -> QuestData:
 		var qd := q as QuestData
 		if qd != null and qd.id == id:
 			return qd
+	var nuova := MissioniAree.get_quest(id)
+	if nuova != null:
+		return nuova
 	return null
 
 

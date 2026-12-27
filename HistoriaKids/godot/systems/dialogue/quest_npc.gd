@@ -342,10 +342,19 @@ func interact() -> void:
 			var hint_p := Quests.get_current_hint(quest_offer_id)
 			if hint_p != "":
 				corpo_p += "\nSuggerimento: " + hint_p
+			else:
+				var hp := str(Quests.FASI_MAIN.get(Quests.get_main_quest_state(quest_offer_id), {}).get("hint1", ""))
+				if hp != "":
+					corpo_p += "\nSuggerimento: " + hp
 			if Ui != null:
 				Ui.show_dialogue_card(display_name, corpo_p)
 		else:
 			var corpo := active_text + "\n\n" + Quests.get_quest_progress_text(quest_offer_id)
+			var hint_att := Quests.get_current_hint(quest_offer_id)
+			if hint_att == "" and q.hint1 != "":
+				hint_att = q.hint1
+			if hint_att != "":
+				corpo += "\n\nSuggerimento: " + hint_att
 			if Ui != null:
 				Ui.show_dialogue_card(display_name, corpo)
 	elif Quests.can_accept(quest_offer_id):
@@ -359,7 +368,9 @@ func interact() -> void:
 				var opt := " (facoltativo)" if o.optional else ""
 				righe.append("- " + o.description + opt)
 			righe.append("")
-		righe.append("Ricompensa: %d XP" % q.reward_xp)
+		righe.append("Ricompensa: %d monete + distintivo" % q.reward_xp)
+		if q.hint1 != "":
+			righe.append("Suggerimento: " + q.hint1)
 		if Ui != null:
 			Ui.show_dialogue_card(display_name, "\n".join(righe), "Accetta la missione", Callable(self, "_accetta_missione"))
 	else:

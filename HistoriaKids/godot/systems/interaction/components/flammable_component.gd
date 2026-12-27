@@ -164,7 +164,12 @@ func ignite() -> void:
 	ignited.emit()
 	if objective_id != "":
 		Quests.notify_event("light", objective_id)
-	if Ui != null:
+	# Monete del Tempo: prima accensione di ogni fuoco (una tantum).
+	var chiave_fuoco := "fuoco." + (objective_id if objective_id != "" else str(global_position.snapped(Vector3(0.5, 0.5, 0.5))))
+	if GameState.award_once(chiave_fuoco, ProgressionRules.coins_for("fuoco")):
+		if Ui != null:
+			Ui.show_toast("Fuoco acceso! (+%d monete)" % ProgressionRules.coins_for("fuoco"))
+	elif Ui != null:
 		Ui.show_toast("Fuoco acceso!")
 
 

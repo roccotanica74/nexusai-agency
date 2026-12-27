@@ -136,6 +136,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.985, "Calari: animali e personaggi...")
 	_build_fauna_e_oggetti()
+	MissioniAreeMondo.popola_calari(self, _monte)
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
@@ -581,6 +582,8 @@ func _respawn_fiume(pl: CharacterBody3D, indice: int, f: Dictionary, per_regola:
 			Ui.show_toast("Il secondo fiume va attraversato sulla Tavola!")
 		else:
 			Ui.show_toast("Sei caduto nel secondo fiume! Prendi la Tavola e posala per attraversare.")
+	if Quests != null and Quests.has_method("report_struggle"):
+		Quests.report_struggle("fiume")
 
 
 # ---------------------------------------------------------------- Pozzo di Santa Cristina

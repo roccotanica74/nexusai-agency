@@ -47,9 +47,17 @@ var collected: Array = []
 var heard: Array = []
 var settings: Dictionary = DEFAULT_SETTINGS.duplicate(true)
 
-# Progressione locale (separata dai futuri punteggi online verificati dal server)
-var xp: int = 0
-var score: int = 0
+# Progressione locale: unica valuta/punteggio "Monete del Tempo".
+# coins_earned e' il totale delle monete guadagnate nel gioco (punteggio e
+# classifica; non diminuisce quando si spendono). xp e score restano come
+# alias in sola lettura per compatibilita' con salvataggi e test storici.
+var coins_earned: int = 0
+var xp: int:
+	get:
+		return coins_earned
+var score: int:
+	get:
+		return coins_earned
 var completed_puzzles: Array = []
 var unlocked_tools: Array = []
 var discovered: Array = []
@@ -105,8 +113,7 @@ func reset_progress() -> void:
 	collected = []
 	heard = []
 	settings = DEFAULT_SETTINGS.duplicate(true)
-	xp = 0
-	score = 0
+	coins_earned = 0
 	completed_puzzles = []
 	unlocked_tools = []
 	discovered = []
@@ -267,6 +274,7 @@ func collect(item_id: String) -> bool:
 		return false
 	collected.append(item_id)
 	collection_changed.emit()
+	award_once("reperto." + item_id, ProgressionRules.coins_for("reperto"))
 	MedalCatalog.evaluate()
 	return true
 
@@ -280,6 +288,8 @@ func mark_heard(content_id: String) -> void:
 		return
 	heard.append(content_id)
 	content_heard.emit()
+	if content_id.begins_with("content."):
+		award_once("scheda." + content_id, ProgressionRules.coins_for("scheda"))
 
 
 func has_heard(content_id: String) -> bool:
@@ -302,29 +312,37 @@ func award_once(key: String, points: int) -> bool:
 	if key == "" or key in awarded:
 		return false
 	awarded.append(key)
-	xp += maxi(points, 0)
-	score += maxi(points, 0)
+	coins_earned += maxi(points, 0)
 	progression_changed.emit()
 	MedalCatalog.evaluate()
 	return true
 
 
-func add_xp(points: int) -> int:
-	xp += maxi(points, 0)
-	score += maxi(points, 0)
+func add_coins(points: int) -> int:
+	var quanti := maxi(points, 0)
+	if quanti <= 0:
+		return coins_earned
+	coins_earned += quanti
 	progression_changed.emit()
 	MedalCatalog.evaluate()
-	return xp
+	return coins_earned
+
+
+func add_xp(points: int) -> int:
+	return add_coins(points)
 
 
 func get_level() -> int:
-	return ProgressionRules.level_for_xp(xp)
+	# Compatibilita' storica: nel gioco il livello non esiste piu', il
+	# progresso e' espresso da monete guadagnate e distintivi.
+	return ProgressionRules.level_for_xp(coins_earned)
 
 
 func discover_content(content_id: String) -> bool:
 	if content_id == "" or content_id in discovered:
 		return false
 	discovered.append(content_id)
+	award_once("scheda." + content_id, ProgressionRules.coins_for("scheda"))
 	progression_changed.emit()
 	MedalCatalog.evaluate()
 	return true
@@ -381,8 +399,7 @@ func revoke_puzzle(puzzle_id: String, points: int = 200) -> bool:
 	var key := "puzzle." + puzzle_id
 	if key in awarded:
 		awarded.erase(key)
-		xp = maxi(xp - points, 0)
-		score = maxi(score - points, 0)
+		coins_earned = maxi(coins_earned - points, 0)
 	progression_changed.emit()
 	return true
 
@@ -454,8 +471,9 @@ func save_game() -> bool:
 		"collected": collected,
 		"heard": heard,
 		"settings": settings,
-		"xp": xp,
-		"score": score,
+		"coins_earned": coins_earned,
+		"xp": coins_earned,
+		"score": coins_earned,
 		"completed_puzzles": completed_puzzles,
 		"unlocked_tools": unlocked_tools,
 		"discovered": discovered,
@@ -475,7 +493,7 @@ func save_game() -> bool:
 	if scritto:
 		var online := get_node_or_null("/root/Online")
 		if online != null and online.has_method("maybe_submit_score"):
-			online.call_deferred("maybe_submit_score", score)
+			online.call_deferred("maybe_submit_score", coins_earned)
 	return scritto
 
 
@@ -503,8 +521,8 @@ func load_game() -> bool:
 	if typeof(s) == TYPE_DICTIONARY:
 		for k in s.keys():
 			settings[str(k)] = s[k]
-	xp = int(data.get("xp", 0))
-	score = int(data.get("score", xp))
+	# Migrazione salvataggi: coins_earned se presente, altrimenti xp/score storici.
+	coins_earned = int(data.get("coins_earned", data.get("xp", data.get("score", 0))))
 	completed_puzzles = _leggi_stringhe(data.get("completed_puzzles", []))
 	unlocked_tools = _leggi_stringhe(data.get("unlocked_tools", []))
 	discovered = _leggi_stringhe(data.get("discovered", []))
@@ -563,8 +581,7 @@ func new_game(char_id: String) -> void:
 	last_checkpoint = "start"
 	collected = []
 	heard = []
-	xp = 0
-	score = 0
+	coins_earned = 0
 	completed_puzzles = []
 	unlocked_tools = []
 	discovered = []

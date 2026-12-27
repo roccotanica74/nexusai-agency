@@ -84,7 +84,9 @@ func usa_strumento(tool_id: String) -> bool:
 	if tool_id != required_tool:
 		AudioManager.play_ui("ui_error", -4.0)
 		if Ui != null:
-			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool))
+			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool) + ". Prendilo e selezionalo con I.")
+		if Quests != null and Quests.has_method("report_struggle"):
+			Quests.report_struggle("strumento_sbagliato")
 		return false
 	uses_left -= 1
 	_t = 1.0

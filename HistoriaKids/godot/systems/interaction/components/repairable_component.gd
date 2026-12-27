@@ -123,7 +123,9 @@ func usa_strumento(tool_id: String) -> bool:
 	if tool_id != required_tool:
 		AudioManager.play_ui("ui_error", -4.0)
 		if Ui != null:
-			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool))
+			Ui.show_toast("Serve: " + ToolCatalog.display_name(required_tool) + ". Prendilo e selezionalo con I.")
+		if Quests != null and Quests.has_method("report_struggle"):
+			Quests.report_struggle("strumento_sbagliato")
 		return false
 	hits_done += 1
 	AudioManager.play_sfx_3d("hammer_hit", global_position, "SFX", 2, 0.06, -1.0)
@@ -136,7 +138,7 @@ func usa_strumento(tool_id: String) -> bool:
 		Quests.notify_event("repair", repair_id)
 		AudioManager.play_sfx_3d("repair_done", global_position, "SFX", 3, 0.04, -1.0)
 		if Ui != null:
-			Ui.show_toast(display_name + " riparata! (+%d XP)" % reward_xp)
+			Ui.show_toast(display_name + " riparata! (+%d monete)" % reward_xp)
 		repaired_now.emit()
 	else:
 		_update_visual()

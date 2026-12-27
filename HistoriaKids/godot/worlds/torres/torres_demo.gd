@@ -113,6 +113,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.98, "Torres: animali e personaggi...")
 	_build_fauna_e_oggetti()
+	MissioniAreeMondo.popola_torres(self, _monte)
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"

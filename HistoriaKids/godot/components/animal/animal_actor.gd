@@ -192,6 +192,10 @@ func _physics_process(delta: float) -> void:
 		if animal_id != "" and _meet_timer <= 0.0 and dist_player <= meet_radius:
 			_meet_timer = 0.6
 			Quests.notify_event("meet_animal", animal_id)
+			var chiave_anim := "incontro." + str(GameState.zona_selezionata) + "." + animal_id
+			if GameState.award_once(chiave_anim, ProgressionRules.coins_for("incontro_animale")):
+				if Ui != null:
+					Ui.show_toast("Incontro con %s (+%d monete)" % [animal_id, ProgressionRules.coins_for("incontro_animale")])
 
 	# --- cinghiale aggressivo: avvicina e tocca il giocatore (energia -5%);
 	# torcia accesa o bastone equipaggiato lo allontanano e non tocca.
@@ -642,7 +646,9 @@ func _tocca_giocatore() -> void:
 	_avvia_anim("idle", 1.0, anim_crossfade)
 	if Ui != null and Ui.has_method("danneggia_energia"):
 		Ui.call("danneggia_energia", danno_energia)
-		Ui.show_toast("Il cinghiale ti ha urtato: Energia -%d%%" % int(danno_energia))
+		Ui.show_toast("Il cinghiale ti ha urtato: Energia -%d%%. Usa Torcia accesa (F) o Bastone per allontanarlo." % int(danno_energia))
+	if Quests != null and Quests.has_method("report_struggle"):
+		Quests.report_struggle("cinghiale")
 	if AudioManager != null:
 		AudioManager.play_sfx_3d("animal_cinghiale", global_position, "Animals", 2, 0.1, -1.0)
 
