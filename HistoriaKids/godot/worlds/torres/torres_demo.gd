@@ -29,6 +29,8 @@ const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA2_SCENE := preload("res://assets/models/Capanna2_v01.glb")
 const CAPANNA_RIUNIONI_SCENE := preload("res://assets/models/CapannaRiunioni_v01.glb")
+const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
+const NURAGHE2_SCENE := preload("res://assets/models/Nuraghe2_v01.glb")
 const CASA_PASTORE_MONTAGNA := preload("res://worlds/torres/casa_pastore_montagna.gd")
 const CASA_PASTORE_RECINTO := preload("res://worlds/village/casa_pastore_fiume.gd")
 ## Insediamento nella zona libera a nord della montagna.
@@ -39,6 +41,10 @@ const SANTUANTINE_POS_TORRES := Vector3(-340.0, 0.0, -150.0)
 const CASA_PASTORE_NORDOVEST_POS := Vector3(-392.0, 0.0, -58.0)
 ## Casa del pastore con recinto stile "vicino al fiume" sul lato est.
 const CASA_PASTORE_EST_POS := Vector3(-170.0, 0.0, 35.0)
+## Nuraghe 12 a ovest e Nuraghe 2 a est, con 5 capanne ciascuno.
+const NURAGHE12_TORRES_POS := Vector3(-455.0, 0.0, -100.0)
+const NURAGHE2_TORRES_POS := Vector3(-145.0, 0.0, -50.0)
+const NURAGHE_SCALA_TORRES := 1.30
 const FONTI_TERRITORIO := [
 	{"nome": "Nord", "pos": Vector3(-292.0, 0.02, -145.0), "rot": 30.0},
 	{"nome": "Est", "pos": Vector3(-185.0, 0.02, -10.0), "rot": 120.0},
@@ -81,6 +87,7 @@ func _ready() -> void:
 	_monte.name = "MonteTorres"
 	add_child(_monte)
 	_build_insediamento_nord()
+	_build_nuraghe_e_capanne()
 	_build_fonti()
 	_build_case_pastore()
 	_build_vegetazione_esterna()
@@ -282,6 +289,10 @@ func _zona_ingressi(x: float, z: float) -> bool:
 		return true
 	if p.distance_to(Vector2(CASA_PASTORE_EST_POS.x, CASA_PASTORE_EST_POS.z)) < 19.0:
 		return true
+	if p.distance_to(Vector2(NURAGHE12_TORRES_POS.x, NURAGHE12_TORRES_POS.z)) < 39.0:
+		return true
+	if p.distance_to(Vector2(NURAGHE2_TORRES_POS.x, NURAGHE2_TORRES_POS.z)) < 42.0:
+		return true
 	return false
 
 
@@ -343,6 +354,69 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: f
 	col.position = Vector3(0.0, altezza * 0.5, 0.0)
 	corpo.add_child(col)
 	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": raggio})
+
+
+# ---------------------------------------------------------------- Nuraghe 12 (ovest) e Nuraghe 2 (est)
+func _build_nuraghe_e_capanne() -> void:
+	_costruisci_nuraghe_torres("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_TORRES_POS, -42.0, 14.0, 6.8)
+	_costruisci_nuraghe_torres("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_TORRES_POS, 180.0, 11.0, 8.0)
+	var tipi: Array = [
+		{"scena": CAPANNA_SCENE, "nome": "Capanna1", "h": 3.8, "r": 2.3},
+		{"scena": CAPANNA2_SCENE, "nome": "Capanna2", "h": 3.5, "r": 2.45},
+		{"scena": CAPANNA_RIUNIONI_SCENE, "nome": "Riunioni", "h": 3.6, "r": 3.1},
+	]
+	# 5 capanne in ordine sparso attorno a ciascun nuraghe, con tipologie miste
+	var disposizioni: Array = [
+		{"nome": "Nuraghe12", "centro": NURAGHE12_TORRES_POS,
+			"angoli": [12.0, 84.0, 149.0, 218.0, 301.0], "raggi": [27.0, 31.0, 25.0, 30.0, 28.0],
+			"tipi": [0, 1, 2, 1, 0]},
+		{"nome": "Nuraghe2", "centro": NURAGHE2_TORRES_POS,
+			"angoli": [37.0, 106.0, 173.0, 247.0, 322.0], "raggi": [29.0, 25.0, 31.0, 27.0, 30.0],
+			"tipi": [1, 2, 0, 1, 0]},
+	]
+	for disp_v in disposizioni:
+		var disp: Dictionary = disp_v
+		var centro_n: Vector3 = disp["centro"]
+		var angoli: Array = disp["angoli"]
+		var raggi: Array = disp["raggi"]
+		var tipi_idx: Array = disp["tipi"]
+		var per_tipo := {0: 0, 1: 0, 2: 0}
+		for j in range(5):
+			var ti := int(tipi_idx[j])
+			per_tipo[ti] = int(per_tipo[ti]) + 1
+			var tp: Dictionary = tipi[ti]
+			var ang := deg_to_rad(float(angoli[j]))
+			var rr := float(raggi[j])
+			var x := centro_n.x + cos(ang) * rr
+			var z := centro_n.z + sin(ang) * rr
+			var dir := Vector2(centro_n.x - x, centro_n.z - z)
+			var yaw := atan2(dir.x, dir.y)
+			var nome := "CapannaTorres_%s_%s_%d" % [String(disp["nome"]), String(tp["nome"]), int(per_tipo[ti])]
+			_costruisci_edificio(nome, tp["scena"] as PackedScene, Vector3(x, 0.0, z), yaw, float(tp["h"]), float(tp["r"]))
+
+
+func _costruisci_nuraghe_torres(nome: String, scena: PackedScene, pos: Vector3, yaw_deg: float, altezza_base: float, raggio_base: float) -> void:
+	var corpo := StaticBody3D.new()
+	corpo.name = nome
+	corpo.position = pos
+	corpo.rotation_degrees.y = yaw_deg
+	corpo.collision_layer = 1
+	corpo.collision_mask = 0
+	add_child(corpo)
+	var modello := scena.instantiate() as Node3D
+	modello.name = "Modello"
+	modello.scale = Vector3.ONE * NURAGHE_SCALA_TORRES
+	corpo.add_child(modello)
+	var h_tot := altezza_base * NURAGHE_SCALA_TORRES
+	var r_tot := raggio_base * NURAGHE_SCALA_TORRES
+	var forma := CylinderShape3D.new()
+	forma.radius = r_tot
+	forma.height = h_tot
+	var col := CollisionShape3D.new()
+	col.shape = forma
+	col.position = Vector3(0.0, h_tot * 0.5, 0.0)
+	corpo.add_child(col)
+	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": r_tot + 1.2})
 
 
 func _costruisci_santu_antine() -> void:

@@ -160,6 +160,10 @@ func _esegui() -> void:
 		_fail("Nuraghe Santu Antine mancante a nord")
 	var capanne_tot := 0
 	var capanne_sa := 0
+	var capanne_n12 := 0
+	var capanne_n2 := 0
+	var tipi_n12: Dictionary = {}
+	var tipi_n2: Dictionary = {}
 	var per_tipo := {"Capanna1": 0, "Capanna2": 0, "Riunioni": 0}
 	for c in mondo.get_children():
 		var cn := String(c.name)
@@ -167,17 +171,35 @@ func _esegui() -> void:
 			capanne_tot += 1
 			if cn.contains("_SantuAntine_"):
 				capanne_sa += 1
+			if cn.contains("_Nuraghe12_"):
+				capanne_n12 += 1
+			if cn.contains("_Nuraghe2_"):
+				capanne_n2 += 1
 			for k in per_tipo.keys():
 				if cn.contains("_" + String(k) + "_"):
 					per_tipo[k] = int(per_tipo[k]) + 1
-	if capanne_tot == 18 and int(per_tipo["Capanna1"]) == 6 and int(per_tipo["Capanna2"]) == 6 and int(per_tipo["Riunioni"]) == 6:
-		_ok_msg("18 capanne nell'insediamento nord: 6 per ciascuna delle 3 tipologie")
+					if cn.contains("_Nuraghe12_"):
+						tipi_n12[k] = true
+					if cn.contains("_Nuraghe2_"):
+						tipi_n2[k] = true
+	if capanne_tot == 28 and int(per_tipo["Capanna1"]) == 10 and int(per_tipo["Capanna2"]) == 10 and int(per_tipo["Riunioni"]) == 8:
+		_ok_msg("28 capanne nel territorio di Torres: 10 Capanna1, 10 Capanna2, 8 Riunioni")
 	else:
-		_fail("capanne nord errate: totale=%d tipi=%s" % [capanne_tot, str(per_tipo)])
+		_fail("capanne Torres errate: totale=%d tipi=%s" % [capanne_tot, str(per_tipo)])
 	if capanne_sa == 6:
 		_ok_msg("6 capanne vicino all'ingresso di Santu Antine")
 	else:
 		_fail("capanne vicino a Santu Antine: %d (attese 6)" % capanne_sa)
+	var n12 := mondo.get_node_or_null("Nuraghe12") as Node3D
+	var n2 := mondo.get_node_or_null("Nuraghe2") as Node3D
+	if n12 != null and n2 != null and n12.position.x < centro.x - 100.0 and n2.position.x > centro.x + 100.0:
+		_ok_msg("Nuraghe 12 a ovest e Nuraghe 2 a est")
+	else:
+		_fail("nuraghi ovest/est mancanti o fuori posizione")
+	if capanne_n12 == 5 and capanne_n2 == 5 and tipi_n12.size() == 3 and tipi_n2.size() == 3:
+		_ok_msg("5 capanne di tipologie miste vicino a Nuraghe 12 e 5 vicino a Nuraghe 2")
+	else:
+		_fail("capanne nuraghi errate: N12=%d (tipi %d), N2=%d (tipi %d)" % [capanne_n12, tipi_n12.size(), capanne_n2, tipi_n2.size()])
 	# Orizzonte: montagne nuove di stile gallurese ma con sagome differenti
 	var oriz := mondo.get_node_or_null("AmbienteEsteso")
 	var n_mont := 0
