@@ -1103,4 +1103,12 @@ Sostituisce la versione precedente dell'interno (che aveva l'ingresso sbagliato 
 - **Test pod 68219757** (RTX 5060 Ti, 0,095 USD/h): checker **0 errori / 1 warning noto** su 943 file; **194 script / 0 rotti**; GUT **43/43**; `test_phase1` PASS 13 gruppi; smoke `village_demo` exit=0; `test_visita` -> **TEST_VISITA_OK (25 controlli)** (12 guide con animazione saluto, scelta Luca/Sofia applicata, guida che saluta vicino e torna in attesa lontano).
 - **Build 1.2.0**: Web 192 MB (caricata su R2 `web/`); APK release `it.historiakids.game` versionCode **3**, versionName **1.2.0**, 193.952.548 byte, firma v2/v3 stessa keystore SHA-256 `50a4410d...`, minSdk 24, targetSdk 36, arm64-v8a; file `Desktop\\HistoriaKids-1.2.0.apk`; da caricare in `apk/HistoriaKids-1.2.0.apk`. Portale `.env` aggiornato a 1.2.0 (commit historiapp `fecca42`), richiede Publish Lovable.
 - **Costi Vast**: pod 68219757 acceso a 0,095 USD/h.
+
+### Aggiornamento 27/12/2026 - Mappa Parte 1: 4 Giudicati sardi, tutte le costruzioni segnate, mappa ingrandita
+
+- **Riferimento**: mappa `Giudicati_sardi_2.svg` (Wikimedia Commons, CC BY-SA) con i quattro Giudicati: **Gallura** (nord-est), **Torres** (nord-ovest), **Arborea** (centro-ovest), **Calari** (sud/est). Le costruzioni già presenti nel gioco restano nella parte centrale del territorio.
+- **Mappa 2D** (`ui/mappa_gioco.gd`): confini ingranditi a `(-180,-275)..(360,265)`; sfondo mare; 4 zone colorate (blu/viola/verde/arancione) con confini e nomi grandi; spiaggia a nord indicata come "Spiaggia (nord)" fuori dal fiume; etichette geografiche esistenti mantenute.
+- **Tutte le costruzioni segnate**: nuraghi (monotorre, 2, 12, Santu Antine, Losa), pozzi sacri (Santa Cristina, Su Tempiesu), tombe dei giganti (2), Domus de Janas/Fate/necropoli, case del pastore (monte e fiume), capanne e Capanna del Capotribù/fucina, fonti nuragiche (3), ponti, Monte Pulchiana, più nuovi simboli per tombe (dolmen), fonti (goccia) e guide della Visita (punto dorato). Obiettivi Missione 1 invariati.
+- **Build 1.2.1**: Web 194 MB circa e APK `it.historiakids.game` versionCode **4**, versionName **1.2.1**, 193.956.644 byte, firma v2/v3 stessa keystore; file `Desktop\\HistoriaKids-1.2.1.apk`. Portale `.env` aggiornato a 1.2.1 (commit historiapp `89798ea`), richiede Publish.
+- **Test**: `check_scripts_compile`: 194 script / 0 rotti; smoke `village_demo` ok. (La verifica visiva della mappa è in corso in Chrome.)
 - **Costi Vast**: pod 68159437 acceso (~0,44-0,47 USD/h).

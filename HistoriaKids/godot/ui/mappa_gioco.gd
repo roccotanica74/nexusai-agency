@@ -5,8 +5,47 @@ extends Control
 ## Cristina e posizione del giocatore. Gli obiettivi della Missione 1 in corso
 ## lampeggiano (capanna del Capotribu, ponte antico, domus, Pozzo).
 
-const MONDO_MIN := Vector2(-112.0, -242.0)
-const MONDO_MAX := Vector2(332.0, 215.0)
+## Confini mappa ingranditi per coprire tutto il territorio giocabile (spiaggia
+## a nord, Monte Pulchiana a est/sud-est, area remota a nord-est).
+const MONDO_MIN := Vector2(-180.0, -275.0)
+const MONDO_MAX := Vector2(360.0, 265.0)
+
+## Quattro Giudicati sardi (riferimento: Giudicati_sardi_2.svg, Wikimedia Commons):
+## Gallura (nord-est), Torres (nord-ovest), Arborea (centro-ovest), Calari (sud/est).
+## I poligoni sono in coordinate mondo (x, z) e contengono le costruzioni già inserite.
+const ZONE_GUIDICATI := [
+	{
+		"id": "gallura", "nome": "Gallura", "colore": Color(0.36, 0.60, 0.85, 0.86),
+		"label": Vector2(185.0, -105.0),
+		"poly": [Vector2(60, -255), Vector2(180, -240), Vector2(240, -190), Vector2(255, -120),
+			Vector2(320, -40), Vector2(335, 50), Vector2(260, 40), Vector2(170, -5),
+			Vector2(100, -15), Vector2(60, 0), Vector2(40, -45), Vector2(40, -110), Vector2(50, -190)],
+	},
+	{
+		"id": "torres", "nome": "Torres", "colore": Color(0.74, 0.55, 0.90, 0.86),
+		"label": Vector2(-48.0, -118.0),
+		"poly": [Vector2(-130, -20), Vector2(-155, -95), Vector2(-165, -170), Vector2(-150, -215),
+			Vector2(-105, -255), Vector2(-20, -262), Vector2(60, -255), Vector2(50, -190),
+			Vector2(40, -110), Vector2(40, -45), Vector2(60, 0), Vector2(20, 25),
+			Vector2(-45, 25), Vector2(-110, 20)],
+	},
+	{
+		"id": "arborea", "nome": "Arborea", "colore": Color(0.43, 0.75, 0.38, 0.86),
+		"label": Vector2(12.0, 88.0),
+		"poly": [Vector2(-110, 20), Vector2(-45, 25), Vector2(20, 25), Vector2(60, 0),
+			Vector2(100, -15), Vector2(140, 40), Vector2(155, 110), Vector2(120, 150),
+			Vector2(40, 150), Vector2(-95, 145), Vector2(-120, 105), Vector2(-130, 45)],
+	},
+	{
+		"id": "calari", "nome": "Calari", "colore": Color(0.90, 0.65, 0.33, 0.86),
+		"label": Vector2(215.0, 200.0),
+		"poly": [Vector2(100, -15), Vector2(170, -5), Vector2(260, 40), Vector2(335, 50),
+			Vector2(315, 130), Vector2(330, 200), Vector2(280, 245), Vector2(170, 250),
+			Vector2(80, 235), Vector2(35, 250), Vector2(-30, 220), Vector2(-75, 180),
+			Vector2(-95, 145), Vector2(40, 150), Vector2(120, 150), Vector2(155, 110),
+			Vector2(140, 40)],
+	},
+]
 
 var _world: Node = null
 var _markers: Array = []
@@ -136,7 +175,30 @@ func _raccogli_marker() -> void:
 		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, Vector2(-168.0, 5.0))
 	var casa := _nodo("CasaPastore")
 	if casa != null:
-		_aggiungi(casa.global_position, "casa_pastore", "Casa del pastore", false, Vector2(-118.0, 5.0))
+		_aggiungi(casa.global_position, "casa_pastore", "Casa del pastore (monte)", false, Vector2(-118.0, 5.0))
+	var casa_f := _nodo("CasaPastoreFiume")
+	if casa_f != null:
+		_aggiungi(casa_f.global_position, "casa_pastore", "Casa del pastore (fiume)", false, Vector2(14.0, -10.0))
+	# Tombe dei giganti
+	for def_t in [
+		["TombaGiganti", "Tomba dei giganti", Vector2(12.0, 6.0)],
+		["TombaGiganti2", "Tomba dei giganti 2", Vector2(12.0, 5.0)],
+	]:
+		var nt := _nodo(String(def_t[0]))
+		if nt != null:
+			_aggiungi(nt.global_position, "tomba", String(def_t[1]), false, def_t[2])
+	# Pozzo Su Tempiesu
+	var pozzo_st := _nodo("PozzoSuTempiesu")
+	if pozzo_st != null:
+		_aggiungi(pozzo_st.global_position, "pozzo", "Pozzo Su Tempiesu", false, Vector2(13.0, 5.0))
+	# Fonti nuragiche
+	for c in _world.get_children():
+		if c is Node3D and String(c.name).begins_with("FonteNuragica_"):
+			_aggiungi((c as Node3D).global_position, "fonte", "Fonte", false, Vector2(-42.0, 5.0))
+	# Guide della Visita Divulgativa
+	for g_v in get_tree().get_nodes_in_group("guide_visita"):
+		if g_v is Node3D:
+			_aggiungi((g_v as Node3D).global_position, "guida", "", false, Vector2(8.0, 4.0))
 	# Domus de Janas
 	for def_d in [
 		["Domus_inizio", "Prima domus", true, Vector2(-98.0, -8.0)],
@@ -188,6 +250,13 @@ func _testo_mappa(pos: Vector2, txt: String, colore: Color, taglia: int = 13, ou
 	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, colore)
 
 
+func _testo_centrato(pos: Vector2, txt: String, colore: Color, taglia: int = 20, outlinesize: int = 5) -> void:
+	if _font == null:
+		return
+	var w := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x
+	_testo_mappa(pos - Vector2(w * 0.5, 0.0), txt, colore, taglia, outlinesize)
+
+
 func _punti_rett_arrotondato(half: float, rc: float) -> PackedVector2Array:
 	var c := half - rc
 	var out := PackedVector2Array()
@@ -227,15 +296,29 @@ func _draw() -> void:
 		_font = ThemeDB.fallback_font
 	_aggiorna_trasformazione()
 	var rect_mappa := Rect2(Vector2(4, 4), size - Vector2(8, 8))
-	draw_rect(rect_mappa, Color(0.12, 0.17, 0.13, 1.0), true)
+	draw_rect(rect_mappa, Color(0.05, 0.09, 0.13, 1.0), true)
 	draw_rect(rect_mappa, Color(0.72, 0.62, 0.38, 0.65), false, 2.0)
 	var area := Rect2(_p(MONDO_MIN.x, MONDO_MIN.y), Vector2((MONDO_MAX.x - MONDO_MIN.x) * _sc, (MONDO_MAX.y - MONDO_MIN.y) * _sc))
-	draw_rect(area, Color(0.17, 0.24, 0.16, 1.0), true)
-	# spiaggia a sud
+	# mare attorno all'isola
+	draw_rect(area, Color(0.10, 0.21, 0.31, 1.0), true)
+	# Quattro Giudicati sardi (riferimento mappa Giudicati_sardi_2.svg)
+	for z_v in ZONE_GUIDICATI:
+		var z: Dictionary = z_v
+		var poly: Array = z["poly"]
+		var pts_z := PackedVector2Array()
+		for pv in poly:
+			var pz: Vector2 = pv
+			pts_z.append(_p2(pz))
+		draw_colored_polygon(pts_z, z["colore"] as Color)
+		var bordo_z := PackedVector2Array(pts_z)
+		bordo_z.append(pts_z[0])
+		draw_polyline(bordo_z, Color(0.06, 0.10, 0.12, 0.80), 2.2, true)
+	# spiaggia a nord, fuori dal fiume
 	var spiaggia := Rect2(_p(-112.0, -242.0), Vector2(210.0 * _sc, 70.0 * _sc))
-	draw_rect(spiaggia, Color(0.62, 0.55, 0.36, 0.65), true)
+	draw_rect(spiaggia, Color(0.93, 0.84, 0.58, 0.34), true)
+	draw_rect(spiaggia, Color(0.96, 0.90, 0.68, 0.65), false, 1.5)
 	# prato/macchia attorno al villaggio
-	draw_circle(_p(0.0, 0.0), 42.0 * _sc, Color(0.24, 0.32, 0.19, 0.75))
+	draw_circle(_p(0.0, 0.0), 42.0 * _sc, Color(0.24, 0.32, 0.19, 0.55))
 	# fiume ad anello (con ristringimento al ponte est)
 	var bordo := _punti_rett_arrotondato(152.0, 46.0)
 	draw_polyline(bordo, Color(0.46, 0.38, 0.24, 0.95), maxf(6.0, 15.0 * _sc), true)
@@ -260,8 +343,12 @@ func _draw() -> void:
 	draw_line(_p(0.0, 0.0), p_e, Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
 	if _sentiero.size() >= 1:
 		draw_line(p_e, _p2(_sentiero[0]), Color(0.78, 0.66, 0.42, 0.75), 2.2, true)
-	# etichette geografiche
-	_testo_mappa(_p(28.0, -210.0), "Spiaggia", Color(0.96, 0.90, 0.72), 14)
+	# etichette geografiche e dei quattro Giudicati
+	for z_v in ZONE_GUIDICATI:
+		var z: Dictionary = z_v
+		var pl := _p2(z["label"] as Vector2)
+		_testo_centrato(pl, String(z["nome"]), Color(0.99, 0.97, 0.90, 0.96), 21, 5)
+	_testo_mappa(_p(22.0, -212.0), "Spiaggia (nord)", Color(0.96, 0.90, 0.72), 14)
 	_testo_mappa(_p(-46.0, 152.0) + Vector2(-32, 4), "Fiume", Color(0.62, 0.82, 1.0), 13)
 	_testo_mappa(_p(245.0, 130.0) + Vector2(108, -4), "Monte Pulchiana", Color(1.0, 0.88, 0.66), 15)
 	_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
@@ -330,6 +417,22 @@ func _draw() -> void:
 				draw_circle(pm, 2.5, Color(0.10, 0.34, 0.62))
 				draw_arc(pm, 9.0, 0.0, TAU, 24, Color(0.85, 0.95, 1.0), 2.0, true)
 				_testo_mappa(pm + off, label, Color(0.78, 0.94, 1.0), 14)
+			"tomba":
+				# dolmen / tomba dei giganti
+				draw_rect(Rect2(pm + Vector2(-10, -2), Vector2(5, 11)), Color(0.78, 0.72, 0.62))
+				draw_rect(Rect2(pm + Vector2(5, -2), Vector2(5, 11)), Color(0.78, 0.72, 0.62))
+				draw_rect(Rect2(pm + Vector2(-12, -7), Vector2(24, 6)), Color(0.90, 0.84, 0.72))
+				draw_polyline(PackedVector2Array([pm + Vector2(-12, -7), pm + Vector2(12, -7), pm + Vector2(12, -1), pm + Vector2(-12, -1), pm + Vector2(-12, -7)]), Color(0.20, 0.16, 0.10), 1.8, true)
+				_testo_mappa(pm + off, label, Color(0.94, 0.88, 0.76), 13)
+			"fonte":
+				draw_circle(pm, 5.5, Color(0.36, 0.78, 0.95))
+				draw_circle(pm + Vector2(-1.5, -1.5), 2.0, Color(0.85, 0.97, 1.0))
+				draw_arc(pm, 5.5, 0.0, TAU, 16, Color(0.08, 0.28, 0.40), 1.6, true)
+				if label != "":
+					_testo_mappa(pm + off, label, Color(0.74, 0.92, 1.0), 11)
+			"guida":
+				draw_circle(pm, 4.5, Color(1.0, 0.88, 0.42))
+				draw_arc(pm, 6.5, 0.0, TAU, 16, Color(0.20, 0.14, 0.04), 1.5, true)
 
 	# giocatore (posizione e direzione)
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
