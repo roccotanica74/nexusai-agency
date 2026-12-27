@@ -201,7 +201,7 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Correzioni Pozzo Santa Cristina (uscita, pietra nuraghi, visuale/personaggio) + verifica/APK | nessun costo Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Nuraghe +30%/+40% + montagne e fiumi al perimetro + verifica/APK | nessun costo Replicate + ~0,30 $ Vast (stima) |
 | 20/12/2026 | Cielo dinamico + ciclo giorno/notte + uccelli/aquile + falÃ² + verifica/APK | nessun costo Replicate + ~0,27 $ Vast |
-| 27/12/2026 | Area Torres, mappa per Giudicato, visita, prima persona, inventario, Capanna2 + build 1.4.0 (pod 68302802 0,10 USD/h) | ~0,44 $ Vast finora (credito 2,63 USD) |
+| 27/12/2026 | Area Torres e Arborea, mappa per Giudicato, visita, prima persona, inventario, Capanna2 + build 1.4.0 e 1.5.0 (pod 68302802 0,10 USD/h) | ~0,54 $ Vast finora (credito 2,53 USD) |
 
 
 ---
@@ -298,3 +298,4 @@ Va sostituito con un credential helper e il token va ruotato su GitHub.
 | 26/12/2026 | Modalità Ultra-compatibile Web con auto-rilevamento renderer software + avviso nel menu: scala 3D 0,35 + max 20 FPS, culling 16-48 m, erba 18%, particelle 15%, luci 1,5-2 m, niente nuvole/uccelli, 3 cinghiali; test GUT verdi + export Web caricato su R2 | pod 68159437 acceso (~0,44-0,47 $/h) |
 | 26/12/2026 | Visita Divulgativa (?modo=visita Web + voce menu APK 1.1.0): 12 guide ai monumenti, HUD visita, audio pronto; APK 1.1.0 firmato 193,4 MB + Web 191 MB; portale `/visita` con login obbligatorio su `/gioca`, `/scarica`, `/visita` | pod 68159437 acceso (~0,44-0,47 $/h) |
 | 27/12/2026 | Build 1.2.0: Android default prima persona, niente scelta vista all'avvio missione, Visita con scelta Luca/Sofia e 12 guide animate che si girano e salutano; APK 1.2.0 (versionCode 3) + Web caricati su R2; test GUT 43/43 e TEST_VISITA_OK 25 controlli | pod 68219757 RTX 5060 Ti acceso (0,095 $/h) |
+| 27/12/2026 | Build 1.5.0: area Arborea (due montagne ai lati opposti, 8 domus, 2 nuraghi in vetta, insediamento, case, fonti, orizzonte dedicato, mappa); Web zip 137.772.278 byte + APK 193.628.239 byte versionCode 14; upload R2, portale `.env` 1.5.0; test GUT 44/44, test_arborea 59 controlli, test_torres 36, test_visita 33, test_missione_villaggio OK | ~0,10 $ Vast aggiuntivi (credito 2,63 -> 2,53 USD; pod 68302802 acceso, da spegnere solo su permesso) |

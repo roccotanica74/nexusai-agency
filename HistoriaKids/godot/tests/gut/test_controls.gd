@@ -110,7 +110,8 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	assert_true(ZoneCatalog.disponibile("gallura"), "Gallura deve essere disponibile")
 	assert_true(ZoneCatalog.disponibile("torres"), "Torres deve essere disponibile (montagna con sentieri, domus e nuraghe)")
 	assert_eq(ZoneCatalog.scena_zona("torres"), "res://worlds/torres/torres_demo.tscn", "scena di Torres errata")
-	assert_false(ZoneCatalog.disponibile("arborea"), "Arborea deve essere vuota/in arrivo")
+	assert_true(ZoneCatalog.disponibile("arborea"), "Arborea deve essere disponibile (due montagne, sentieri, domus e nuraghi)")
+	assert_eq(ZoneCatalog.scena_zona("arborea"), "res://worlds/arborea/arborea_demo.tscn", "scena di Arborea errata")
 	assert_false(ZoneCatalog.disponibile("calari"), "Calari deve essere vuota/in arrivo")
 	var bottoni: Dictionary = menu.get("_zona_buttons")
 	assert_true(bottoni.has("gallura") and bottoni.has("torres") and bottoni.has("arborea") and bottoni.has("calari"), "pulsanti delle 4 aree mancanti")
@@ -119,9 +120,9 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	assert_true(zona_panel.visible, "Missione 1 deve aprire la scelta area")
 	assert_false(mode_panel.visible, "Missione 1 non deve mostrare il pannello vista")
 	var stato := menu.get("_zona_stato_label") as Label
-	menu.call("_scegli_zona", "arborea")
+	menu.call("_scegli_zona", "calari")
 	assert_true(zona_panel.visible, "area non disponibile non deve far partire il gioco")
-	assert_true(stato != null and stato.text.contains("Arborea"), "messaggio area in arrivo mancante")
+	assert_true(stato != null and stato.text.contains("Calari"), "messaggio area in arrivo mancante")
 	menu.call("_annulla_scelta_zona")
 	assert_false(zona_panel.visible, "Indietro non chiude la scelta area")
 	# Nuova partita in terza persona: Gallura -> scelta personaggio
@@ -140,6 +141,13 @@ func test_scelta_area_giudicati_e_missione_senza_vista() -> void:
 	assert_false(zona_panel.visible, "Torres disponibile deve chiudere la scelta area")
 	assert_true(char_panel.visible, "dopo Torres si apre la scelta personaggio")
 	assert_eq(GameState.zona_selezionata, "torres", "zona selezionata Torres non impostata")
+	# Arborea disponibile: in terza persona si apre la scelta personaggio
+	menu.call("_request_new_game")
+	assert_true(zona_panel.visible, "nuova partita deve riaprire la scelta area per Arborea")
+	menu.call("_scegli_zona", "arborea")
+	assert_false(zona_panel.visible, "Arborea disponibile deve chiudere la scelta area")
+	assert_true(char_panel.visible, "dopo Arborea si apre la scelta personaggio")
+	assert_eq(GameState.zona_selezionata, "arborea", "zona selezionata Arborea non impostata")
 	# Missione 1 in prima persona: nessun popup personaggio, parte subito.
 	GameState.new_game("luca")
 	GameState.set_camera_mode("first")

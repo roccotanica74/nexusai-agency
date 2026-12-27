@@ -713,7 +713,7 @@ func _avvia_missione_o_esplorazione(id: String) -> void:
 	if id == "gallura":
 		_start_missione_1()
 		return
-	# Le altre aree (es. Torres) sono per ora esplorazione libera:
+	# Le altre aree (Torres, Arborea) sono esplorazione libera:
 	# niente Missione 1 (che si svolge nel villaggio della Gallura).
 	GameState.imposta_modo_visita(false)
 	var personaggio := GameState.selected_character if GameState.selected_character != "" else "luca"

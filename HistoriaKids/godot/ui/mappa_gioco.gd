@@ -7,8 +7,8 @@ extends Control
 
 ## Confini mappa ingranditi: il territorio è diviso nei 4 Giudicati sardi
 ## (riferimento Giudicati_sardi_2.svg), il fiume segue perimetro e confini.
-## Tutte le costruzioni realizzate sono nel territorio della Gallura; Torres,
-## Arborea e Calari per ora sono vuote. La spiaggia a nord resta fuori mappa.
+## Gallura, Torres e Arborea hanno le proprie costruzioni; Calari per ora e'
+## vuota. La spiaggia a nord resta fuori mappa.
 const MONDO_MIN := Vector2(-545.0, -260.0)
 const MONDO_MAX := Vector2(440.0, 565.0)
 
@@ -43,9 +43,8 @@ const RIVER_PONTE_ANTICO := [
 ]
 
 ## Quattro Giudicati sardi (riferimento: Giudicati_sardi_2.svg, Wikimedia Commons),
-## con aree di grandezza simile. Gallura (blu) contiene tutte le costruzioni
-## esistenti (compresi la fonte a ovest e il ponte ovest a nord); Torres (viola),
-## Arborea (verde) e Calari (arancione) sono per ora vuote.
+## con aree di grandezza simile. Gallura (blu), Torres (viola) e Arborea (verde)
+## hanno le proprie costruzioni; Calari (arancione) per ora e' vuota.
 const ZONE_GUIDICATI := [
 	{
 		"id": "gallura", "nome": "Gallura", "colore": Color(0.36, 0.60, 0.85, 0.86),
@@ -86,10 +85,17 @@ const SPIAGGIA_ESTERNA := Rect2(Vector2(-40.0, -246.0), Vector2(240.0, 22.0))
 const MONTE_TORRES_CENTRO := Vector2(-300.0, 35.0)
 const MONTE_TORRES_RAGGIO := 104.0
 
+## Le due grandi montagne di Arborea (lati opposti del Giudicato): Ovest ed Est.
+const MONTI_ARBOREA := [
+	{"nome": "Montagna Ovest", "centro": Vector2(-432.0, 270.0), "raggio": 84.0},
+	{"nome": "Montagna Est", "centro": Vector2(-160.0, 308.0), "raggio": 76.0},
+]
+
 var _world: Node = null
 var _markers: Array = []
 var _sentiero: Array = []
-var _sentieri_torres: Array = []
+## Gruppi di sentieri delle montagne: {nodo, centro, sentieri, nomi}.
+var _sentieri_monti: Array = []
 ## Area/Giudicato mostrato nella mappa: si vede SOLO l'area scelta dal giocatore.
 var _zona_mappa: String = "gallura"
 var _area_min := Vector2.ZERO
@@ -119,7 +125,7 @@ func apri(world_node: Node) -> void:
 	_world = world_node
 	_markers = []
 	_sentiero = []
-	_sentieri_torres = []
+	_sentieri_monti = []
 	_ha_world = _world != null
 	# Riconosce l'area dall'oggetto mondo caricato (visita o gioco), con
 	# fallback sulla zona selezionata salvata in GameState.
@@ -127,6 +133,8 @@ func apri(world_node: Node) -> void:
 	if _world != null:
 		if _world.get_node_or_null("MonteTorres") != null:
 			_zona_mappa = "torres"
+		elif _world.get_node_or_null("MonteArboreaOvest") != null or _world.get_node_or_null("MonteArboreaEst") != null:
+			_zona_mappa = "arborea"
 		elif _world.find_child("MontePulchiana", true, false) != null:
 			_zona_mappa = "gallura"
 	if _zona_mappa == "":
@@ -140,16 +148,34 @@ func apri(world_node: Node) -> void:
 				for p_v in pts:
 					var p: Vector2 = p_v
 					_sentiero.append(p)
-		var monte_t := _nodo("MonteTorres")
-		if monte_t != null:
-			var sts = monte_t.get("sentieri_xz")
-			if sts != null and typeof(sts) == TYPE_ARRAY:
-				for s_v in sts:
-					var s_arr: Array = s_v
-					var poly: Array = []
-					for p_v in s_arr:
-						poly.append(p_v as Vector2)
-					_sentieri_torres.append(poly)
+		for nome_m in ["MonteTorres", "MonteArboreaOvest", "MonteArboreaEst"]:
+			var monte_m := _nodo(nome_m)
+			if monte_m == null:
+				continue
+			var sts = monte_m.get("sentieri_xz")
+			if sts == null or typeof(sts) != TYPE_ARRAY:
+				continue
+			var sents: Array = []
+			var nomi_s: Array = []
+			var arr_st: Array = sts as Array
+			var defs_st = monte_m.get("sentieri_def")
+			for si in range(arr_st.size()):
+				var s_arr: Array = arr_st[si] as Array
+				var poly: Array = []
+				for p_v in s_arr:
+					poly.append(p_v as Vector2)
+				sents.append(poly)
+				var nome_s := "Sentiero %d" % (si + 1)
+				if defs_st != null and typeof(defs_st) == TYPE_ARRAY and si < (defs_st as Array).size():
+					var d_def = (defs_st as Array)[si]
+					if d_def is Dictionary:
+						nome_s = String((d_def as Dictionary).get("nome", nome_s))
+				nomi_s.append(nome_s)
+			var centro_g := Vector2.ZERO
+			var cc = monte_m.get("centro_mappa")
+			if cc is Vector2:
+				centro_g = cc as Vector2
+			_sentieri_monti.append({"nodo": nome_m, "centro": centro_g, "sentieri": sents, "nomi": nomi_s})
 		# percorso dal villaggio ai ponti
 	_fase = 0.0
 	queue_redraw()
@@ -223,6 +249,8 @@ func _raccogli_marker() -> void:
 		["NuragheSantuAntine", "Santu Antine", Vector2(11.0, 5.0)],
 		["NuragheLosa", "Nuraghe Losa", Vector2(-110.0, 6.0)],
 		["Nuraghe12", "Nuraghe 12", Vector2(11.0, 5.0)],
+		["NuragheArboreaOvest", "Nuraghe Ovest", Vector2(10.0, 25.0)],
+		["NuragheArboreaEst", "Nuraghe Est", Vector2(10.0, 25.0)],
 	]:
 		var n := _nodo(String(def_v[0]))
 		if n != null:
@@ -242,6 +270,41 @@ func _raccogli_marker() -> void:
 		if ndt != null:
 			var off_dt: Vector2 = def_dt[2]
 			_aggiungi(ndt.global_position, "domus", String(def_dt[1]), false, off_dt)
+	# Arborea: 2 nuraghi in vetta e 8 domus (4 per montagna, 2 per sentiero)
+	for def_da in [
+		["DomusArboreaOvest1", "Domus Ovest 1", Vector2(14.0, -10.0)],
+		["DomusArboreaOvest2", "Domus Ovest 2", Vector2(-74.0, -12.0)],
+		["DomusArboreaOvest3", "Domus Ovest 3", Vector2(14.0, -10.0)],
+		["DomusArboreaOvest4", "Domus Ovest 4", Vector2(-74.0, 8.0)],
+		["DomusArboreaEst1", "Domus Est 1", Vector2(14.0, -10.0)],
+		["DomusArboreaEst2", "Domus Est 2", Vector2(-74.0, -12.0)],
+		["DomusArboreaEst3", "Domus Est 3", Vector2(14.0, -10.0)],
+		["DomusArboreaEst4", "Domus Est 4", Vector2(-74.0, 8.0)],
+	]:
+		var nda := _nodo(String(def_da[0]))
+		if nda != null:
+			var off_da: Vector2 = def_da[2]
+			if _zona_mappa == "arborea":
+				# Etichetta spostata verso l'esterno della montagna, cosi' non
+				# copre il nuraghe in vetta ne' le altre domus.
+				var mpad := nda.get_parent() as Node3D
+				if mpad != null:
+					var cc_a = mpad.get("centro_mappa")
+					if cc_a is Vector2:
+						var dv: Vector2 = Vector2(nda.global_position.x, nda.global_position.z) - (cc_a as Vector2)
+						if dv.length() > 0.1:
+							var dirx := dv.normalized()
+							if String(def_da[0]) == "DomusArboreaEst4":
+								off_da = Vector2(-84.0, 14.0)
+							elif dirx.x < -0.22:
+								off_da = Vector2(-86.0, dirx.y * 10.0 + 5.0)
+							elif dirx.x > 0.22:
+								off_da = Vector2(14.0, dirx.y * 10.0 + 5.0)
+							elif dirx.y >= 0.0:
+								off_da = Vector2(-42.0, 24.0)
+							else:
+								off_da = Vector2(-42.0, -10.0)
+			_aggiungi(nda.global_position, "domus", String(def_da[1]), false, off_da)
 	# Capanne e case
 	for c in _world.get_children():
 		if not (c is Node3D):
@@ -251,16 +314,27 @@ func _raccogli_marker() -> void:
 			_aggiungi((c as Node3D).global_position, "capanna", "")
 	var cap := _nodo("CapannaVisitabile")
 	if cap != null:
-		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, Vector2(-168.0, 5.0))
+		var off_cap := Vector2(-168.0, 5.0)
+		if _zona_mappa == "arborea":
+			off_cap = Vector2(-168.0, -12.0)
+		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, off_cap)
 	var casa := _nodo("CasaPastore")
 	if casa != null:
-		_aggiungi(casa.global_position, "casa_pastore", "Casa del pastore (monte)", false, Vector2(-118.0, 5.0))
+		var lab_casa := "Casa del pastore (monte)"
+		var off_casa := Vector2(-118.0, 5.0)
+		if _zona_mappa == "arborea":
+			lab_casa = "Casa del pastore (ovest)"
+			off_casa = Vector2(6.0, 24.0)
+		_aggiungi(casa.global_position, "casa_pastore", lab_casa, false, off_casa)
 	var casa_f := _nodo("CasaPastoreFiume")
 	if casa_f != null:
 		_aggiungi(casa_f.global_position, "casa_pastore", "Casa del pastore (fiume)", false, Vector2(14.0, -10.0))
 	var casa_rec := _nodo("CasaPastoreRecinto")
 	if casa_rec != null:
-		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del pastore (recinto)", false, Vector2(14.0, -10.0))
+		var off_rec := Vector2(14.0, -10.0)
+		if _zona_mappa == "arborea":
+			off_rec = Vector2(-168.0, -14.0)
+		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del pastore (recinto)", false, off_rec)
 	# Tombe dei giganti
 	for def_t in [
 		["TombaGiganti", "Tomba dei giganti", Vector2(12.0, 6.0)],
@@ -273,10 +347,13 @@ func _raccogli_marker() -> void:
 	var pozzo_st := _nodo("PozzoSuTempiesu")
 	if pozzo_st != null:
 		_aggiungi(pozzo_st.global_position, "pozzo", "Pozzo Su Tempiesu", false, Vector2(13.0, 5.0))
-	# Fonti nuragiche
+	# Fonti nuragiche (ad Arborea le 4 sui sentieri non hanno etichetta per non affollare la mappa)
 	for c in _world.get_children():
 		if c is Node3D and String(c.name).begins_with("FonteNuragica_"):
-			_aggiungi((c as Node3D).global_position, "fonte", "Fonte", false, Vector2(-42.0, 5.0))
+			var lab_f := "Fonte"
+			if _zona_mappa == "arborea" and String(c.name).contains("Sentiero"):
+				lab_f = ""
+			_aggiungi((c as Node3D).global_position, "fonte", lab_f, false, Vector2(-42.0, 5.0))
 	# Guide della Visita Divulgativa
 	for g_v in get_tree().get_nodes_in_group("guide_visita"):
 		if g_v is Node3D:
@@ -376,9 +453,14 @@ func _disegna_fiume_in_zona(punti_world: PackedVector2Array, poly_world: PackedV
 func _testo_mappa(pos: Vector2, txt: String, colore: Color, taglia: int = 13, outlinesize: int = 4) -> void:
 	if _font == null:
 		return
+	# Tiene sempre le etichette dentro il pannello della mappa (nessun testo tagliato).
+	var larg := _font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia).x
+	var px := clampf(pos.x, 8.0, maxf(8.0, size.x - larg - 8.0))
+	var py := clampf(pos.y, float(taglia) + 5.0, maxf(float(taglia) + 5.0, size.y - 8.0))
+	var pos_c := Vector2(px, py)
 	var c_out := Color(0.03, 0.04, 0.05, 0.92)
-	draw_string_outline(_font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, outlinesize, c_out)
-	draw_string(_font, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, colore)
+	draw_string_outline(_font, pos_c, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, outlinesize, c_out)
+	draw_string(_font, pos_c, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, taglia, colore)
 
 
 func _testo_centrato(pos: Vector2, txt: String, colore: Color, taglia: int = 20, outlinesize: int = 5) -> void:
@@ -471,6 +553,18 @@ func _draw() -> void:
 		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.68 * _sc, Color(0.47, 0.39, 0.26, 1.0))
 		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.38 * _sc, Color(0.55, 0.46, 0.30, 1.0))
 		draw_circle(cmt, MONTE_TORRES_RAGGIO * 0.16 * _sc, Color(0.64, 0.54, 0.36, 1.0))
+	# le due grandi montagne di Arborea (Ovest ed Est), con colori distinti
+	if zona_id == "arborea":
+		var tinte_m := [Color(0.42, 0.34, 0.23, 1.0), Color(0.39, 0.35, 0.24, 1.0)]
+		for mi in range(MONTI_ARBOREA.size()):
+			var mm: Dictionary = MONTI_ARBOREA[mi]
+			var cmm := _p2(mm["centro"] as Vector2)
+			var rmm := float(mm["raggio"]) * _sc
+			draw_circle(cmm, rmm, tinte_m[mi])
+			draw_circle(cmm, rmm, Color(0.75, 0.60, 0.36, 0.85), false, 2.2)
+			draw_circle(cmm, rmm * 0.68, Color(0.47, 0.39, 0.26, 1.0))
+			draw_circle(cmm, rmm * 0.38, Color(0.55, 0.46, 0.30, 1.0))
+			draw_circle(cmm, rmm * 0.16, Color(0.64, 0.54, 0.36, 1.0))
 	# sentiero del monte (Gallura)
 	if zona_id == "gallura" and _sentiero.size() >= 2:
 		var pts_s := PackedVector2Array()
@@ -478,17 +572,19 @@ func _draw() -> void:
 			var pp: Vector2 = pv
 			pts_s.append(_p2(pp))
 		draw_polyline(pts_s, Color(0.86, 0.72, 0.44, 0.95), maxf(2.6, 3.2 * _sc), true)
-	# i due sentieri della montagna di Torres (quando si gioca nell'area di Torres)
-	if zona_id == "torres":
-		for st_v in _sentieri_torres:
-			var st_poly: Array = st_v
-			if st_poly.size() >= 2:
-				var pts_st := PackedVector2Array()
-				for pv in st_poly:
-					var pst: Vector2 = pv
-					pts_st.append(_p2(pst))
-				draw_polyline(pts_st, Color(0.90, 0.76, 0.46, 0.98), maxf(2.8, 3.6 * _sc), true)
-				draw_polyline(pts_st, Color(0.36, 0.25, 0.12, 0.55), maxf(1.0, 1.4 * _sc), true)
+	# sentieri delle montagne (Torres e Arborea): 2 per montagna fino in vetta
+	if zona_id == "torres" or zona_id == "arborea":
+		for g_v in _sentieri_monti:
+			var gr: Dictionary = g_v
+			for st_v in (gr["sentieri"] as Array):
+				var st_poly: Array = st_v as Array
+				if st_poly.size() >= 2:
+					var pts_st := PackedVector2Array()
+					for pv in st_poly:
+						var pst: Vector2 = pv
+						pts_st.append(_p2(pst))
+					draw_polyline(pts_st, Color(0.90, 0.76, 0.46, 0.98), maxf(2.8, 3.6 * _sc), true)
+					draw_polyline(pts_st, Color(0.36, 0.25, 0.12, 0.55), maxf(1.0, 1.4 * _sc), true)
 	# collegamenti villaggio-bridge (solo Gallura)
 	if zona_id == "gallura":
 		var p_o := _p(42.0, -152.0)
@@ -506,14 +602,40 @@ func _draw() -> void:
 		_testo_mappa(_p(0.0, 0.0) + Vector2(-105, 40), "Villaggio nuragico", Color(0.92, 0.90, 0.74), 14)
 	if zona_id == "torres":
 		_testo_centrato(_p(MONTE_TORRES_CENTRO.x, MONTE_TORRES_CENTRO.y - MONTE_TORRES_RAGGIO - 14.0), "Montagna di Torres", Color(1.0, 0.88, 0.66), 15, 4)
-		if _sentieri_torres.size() >= 2:
-			var st0: Array = _sentieri_torres[0]
-			var st1: Array = _sentieri_torres[1]
-			if st0.size() > 8 and st1.size() > 8:
-				var p0t: Vector2 = st0[8]
-				var p1t: Vector2 = st1[8]
-				_testo_mappa(_p2(p0t) + Vector2(-118.0, 16.0), "Sentiero Ovest", Color(0.95, 0.82, 0.54), 12)
-				_testo_mappa(_p2(p1t) + Vector2(12.0, 16.0), "Sentiero Est", Color(0.95, 0.82, 0.54), 12)
+		for g_v in _sentieri_monti:
+			var gr: Dictionary = g_v
+			if String(gr["nodo"]) != "MonteTorres":
+				continue
+			var sents_t: Array = gr["sentieri"] as Array
+			if sents_t.size() >= 2:
+				var st0: Array = sents_t[0] as Array
+				var st1: Array = sents_t[1] as Array
+				if st0.size() > 8 and st1.size() > 8:
+					var p0t: Vector2 = st0[8]
+					var p1t: Vector2 = st1[8]
+					_testo_mappa(_p2(p0t) + Vector2(-118.0, 16.0), "Sentiero Ovest", Color(0.95, 0.82, 0.54), 12)
+					_testo_mappa(_p2(p1t) + Vector2(12.0, 16.0), "Sentiero Est", Color(0.95, 0.82, 0.54), 12)
+	if zona_id == "arborea":
+		for mi in range(MONTI_ARBOREA.size()):
+			var mm: Dictionary = MONTI_ARBOREA[mi]
+			var cmm := _p2(mm["centro"] as Vector2)
+			var rmm := float(mm["raggio"]) * _sc
+			_testo_centrato(cmm - Vector2(0.0, rmm + 7.0), String(mm["nome"]), Color(1.0, 0.88, 0.66), 14, 4)
+		for g_v in _sentieri_monti:
+			var gr: Dictionary = g_v
+			var sents_a: Array = gr["sentieri"] as Array
+			var nomi_a: Array = gr["nomi"] as Array
+			var centro_a: Vector2 = gr["centro"] as Vector2
+			for si in range(sents_a.size()):
+				var sa: Array = sents_a[si] as Array
+				if sa.size() <= 25:
+					continue
+				var pa: Vector2 = sa[25]
+				var etichetta := "Sentiero"
+				if si < nomi_a.size():
+					etichetta = String(nomi_a[si])
+				var off_a := Vector2(-146.0, 28.0) if pa.x < centro_a.x else Vector2(14.0, 32.0)
+				_testo_mappa(_p2(pa) + off_a, etichetta, Color(0.95, 0.82, 0.54), 11)
 
 	# lampeggio obiettivi missione
 	var missione_attiva := _missione_attiva()

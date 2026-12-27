@@ -36,7 +36,7 @@ var web_renderer_software: bool = false
 var selected_character: String = "luca"
 var current_area: String = "village"
 ## Giudicato/area scelta prima di iniziare a giocare ("gallura", "torres", "arborea", "calari").
-## Per ora è disponibile solo la Gallura; si carica solo la scena dell'area scelta.
+## Gallura, Torres e Arborea sono disponibili; si carica solo la scena dell'area scelta.
 var zona_selezionata: String = "gallura"
 ## True mentre si gioca la Visita Divulgativa (nessuna funzione di gioco).
 var modo_visita: bool = false
