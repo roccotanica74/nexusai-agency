@@ -877,34 +877,36 @@ func _avvia_caricamento_scena(percorso: String) -> void:
 	_char_panel.visible = false
 	_zona_panel.visible = false
 	_settings_panel.visible = false
-	Ui.mostra_caricamento("Caricamento del villaggio...")
+	Ui.mostra_caricamento("Caricamento del territorio nuragico...")
 	var errore := ResourceLoader.load_threaded_request(percorso)
 	if errore != OK:
+		# Web single-thread o loader non disponibile: si passa comunque
+		# dall'overlay, il mondo mostrera' l'avanzamento reale della costruzione.
 		_loading_active = false
+		Ui.imposta_testo_caricamento("Costruzione del territorio nuragico...")
+		Ui.aggiorna_caricamento(0.05)
 		get_tree().change_scene_to_file(percorso)
 
 
 func _process(delta: float) -> void:
 	if not _loading_active:
 		return
-	var tempo := float(Time.get_ticks_msec() - _loading_inizio_ms) / 1000.0
 	var progresso: Array = []
 	var stato := ResourceLoader.load_threaded_get_status(_loading_target, progresso)
 	var reale := 0.0
 	if progresso.size() > 0:
 		reale = clampf(float(progresso[0]), 0.0, 1.0)
-	# La barra sale in modo fluido: tiene conto del dato reale del loader ma
-	# non resta ferma a un valore basso (es. 25%) mentre il loader lavora.
-	var stimato := minf(0.93, 1.0 - exp(-tempo / 2.2))
-	var target := clampf(maxf(reale * 0.90, stimato), 0.0, 0.95)
+	# Avanzamento reale del caricamento risorse (0-85%): nessuna stima finta.
+	# L'ultimo 15% (costruzione del mondo) lo aggiorna direttamente la scena.
+	var target := clampf(reale * 0.85, 0.0, 0.85)
 	if stato == ResourceLoader.THREAD_LOAD_LOADED:
 		if not _loading_prep:
 			_loading_prep = true
 			_loading_prep_t = 0.0
-			_loading_mostrato = 1.0
-			Ui.aggiorna_caricamento(1.0)
-			Ui.imposta_testo_caricamento("Preparazione del villaggio nuragico...")
-			# lascia ridisegnare un frame con barra al 100% prima di caricare
+			_loading_mostrato = 0.85
+			Ui.aggiorna_caricamento(0.85)
+			Ui.imposta_testo_caricamento("Costruzione del territorio nuragico...")
+			# lascia ridisegnare un frame prima di costruire il mondo
 			return
 		_loading_prep_t += delta
 		if _loading_prep_t < 0.12:
@@ -917,9 +919,10 @@ func _process(delta: float) -> void:
 			get_tree().change_scene_to_file(_loading_target)
 		return
 	_loading_mostrato = move_toward(_loading_mostrato, target, delta * 0.9)
-	_loading_mostrato = clampf(_loading_mostrato, 0.0, 0.95)
+	_loading_mostrato = clampf(_loading_mostrato, 0.0, 0.85)
 	Ui.aggiorna_caricamento(_loading_mostrato)
 	if stato == ResourceLoader.THREAD_LOAD_FAILED or stato == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		_loading_active = false
-		Ui.nascondi_caricamento()
+		Ui.imposta_testo_caricamento("Costruzione del territorio nuragico...")
+		Ui.aggiorna_caricamento(0.05)
 		get_tree().change_scene_to_file(_loading_target)

@@ -5,6 +5,7 @@ extends Node3D
 ## Gli asset ambientali sono Poly Haven CC0 (vedi THIRD_PARTY_LICENSES.md).
 
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
+const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
 const NPC_SCENE := preload("res://components/educational_npc/educational_npc.tscn")
 const COL_SCENE := preload("res://components/collectible/collectible.tscn")
 const NPC_DATA := preload("res://resources/npcs/sacerdote.tres")
@@ -191,17 +192,28 @@ var _pozzo_sc_rot := 0.0
 
 
 func _ready() -> void:
+	if CARICAMENTO.progressivo():
+		await _costruisci_mondo(true)
+	else:
+		_costruisci_mondo(false)
+
+
+func _costruisci_mondo(progressivo: bool) -> void:
 	var visita := GameState.modo_visita
 	GameState.current_area = "visita" if visita else "village"
 	# punti riservati: spawn, NPC, reperto
 	_occupa(Vector3(0, 0, 8), 3.0)
 	_occupa(Vector3(2.5, 0, 3), 1.8)
 	_occupa(Vector3(-2.5, 0, 4), 1.6)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.86, "Gallura: preparazione del cielo e del suolo...")
 	_build_sky()
 	_build_ground()
 	var ambiente := AMBIENTE_ESTESO.new() as Node3D
 	ambiente.name = "AmbienteEsteso"
 	add_child(ambiente)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.89, "Gallura: costruzione di nuraghi e capanne...")
 	_build_sentiero()
 	_build_nuraghe()
 	_build_tomba()
@@ -212,6 +224,8 @@ func _ready() -> void:
 	if not visita:
 		_build_lotti_villaggio()
 	_build_capanna_visitabile()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.925, "Gallura: Monte Pulchiana e territorio...")
 	var extra := TERRITORIO_EXTRA.new() as Node3D
 	extra.name = "TerritorioExtra"
 	extra.set("village", self)
@@ -220,6 +234,8 @@ func _ready() -> void:
 	if monte != null:
 		_pozzo_sc_pos = monte.get("pozzo_vetta_pos") as Vector3
 		_pozzo_sc_rot = float(monte.get("pozzo_vetta_rot_deg"))
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.95, "Gallura: Pozzo di Santa Cristina...")
 	_build_pozzo_santa_cristina()
 	_occupa(_pozzo_sc_pos, 9.6)
 	# Missione 1: solo nel gioco, mai nella Visita Divulgativa.
@@ -233,8 +249,12 @@ func _ready() -> void:
 	for p in FALO_POS:
 		_occupa(p, 2.1)
 	if not visita:
+		if progressivo:
+			await CARICAMENTO.passo(self, 0.96, "Gallura: abitanti e animali...")
 		_build_personaggi_nuragici()
 		_build_fauna_villaggio()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.975, "Gallura: alberi, erba e fiori...")
 	_build_vegetation()
 	_build_erba()
 	_build_player()
@@ -242,6 +262,8 @@ func _ready() -> void:
 		_build_npc()
 		_build_item()
 	_build_fuochi_extra()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.99, "Gallura: ultimazione...")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
 	ciclo.set("posizioni_falo", FALO_POS)
@@ -250,11 +272,18 @@ func _ready() -> void:
 	add_child(ciclo)
 	if visita:
 		Ui.hide_all()
-		Ui.nascondi_caricamento()
 		AudioManager.set_zone("villaggio")
 		AudioManager.set_ambience("prato")
 		AudioManager.set_interno(false)
+		if progressivo:
+			await CARICAMENTO.passo(self, 0.997, "Gallura: guide della visita...")
 		_build_guida_visita(monte)
+		if OS.has_feature("web"):
+			if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
+				GameState.web_graphics_changed.connect(_applica_qualita_web)
+			_applica_qualita_web()
+		Ui.aggiorna_caricamento(1.0)
+		Ui.nascondi_caricamento()
 	else:
 		Ui.call("reset_energia")
 		Ui.show_hud()
@@ -267,12 +296,14 @@ func _ready() -> void:
 		AudioManager.set_zone("villaggio")
 		AudioManager.set_ambience("prato")
 		AudioManager.set_interno(false)
+		if OS.has_feature("web"):
+			if progressivo:
+				await CARICAMENTO.passo(self, 0.997, "Gallura: ottimizzazione per Web...")
+			if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
+				GameState.web_graphics_changed.connect(_applica_qualita_web)
+			_applica_qualita_web()
+		Ui.aggiorna_caricamento(1.0)
 		Ui.nascondi_caricamento()
-	# Qualità grafica Web (Preferenze in Impostazioni): solo build Web, Android invariato.
-	if OS.has_feature("web"):
-		if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
-			GameState.web_graphics_changed.connect(_applica_qualita_web)
-		_applica_qualita_web()
 
 
 # ---------------------------------------------------------------- occupazione

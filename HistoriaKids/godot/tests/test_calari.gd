@@ -2,8 +2,10 @@ extends Node
 
 ## Test dell'area di Calari: Monte Calari (massiccio diverso dalle altre
 ## montagne) con UN sentiero fino in vetta, 2 domus visitabili, 2 fonti che
-## ricaricano energia, Nuraghe Losa visitabile in cima, 2 fuochi e una capanna
-## visitabile all'ingresso, e Pozzo di Santa Cristina; nel
+## ricaricano energia, Nuraghe Losa visitabile in cima con 2 fuochi sempre
+## accesi all'ingresso, una capanna visitabile con tavolino (bastone e pane)
+## all'ingresso del sentiero, torcia e fuoco sempre acceso fuori dalla prima
+## domus, e Pozzo di Santa Cristina; nel
 ## territorio le stesse strutture di Torres/Arborea (insediamento, Santu
 ## Antine, capanne, Nuraghe 2, case del pastore, fonti, vegetazione, erba,
 ## uccelli, orizzonte dedicato) e mappa del Giudicato.
@@ -267,37 +269,89 @@ func _esegui() -> void:
 		_ok_msg("nessun Nuraghe 12 in vetta e nessun Losa duplicato nel territorio")
 	else:
 		_fail("vecchio Nuraghe 12 o Losa duplicato presenti")
-	# Ingresso del sentiero: 2 fuochi ai lati + capanna visitabile di fianco
+	# Ingresso del sentiero: capanna visitabile con tavolino, bastone e pane.
 	var ths_v = monte.get("trailheads") as Array
 	if ths_v != null and typeof(ths_v) == TYPE_ARRAY and (ths_v as Array).size() >= 1:
 		var th_ing: Vector2 = (ths_v as Array)[0] as Vector2
-		var fi1 := mondo.get_node_or_null("FuocoIngresso1") as Node3D
-		var fi2 := mondo.get_node_or_null("FuocoIngresso2") as Node3D
-		if fi1 != null and fi2 != null:
-			var pf1 := Vector2(fi1.position.x, fi1.position.z)
-			var pf2 := Vector2(fi2.position.x, fi2.position.z)
-			var d_f1 := pf1.distance_to(th_ing)
-			var d_f2 := pf2.distance_to(th_ing)
-			var d_ff := pf1.distance_to(pf2)
-			var accesi := bool(fi1.get("sempre_acceso")) and bool(fi2.get("sempre_acceso"))
-			if d_f1 < 8.0 and d_f2 < 8.0 and d_ff > 2.5 and d_ff < 10.0 and accesi and mondo.get_node_or_null("FuocoSentiero1") == null and mondo.get_node_or_null("FuocoVetta") == null and monte.get_node_or_null("FuocoVetta") == null:
-				_ok_msg("2 fuochi sempre accesi all'ingresso del sentiero, ai lati del passaggio (%.1f m tra loro)" % d_ff)
-			else:
-				_fail("fuochi d'ingresso fuori posto o spenti: d1=%.1f d2=%.1f dist=%.1f accesi=%s" % [d_f1, d_f2, d_ff, str(accesi)])
-		else:
-			_fail("i 2 fuochi all'ingresso mancanti")
-
 		var cap_ing := mondo.get_node_or_null("CapannaVisitabileIngresso") as Node3D
 		if cap_ing != null:
 			var ok_ci := cap_ing.get_node_or_null("Muro") != null and cap_ing.get_node_or_null("Pavimento") != null and cap_ing.get_node_or_null("Tetto") != null
+			var tav_ing := cap_ing.get_node_or_null("TavoloMissione") as Node3D
+			var bast_ing := cap_ing.get_node_or_null("BastoneCapannaIngresso") as ToolComponent
+			var pane_ing := cap_ing.get_node_or_null("OggettoCapannaIngresso_pane") as ToolComponent
+			var ok_ogg := tav_ing != null and bast_ing != null and pane_ing != null and bast_ing.tool_id == "bastone" and pane_ing.tool_id == "pagnotta"
+			if ok_ogg:
+				var d_bt := Vector2(bast_ing.position.x - tav_ing.position.x, bast_ing.position.z - tav_ing.position.z).length()
+				var d_pt := Vector2(pane_ing.position.x - tav_ing.position.x, pane_ing.position.z - tav_ing.position.z).length()
+				if d_bt < 0.9 and d_pt < 0.9 and absf(bast_ing.position.y - 0.61) < 0.05 and absf(pane_ing.position.y - 0.61) < 0.05:
+					_ok_msg("CapannaVisitabileIngresso: tavolino con bastone e pane (%.2f / %.2f m dal tavolo)" % [d_bt, d_pt])
+				else:
+					_fail("CapannaVisitabileIngresso: bastone o pane fuori dal tavolino (d=%.2f/%.2f)" % [d_bt, d_pt])
+			else:
+				_fail("CapannaVisitabileIngresso: tavolino, bastone o pane mancanti")
+			if bast_ing != null and not bast_ing.taken and pane_ing != null and not pane_ing.taken:
+				bast_ing.call("interact")
+				pane_ing.call("interact")
+				await get_tree().physics_frame
+				if GameState.has_tool("bastone") and GameState.has_tool("pagnotta"):
+					_ok_msg("CapannaVisitabileIngresso: bastone e pane raccolti con interazione")
+				else:
+					_fail("CapannaVisitabileIngresso: raccolta bastone/pane non riuscita")
 			var pc_i := Vector2(cap_ing.position.x, cap_ing.position.z)
 			var dc_th := pc_i.distance_to(th_ing)
 			if ok_ci and _dentro_poligono(pc_i, monde_poly()) and dc_th > 5.0 and dc_th < 20.0:
-				_ok_msg("capanna visitabile all'ingresso, di fianco ai 2 fuochi (%.1f m dal sentiero)" % dc_th)
+				_ok_msg("capanna visitabile all'ingresso del sentiero (%.1f m dal sentiero)" % dc_th)
 			else:
 				_fail("capanna visitabile ingresso incompleta o fuori posto: ok=%s dist=%.1f" % [str(ok_ci), dc_th])
 		else:
 			_fail("CapannaVisitabileIngresso mancante")
+		# I 2 fuochi sempre accesi sono in vetta, ai lati dell'ingresso del Nuraghe Losa.
+		var fl1 := mondo.get_node_or_null("FuocoLosa1") as Node3D
+		var fl2 := mondo.get_node_or_null("FuocoLosa2") as Node3D
+		if fl1 != null and fl2 != null and nuraghe != null:
+			var rif := Vector2(nuraghe.position.x, nuraghe.position.z + 25.2)
+			var pl1 := Vector2(fl1.position.x, fl1.position.z)
+			var pl2 := Vector2(fl2.position.x, fl2.position.z)
+			var d_l1 := pl1.distance_to(rif)
+			var d_l2 := pl2.distance_to(rif)
+			var d_ll := pl1.distance_to(pl2)
+			var accesi_l := bool(fl1.get("sempre_acceso")) and bool(fl2.get("sempre_acceso"))
+			var in_vetta := absf(fl1.position.y - altezza) < 1.5 and absf(fl2.position.y - altezza) < 1.5
+			var niente_ingresso := mondo.get_node_or_null("FuocoIngresso1") == null and mondo.get_node_or_null("FuocoIngresso2") == null and mondo.get_node_or_null("FuocoSentiero1") == null and mondo.get_node_or_null("FuocoVetta") == null and monte.get_node_or_null("FuocoVetta") == null
+			if d_l1 < 6.0 and d_l2 < 6.0 and d_ll > 5.0 and d_ll < 12.0 and accesi_l and in_vetta and niente_ingresso:
+				_ok_msg("2 fuochi sempre accesi in vetta ai lati dell'ingresso del Nuraghe Losa (%.1f m tra loro)" % d_ll)
+			else:
+				_fail("fuochi di Losa fuori posto o spenti: d1=%.1f d2=%.1f dist=%.1f accesi=%s vetta=%s ingresso=%s" % [d_l1, d_l2, d_ll, str(accesi_l), str(in_vetta), str(niente_ingresso)])
+		else:
+			_fail("i 2 fuochi all'ingresso del Nuraghe Losa mancanti")
+		# Fuori dalla prima domus: torcia raccoglibile e fuoco sempre acceso.
+		var spec_ini := {}
+		var specs_v2 = monte.get("domus_specs")
+		if specs_v2 != null and typeof(specs_v2) == TYPE_ARRAY:
+			for s_v2 in (specs_v2 as Array):
+				var s2: Dictionary = s_v2 as Dictionary
+				if String(s2.get("tipo", "")) == "inizio":
+					spec_ini = s2
+					break
+		var tor_d := monte.get_node_or_null("TorciaPrimaDomus") as ToolComponent
+		var fuo_d := monte.get_node_or_null("FuocoPrimaDomus") as Node3D
+		if tor_d != null and fuo_d != null and not spec_ini.is_empty():
+			var dim_d: Vector3 = spec_ini["dim"] as Vector3
+			var fr_d: Vector2 = spec_ini["front"] as Vector2
+			var lat_d := Vector2(fr_d.y, -fr_d.x)
+			var cen_d := Vector3(float(spec_ini["x"]), float(spec_ini["y"]), float(spec_ini["z"]))
+			var porta_d := Vector2(cen_d.x, cen_d.z) + lat_d * 2.75 + fr_d * (dim_d.z * 0.5)
+			var dt_d := Vector2(tor_d.position.x - porta_d.x, tor_d.position.z - porta_d.y).length()
+			var df_d := Vector2(fuo_d.position.x - porta_d.x, fuo_d.position.z - porta_d.y).length()
+			var avanti_t := (Vector2(tor_d.position.x, tor_d.position.z) - porta_d).dot(fr_d)
+			var avanti_f := (Vector2(fuo_d.position.x, fuo_d.position.z) - porta_d).dot(fr_d)
+			var fuo_acceso := bool(fuo_d.get("sempre_acceso")) and bool(fuo_d.call("is_acceso"))
+			if tor_d.tool_id == "torcia" and dt_d < 4.0 and avanti_t > 0.0 and df_d < 6.0 and avanti_f > 0.0 and fuo_acceso:
+				_ok_msg("prima domus: torcia fuori vicino all'ingresso (%.1f m) e fuoco sempre acceso accanto (%.1f m)" % [dt_d, df_d])
+			else:
+				_fail("prima domus: torcia/fuoco fuori posto o spento: d_t=%.1f d_f=%.1f av_t=%.1f av_f=%.1f acceso=%s" % [dt_d, df_d, avanti_t, avanti_f, str(fuo_acceso)])
+		else:
+			_fail("prima domus: torcia o fuoco fuori all'ingresso mancanti")
 	else:
 		_fail("trailheads mancante per verifica ingresso")
 	# 2 fiumi sul sentiero: acqua, letto scavato, primo con doppio salto,

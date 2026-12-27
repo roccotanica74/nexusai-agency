@@ -597,17 +597,30 @@ func _normale(x: float, z: float) -> Vector3:
 	return Vector3(-dx, 1.0, -dz).normalized()
 
 
+func _normale_rete(x: float, z: float) -> Vector3:
+	# Normale veloce dalla griglia del terreno gia' calcolata.
+	var e := 0.9
+	var hl := _altezza_rete(x - e, z)
+	var hr := _altezza_rete(x + e, z)
+	var hd := _altezza_rete(x, z - e)
+	var hu := _altezza_rete(x, z + e)
+	return Vector3(-(hr - hl) / (2.0 * e), 1.0, -(hu - hd) / (2.0 * e)).normalized()
+
+
 # ---------------------------------------------------------------- mesh terreno
 func _costruisci_terreno() -> void:
+	# Quote in un solo passaggio, normali dai vicini della griglia e mesh
+	# indicizzata (stesso foro del pozzo, avvio molto piu' rapido).
 	var ns := _terreno_ns
 	var nr := _terreno_nr
-	var verts: Array = []
-	var norms: Array = []
-	var uvs: Array = []
+	var dr := RAGGIO / float(nr)
+	var da := TAU / float(ns)
+	var totale := (nr + 1) * ns
 	_griglia_y = []
 	for j in range(nr + 1):
 		var rr := RAGGIO * float(j) / float(nr)
 		var riga_y: Array = []
+		riga_y.resize(ns)
 		for i in range(ns):
 			var ang := TAU * float(i) / float(ns)
 			var x := CENTRO.x + sin(ang) * rr
@@ -617,39 +630,73 @@ func _costruisci_terreno() -> void:
 				y = -0.12
 			if j == 0:
 				y = ALTEZZA
-			riga_y.append(y)
-			verts.append(Vector3(x, y, z))
-			norms.append(Vector3.UP if j == 0 else _normale(x, z))
-			uvs.append(Vector2(x / 10.0, z / 10.0))
+			riga_y[i] = y
 		_griglia_y.append(riga_y)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var riga := ns
-	# centro: triangoli a ventaglio dal centro ripetuto (j=0) al primo anello (j=1)
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	verts.resize(totale)
+	norms.resize(totale)
+	uvs.resize(totale)
+	for j in range(nr + 1):
+		var rr := RAGGIO * float(j) / float(nr)
+		var riga_y: Array = _griglia_y[j]
+		for i in range(ns):
+			var ang := TAU * float(i) / float(ns)
+			var sin_a := sin(ang)
+			var cos_a := cos(ang)
+			var x := CENTRO.x + sin_a * rr
+			var z := CENTRO.y + cos_a * rr
+			var y: float = float(riga_y[i])
+			var idx := j * ns + i
+			verts[idx] = Vector3(x, y, z)
+			uvs[idx] = Vector2(x / 10.0, z / 10.0)
+			if j <= 0 or j >= nr:
+				norms[idx] = Vector3.UP
+			else:
+				var riga_su: Array = _griglia_y[j + 1]
+				var riga_giu: Array = _griglia_y[j - 1]
+				var dhdr := (float(riga_su[i]) - float(riga_giu[i])) / (2.0 * dr)
+				var h_ap: float = float(riga_y[(i + 1) % ns])
+				var h_am: float = float(riga_y[(i - 1 + ns) % ns])
+				var r_qui := maxf(rr, 0.001)
+				var dhda := (h_ap - h_am) / (2.0 * r_qui * da)
+				var dhdx := dhdr * sin_a + (dhda / r_qui) * cos_a
+				var dhdz := dhdr * cos_a - (dhda / r_qui) * sin_a
+				norms[idx] = Vector3(-dhdx, 1.0, -dhdz).normalized()
+	var idxs := PackedInt32Array()
 	for i in range(ns):
 		var i1 := (i + 1) % ns
-		var tri_c: Array = [0, 1 * riga + i1, 1 * riga + i]
-		if _tri_nel_foro_pozzo(verts[tri_c[0]], verts[tri_c[1]], verts[tri_c[2]]):
-			continue
-		for k in tri_c:
-			st.set_normal(norms[k] if k != 0 else Vector3.UP)
-			st.set_uv(uvs[k])
-			st.add_vertex(verts[k])
+		var a0 := 0
+		var b0 := ns + i1
+		var c0 := ns + i
+		if not _tri_nel_foro_pozzo(verts[a0], verts[b0], verts[c0]):
+			idxs.append(a0)
+			idxs.append(b0)
+			idxs.append(c0)
 	for j in range(1, nr):
 		for i in range(ns):
 			var i1 := (i + 1) % ns
-			var a := j * riga + i
-			var b := j * riga + i1
-			var c := (j + 1) * riga + i
-			var d := (j + 1) * riga + i1
-			for tri_k in [[a, b, c], [b, d, c]]:
-				if _tri_nel_foro_pozzo(verts[tri_k[0]], verts[tri_k[1]], verts[tri_k[2]]):
-					continue
-				for k in tri_k:
-					st.set_normal(norms[k])
-					st.set_uv(uvs[k])
-					st.add_vertex(verts[k])
-	var mesh := st.commit()
+			var a := j * ns + i
+			var b := j * ns + i1
+			var c := (j + 1) * ns + i
+			var d := (j + 1) * ns + i1
+			if not _tri_nel_foro_pozzo(verts[a], verts[b], verts[c]):
+				idxs.append(a)
+				idxs.append(b)
+				idxs.append(c)
+			if not _tri_nel_foro_pozzo(verts[b], verts[d], verts[c]):
+				idxs.append(b)
+				idxs.append(d)
+				idxs.append(c)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idxs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrenoMonte"
 	mi.mesh = mesh
@@ -704,6 +751,11 @@ func _tri_nel_foro_pozzo(a: Vector3, b: Vector3, c: Vector3) -> bool:
 	var x1 := POZZO_VETTA_POS.x + POZZO_FORO_HALF_X + 0.03
 	var z0 := POZZO_VETTA_POS.z + POZZO_FORO_Z0 - 0.03
 	var z1 := POZZO_VETTA_POS.z + POZZO_FORO_Z1 + 0.03
+	# scarto rapido con l'AABB del triangolo prima del test SAT
+	if maxf(a.x, maxf(b.x, c.x)) < x0 or minf(a.x, minf(b.x, c.x)) > x1:
+		return false
+	if maxf(a.z, maxf(b.z, c.z)) < z0 or minf(a.z, minf(b.z, c.z)) > z1:
+		return false
 	return _tri_rett_overlap(a.x, a.z, b.x, b.z, c.x, c.z, x0, z0, x1, z1)
 
 
@@ -1061,7 +1113,7 @@ func _costruisci_vegetazione() -> void:
 				continue
 			if _in_roccia(p.x, p.y, 0.7):
 				continue
-			if _normale(p.x, p.y).y < 0.56:
+			if _normale_rete(p.x, p.y).y < 0.56:
 				continue
 			var yq := _altezza_rete(p.x, p.y)
 			if yq < 0.15:
@@ -1145,7 +1197,7 @@ func _costruisci_vegetazione() -> void:
 				continue
 			if _in_roccia(p.x, p.y, 0.25):
 				continue
-			if _normale(p.x, p.y).y < 0.52:
+			if _normale_rete(p.x, p.y).y < 0.52:
 				continue
 			var yq := _altezza_rete(p.x, p.y)
 			if yq < 0.15:
@@ -1174,6 +1226,9 @@ func _costruisci_vegetazione() -> void:
 
 
 func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -1200,7 +1255,7 @@ func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNum
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
-		if _normale(p.x, p.y).y < 0.48:
+		if _normale_rete(p.x, p.y).y < 0.48:
 			continue
 		var yq := _altezza_rete(p.x, p.y)
 		if yq < 0.12:
@@ -1251,6 +1306,9 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 
 
 func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumberGenerator) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var mesh := _mesh_mazzetto_fiori(colore)
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
@@ -1281,7 +1339,7 @@ func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumb
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
-		if _normale(p.x, p.y).y < 0.5:
+		if _normale_rete(p.x, p.y).y < 0.5:
 			continue
 		var yq := _altezza_rete(p.x, p.y)
 		if yq < 0.12:

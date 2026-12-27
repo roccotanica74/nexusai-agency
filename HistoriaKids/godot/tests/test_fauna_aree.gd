@@ -138,6 +138,9 @@ func _verifica_area(area: String, scena_path: String, monti_def: Array) -> void:
 			if absf(cb.danno_energia - 5.0) > 0.01 or absf(cb.cooldown_tocco - 10.0) > 0.01 or absf(cb.raggio_vista - 14.0) > 0.01 or absf(cb.distanza_tocco - 1.3) > 0.01 or absf(cb.velocita_attacco - 2.9) > 0.01 or absf(cb.distanza_fuga_protetta - 11.0) > 0.01 or absf(cb.run_speed - 3.0) > 0.01:
 				ok_loop = false
 				_fail("Calari: CinghialeCalari%d ha parametri diversi da quelli di Gallura" % i)
+			if absf(cb.tempo_inseguimento_max - 5.0) > 0.01:
+				ok_loop = false
+				_fail("Calari: CinghialeCalari%d non ha il limite di inseguimento di 5 s (%.2f)" % [i, cb.tempo_inseguimento_max])
 			if cb.path_points.size() >= 1:
 				var p0: Vector2 = cb.path_points[0] as Vector2
 				for pv in percorsi_visti:
@@ -146,7 +149,7 @@ func _verifica_area(area: String, scena_path: String, monti_def: Array) -> void:
 						_fail("Calari: due cinghiali hanno lo stesso giro")
 				percorsi_visti.append(p0)
 		if ok_loop and loop_boars.size() == 5:
-			_ok_msg("Calari: 5 cinghiali aggressivi in giro, ognuno con il proprio giro ad anello fisso (parametri Gallura)")
+			_ok_msg("Calari: 5 cinghiali aggressivi in giro, ognuno con il proprio giro ad anello fisso (parametri Gallura, inseguimento max 5 s)")
 		# Si muovono lungo il proprio giro (sempre attivi, anche di giorno)
 		if loop_boars.size() == 5:
 			var pos0: Array = []
@@ -172,6 +175,56 @@ func _verifica_area(area: String, scena_path: String, monti_def: Array) -> void:
 				_ok_msg("Calari: tutti i 5 cinghiali percorrono il proprio giro (sempre visibili, anche di giorno)")
 			else:
 				_fail("Calari: cinghiali del giro non in movimento (%d/5)" % mossi)
+			# Comportamento: inseguono il giocatore al massimo 5 s, poi tornano al giro.
+			var pl := get_tree().get_first_node_in_group("player") as CharacterBody3D
+			var mcal := mondo.get_node_or_null("MonteCalari") as Node3D
+			var bb := loop_boars[0] as AnimalActor
+			if pl != null and mcal != null and bb != null:
+				bb.velocita_attacco = 0.35
+				bb.set("_tempo_inseguimento", 0.0)
+				bb.set("_pausa_inseguimento", 0.0)
+				bb.set("_tocco_cd", 0.0)
+				var p_b := bb.global_position
+				var via := Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, bb.rotation.y + 0.6)
+				var pp := Vector2(p_b.x + via.x * 7.0, p_b.z + via.z * 7.0)
+				var yp := maxf(0.0, float(mcal.call("_altezza_rete", pp.x, pp.y))) + 0.4
+				pl.global_position = Vector3(pp.x, yp, pp.y)
+				pl.velocity = Vector3.ZERO
+				var partito := false
+				for i in range(60):
+					await get_tree().physics_frame
+					if float(bb.get("_tempo_inseguimento")) > 0.05:
+						partito = true
+						break
+				var in_pausa := false
+				for i in range(420):
+					await get_tree().physics_frame
+					if float(bb.get("_pausa_inseguimento")) > 0.0:
+						in_pausa = true
+						break
+				if partito and in_pausa:
+					var d_start := 1.0e18
+					for pv in bb.path_points:
+						var p2: Vector2 = pv as Vector2
+						var d2 := Vector2(bb.global_position.x - p2.x, bb.global_position.z - p2.y).length_squared()
+						if d2 < d_start:
+							d_start = d2
+					d_start = sqrt(d_start)
+					for i in range(180):
+						await get_tree().physics_frame
+					var d_after := 1.0e18
+					for pv in bb.path_points:
+						var p2: Vector2 = pv as Vector2
+						var d2 := Vector2(bb.global_position.x - p2.x, bb.global_position.z - p2.y).length_squared()
+						if d2 < d_after:
+							d_after = d2
+					d_after = sqrt(d_after)
+					if d_after < d_start + 0.3:
+						_ok_msg("Calari: i 5 cinghiali inseguono il giocatore max 5 s e poi tornano al proprio giro")
+					else:
+						_fail("Calari: cinghiale non torna al giro dopo 5 s (%.1f -> %.1f m)" % [d_start, d_after])
+				else:
+					_fail("Calari: inseguimento max 5 s non verificato (partito=%s pausa=%s)" % [str(partito), str(in_pausa)])
 	# Raccolta di torcia e bastone con interazione (come Gallura)
 	if torcia != null and not torcia.taken:
 		torcia.call("interact")

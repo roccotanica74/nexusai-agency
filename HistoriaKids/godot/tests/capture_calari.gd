@@ -34,20 +34,18 @@ func _ready() -> void:
 	cam.look_at(Vector3(190.0, 36.0, 390.0), Vector3.UP)
 	await _attendi(14)
 	await _scatta("/work/cal_panoramica.png")
-	# 1.b) ingresso del sentiero: 2 fuochi e capanna visitabile di fianco
+	# 1.b) ingresso del sentiero: capanna visitabile (con tavolino, bastone e pane)
 	var monte_ing := world.get_node_or_null("MonteCalari") as Node3D
 	if monte_ing != null:
 		var ths_c: Array = monte_ing.get("trailheads") as Array
-		var fi1 := world.get_node_or_null("FuocoIngresso1") as Node3D
-		var fi2 := world.get_node_or_null("FuocoIngresso2") as Node3D
 		var cap_i := world.get_node_or_null("CapannaVisitabileIngresso") as Node3D
-		if ths_c != null and not ths_c.is_empty() and fi1 != null and fi2 != null and cap_i != null:
+		if ths_c != null and not ths_c.is_empty() and cap_i != null:
 			var th_c: Vector2 = ths_c[0] as Vector2
 			var out_c := (th_c - Vector2(190.0, 390.0)).normalized()
 			var lat_c := Vector2(out_c.y, -out_c.x)
-			var centro_i := (fi1.global_position + fi2.global_position + cap_i.global_position) / 3.0
+			var centro_i := (cap_i.global_position + Vector3(th_c.x + out_c.x * 3.8, 1.2, th_c.y + out_c.y * 3.8)) * 0.5
 			cam.fov = 66.0
-			cam.global_position = Vector3(th_c.x + out_c.x * 20.0 + lat_c.x * 2.0, 4.2, th_c.y + out_c.y * 20.0 + lat_c.y * 2.0)
+			cam.global_position = Vector3(th_c.x + out_c.x * 18.0 + lat_c.x * 3.0, 4.2, th_c.y + out_c.y * 18.0 + lat_c.y * 3.0)
 			cam.look_at(Vector3(centro_i.x, 1.8, centro_i.z), Vector3.UP)
 			await _attendi(12)
 			await _scatta("/work/cal_ingresso.png")
@@ -59,6 +57,8 @@ func _ready() -> void:
 		await _scatta_fiume(monte, cam, 0, "/work/cal_fiume1.png")
 		await _scatta_fiume(monte, cam, 1, "/work/cal_fiume2.png")
 		await _scatta_vetta(monte, cam, "NuragheLosa", Vector3(3.0, 17.0, 48.0), "/work/cal_vetta_losa.png")
+		await _scatta_domus_prima(monte, cam)
+		await _scatta_losa_ingresso(monte, cam)
 	# 3) Pozzo di Santa Cristina (davanti all'ingresso)
 	var pozzo := world.get_node_or_null("PozzoSantaCristina") as Node3D
 	if pozzo != null:
@@ -134,6 +134,40 @@ func _scatta_vetta(monte: Node3D, cam: Camera3D, nome: String, off: Vector3, fil
 	cam.look_at(n.global_position + Vector3(0.0, 9.0, 0.0), Vector3.UP)
 	await _attendi(12)
 	await _scatta(file)
+
+
+func _scatta_domus_prima(monte: Node3D, cam: Camera3D) -> void:
+	var specs_v = monte.get("domus_specs")
+	if specs_v == null or typeof(specs_v) != TYPE_ARRAY:
+		return
+	for s_v in (specs_v as Array):
+		var s: Dictionary = s_v as Dictionary
+		if String(s.get("tipo", "")) != "inizio":
+			continue
+		var dim: Vector3 = s["dim"] as Vector3
+		var front: Vector2 = s["front"] as Vector2
+		var lat := Vector2(front.y, -front.x)
+		var cen := Vector3(float(s["x"]), float(s["y"]), float(s["z"]))
+		var porta := Vector2(cen.x, cen.z) + lat * 2.75 + front * (dim.z * 0.5)
+		var y := float(monte.call("_altezza_rete", porta.x, porta.y))
+		cam.fov = 68.0
+		cam.global_position = Vector3(porta.x + front.x * 8.0 + lat.x * 0.3, y + 3.0, porta.y + front.y * 8.0 + lat.y * 0.3)
+		var mira := porta + front * 1.8 + lat * 0.3
+		cam.look_at(Vector3(mira.x, y + 1.3, mira.y), Vector3.UP)
+		await _attendi(12)
+		await _scatta("/work/cal_domus1_ingresso.png")
+		return
+
+
+func _scatta_losa_ingresso(monte: Node3D, cam: Camera3D) -> void:
+	var n := monte.get_node_or_null("NuragheLosa") as Node3D
+	if n == null:
+		return
+	cam.fov = 68.0
+	cam.global_position = n.global_position + Vector3(6.0, 10.0, 42.0)
+	cam.look_at(n.global_position + Vector3(0.0, 2.0, 22.0), Vector3.UP)
+	await _attendi(12)
+	await _scatta("/work/cal_losa_ingresso.png")
 
 
 func _scatta(file: String) -> void:

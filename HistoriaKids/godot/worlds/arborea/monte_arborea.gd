@@ -85,6 +85,10 @@ var cresta_amp := 0.08
 var nome_nuraghe := "NuragheArborea"
 var yaw_nuraghe := 0.0
 var _sentieri: Array = []
+const SENT_GRID_CELL := 8.0
+const SENT_GRID_RAGGIO := 14.0
+var _sent_grid: Dictionary = {}
+var _sent_seg: Array = []
 var _mat_terreno: ShaderMaterial
 var _mat_roccia: ShaderMaterial
 var _mat_sentiero: StandardMaterial3D
@@ -181,19 +185,18 @@ func _costruisci_sentieri_dati() -> void:
 		sentieri_xz.append(xz)
 		var p0: Dictionary = pts[0]
 		trailheads.append(Vector2(float(p0["x"]), float(p0["z"])))
+	_costruisci_griglia_sentieri()
 
 
-func _info_sentieri(x: float, z: float) -> Vector2:
-	# Distanza dal sentiero piu' vicino e quota interpolata lungo il segmento
-	# (x = distanza, y = altezza del sentiero): il terreno segue il sentiero
-	# in modo continuo, senza gradini.
-	var migliore := 1.0e18
-	var h_migliore := 0.0
+func _costruisci_griglia_sentieri() -> void:
+	# Griglia spaziale dei segmenti del sentiero per _info_sentieri.
+	_sent_grid = {}
+	_sent_seg = []
 	for s_v in _sentieri:
-		var sent: Array = s_v
+		var sent: Array = s_v as Array
 		for i in range(sent.size() - 1):
-			var a: Dictionary = sent[i]
-			var b: Dictionary = sent[i + 1]
+			var a: Dictionary = sent[i] as Dictionary
+			var b: Dictionary = sent[i + 1] as Dictionary
 			var ax := float(a["x"])
 			var az := float(a["z"])
 			var bx := float(b["x"])
@@ -201,17 +204,48 @@ func _info_sentieri(x: float, z: float) -> Vector2:
 			var abx := bx - ax
 			var abz := bz - az
 			var l2 := abx * abx + abz * abz
-			var t := 0.0
-			if l2 > 1.0e-9:
-				t = clampf(((x - ax) * abx + (z - az) * abz) / l2, 0.0, 1.0)
-			var px := ax + abx * t
-			var pz := az + abz * t
-			var dx := x - px
-			var dz := z - pz
-			var d2 := dx * dx + dz * dz
-			if d2 < migliore:
-				migliore = d2
-				h_migliore = lerpf(float(a["h"]), float(b["h"]), t)
+			var idx := _sent_seg.size()
+			_sent_seg.append([ax, az, abx, abz, l2, float(a["h"]), float(b["h"])])
+			var cx0 := int(floor((minf(ax, bx) - SENT_GRID_RAGGIO) / SENT_GRID_CELL))
+			var cx1 := int(floor((maxf(ax, bx) + SENT_GRID_RAGGIO) / SENT_GRID_CELL))
+			var cz0 := int(floor((minf(az, bz) - SENT_GRID_RAGGIO) / SENT_GRID_CELL))
+			var cz1 := int(floor((maxf(az, bz) + SENT_GRID_RAGGIO) / SENT_GRID_CELL))
+			for cx in range(cx0, cx1 + 1):
+				for cz in range(cz0, cz1 + 1):
+					var key := Vector2i(cx, cz)
+					var lst = _sent_grid.get(key)
+					if lst == null:
+						_sent_grid[key] = [idx]
+					else:
+						lst.append(idx)
+
+
+func _info_sentieri(x: float, z: float) -> Vector2:
+	# Distanza dal sentiero piu' vicino e quota interpolata lungo il segmento
+	# (x = distanza, y = altezza del sentiero): il terreno segue il sentiero
+	# in modo continuo, senza gradini.
+	var key := Vector2i(int(floor(x / SENT_GRID_CELL)), int(floor(z / SENT_GRID_CELL)))
+	var cand = _sent_grid.get(key)
+	if cand == null:
+		return Vector2(999.0, 0.0)
+	var migliore := 1.0e18
+	var h_migliore := 0.0
+	for idx_v in cand:
+		var seg: Array = _sent_seg[int(idx_v)] as Array
+		var ax: float = float(seg[0])
+		var az: float = float(seg[1])
+		var abx: float = float(seg[2])
+		var abz: float = float(seg[3])
+		var l2: float = float(seg[4])
+		var t := 0.0
+		if l2 > 1.0e-9:
+			t = clampf(((x - ax) * abx + (z - az) * abz) / l2, 0.0, 1.0)
+		var dx := x - (ax + abx * t)
+		var dz := z - (az + abz * t)
+		var d2 := dx * dx + dz * dz
+		if d2 < migliore:
+			migliore = d2
+			h_migliore = lerpf(float(seg[5]), float(seg[6]), t)
 	return Vector2(sqrt(migliore), h_migliore)
 
 
@@ -416,17 +450,30 @@ func _normale(x: float, z: float) -> Vector3:
 	return Vector3(-dx, 1.0, -dz).normalized()
 
 
+func _normale_rete(x: float, z: float) -> Vector3:
+	# Normale veloce dalla griglia del terreno gia' calcolata.
+	var e := 0.9
+	var hl := _altezza_rete(x - e, z)
+	var hr := _altezza_rete(x + e, z)
+	var hd := _altezza_rete(x, z - e)
+	var hu := _altezza_rete(x, z + e)
+	return Vector3(-(hr - hl) / (2.0 * e), 1.0, -(hu - hd) / (2.0 * e)).normalized()
+
+
 # ---------------------------------------------------------------- mesh terreno
 func _costruisci_terreno() -> void:
+	# Griglia polare: quote in un solo passaggio, normali dai vicini e mesh
+	# indicizzata (avvio piu' rapido rispetto a 5 _altezza per vertice).
 	var ns := _TERRENO_NS
 	var nr := _TERRENO_NR
-	var verts: Array = []
-	var norms: Array = []
-	var uvs: Array = []
+	var dr := raggio / float(nr)
+	var da := TAU / float(ns)
+	var totale := (nr + 1) * ns
 	_griglia_y = []
 	for j in range(nr + 1):
 		var rr := raggio * float(j) / float(nr)
 		var riga_y: Array = []
+		riga_y.resize(ns)
 		for i in range(ns):
 			var ang := TAU * float(i) / float(ns)
 			var x := centro.x + sin(ang) * rr
@@ -436,34 +483,72 @@ func _costruisci_terreno() -> void:
 				y = -0.12
 			if j == 0:
 				y = altezza
-			riga_y.append(y)
-			verts.append(Vector3(x, y, z))
-			norms.append(Vector3.UP if j == 0 else _normale(x, z))
-			uvs.append(Vector2(x / 10.0, z / 10.0))
+			riga_y[i] = y
 		_griglia_y.append(riga_y)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var riga := ns
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	verts.resize(totale)
+	norms.resize(totale)
+	uvs.resize(totale)
+	for j in range(nr + 1):
+		var rr := raggio * float(j) / float(nr)
+		var riga_y: Array = _griglia_y[j]
+		for i in range(ns):
+			var ang := TAU * float(i) / float(ns)
+			var sin_a := sin(ang)
+			var cos_a := cos(ang)
+			var x := centro.x + sin_a * rr
+			var z := centro.y + cos_a * rr
+			var y: float = float(riga_y[i])
+			var idx := j * ns + i
+			verts[idx] = Vector3(x, y, z)
+			uvs[idx] = Vector2(x / 10.0, z / 10.0)
+			if j <= 0 or j >= nr:
+				norms[idx] = Vector3.UP
+			else:
+				var riga_su: Array = _griglia_y[j + 1]
+				var riga_giu: Array = _griglia_y[j - 1]
+				var dhdr := (float(riga_su[i]) - float(riga_giu[i])) / (2.0 * dr)
+				var h_ap: float = float(riga_y[(i + 1) % ns])
+				var h_am: float = float(riga_y[(i - 1 + ns) % ns])
+				var r_qui := maxf(rr, 0.001)
+				var dhda := (h_ap - h_am) / (2.0 * r_qui * da)
+				var dhdx := dhdr * sin_a + (dhda / r_qui) * cos_a
+				var dhdz := dhdr * cos_a - (dhda / r_qui) * sin_a
+				norms[idx] = Vector3(-dhdx, 1.0, -dhdz).normalized()
+	var idxs := PackedInt32Array()
+	idxs.resize(ns * 3 + (nr - 1) * ns * 6)
+	var w := 0
 	for i in range(ns):
 		var i1 := (i + 1) % ns
-		var tri_c: Array = [0, 1 * riga + i1, 1 * riga + i]
-		for k in tri_c:
-			st.set_normal(norms[k] if k != 0 else Vector3.UP)
-			st.set_uv(uvs[k])
-			st.add_vertex(verts[k])
+		idxs[w] = 0
+		idxs[w + 1] = ns + i1
+		idxs[w + 2] = ns + i
+		w += 3
 	for j in range(1, nr):
 		for i in range(ns):
 			var i1 := (i + 1) % ns
-			var a := j * riga + i
-			var b := j * riga + i1
-			var c := (j + 1) * riga + i
-			var d := (j + 1) * riga + i1
-			for tri_k in [[a, b, c], [b, d, c]]:
-				for k in tri_k:
-					st.set_normal(norms[k])
-					st.set_uv(uvs[k])
-					st.add_vertex(verts[k])
-	var mesh := st.commit()
+			var a := j * ns + i
+			var b := j * ns + i1
+			var c := (j + 1) * ns + i
+			var d := (j + 1) * ns + i1
+			idxs[w] = a
+			idxs[w + 1] = b
+			idxs[w + 2] = c
+			w += 3
+			idxs[w] = b
+			idxs[w + 1] = d
+			idxs[w + 2] = c
+			w += 3
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idxs
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mi := MeshInstance3D.new()
 	mi.name = "TerrenoMonte"
 	mi.mesh = mesh
@@ -775,7 +860,7 @@ func _costruisci_vegetazione() -> void:
 				continue
 			if _in_roccia(p.x, p.y, 0.7):
 				continue
-			if _normale(p.x, p.y).y < 0.56:
+			if _normale_rete(p.x, p.y).y < 0.56:
 				continue
 			var yq := _altezza_rete(p.x, p.y)
 			if yq < 0.15:
@@ -815,7 +900,7 @@ func _costruisci_vegetazione() -> void:
 				continue
 			if _in_roccia(p.x, p.y, 0.25):
 				continue
-			if _normale(p.x, p.y).y < 0.52:
+			if _normale_rete(p.x, p.y).y < 0.52:
 				continue
 			var yq := _altezza_rete(p.x, p.y)
 			if yq < 0.15:
@@ -832,15 +917,21 @@ func _costruisci_vegetazione() -> void:
 	var mesh_alta := _mesh_ciuffo_erba(15, 0.48, 0.98, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28))
 	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
 	_crea_erba_monte("ErbaBassaMonte", mesh_bassa, 1600, rng, 0.75, 1.7, mat_erba)
-	_crea_erba_monte("ErbaAltaMonte", mesh_alta, 800, rng, 0.75, 1.5, mat_erba)
-	_crea_erba_monte("ErbaDorataMonte", mesh_dorata, 450, rng, 0.75, 1.45, mat_erba)
+	var perf_web := OS.has_feature("web") and GameState.web_performance_attiva()
+	if not perf_web:
+		_crea_erba_monte("ErbaAltaMonte", mesh_alta, 800, rng, 0.75, 1.5, mat_erba)
+		_crea_erba_monte("ErbaDorataMonte", mesh_dorata, 450, rng, 0.75, 1.45, mat_erba)
 	_crea_fiori_multi("FioriBianchiMonte", Color(0.96, 0.94, 0.86), 72, rng)
 	_crea_fiori_multi("FioriGialliMonte", Color(0.97, 0.82, 0.20), 72, rng)
-	_crea_fiori_multi("FioriRosaMonte", Color(0.90, 0.48, 0.64), 66, rng)
-	_crea_fiori_multi("FioriRossiMonte", Color(0.84, 0.24, 0.18), 54, rng)
+	if not perf_web:
+		_crea_fiori_multi("FioriRosaMonte", Color(0.90, 0.48, 0.64), 66, rng)
+		_crea_fiori_multi("FioriRossiMonte", Color(0.84, 0.24, 0.18), 54, rng)
 
 
 func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
@@ -865,7 +956,7 @@ func _crea_erba_monte(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNum
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
-		if _normale(p.x, p.y).y < 0.48:
+		if _normale_rete(p.x, p.y).y < 0.48:
 			continue
 		var yq := _altezza_rete(p.x, p.y)
 		if yq < 0.12:
@@ -944,7 +1035,7 @@ func _crea_fiori_multi(nome: String, colore: Color, quanti: int, rng: RandomNumb
 			continue
 		if _in_roccia(p.x, p.y, 0.15):
 			continue
-		if _normale(p.x, p.y).y < 0.5:
+		if _normale_rete(p.x, p.y).y < 0.5:
 			continue
 		var yq := _altezza_rete(p.x, p.y)
 		if yq < 0.12:

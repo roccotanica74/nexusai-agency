@@ -43,6 +43,11 @@ extends Node3D
 @export var distanza_tocco: float = 1.25
 @export var velocita_attacco: float = 2.6
 @export var distanza_fuga_protetta: float = 11.0
+## Se > 0, il cinghiale aggressivo insegue il giocatore al massimo per questi
+## secondi, poi smette e torna al proprio percorso per pausa_dopo_inseguimento
+## secondi (0 = inseguimento senza limite, comportamento storico).
+@export var tempo_inseguimento_max: float = 0.0
+@export var pausa_dopo_inseguimento: float = 6.0
 ## Se true (cinghiali notturni) segue in loop continuo il proprio path_points
 ## quando non sta inseguendo il giocatore.
 @export var loop_percorso: bool = false
@@ -83,6 +88,8 @@ var _specie := "sheep"
 var _tocco_cd := 0.0
 var _tocchi_count := 0
 var _idx_percorso := 0
+var _tempo_inseguimento := 0.0
+var _pausa_inseguimento := 0.0
 
 
 func _ready() -> void:
@@ -506,6 +513,7 @@ func _giocatore_protetto() -> bool:
 
 func _aggiorna_aggressivo(delta: float, dist_player: float, to_player: Vector3, player_fermo: bool) -> void:
 	_tocco_cd = maxf(0.0, _tocco_cd - delta)
+	_pausa_inseguimento = maxf(0.0, _pausa_inseguimento - delta)
 	if _player == null or player_fermo:
 		_speed = move_toward(_speed, 0.0, acceleration * delta * 2.0)
 		_avvia_anim("idle", 1.0, anim_crossfade)
@@ -513,11 +521,18 @@ func _aggiorna_aggressivo(delta: float, dist_player: float, to_player: Vector3, 
 		return
 	var dy := absf(_player.global_position.y - global_position.y)
 	var vede := dist_player <= raggio_vista and dy <= 3.5
+	# Dopo l'inseguimento massimo torna al proprio percorso e resta in pausa
+	# per qualche secondo, anche se il giocatore e' ancora nel campo visivo.
+	if _pausa_inseguimento > 0.0:
+		_torna_a_casa_aggressivo(delta)
+		return
 	if not vede:
+		_tempo_inseguimento = 0.0
 		_torna_a_casa_aggressivo(delta)
 		return
 	if _giocatore_protetto():
 		# Torcia accesa o bastone: il cinghiale si allontana e non tocca.
+		_tempo_inseguimento = 0.0
 		if dist_player < distanza_fuga_protetta:
 			var via := -to_player / maxf(dist_player, 0.001)
 			_steer_and_move(via, maxf(run_speed, 2.8), delta, 1.4)
@@ -537,6 +552,13 @@ func _aggiorna_aggressivo(delta: float, dist_player: float, to_player: Vector3, 
 	if dist_player <= distanza_tocco:
 		_tocca_giocatore()
 		return
+	if tempo_inseguimento_max > 0.0:
+		if _tempo_inseguimento >= tempo_inseguimento_max:
+			_tempo_inseguimento = 0.0
+			_pausa_inseguimento = pausa_dopo_inseguimento
+			_torna_a_casa_aggressivo(delta)
+			return
+		_tempo_inseguimento += delta
 	var dir := to_player / maxf(dist_player, 0.001)
 	_steer_and_move(dir, velocita_attacco, delta, 1.2)
 	_avvia_anim("trot", 1.25, anim_crossfade)
@@ -614,6 +636,7 @@ func _torna_a_casa_aggressivo(delta: float) -> void:
 
 func _tocca_giocatore() -> void:
 	_tocco_cd = cooldown_tocco
+	_tempo_inseguimento = 0.0
 	_tocchi_count += 1
 	_speed = 0.0
 	_avvia_anim("idle", 1.0, anim_crossfade)

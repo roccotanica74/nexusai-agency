@@ -14,6 +14,7 @@ extends RefCounted
 const ANIMALE_CINGHIALE := preload("res://assets/models/animali/ANI003_boar.glb")
 const ANIMALE_MUFLONE := preload("res://assets/models/animali/ANI002_mouflon.glb")
 const ANIMALE_CERVO := preload("res://assets/models/animali/ANI004_deer.glb")
+const FALO := preload("res://worlds/village/falo_nuragico.gd")
 
 ## Stesso elenco della montagna di Gallura (t, lato, distanza dal sentiero,
 ## raggio di vagabondaggio, velocita').
@@ -165,6 +166,47 @@ static func aggiungi_cinghiale_domus_fate(monte: Node3D, nome: String = "Cinghia
 	return a
 
 
+static func assicura_tavolo_capanna(capanna: Node3D) -> void:
+	# Stesso tavolino di legno della capanna di Gallura, a destra entrando.
+	if capanna == null or capanna.get_node_or_null("TavoloMissione") != null:
+		return
+	var tavolo := StaticBody3D.new()
+	tavolo.name = "TavoloMissione"
+	tavolo.position = Vector3(1.55, 0.0, 0.95)
+	tavolo.collision_layer = 1
+	tavolo.collision_mask = 0
+	tavolo.set_meta("superficie_audio", "legno")
+	capanna.add_child(tavolo)
+	var legno := StandardMaterial3D.new()
+	legno.albedo_color = Color(0.42, 0.28, 0.15)
+	legno.roughness = 0.9
+	var piano := MeshInstance3D.new()
+	piano.name = "Piano"
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.25, 0.08, 0.75)
+	piano.mesh = bm
+	piano.material_override = legno
+	piano.position = Vector3(0.0, 0.56, 0.0)
+	tavolo.add_child(piano)
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.25, 0.55, 0.75)
+	cs.shape = bs
+	cs.position = Vector3(0.0, 0.275, 0.0)
+	tavolo.add_child(cs)
+	for sx in [-0.52, 0.52]:
+		for sz in [-0.28, 0.28]:
+			var gamba := MeshInstance3D.new()
+			gamba.name = "Gamba"
+			var gm := BoxMesh.new()
+			gm.size = Vector3(0.08, 0.52, 0.08)
+			gamba.mesh = gm
+			gamba.material_override = legno
+			gamba.position = Vector3(sx, 0.26, sz)
+			tavolo.add_child(gamba)
+
+
 static func aggiungi_torcia_capanna(capanna: Node3D) -> ToolComponent:
 	# Torcia raccoglibile dentro la Capanna del Capotribu', sul tavolo come in Gallura.
 	if capanna == null:
@@ -172,43 +214,7 @@ static func aggiungi_torcia_capanna(capanna: Node3D) -> ToolComponent:
 	var esistente := capanna.get_node_or_null("OggettoCapanna_torcia") as ToolComponent
 	if esistente != null:
 		return esistente
-	# Stesso tavolino di legno della capanna di Gallura, a destra entrando.
-	if capanna.get_node_or_null("TavoloMissione") == null:
-		var tavolo := StaticBody3D.new()
-		tavolo.name = "TavoloMissione"
-		tavolo.position = Vector3(1.55, 0.0, 0.95)
-		tavolo.collision_layer = 1
-		tavolo.collision_mask = 0
-		tavolo.set_meta("superficie_audio", "legno")
-		capanna.add_child(tavolo)
-		var legno := StandardMaterial3D.new()
-		legno.albedo_color = Color(0.42, 0.28, 0.15)
-		legno.roughness = 0.9
-		var piano := MeshInstance3D.new()
-		piano.name = "Piano"
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1.25, 0.08, 0.75)
-		piano.mesh = bm
-		piano.material_override = legno
-		piano.position = Vector3(0.0, 0.56, 0.0)
-		tavolo.add_child(piano)
-		var cs := CollisionShape3D.new()
-		cs.name = "Shape"
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(1.25, 0.55, 0.75)
-		cs.shape = bs
-		cs.position = Vector3(0.0, 0.275, 0.0)
-		tavolo.add_child(cs)
-		for sx in [-0.52, 0.52]:
-			for sz in [-0.28, 0.28]:
-				var gamba := MeshInstance3D.new()
-				gamba.name = "Gamba"
-				var gm := BoxMesh.new()
-				gm.size = Vector3(0.08, 0.52, 0.08)
-				gamba.mesh = gm
-				gamba.material_override = legno
-				gamba.position = Vector3(sx, 0.26, sz)
-				tavolo.add_child(gamba)
+	assicura_tavolo_capanna(capanna)
 	var tc := ToolComponent.new()
 	tc.name = "OggettoCapanna_torcia"
 	tc.tool_id = "torcia"
@@ -218,6 +224,82 @@ static func aggiungi_torcia_capanna(capanna: Node3D) -> ToolComponent:
 	tc.area_height = 0.45
 	capanna.add_child(tc)
 	return tc
+
+
+static func aggiungi_oggetti_capanna_ingresso(capanna: Node3D) -> void:
+	# Capanna visitabile all'ingresso del sentiero di Calari: sul tavolino
+	# ci sono il bastone e il pane (pagnotta), raccoglibili con MANO.
+	if capanna == null:
+		return
+	assicura_tavolo_capanna(capanna)
+	if capanna.get_node_or_null("BastoneCapannaIngresso") == null:
+		var b := ToolComponent.new()
+		b.name = "BastoneCapannaIngresso"
+		b.tool_id = "bastone"
+		b.display_name = "Bastone"
+		b.position = Vector3(1.27, 0.61, 0.84)
+		b.visual_rotation_deg = Vector3(0.0, 0.0, -12.0)
+		b.area_height = 0.45
+		capanna.add_child(b)
+	if capanna.get_node_or_null("OggettoCapannaIngresso_pane") == null:
+		var pane := ToolComponent.new()
+		pane.name = "OggettoCapannaIngresso_pane"
+		pane.tool_id = "pagnotta"
+		pane.display_name = "Pane"
+		pane.position = Vector3(1.84, 0.61, 0.86)
+		pane.visual_rotation_deg = Vector3(0.0, 25.0, 0.0)
+		pane.visual_scale = 0.9
+		pane.area_height = 0.45
+		capanna.add_child(pane)
+
+
+static func aggiungi_oggetti_prima_domus(monte: Node3D) -> void:
+	# Fuori dalla prima domus di Calari (tipo "inizio"): una torcia raccoglibile
+	# e un fuoco sempre acceso accanto all'ingresso (per accendere la torcia).
+	if monte == null:
+		return
+	var specs_v = monte.get("domus_specs")
+	if specs_v == null or typeof(specs_v) != TYPE_ARRAY:
+		return
+	var spec: Dictionary = {}
+	for s_v in (specs_v as Array):
+		var s: Dictionary = s_v as Dictionary
+		if String(s.get("tipo", "")) == "inizio":
+			spec = s
+			break
+	if spec.is_empty():
+		return
+	var dim: Vector3 = spec["dim"] as Vector3
+	var front: Vector2 = spec["front"] as Vector2
+	var lat := Vector2(front.y, -front.x)
+	var centro := Vector3(float(spec["x"]), float(spec["y"]), float(spec["z"]))
+	var porta := Vector2(centro.x, centro.z) + lat * 2.75 + front * (dim.z * 0.5)
+	if monte.get_node_or_null("TorciaPrimaDomus") == null:
+		var pt := porta + front * 1.5 - lat * 1.5
+		var yt := float(monte.call("_altezza_rete", pt.x, pt.y))
+		if yt < -0.05:
+			yt = centro.y
+		var tc := ToolComponent.new()
+		tc.name = "TorciaPrimaDomus"
+		tc.tool_id = "torcia"
+		tc.display_name = "Torcia"
+		tc.position = Vector3(pt.x, yt + 0.06, pt.y)
+		tc.visual_rotation_deg = Vector3(0.0, 0.0, -8.0)
+		tc.area_height = 0.45
+		monte.add_child(tc)
+	if monte.get_node_or_null("FuocoPrimaDomus") == null:
+		var pf := porta + front * 2.7 + lat * 2.1
+		var yf := float(monte.call("_altezza_rete", pf.x, pf.y))
+		if yf < -0.05:
+			yf = centro.y
+		var f := FALO.new() as Node3D
+		f.name = "FuocoPrimaDomus"
+		f.position = Vector3(pf.x, yf + 0.02, pf.y)
+		f.set("zona", "calari")
+		f.set("sempre_acceso", true)
+		f.set("nome_fuoco", "fuoco della prima domus")
+		monte.add_child(f)
+		f.call("accendi", true)
 
 
 static func aggiungi_bastone_prima_domus(monte: Node3D, nome: String = "BastonePrimaDomus") -> ToolComponent:
@@ -306,6 +388,9 @@ static func crea_cinghiali_calari(mondo: Node3D, monte: Node3D) -> Array:
 		c.velocita_attacco = 2.9
 		c.distanza_fuga_protetta = 11.0
 		c.run_speed = 3.0
+		# Inseguono il giocatore al massimo 5 secondi, poi tornano al loro giro.
+		c.tempo_inseguimento_max = 5.0
+		c.pausa_dopo_inseguimento = 6.0
 		mondo.add_child(c)
 		out.append(c)
 	return out

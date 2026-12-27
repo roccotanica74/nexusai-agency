@@ -10,6 +10,7 @@ const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const MONTE_ARBOREA := preload("res://worlds/arborea/monte_arborea.gd")
 const ORIZZONTE_ARBOREA := preload("res://worlds/arborea/orizzonte_arborea.gd")
 const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
+const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -84,24 +85,41 @@ var _alberi_territorio: Array = []
 
 
 func _ready() -> void:
+	if CARICAMENTO.progressivo():
+		await _costruisci_mondo(true)
+	else:
+		_costruisci_mondo(false)
+
+
+func _costruisci_mondo(progressivo: bool) -> void:
 	var era_visita := GameState.modo_visita
 	if era_visita:
 		# Ad Arborea la visita guidata non e' ancora attiva: esplorazione libera.
 		GameState.imposta_modo_visita(false)
 	GameState.current_area = "arborea"
 	_rng.seed = 62731
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.86, "Arborea: preparazione del cielo e del suolo...")
 	_build_sky()
 	_build_ground()
 	var orizzonte := ORIZZONTE_ARBOREA.new() as Node3D
 	orizzonte.name = "AmbienteEsteso"
 	add_child(orizzonte)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.90, "Arborea: costruzione delle due montagne...")
 	_build_due_montagne()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.94, "Arborea: insediamento, nuraghi e fonti...")
 	_build_insediamento_nord()
 	_build_nuraghe_e_capanne()
 	_build_fonti()
 	_build_case_pastore()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.96, "Arborea: alberi e vegetazione...")
 	_build_vegetazione_territorio()
 	_build_erba_territorio()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.98, "Arborea: animali e personaggi...")
 	_build_fauna_e_oggetti()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -111,6 +129,8 @@ func _ready() -> void:
 	ciclo.set("indici_sempre_accesi", [])
 	ciclo.set("uccelli_centro", Vector3(-280.0, 0.0, 310.0))
 	add_child(ciclo)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.995, "Arborea: ultimazione...")
 	Ui.call("reset_energia")
 	Ui.show_hud()
 	if era_visita:
@@ -122,11 +142,14 @@ func _ready() -> void:
 	AudioManager.set_zone("villaggio")
 	AudioManager.set_ambience("prato")
 	AudioManager.set_interno(false)
-	Ui.nascondi_caricamento()
 	if OS.has_feature("web"):
+		if progressivo:
+			await CARICAMENTO.passo(self, 0.997, "Arborea: ottimizzazione per Web...")
 		if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
 			GameState.web_graphics_changed.connect(_applica_qualita_web)
 		_applica_qualita_web()
+	Ui.aggiorna_caricamento(1.0)
+	Ui.nascondi_caricamento()
 
 
 func _build_due_montagne() -> void:
@@ -720,6 +743,9 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 
 
 func _crea_erba_territorio(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var zones := _zone_erba()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -763,9 +789,10 @@ func _build_erba_territorio() -> void:
 	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
 	var mesh_secca := _mesh_ciuffo_erba(12, 0.34, 0.78, 0.020, 0.034, Color(0.42, 0.34, 0.16), Color(0.82, 0.70, 0.38))
 	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 3600, rng, 0.75, 1.7, mat_erba)
-	_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1700, rng, 0.75, 1.5, mat_erba)
-	_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1000, rng, 0.75, 1.45, mat_erba)
-	_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 750, rng, 0.75, 1.4, mat_erba)
+	if not (OS.has_feature("web") and GameState.web_performance_attiva()):
+		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1700, rng, 0.75, 1.5, mat_erba)
+		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1000, rng, 0.75, 1.45, mat_erba)
+		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 750, rng, 0.75, 1.4, mat_erba)
 
 
 # ---------------------------------------------------------------- fauna e oggetti (come in Gallura)

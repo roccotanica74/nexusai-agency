@@ -12,6 +12,7 @@ const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const MONTE_CALARI := preload("res://worlds/calari/monte_calari.gd")
 const ORIZZONTE_CALARI := preload("res://worlds/calari/orizzonte_calari.gd")
 const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
+const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -93,27 +94,47 @@ var _fiume_prev_ok: Array = [false, false]
 
 
 func _ready() -> void:
+	if CARICAMENTO.progressivo():
+		await _costruisci_mondo(true)
+	else:
+		_costruisci_mondo(false)
+
+
+func _costruisci_mondo(progressivo: bool) -> void:
 	var era_visita := GameState.modo_visita
 	if era_visita:
 		# A Calari la visita guidata non e' ancora attiva: esplorazione libera.
 		GameState.imposta_modo_visita(false)
 	GameState.current_area = "calari"
 	_rng.seed = 74119
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.86, "Calari: preparazione del cielo e del suolo...")
 	_build_sky()
 	_build_ground()
 	var orizzonte := ORIZZONTE_CALARI.new() as Node3D
 	orizzonte.name = "AmbienteEsteso"
 	add_child(orizzonte)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.89, "Calari: costruzione del Monte Calari...")
 	_build_monte_calari()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.93, "Calari: insediamento e nuraghe Losa...")
 	_build_insediamento_nord()
 	_build_nuraghe_e_capanne()
 	_build_ingresso_calari()
+	_build_fuochi_losa()
 	_build_fiumi_calari()
 	_build_pozzo_santa_cristina()
 	_build_fonti()
 	_build_case_pastore()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.955, "Calari: alberi e vegetazione...")
 	_build_vegetazione_territorio()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.97, "Calari: erba e fiori...")
 	_build_erba_territorio()
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.985, "Calari: animali e personaggi...")
 	_build_fauna_e_oggetti()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -123,6 +144,8 @@ func _ready() -> void:
 	ciclo.set("indici_sempre_accesi", [])
 	ciclo.set("uccelli_centro", Vector3(190.0, 0.0, 385.0))
 	add_child(ciclo)
+	if progressivo:
+		await CARICAMENTO.passo(self, 0.995, "Calari: ultimazione...")
 	Ui.call("reset_energia")
 	Ui.show_hud()
 	if era_visita:
@@ -134,11 +157,14 @@ func _ready() -> void:
 	AudioManager.set_zone("villaggio")
 	AudioManager.set_ambience("prato")
 	AudioManager.set_interno(false)
-	Ui.nascondi_caricamento()
 	if OS.has_feature("web"):
+		if progressivo:
+			await CARICAMENTO.passo(self, 0.997, "Calari: ottimizzazione per Web...")
 		if not GameState.web_graphics_changed.is_connected(_applica_qualita_web):
 			GameState.web_graphics_changed.connect(_applica_qualita_web)
 		_applica_qualita_web()
+	Ui.aggiorna_caricamento(1.0)
+	Ui.nascondi_caricamento()
 
 
 func _build_monte_calari() -> void:
@@ -387,8 +413,8 @@ func _costruisci_santu_antine() -> void:
 
 # ---------------------------------------------------------------- ingresso al sentiero
 func _build_ingresso_calari() -> void:
-	# All'ingresso del sentiero (piede sud del Monte Calari): 2 fuochi ai lati
-	# del passaggio e, di fianco, una capanna nuragica visitabile.
+	# All'ingresso del sentiero (piede sud del Monte Calari): una capanna
+	# nuragica visitabile con, dentro, un tavolino con bastone e pane.
 	var ths: Array = _monte.get("trailheads") as Array
 	if ths.is_empty():
 		return
@@ -398,19 +424,6 @@ func _build_ingresso_calari() -> void:
 		out_dir = Vector2(0.0, 1.0)
 	out_dir = out_dir.normalized()
 	var lat := Vector2(out_dir.y, -out_dir.x)
-	for i in range(2):
-		var segno := -1.0 if i == 0 else 1.0
-		var pos_f := th + out_dir * 3.8 + lat * (segno * 3.2)
-		var f := FALO.new() as Node3D
-		f.name = "FuocoIngresso%d" % (i + 1)
-		f.position = Vector3(pos_f.x, 0.02, pos_f.y)
-		f.set("zona", "calari")
-		# I 2 fuochi d'ingresso restano sempre accesi: segnano l'inizio del sentiero.
-		f.set("sempre_acceso", true)
-		f.set("nome_fuoco", "fuoco di ingresso")
-		add_child(f)
-		_edifici_zone.append({"pos": pos_f, "r": 1.25})
-	# Capanna visitabile di fianco ai fuochi, con ingresso rivolto verso l'arrivo.
 	var pos_cap := th + out_dir * 10.5 + lat * 8.5
 	var cap := CAPANNA_VISIBILE.new() as StaticBody3D
 	cap.name = "CapannaVisitabileIngresso"
@@ -421,6 +434,36 @@ func _build_ingresso_calari() -> void:
 	cap.rotation.y = atan2(dir_cap.x, dir_cap.y)
 	add_child(cap)
 	_edifici_zone.append({"pos": pos_cap, "r": 5.2})
+	FAUNA.aggiungi_oggetti_capanna_ingresso(cap)
+
+
+func _build_fuochi_losa() -> void:
+	# I 2 fuochi sempre accesi sono in vetta, ai lati dell'ingresso del Nuraghe Losa
+	# (vestibolo rivolto a sud, verso il sentiero).
+	var nura := _monte.get_node_or_null("NuragheLosa") as Node3D
+	if nura == null:
+		return
+	var avanti := Vector2(sin(nura.rotation.y), cos(nura.rotation.y))
+	if avanti.length() < 0.001:
+		avanti = Vector2(0.0, 1.0)
+	avanti = avanti.normalized()
+	var lat := Vector2(avanti.y, -avanti.x)
+	var base := Vector2(nura.position.x, nura.position.z) + avanti * 26.0
+	for i in range(2):
+		var segno := -1.0 if i == 0 else 1.0
+		var pos_f := base + lat * (segno * 4.0)
+		var y := float(_monte.call("_altezza_rete", pos_f.x, pos_f.y))
+		if y < -0.05:
+			y = nura.position.y
+		var f := FALO.new() as Node3D
+		f.name = "FuocoLosa%d" % (i + 1)
+		f.position = Vector3(pos_f.x, y + 0.02, pos_f.y)
+		f.set("zona", "calari")
+		f.set("sempre_acceso", true)
+		f.set("nome_fuoco", "fuoco d'ingresso del Nuraghe Losa")
+		add_child(f)
+		f.call("accendi", true)
+		_edifici_zone.append({"pos": pos_f, "r": 1.25})
 
 
 # ---------------------------------------------------------------- fiumi del sentiero
@@ -950,6 +993,9 @@ func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_
 
 
 func _crea_erba_territorio(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	if OS.has_feature("web") and GameState.web_performance_attiva():
+		var fatt := 0.18 if GameState.es_ultra_compatibile() else 0.35
+		quanti = maxi(0, int(round(float(quanti) * fatt)))
 	var zones := _zone_erba()
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -993,9 +1039,10 @@ func _build_erba_territorio() -> void:
 	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
 	var mesh_secca := _mesh_ciuffo_erba(12, 0.34, 0.78, 0.020, 0.034, Color(0.42, 0.34, 0.16), Color(0.82, 0.70, 0.38))
 	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 3800, rng, 0.75, 1.7, mat_erba)
-	_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1600, rng, 0.75, 1.5, mat_erba)
-	_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1100, rng, 0.75, 1.45, mat_erba)
-	_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 800, rng, 0.75, 1.4, mat_erba)
+	if not (OS.has_feature("web") and GameState.web_performance_attiva()):
+		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1600, rng, 0.75, 1.5, mat_erba)
+		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1100, rng, 0.75, 1.45, mat_erba)
+		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 800, rng, 0.75, 1.4, mat_erba)
 
 
 # ---------------------------------------------------------------- fauna e oggetti (come in Gallura)
@@ -1007,6 +1054,8 @@ func _build_fauna_e_oggetti() -> void:
 	FAUNA.aggiungi_cinghiale_domus_fate(_monte)
 	# Bastone raccoglibile davanti alla prima domus (tipo "inizio").
 	FAUNA.aggiungi_bastone_prima_domus(_monte)
+	# Torcia raccoglibile e fuoco sempre acceso fuori dall'ingresso della prima domus.
+	FAUNA.aggiungi_oggetti_prima_domus(_monte)
 	# 5 cinghiali aggressivi in giro per Calari, ognuno con il proprio giro
 	# ad anello fisso attorno al Monte Calari.
 	FAUNA.crea_cinghiali_calari(self, _monte)
