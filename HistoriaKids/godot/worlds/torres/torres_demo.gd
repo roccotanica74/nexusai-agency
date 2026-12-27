@@ -20,6 +20,7 @@ const ENV_FIORE := preload("res://assets/models/env/Fiore_v01.glb")
 const ENV_PINO := preload("res://assets/models/env/Pino_v01.glb")
 const ENV_QUERCIA := preload("res://assets/models/env/Quercia_v01.glb")
 const ENV_ULIVO := preload("res://assets/models/env/Ulivo_v01.glb")
+const ENV_LECCIO := preload("res://assets/models/env/Leccio_v01.glb")
 const FONTE_NURAGICA := preload("res://assets/models/env/FonteNuragica.glb")
 const FONTE_NURAGICA_SCRIPT := preload("res://worlds/village/fonte_nuragica.gd")
 const CAPANNA_VISIBILE := preload("res://worlds/village/lotti/lotto_capanna.gd")
@@ -27,14 +28,25 @@ const SANTUANTINE_SCENE := preload("res://assets/models/SantuAntine_v01.glb")
 const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA2_SCENE := preload("res://assets/models/Capanna2_v01.glb")
 const CAPANNA_RIUNIONI_SCENE := preload("res://assets/models/CapannaRiunioni_v01.glb")
+const CASA_PASTORE_MONTAGNA := preload("res://worlds/torres/casa_pastore_montagna.gd")
+const CASA_PASTORE_RECINTO := preload("res://worlds/village/casa_pastore_fiume.gd")
 ## Insediamento nella zona libera a nord della montagna.
 const INSEDIAMENTO_CENTRO := Vector2(-245.0, -135.0)
 const CAPANNA_CAPOTRIBU_POS := Vector3(-245.0, 0.0, -135.0)
 const SANTUANTINE_POS_TORRES := Vector3(-340.0, 0.0, -150.0)
+## Casa del pastore stile Monte Pulchiana sul lato nord-ovest della montagna.
+const CASA_PASTORE_NORDOVEST_POS := Vector3(-392.0, 0.0, -58.0)
+## Casa del pastore con recinto stile "vicino al fiume" sul lato est.
+const CASA_PASTORE_EST_POS := Vector3(-170.0, 0.0, 35.0)
 const FONTI_TERRITORIO := [
 	{"nome": "Nord", "pos": Vector3(-292.0, 0.02, -145.0), "rot": 30.0},
 	{"nome": "Est", "pos": Vector3(-185.0, 0.02, -10.0), "rot": 120.0},
 	{"nome": "Ovest", "pos": Vector3(-450.0, 0.02, 35.0), "rot": 250.0},
+]
+## Poligono del Giudicato di Torres (stesse coordinate della mappa 2D).
+const TERRITORIO_TORRES := [
+	Vector2(-525, -125), Vector2(-350, -220), Vector2(-80, -170), Vector2(-75, -162),
+	Vector2(-75, 100), Vector2(-146, 100), Vector2(-146, 150), Vector2(-525, 150),
 ]
 
 const CENTRO_MONTE := Vector2(-300.0, 35.0)
@@ -47,6 +59,9 @@ const PLAYER_YAW := 0.0
 var _player: Node3D
 var _monte: Node3D
 var _rng := RandomNumberGenerator.new()
+## Zone occupate da edifici/fonti (per non piantarci alberi/erba sopra).
+var _edifici_zone: Array = []
+var _alberi_territorio: Array = []
 
 
 func _ready() -> void:
@@ -63,13 +78,17 @@ func _ready() -> void:
 	add_child(_monte)
 	_build_insediamento_nord()
 	_build_fonti()
+	_build_case_pastore()
 	_build_vegetazione_esterna()
+	_build_vegetazione_territorio()
+	_build_erba_territorio()
 	_build_player()
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
 	ciclo.set("posizioni_falo", [])
 	ciclo.set("zone_falo", [])
 	ciclo.set("indici_sempre_accesi", [])
+	ciclo.set("uccelli_centro", Vector3(CENTRO_MONTE.x, 0.0, -45.0))
 	add_child(ciclo)
 	Ui.call("reset_energia")
 	Ui.show_hud()
@@ -248,13 +267,17 @@ func _zona_ingressi(x: float, z: float) -> bool:
 	# insediamento nord, Santu Antine e fonti del territorio: niente alberi addosso
 	if p.distance_to(INSEDIAMENTO_CENTRO) < 43.0:
 		return true
-	if p.distance_to(Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z)) < 28.0:
+	if p.distance_to(Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z)) < 39.0:
 		return true
 	for f_v in FONTI_TERRITORIO:
 		var f: Dictionary = f_v
 		var fp: Vector3 = f["pos"]
 		if p.distance_to(Vector2(fp.x, fp.z)) < 8.0:
 			return true
+	if p.distance_to(Vector2(CASA_PASTORE_NORDOVEST_POS.x, CASA_PASTORE_NORDOVEST_POS.z)) < 12.0:
+		return true
+	if p.distance_to(Vector2(CASA_PASTORE_EST_POS.x, CASA_PASTORE_EST_POS.z)) < 19.0:
+		return true
 	return false
 
 
@@ -266,9 +289,10 @@ func _build_insediamento_nord() -> void:
 	cap.position = CAPANNA_CAPOTRIBU_POS
 	cap.rotation.y = deg_to_rad(-90.0)
 	add_child(cap)
+	_edifici_zone.append({"pos": Vector2(CAPANNA_CAPOTRIBU_POS.x, CAPANNA_CAPOTRIBU_POS.z), "r": 5.2})
 	# Nuraghe Santu Antine poco piu' a ovest
 	_costruisci_santu_antine()
-	# 12 capanne attorno: 4 per ciascuna delle 3 tipologie
+	# 12 capanne attorno alla Capanna del Capotribu': 4 per ciascuna tipologia
 	var tipi: Array = [
 		{"scena": CAPANNA_SCENE, "nome": "Capanna1", "h": 3.8, "r": 2.3},
 		{"scena": CAPANNA2_SCENE, "nome": "Capanna2", "h": 3.5, "r": 2.45},
@@ -283,6 +307,17 @@ func _build_insediamento_nord() -> void:
 		var yaw := atan2(dir.x, dir.y)
 		var nome := "CapannaTorres_%s_%d" % [String(tp["nome"]), int(i / 3) + 1]
 		_costruisci_edificio(nome, tp["scena"] as PackedScene, Vector3(x, 0.0, z), yaw, float(tp["h"]), float(tp["r"]))
+	# 6 capanne vicino al lato dell'ingresso di Santu Antine (2 per tipologia)
+	var angoli_sa: Array = [95.0, 118.0, 141.0, 164.0, 187.0, 210.0]
+	for j in range(6):
+		var tp2: Dictionary = tipi[j % 3]
+		var ang2 := deg_to_rad(float(angoli_sa[j]))
+		var x2 := SANTUANTINE_POS_TORRES.x + cos(ang2) * 30.0
+		var z2 := SANTUANTINE_POS_TORRES.z + sin(ang2) * 30.0
+		var dir2 := Vector2(SANTUANTINE_POS_TORRES.x - x2, SANTUANTINE_POS_TORRES.z - z2)
+		var yaw2 := atan2(dir2.x, dir2.y)
+		var nome2 := "CapannaTorres_SantuAntine_%s_%d" % [String(tp2["nome"]), int(j / 3) + 1]
+		_costruisci_edificio(nome2, tp2["scena"] as PackedScene, Vector3(x2, 0.0, z2), yaw2, float(tp2["h"]), float(tp2["r"]))
 
 
 func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: float, altezza: float, raggio: float) -> void:
@@ -303,6 +338,7 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: f
 	col.shape = forma
 	col.position = Vector3(0.0, altezza * 0.5, 0.0)
 	corpo.add_child(col)
+	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": raggio})
 
 
 func _costruisci_santu_antine() -> void:
@@ -323,6 +359,7 @@ func _costruisci_santu_antine() -> void:
 	col.shape = forma
 	col.position = Vector3(0.0, 12.5, 0.0)
 	corpo.add_child(col)
+	_edifici_zone.append({"pos": Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z), "r": 20.5})
 
 
 # ---------------------------------------------------------------- fonti nuragiche
@@ -349,6 +386,7 @@ func _crea_fonte(pos: Vector3, rot_deg: float, nome: String) -> void:
 	var inter := FONTE_NURAGICA_SCRIPT.new() as Interactable
 	inter.name = "FonteInteragibile"
 	radice.add_child(inter)
+	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": 3.2})
 
 
 func _build_fonti() -> void:
@@ -392,6 +430,274 @@ func _prepara_billboard(n: Node3D) -> void:
 				m.albedo_color = Color(1.0, 1.0, 1.0)
 
 
+# ---------------------------------------------------------------- case del pastore
+func _build_case_pastore() -> void:
+	# 1) Casa del pastore come quella sul Monte Pulchiana: modello, interno
+	#    con oggetti raccoglibili, focolare, tessitrice, madre con bambino,
+	#    contadino con zappa, fumo dal tetto e 5 pecore nel cortile.
+	var casa_m := CASA_PASTORE_MONTAGNA.new() as Node3D
+	casa_m.name = "CasaPastore"
+	casa_m.position = CASA_PASTORE_NORDOVEST_POS
+	casa_m.rotation.y = deg_to_rad(45.0)
+	add_child(casa_m)
+	_edifici_zone.append({"pos": Vector2(CASA_PASTORE_NORDOVEST_POS.x, CASA_PASTORE_NORDOVEST_POS.z), "r": 9.5})
+	# 2) Casa del pastore con recinto come quella vicino al fiume in Gallura:
+	#    casa con interno, recinto con 8 pecore dentro e 5 fuori.
+	var casa_e := CASA_PASTORE_RECINTO.new() as Node3D
+	casa_e.name = "CasaPastoreRecinto"
+	casa_e.position = CASA_PASTORE_EST_POS
+	add_child(casa_e)
+	_edifici_zone.append({"pos": Vector2(CASA_PASTORE_EST_POS.x, CASA_PASTORE_EST_POS.z), "r": 17.5})
+
+
+# ---------------------------------------------------------------- vegetazione ed erba del territorio
+func _dentro_territorio_torres(x: float, z: float) -> bool:
+	var dentro := false
+	var n := TERRITORIO_TORRES.size()
+	var j := n - 1
+	for i in range(n):
+		var pi: Vector2 = TERRITORIO_TORRES[i]
+		var pj: Vector2 = TERRITORIO_TORRES[j]
+		if ((pi.y > z) != (pj.y > z)) and (x < (pj.x - pi.x) * (z - pi.y) / (pj.y - pi.y) + pi.x):
+			dentro = not dentro
+		j = i
+	return dentro
+
+
+func _punto_occupato_edifici(x: float, z: float, margine: float) -> bool:
+	var p := Vector2(x, z)
+	for e_v in _edifici_zone:
+		var e: Dictionary = e_v
+		var ep: Vector2 = e["pos"]
+		if p.distance_to(ep) < float(e["r"]) + margine:
+			return true
+	return false
+
+
+func _zone_vegetazione() -> Array:
+	return [
+		{"c": INSEDIAMENTO_CENTRO, "r0": 38.0, "r1": 78.0},
+		{"c": Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z), "r0": 39.0, "r1": 78.0},
+		{"c": Vector2(-185.0, -10.0), "r0": 8.0, "r1": 37.0},
+		{"c": Vector2(-450.0, 35.0), "r0": 8.0, "r1": 37.0},
+		{"c": Vector2(-300.0, 138.0), "r0": 4.0, "r1": 38.0},
+	]
+
+
+func _posizione_vegetazione(rng: RandomNumberGenerator, zones: Array, margine: float, dist_alberi: float) -> Vector2:
+	var ths = _monte.get("trailheads") as Array
+	for intento in range(60):
+		var zz: Dictionary = zones[rng.randi_range(0, zones.size() - 1)]
+		var c: Vector2 = zz["c"]
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(float(zz["r0"]), float(zz["r1"]))
+		var x := c.x + cos(ang) * r
+		var z := c.y + sin(ang) * r
+		var p := Vector2(x, z)
+		if absf(x) > GROUND_HALF - 20.0 or absf(z) > GROUND_HALF - 20.0:
+			continue
+		if p.distance_to(CENTRO_MONTE) < RAGGIO_MONTE + 5.5:
+			continue
+		var vicino_spawn := p.distance_to(Vector2(PLAYER_START.x, PLAYER_START.z))
+		if not _dentro_territorio_torres(x, z) and vicino_spawn > 24.0:
+			continue
+		if _punto_occupato_edifici(x, z, margine):
+			continue
+		if vicino_spawn < 7.0:
+			continue
+		var vicino_th := false
+		for th_v in ths:
+			var th: Vector2 = th_v
+			if p.distance_to(th) < 7.0:
+				vicino_th = true
+				break
+		if vicino_th:
+			continue
+		if dist_alberi > 0.0:
+			var troppo := false
+			for a_v in _alberi_territorio:
+				var ap: Vector2 = a_v
+				if p.distance_to(ap) < dist_alberi:
+					troppo = true
+					break
+			if troppo:
+				continue
+		return p
+	return Vector2.INF
+
+
+func _build_vegetazione_territorio() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 44102
+	var zones := _zone_vegetazione()
+	var tipi_albero: Array = [
+		{"scena": ENV_PINO, "quanti": 62, "smin": 1.0, "smax": 1.9},
+		{"scena": ENV_QUERCIA, "quanti": 36, "smin": 0.95, "smax": 1.7},
+		{"scena": ENV_ULIVO, "quanti": 28, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_LECCIO, "quanti": 14, "smin": 0.9, "smax": 1.5},
+	]
+	var idx_alb := 0
+	for t_v in tipi_albero:
+		var t: Dictionary = t_v
+		var scena: PackedScene = t["scena"]
+		var quanti := int(t["quanti"])
+		var posati := 0
+		var tentativi := 0
+		while posati < quanti and tentativi < quanti * 20:
+			tentativi += 1
+			var p := _posizione_vegetazione(rng, zones, 2.2, 4.2)
+			if p == Vector2.INF:
+				continue
+			var n := scena.instantiate() as Node3D
+			idx_alb += 1
+			n.name = "Albero_%d" % idx_alb
+			n.position = Vector3(p.x, 0.0, p.y)
+			n.scale = Vector3.ONE * rng.randf_range(float(t["smin"]), float(t["smax"]))
+			n.rotation.y = rng.randf_range(0.0, TAU)
+			add_child(n)
+			_prepara_billboard(n)
+			_alberi_territorio.append(p)
+			posati += 1
+	var tipi_sotto: Array = [
+		{"scena": ENV_CESPUGLIO, "quanti": 100, "smin": 0.85, "smax": 1.55},
+		{"scena": ENV_ARBUSTO, "quanti": 82, "smin": 0.85, "smax": 1.5},
+		{"scena": ENV_FELCE, "quanti": 62, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_FIORE, "quanti": 105, "smin": 0.85, "smax": 1.4},
+	]
+	var idx_sotto := 0
+	for t_v in tipi_sotto:
+		var t: Dictionary = t_v
+		var scena: PackedScene = t["scena"]
+		var quanti := int(t["quanti"])
+		var posati := 0
+		var tentativi := 0
+		while posati < quanti and tentativi < quanti * 20:
+			tentativi += 1
+			var p := _posizione_vegetazione(rng, zones, 0.8, 0.0)
+			if p == Vector2.INF:
+				continue
+			var n := scena.instantiate() as Node3D
+			idx_sotto += 1
+			n.name = "Sottobosco_%d" % idx_sotto
+			n.position = Vector3(p.x, -0.02, p.y)
+			n.scale = Vector3.ONE * rng.randf_range(float(t["smin"]), float(t["smax"]))
+			n.rotation.y = rng.randf_range(0.0, TAU)
+			add_child(n)
+			posati += 1
+
+
+func _zone_erba() -> Array:
+	return [
+		{"c": INSEDIAMENTO_CENTRO, "r0": 0.0, "r1": 62.0},
+		{"c": Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z), "r0": 0.0, "r1": 66.0},
+		{"c": Vector2(-185.0, -10.0), "r0": 0.0, "r1": 36.0},
+		{"c": Vector2(-450.0, 35.0), "r0": 0.0, "r1": 36.0},
+		{"c": Vector2(-300.0, 152.0), "r0": 0.0, "r1": 46.0},
+		{"c": CENTRO_MONTE, "r0": 108.0, "r1": 132.0},
+	]
+
+
+func _posizione_erba(rng: RandomNumberGenerator, zones: Array) -> Vector2:
+	for intento in range(45):
+		var zz: Dictionary = zones[rng.randi_range(0, zones.size() - 1)]
+		var c: Vector2 = zz["c"]
+		var ang := rng.randf_range(0.0, TAU)
+		var r := rng.randf_range(float(zz["r0"]), float(zz["r1"]))
+		var x := c.x + cos(ang) * r
+		var z := c.y + sin(ang) * r
+		var p := Vector2(x, z)
+		if absf(x) > GROUND_HALF - 20.0 or absf(z) > GROUND_HALF - 20.0:
+			continue
+		if p.distance_to(CENTRO_MONTE) < RAGGIO_MONTE + 1.5:
+			continue
+		var vicino_spawn := p.distance_to(Vector2(PLAYER_START.x, PLAYER_START.z))
+		if not _dentro_territorio_torres(x, z) and vicino_spawn > 24.0:
+			continue
+		if _punto_occupato_edifici(x, z, 0.45):
+			continue
+		if vicino_spawn < 1.2:
+			continue
+		return p
+	return Vector2.INF
+
+
+func _mesh_ciuffo_erba(n_fili: int, h_min: float, h_max: float, w_min: float, w_max: float, c_bassa: Color, c_alta: Color) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(n_fili):
+		var ang := r.randf_range(0.0, TAU)
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var h := r.randf_range(h_min, h_max)
+		var w := r.randf_range(w_min, w_max)
+		var base := dir * r.randf_range(0.0, 0.07)
+		var piega := dir * r.randf_range(0.04, 0.20)
+		var a := base - side * w
+		var b := base + side * w
+		var e := base + Vector3(0.0, h, 0.0) + piega
+		st.set_normal(Vector3.UP)
+		st.set_color(c_bassa)
+		st.add_vertex(a)
+		st.set_normal(Vector3.UP)
+		st.set_color(c_bassa)
+		st.add_vertex(b)
+		st.set_normal(Vector3.UP)
+		st.set_color(c_alta)
+		st.add_vertex(e)
+	return st.commit()
+
+
+func _crea_erba_territorio(nome: String, mesh: ArrayMesh, quanti: int, rng: RandomNumberGenerator, scala_min: float, scala_max: float, mat: StandardMaterial3D) -> void:
+	var zones := _zone_erba()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	var posizioni: Array[Transform3D] = []
+	var colori: Array[Color] = []
+	var tentativi := 0
+	while posizioni.size() < quanti and tentativi < quanti * 12:
+		tentativi += 1
+		var p := _posizione_erba(rng, zones)
+		if p == Vector2.INF:
+			continue
+		var s := rng.randf_range(scala_min, scala_max)
+		var b := Basis.IDENTITY.rotated(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3.ONE * s)
+		posizioni.append(Transform3D(b, Vector3(p.x, 0.0, p.y)))
+		var g := rng.randf_range(0.78, 1.16)
+		colori.append(Color(g, g, g))
+	mm.instance_count = posizioni.size()
+	for i in range(posizioni.size()):
+		mm.set_instance_transform(i, posizioni[i])
+		mm.set_instance_color(i, colori[i])
+	var inst := MultiMeshInstance3D.new()
+	inst.name = nome
+	inst.multimesh = mm
+	inst.material_override = mat
+	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(inst)
+
+
+func _build_erba_territorio() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 55107
+	var mat_erba := StandardMaterial3D.new()
+	mat_erba.vertex_color_use_as_albedo = true
+	mat_erba.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat_erba.roughness = 1.0
+	mat_erba.normal_enabled = false
+	var mesh_bassa := _mesh_ciuffo_erba(12, 0.22, 0.46, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24))
+	var mesh_alta := _mesh_ciuffo_erba(15, 0.48, 0.98, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28))
+	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
+	var mesh_secca := _mesh_ciuffo_erba(12, 0.34, 0.78, 0.020, 0.034, Color(0.42, 0.34, 0.16), Color(0.82, 0.70, 0.38))
+	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 3600, rng, 0.75, 1.7, mat_erba)
+	_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1700, rng, 0.75, 1.5, mat_erba)
+	_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1000, rng, 0.75, 1.45, mat_erba)
+	_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 750, rng, 0.75, 1.4, mat_erba)
+
+
 # ---------------------------------------------------------------- player
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
@@ -408,6 +714,10 @@ func _applica_qualita_web() -> void:
 	var sun := get_node_or_null("Sole") as DirectionalLight3D
 	if sun != null:
 		sun.shadow_enabled = not perf
+	for nome in ["ErbaAltaTerritorio", "ErbaDorataTerritorio", "ErbaSeccaTerritorio"]:
+		var nt := get_node_or_null(nome) as Node3D
+		if nt != null:
+			nt.visible = not perf
 	if _monte != null:
 		for nome in ["ErbaAltaTorres", "ErbaDorataTorres", "FioriRossiTorres", "FioriRosaTorres"]:
 			var n := _monte.get_node_or_null(nome) as Node3D

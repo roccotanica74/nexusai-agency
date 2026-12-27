@@ -159,18 +159,91 @@ func _esegui() -> void:
 	else:
 		_fail("Nuraghe Santu Antine mancante a nord")
 	var capanne_tot := 0
+	var capanne_sa := 0
 	var per_tipo := {"Capanna1": 0, "Capanna2": 0, "Riunioni": 0}
 	for c in mondo.get_children():
 		var cn := String(c.name)
 		if cn.begins_with("CapannaTorres_"):
 			capanne_tot += 1
+			if cn.contains("_SantuAntine_"):
+				capanne_sa += 1
 			for k in per_tipo.keys():
 				if cn.contains("_" + String(k) + "_"):
 					per_tipo[k] = int(per_tipo[k]) + 1
-	if capanne_tot == 12 and int(per_tipo["Capanna1"]) == 4 and int(per_tipo["Capanna2"]) == 4 and int(per_tipo["Riunioni"]) == 4:
-		_ok_msg("12 capanne attorno all'insediamento: 4 per ciascuna delle 3 tipologie")
+	if capanne_tot == 18 and int(per_tipo["Capanna1"]) == 6 and int(per_tipo["Capanna2"]) == 6 and int(per_tipo["Riunioni"]) == 6:
+		_ok_msg("18 capanne nell'insediamento nord: 6 per ciascuna delle 3 tipologie")
 	else:
 		_fail("capanne nord errate: totale=%d tipi=%s" % [capanne_tot, str(per_tipo)])
+	if capanne_sa == 6:
+		_ok_msg("6 capanne vicino all'ingresso di Santu Antine")
+	else:
+		_fail("capanne vicino a Santu Antine: %d (attese 6)" % capanne_sa)
+	# Case del pastore: una stile Monte Pulchiana (nord-ovest) e una con recinto (est)
+	var casa_m := mondo.get_node_or_null("CasaPastore")
+	if casa_m != null:
+		var ok_cm := casa_m.get_node_or_null("CasaPastoreInterno") != null and casa_m.get_node_or_null("VitaCasaPastore") != null
+		var pecore_cm := 0
+		for c in mondo.get_children():
+			if String(c.name).begins_with("PecoraCasaPastore_"):
+				pecore_cm += 1
+		var cibi_ok := casa_m.find_child("CiboTavolo_Pagnotta", true, false) != null and casa_m.find_child("CiboTavolo_Formaggio", true, false) != null and casa_m.find_child("CiboTavolo_Banchetto", true, false) != null and casa_m.find_child("CiboTavolo_Borraccia", true, false) != null
+		if ok_cm and pecore_cm == 5 and cibi_ok:
+			_ok_msg("Casa del pastore Monte Pulchiana (nord-ovest): interno, personaggi, 5 pecore e cibi raccoglibili")
+		else:
+			_fail("casa pastore Monte Pulchiana incompleta: ok=%s pecore=%d cibi=%s" % [str(ok_cm), pecore_cm, str(cibi_ok)])
+	else:
+		_fail("CasaPastore (stile Monte Pulchiana) mancante a nord-ovest")
+	var casa_r := mondo.get_node_or_null("CasaPastoreRecinto")
+	if casa_r != null:
+		var ok_cr := casa_r.get_node_or_null("CasaPastoreInternoFiume") != null and casa_r.get_node_or_null("RecintoPecoreFiume") != null
+		var dentro := 0
+		var fuori := 0
+		for c in casa_r.get_children():
+			if String(c.name).begins_with("PecoraFiume_Dentro"):
+				dentro += 1
+			elif String(c.name).begins_with("PecoraFiume_Fuori"):
+				fuori += 1
+		var cibi_r := casa_r.find_child("CiboTavolo_Pagnotta", true, false) != null
+		if ok_cr and dentro == 8 and fuori == 5 and cibi_r:
+			_ok_msg("Casa del pastore con recinto (est): interno, 8 pecore dentro, 5 fuori e oggetti")
+		else:
+			_fail("casa pastore con recinto incompleta: ok=%s dentro=%d fuori=%d cibi=%s" % [str(ok_cr), dentro, fuori, str(cibi_r)])
+	else:
+		_fail("CasaPastoreRecinto mancante a est")
+	# Alberi, sottobosco ed erba di vario tipo nel territorio
+	var n_alberi := 0
+	var n_sotto := 0
+	for c in mondo.get_children():
+		var nn := String(c.name)
+		if nn.begins_with("Albero"):
+			n_alberi += 1
+		elif nn.begins_with("Sottobosco"):
+			n_sotto += 1
+	if n_alberi >= 100 and n_sotto >= 200:
+		_ok_msg("alberi e vegetazione di vario tipo nel territorio (%d alberi, %d sottobosco)" % [n_alberi, n_sotto])
+	else:
+		_fail("vegetazione territorio insufficiente: alberi=%d sottobosco=%d" % [n_alberi, n_sotto])
+	var erba_ok := 0
+	for nome_e in ["ErbaBassaTerritorio", "ErbaAltaTerritorio", "ErbaDorataTerritorio", "ErbaSeccaTerritorio"]:
+		if mondo.get_node_or_null(nome_e) is MultiMeshInstance3D:
+			erba_ok += 1
+	if erba_ok == 4:
+		_ok_msg("erba di 4 tipi diversi nel territorio")
+	else:
+		_fail("tipi di erba territorio presenti: %d (attesi 4)" % erba_ok)
+	# Uccelli e aquile in cielo nell'area di Torres (come in Gallura)
+	var ciclo := mondo.get_node_or_null("CicloGiornoNotte")
+	var uccelli: Node = null
+	if ciclo != null:
+		uccelli = ciclo.get_node_or_null("Uccelli")
+	if uccelli != null:
+		var c_u = uccelli.get("centro")
+		if c_u is Vector3 and absf((c_u as Vector3).x - (-300.0)) < 1.0:
+			_ok_msg("uccelli e aquile in cielo centrati sull'area di Torres")
+		else:
+			_fail("uccelli presenti ma centro errato: " + str(c_u))
+	else:
+		_fail("Uccelli mancanti in cielo a Torres")
 	# Fonti: 2 a metà dei sentieri + 3 nelle aree del territorio = 5
 	var fonti_nomi: Array = []
 	for c in mondo.get_children():

@@ -258,6 +258,9 @@ func _raccogli_marker() -> void:
 	var casa_f := _nodo("CasaPastoreFiume")
 	if casa_f != null:
 		_aggiungi(casa_f.global_position, "casa_pastore", "Casa del pastore (fiume)", false, Vector2(14.0, -10.0))
+	var casa_rec := _nodo("CasaPastoreRecinto")
+	if casa_rec != null:
+		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del pastore (recinto)", false, Vector2(14.0, -10.0))
 	# Tombe dei giganti
 	for def_t in [
 		["TombaGiganti", "Tomba dei giganti", Vector2(12.0, 6.0)],

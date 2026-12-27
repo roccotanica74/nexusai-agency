@@ -5,6 +5,11 @@ extends Node3D
 
 const UCCELLO_SHADER := preload("res://worlds/village/uccello.gdshader")
 
+## Centro dell'area in cui volano gli uccelli (impostato prima di add_child).
+## Default (0,0,0) per il villaggio della Gallura; per Torres si imposta il
+## centro della montagna/insediamento.
+var centro := Vector3.ZERO
+
 var _tempo := 0.0
 var _notte := 0.0
 var _visibile := true
@@ -78,8 +83,8 @@ func _crea_stormo(nome: String, quanti: int, cx: float, cz: float, raggio: float
 		var ph := _rng.randf_range(0.0, TAU)
 		mm.set_instance_custom_data(i, Color(ph, _rng.randf_range(0.72, 0.95), 0.0, 0.0))
 	_gruppi.append({
-		"mm": mm, "tipo": "stormo", "n": quanti, "cx": cx, "cz": cz, "raggio": raggio,
-		"alt": alt, "vel": vel, "fase": fase, "scala": scala,
+		"mm": mm, "tipo": "stormo", "n": quanti, "cx": cx + centro.x, "cz": cz + centro.z,
+		"raggio": raggio, "alt": alt, "vel": vel, "fase": fase, "scala": scala,
 	})
 
 
@@ -90,7 +95,8 @@ func _crea_sciolti(quanti: int) -> void:
 		var ph := _rng.randf_range(0.0, TAU)
 		mm.set_instance_custom_data(i, Color(ph, _rng.randf_range(0.7, 0.95), 0.0, 0.0))
 		dati.append({
-			"cx": _rng.randf_range(-95.0, 95.0), "cz": _rng.randf_range(-95.0, 95.0),
+			"cx": _rng.randf_range(-95.0, 95.0) + centro.x,
+			"cz": _rng.randf_range(-95.0, 95.0) + centro.z,
 			"raggio": _rng.randf_range(45.0, 110.0), "alt": _rng.randf_range(16.0, 58.0),
 			"vel": _rng.randf_range(0.022, 0.050) * (1.0 if i % 2 == 0 else -1.0),
 			"fase": ph, "scala": _rng.randf_range(0.42, 0.66),
@@ -106,8 +112,8 @@ func _crea_aquile() -> void:
 	mat.set_shader_parameter("ampiezza", 0.42)
 	var mm := _nuovo_gruppo("Aquile", 2, Color(0.22, 0.15, 0.09), 1.9, 0.42, mat)
 	var dati: Array = [
-		{"cx": -42.0, "cz": 18.0, "raggio": 34.0, "alt": 52.0, "vel": 0.095, "fase": 0.4, "scala": 2.6},
-		{"cx": 48.0, "cz": -22.0, "raggio": 42.0, "alt": 60.0, "vel": -0.082, "fase": 2.3, "scala": 2.85},
+		{"cx": -42.0 + centro.x, "cz": 18.0 + centro.z, "raggio": 34.0, "alt": 52.0, "vel": 0.095, "fase": 0.4, "scala": 2.6},
+		{"cx": 48.0 + centro.x, "cz": -22.0 + centro.z, "raggio": 42.0, "alt": 60.0, "vel": -0.082, "fase": 2.3, "scala": 2.85},
 	]
 	for i in range(2):
 		mm.set_instance_custom_data(i, Color(float(i) * 2.7, 0.30, 0.0, 0.0))

@@ -22,6 +22,8 @@ var posizioni_falo: Array = []
 ## Zona di ogni falo' in posizioni_falo e indici di quelli sempre accesi.
 var zone_falo: Array = []
 var indici_sempre_accesi: Array = []
+## Centro dell'area per uccelli/aquile (default Gallura = origine).
+var uccelli_centro: Vector3 = Vector3.ZERO
 
 var _tempo := 0.0
 var _env: Environment
@@ -80,6 +82,7 @@ func _ready() -> void:
 	if not _perf_web:
 		_uccelli = UCCELLI.new() as Node3D
 		_uccelli.name = "Uccelli"
+		_uccelli.set("centro", uccelli_centro)
 		add_child(_uccelli)
 	# materiali delle quinte montuose (da oscurare di notte)
 	var amb := radice.get_node_or_null("AmbienteEsteso") as Node3D
