@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Catalogo delle aree di gioco (4 Giudicati sardi, mappa Giudicati_sardi_2.svg).
 ## Prima di iniziare il giocatore sceglie l'area: si carica solo la sua scena.
-## Gallura, Torres e Arborea sono disponibili; Calari e' ancora un'area vuota
-## da popolare in seguito.
+## Tutti e quattro i Giudicati (Gallura, Torres, Arborea e Calari) sono
+## disponibili e hanno una propria scena dedicata.
 
 const ORDINE := ["gallura", "torres", "arborea", "calari"]
 
@@ -36,10 +36,10 @@ const ZONE := {
 	"calari": {
 		"nome": "Calari",
 		"colore": Color(0.90, 0.65, 0.33, 1.0),
-		"disponibile": false,
-		"stato": "In arrivo",
-		"descrizione": "Area vuota: sarà popolata prossimamente.",
-		"scena": "",
+		"disponibile": true,
+		"stato": "Disponibile",
+		"descrizione": "Monte Calari con sentiero, 2 domus, 2 fonti e Nuraghe 12 in vetta; Pozzo di Santa Cristina, insediamento e territorio.",
+		"scena": "res://worlds/calari/calari_demo.tscn",
 	},
 }
 

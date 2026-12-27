@@ -7,8 +7,8 @@ extends Control
 
 ## Confini mappa ingranditi: il territorio è diviso nei 4 Giudicati sardi
 ## (riferimento Giudicati_sardi_2.svg), il fiume segue perimetro e confini.
-## Gallura, Torres e Arborea hanno le proprie costruzioni; Calari per ora e'
-## vuota. La spiaggia a nord resta fuori mappa.
+## Tutti e quattro i Giudicati (Gallura, Torres, Arborea, Calari) hanno le
+## proprie costruzioni. La spiaggia a nord resta fuori mappa.
 const MONDO_MIN := Vector2(-545.0, -260.0)
 const MONDO_MAX := Vector2(440.0, 565.0)
 
@@ -43,8 +43,8 @@ const RIVER_PONTE_ANTICO := [
 ]
 
 ## Quattro Giudicati sardi (riferimento: Giudicati_sardi_2.svg, Wikimedia Commons),
-## con aree di grandezza simile. Gallura (blu), Torres (viola) e Arborea (verde)
-## hanno le proprie costruzioni; Calari (arancione) per ora e' vuota.
+## con aree di grandezza simile. Tutti e quattro i Giudicati hanno le proprie
+## costruzioni e una scena dedicata.
 const ZONE_GUIDICATI := [
 	{
 		"id": "gallura", "nome": "Gallura", "colore": Color(0.36, 0.60, 0.85, 0.86),
@@ -68,7 +68,7 @@ const ZONE_GUIDICATI := [
 	},
 	{
 		"id": "calari", "nome": "Calari", "colore": Color(0.90, 0.65, 0.33, 0.86),
-		"label": Vector2(205.0, 390.0),
+		"label": Vector2(85.0, 305.0),
 		"poly": [Vector2(-25, 216), Vector2(120, 220), Vector2(332, 214), Vector2(410, 290),
 			Vector2(420, 390), Vector2(310, 500), Vector2(120, 540), Vector2(-30, 500),
 			Vector2(-200, 490), Vector2(-60, 360)],
@@ -90,6 +90,10 @@ const MONTI_ARBOREA := [
 	{"nome": "Montagna Ovest", "centro": Vector2(-432.0, 270.0), "raggio": 84.0},
 	{"nome": "Montagna Est", "centro": Vector2(-160.0, 308.0), "raggio": 76.0},
 ]
+
+## Massiccio di Calari (impronta allungata, raggio mappa comprensivo dei lobi).
+const MONTE_CALARI_CENTRO := Vector2(190.0, 390.0)
+const MONTE_CALARI_RAGGIO := 110.0
 
 var _world: Node = null
 var _markers: Array = []
@@ -135,6 +139,8 @@ func apri(world_node: Node) -> void:
 			_zona_mappa = "torres"
 		elif _world.get_node_or_null("MonteArboreaOvest") != null or _world.get_node_or_null("MonteArboreaEst") != null:
 			_zona_mappa = "arborea"
+		elif _world.get_node_or_null("MonteCalari") != null:
+			_zona_mappa = "calari"
 		elif _world.find_child("MontePulchiana", true, false) != null:
 			_zona_mappa = "gallura"
 	if _zona_mappa == "":
@@ -148,7 +154,7 @@ func apri(world_node: Node) -> void:
 				for p_v in pts:
 					var p: Vector2 = p_v
 					_sentiero.append(p)
-		for nome_m in ["MonteTorres", "MonteArboreaOvest", "MonteArboreaEst"]:
+		for nome_m in ["MonteTorres", "MonteArboreaOvest", "MonteArboreaEst", "MonteCalari"]:
 			var monte_m := _nodo(nome_m)
 			if monte_m == null:
 				continue
@@ -305,6 +311,31 @@ func _raccogli_marker() -> void:
 							else:
 								off_da = Vector2(-42.0, -10.0)
 			_aggiungi(nda.global_position, "domus", String(def_da[1]), false, off_da)
+	# Calari: 2 domus visitabili lungo il sentiero del Monte Calari
+	for def_dc in [
+		["DomusCalari1", "Domus 1", Vector2(14.0, -10.0)],
+		["DomusCalari2", "Domus 2", Vector2(-74.0, 8.0)],
+	]:
+		var ndc := _nodo(String(def_dc[0]))
+		if ndc != null:
+			var off_dc: Vector2 = def_dc[2]
+			if _zona_mappa == "calari":
+				var mpadc := ndc.get_parent() as Node3D
+				if mpadc != null:
+					var cc_c = mpadc.get("centro_mappa")
+					if cc_c is Vector2:
+						var dvc: Vector2 = Vector2(ndc.global_position.x, ndc.global_position.z) - (cc_c as Vector2)
+						if dvc.length() > 0.1:
+							var dir_c := dvc.normalized()
+							if dir_c.x < -0.22:
+								off_dc = Vector2(-86.0, dir_c.y * 10.0 + 5.0)
+							elif dir_c.x > 0.22:
+								off_dc = Vector2(14.0, dir_c.y * 10.0 + 5.0)
+							elif dir_c.y >= 0.0:
+								off_dc = Vector2(-42.0, 24.0)
+							else:
+								off_dc = Vector2(-42.0, -10.0)
+			_aggiungi(ndc.global_position, "domus", String(def_dc[1]), false, off_dc)
 	# Capanne e case
 	for c in _world.get_children():
 		if not (c is Node3D):
@@ -315,7 +346,7 @@ func _raccogli_marker() -> void:
 	var cap := _nodo("CapannaVisitabile")
 	if cap != null:
 		var off_cap := Vector2(-168.0, 5.0)
-		if _zona_mappa == "arborea":
+		if _zona_mappa == "arborea" or _zona_mappa == "calari":
 			off_cap = Vector2(-168.0, -12.0)
 		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, off_cap)
 	var casa := _nodo("CasaPastore")
@@ -332,7 +363,7 @@ func _raccogli_marker() -> void:
 	var casa_rec := _nodo("CasaPastoreRecinto")
 	if casa_rec != null:
 		var off_rec := Vector2(14.0, -10.0)
-		if _zona_mappa == "arborea":
+		if _zona_mappa == "arborea" or _zona_mappa == "calari":
 			off_rec = Vector2(-168.0, -14.0)
 		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del pastore (recinto)", false, off_rec)
 	# Tombe dei giganti
@@ -351,9 +382,15 @@ func _raccogli_marker() -> void:
 	for c in _world.get_children():
 		if c is Node3D and String(c.name).begins_with("FonteNuragica_"):
 			var lab_f := "Fonte"
+			var off_f := Vector2(-42.0, 5.0)
 			if _zona_mappa == "arborea" and String(c.name).contains("Sentiero"):
 				lab_f = ""
-			_aggiungi((c as Node3D).global_position, "fonte", lab_f, false, Vector2(-42.0, 5.0))
+			if _zona_mappa == "calari":
+				if String(c.name).contains("Sentiero"):
+					lab_f = ""
+				elif String(c.name) == "FonteNuragica_Nord":
+					off_f = Vector2(10.0, -4.0)
+			_aggiungi((c as Node3D).global_position, "fonte", lab_f, false, off_f)
 	# Guide della Visita Divulgativa
 	for g_v in get_tree().get_nodes_in_group("guide_visita"):
 		if g_v is Node3D:
@@ -565,6 +602,15 @@ func _draw() -> void:
 			draw_circle(cmm, rmm * 0.68, Color(0.47, 0.39, 0.26, 1.0))
 			draw_circle(cmm, rmm * 0.38, Color(0.55, 0.46, 0.30, 1.0))
 			draw_circle(cmm, rmm * 0.16, Color(0.64, 0.54, 0.36, 1.0))
+	# massiccio di Calari: impronta allungata con due lobi e cima piatta
+	if zona_id == "calari":
+		var cmc := _p2(MONTE_CALARI_CENTRO)
+		var rmc := MONTE_CALARI_RAGGIO * _sc
+		draw_circle(cmc, rmc, Color(0.45, 0.42, 0.34, 1.0))
+		draw_circle(cmc + Vector2(-9.0, 5.0) * _sc, rmc * 0.80, Color(0.52, 0.48, 0.39, 1.0))
+		draw_circle(cmc + Vector2(10.0, -6.0) * _sc, rmc * 0.58, Color(0.59, 0.54, 0.43, 1.0))
+		draw_circle(cmc, rmc * 0.30, Color(0.68, 0.62, 0.48, 1.0))
+		draw_circle(cmc, rmc, Color(0.80, 0.68, 0.42, 0.85), false, 2.2)
 	# sentiero del monte (Gallura)
 	if zona_id == "gallura" and _sentiero.size() >= 2:
 		var pts_s := PackedVector2Array()
@@ -572,8 +618,8 @@ func _draw() -> void:
 			var pp: Vector2 = pv
 			pts_s.append(_p2(pp))
 		draw_polyline(pts_s, Color(0.86, 0.72, 0.44, 0.95), maxf(2.6, 3.2 * _sc), true)
-	# sentieri delle montagne (Torres e Arborea): 2 per montagna fino in vetta
-	if zona_id == "torres" or zona_id == "arborea":
+	# sentieri delle montagne (Torres, Arborea, Calari): fino in vetta
+	if zona_id == "torres" or zona_id == "arborea" or zona_id == "calari":
 		for g_v in _sentieri_monti:
 			var gr: Dictionary = g_v
 			for st_v in (gr["sentieri"] as Array):
@@ -636,6 +682,19 @@ func _draw() -> void:
 					etichetta = String(nomi_a[si])
 				var off_a := Vector2(-146.0, 28.0) if pa.x < centro_a.x else Vector2(14.0, 32.0)
 				_testo_mappa(_p2(pa) + off_a, etichetta, Color(0.95, 0.82, 0.54), 11)
+	if zona_id == "calari":
+		_testo_centrato(_p(MONTE_CALARI_CENTRO.x - 115.0, MONTE_CALARI_CENTRO.y - 55.0), "Monte Calari", Color(1.0, 0.88, 0.66), 15, 4)
+		for g_v in _sentieri_monti:
+			var gr: Dictionary = g_v
+			var sents_c: Array = gr["sentieri"] as Array
+			var nomi_c: Array = gr["nomi"] as Array
+			if sents_c.size() >= 1 and (sents_c[0] as Array).size() > 25:
+				var sc0: Array = sents_c[0] as Array
+				var pc0: Vector2 = sc0[25] as Vector2
+				var et_c := "Sentiero del Calari"
+				if nomi_c.size() >= 1:
+					et_c = String(nomi_c[0])
+				_testo_mappa(_p2(pc0) + Vector2(14.0, -22.0), et_c, Color(0.95, 0.82, 0.54), 12)
 
 	# lampeggio obiettivi missione
 	var missione_attiva := _missione_attiva()
