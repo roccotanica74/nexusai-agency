@@ -201,7 +201,7 @@ Ogni spesa va segnata qui:
 | 20/12/2026 | Correzioni Pozzo Santa Cristina (uscita, pietra nuraghi, visuale/personaggio) + verifica/APK | nessun costo Replicate + ~0,15 $ Vast |
 | 20/12/2026 | Nuraghe +30%/+40% + montagne e fiumi al perimetro + verifica/APK | nessun costo Replicate + ~0,30 $ Vast (stima) |
 | 20/12/2026 | Cielo dinamico + ciclo giorno/notte + uccelli/aquile + falÃ² + verifica/APK | nessun costo Replicate + ~0,27 $ Vast |
-| 27/12/2026 | Area Torres, mappa per Giudicato, visita, prima persona, inventario, Capanna2 + build 1.4.0 (pod 68302802 0,10 USD/h) | ~0,35 $ Vast finora (credito 2,72 USD) |
+| 27/12/2026 | Area Torres, mappa per Giudicato, visita, prima persona, inventario, Capanna2 + build 1.4.0 (pod 68302802 0,10 USD/h) | ~0,40 $ Vast finora (credito 2,67 USD) |
 
 
 ---
