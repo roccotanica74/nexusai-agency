@@ -312,8 +312,9 @@ func _costruisci_mondo(progressivo: bool) -> void:
 
 
 func _build_pintadere() -> void:
-	# Pintadere collezionabili in giro per il villaggio e il bosco.
-	PintadereMondo.popola_esterno(self, "gallura", [
+	# Pintadere collezionabili: 14 vicino al villaggio + 200 sparse in tutta
+	# la Gallura interna al fiume ad anello (fuori da edifici e acqua).
+	var punti: Array = [
 		Vector3(4.5, 0.05, 12.0), Vector3(-5.5, 0.05, 13.0),
 		Vector3(10.0, 0.05, 18.0), Vector3(-12.0, 0.05, 20.0),
 		Vector3(14.0, 0.05, 4.0), Vector3(-14.0, 0.05, 4.0),
@@ -321,7 +322,25 @@ func _build_pintadere() -> void:
 		Vector3(18.0, 0.05, 32.0), Vector3(-24.0, 0.05, 34.0),
 		Vector3(24.0, 0.05, 48.0), Vector3(-28.0, 0.05, 56.0),
 		Vector3(40.0, 0.05, -44.0), Vector3(48.0, 0.05, -56.0),
-	])
+	]
+	punti.append_array(PintadereMondo.punti_sparsi(55119, 200, Rect2(-140.0, -140.0, 280.0, 280.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
+	PintadereMondo.popola_esterno(self, "gallura", punti)
+
+
+func _pintadera_valida(x: float, z: float) -> bool:
+	# Resta dentro il fiume ad anello (margine 12 m dall'acqua) e fuori dagli
+	# edifici/percorsi occupati del villaggio.
+	var ax := absf(x)
+	var az := absf(z)
+	if ax > 140.0 or az > 140.0:
+		return false
+	var dx := maxf(ax - 106.0, 0.0)
+	var dz := maxf(az - 106.0, 0.0)
+	if dx * dx + dz * dz > 34.0 * 34.0:
+		return false
+	if not _libero(x, z, 1.8):
+		return false
+	return Vector2(x - PLAYER_START.x, z - PLAYER_START.z).length() > 3.0
 
 
 func _crea_direttore_audio(id_area: String) -> void:

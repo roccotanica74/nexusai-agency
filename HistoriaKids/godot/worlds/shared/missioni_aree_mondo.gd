@@ -315,6 +315,12 @@ static func _crea_abbeveratoio(parent: Node3D, nome: String, pos: Vector3, targe
 	act.required_tools = ["vaso"]
 	act.consume_tools = false
 	act.toast_text = "Acqua versata nell'abbeveratoio: le pecore sono contente!"
+	# L'abbeveratoio e' un oggetto del mondo: resta sempre utilizzabile, accetta
+	# qualunque Vaso posseduto dal giocatore e richiede che sia pieno d'acqua.
+	act.ripetibile = true
+	act.hide_on_use = false
+	act.vase_require_full = true
+	act.vase_empty_on_use = true
 	var legno := StandardMaterial3D.new()
 	legno.albedo_color = Color(0.42, 0.28, 0.16)
 	legno.roughness = 0.9
@@ -599,8 +605,16 @@ static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 		"Il vaso e' qui vicino a me. La Fonte Sud e' la fonte nuragica in pietra a ovest della casa; l'abbeveratoio e' davanti al recinto.",
 		"Le pecore bevono finalmente! Sei stato di grande aiuto.")
 	_crea_tool(mondo, "VasoCalari", pos_past + Vector3(-1.4, 0.25, 0.8), "vaso", "Vaso")
-	_crea_action(mondo, "FonteSudCalari", Vector3(290.0, 0.45, 467.5), "calari_fonte_sud", "Riempi il Vaso alla Fonte Sud", ["vaso"], false, "Vaso riempito alla Fonte Sud.")
-	_crea_abbeveratoio(mondo, "AbbeveratoioCalari", _davanti_casa(casa_e, Vector3(-9.6, 0.05, 12.3)), "calari_abbeveratoio")
+	var fonte_sud := _crea_action(mondo, "FonteSudCalari", Vector3(290.0, 0.45, 467.5), "calari_fonte_sud", "Riempi il Vaso alla Fonte Sud", ["vaso"], false, "Vaso riempito alla Fonte Sud.")
+	if fonte_sud != null:
+		fonte_sud.ripetibile = true
+		fonte_sud.hide_on_use = false
+		fonte_sud.vase_set_full = true
+	var abb_calari := _crea_abbeveratoio(mondo, "AbbeveratoioCalari", _davanti_casa(casa_e, Vector3(-9.6, 0.05, 12.3)), "calari_abbeveratoio")
+	if abb_calari != null:
+		# Versando l'acqua alle pecore con un vaso pieno (anche riempito altrove)
+		# il gioco riconosce anche il passaggio dell'acqua.
+		abb_calari.extra_events = [{"type": "action", "target": "calari_fonte_sud"}]
 
 	# C3 Il pane del guardiano
 	var cap_ing := mondo.get_node_or_null("CapannaVisitabileIngresso") as Node3D
@@ -656,10 +670,22 @@ static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 		interno = pozzo.get_node_or_null("PozzoInterno") as Node3D
 	if interno != null:
 		_crea_inspect(interno, "OsservazioneVascaPozzo", Vector3(0.0, -3.35, -2.15), "calari_pozzo_vasca", "Vasca del Pozzo Sacro Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos: qui i nuragici celebravano il culto delle acque.")
-		_crea_action(interno, "RiempiVasoPozzo", Vector3(0.95, -3.35, -2.15), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
+		var riempi_pozzo := _crea_action(interno, "RiempiVasoPozzo", Vector3(0.95, -3.35, -2.15), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
+		_configura_riempi_pozzo(riempi_pozzo)
 	else:
 		_crea_inspect(mondo, "OsservazioneVascaPozzo", Vector3(-68.0, 0.8, 400.0), "calari_pozzo_vasca", "Vasca del Pozzo Sacro Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos.")
-		_crea_action(mondo, "RiempiVasoPozzo", Vector3(-67.0, 0.6, 400.0), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
+		var riempi_pozzo2 := _crea_action(mondo, "RiempiVasoPozzo", Vector3(-67.0, 0.6, 400.0), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
+		_configura_riempi_pozzo(riempi_pozzo2)
+
+
+static func _configura_riempi_pozzo(act: QuestActionComponent) -> void:
+	if act == null:
+		return
+	# Riempie il vaso con l'acqua sacra (sorgente), riutilizzabile e con
+	# qualunque Vaso il giocatore possieda.
+	act.ripetibile = true
+	act.hide_on_use = false
+	act.vase_spring_fill = true
 
 
 static func _trova_terrazza(monte: Node3D, nome_nuraghe: String) -> Node3D:

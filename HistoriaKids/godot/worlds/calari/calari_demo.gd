@@ -781,6 +781,10 @@ func _crea_fonte(pos: Vector3, rot_deg: float, nome: String) -> void:
 	corpo.add_child(col)
 	var inter := FONTE_NURAGICA_SCRIPT.new() as Interactable
 	inter.name = "FonteInteragibile"
+	if nome == "Sud":
+		# La Fonte Sud e' quella della missione "L'acqua del gregge": sia E sia
+		# R con il Vaso riempiono il vaso e segnano l'obiettivo.
+		inter.set("action_target", "calari_fonte_sud")
 	radice.add_child(inter)
 	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": 3.2})
 
@@ -1160,12 +1164,24 @@ func _build_fauna_e_oggetti() -> void:
 
 # ---------------------------------------------------------------- player
 func _build_pintadere() -> void:
-	# Pintadere collezionabili in giro per l'insediamento, il borgo e la partenza.
+	# Pintadere collezionabili: 13 vicino ai punti principali + 200 sparse in
+	# tutto il territorio di Calari (fuori dalle montagne e dagli edifici).
 	var punti: Array = []
 	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 36.0, 5, 0.35, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(BORGO_CALARI_CENTRO, 34.0, 4, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(PLAYER_START.x, PLAYER_START.z), 18.0, 4, 0.9, 0.05))
+	punti.append_array(PintadereMondo.punti_sparsi(88119, 200, Rect2(-200.0, 216.0, 620.0, 324.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "calari", punti)
+
+
+func _pintadera_valida(x: float, z: float) -> bool:
+	if not _dentro_territorio_calari(x, z):
+		return false
+	if _dentro_montagne(x, z, 8.0):
+		return false
+	if _punto_occupato_edifici(x, z, 2.0):
+		return false
+	return Vector2(x - PLAYER_START.x, z - PLAYER_START.z).length() > 3.0
 
 
 func _crea_direttore_audio(id_area: String) -> void:

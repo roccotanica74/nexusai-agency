@@ -51,3 +51,34 @@ static func punti_anello(centro: Vector2, raggio: float, quanti: int, angolo_ini
 		var ang := angolo_iniziale + TAU * float(i) / float(maxi(quanti, 1))
 		out.append(Vector3(centro.x + cos(ang) * raggio, y, centro.y + sin(ang) * raggio))
 	return out
+
+
+## Genera punti sparsi in modo deterministico dentro una regione rettangolare
+## (coordinate mondo x,z), accettando solo quelli validati da "valido(x, z)" e
+## mantenendo una distanza minima tra i punti. Restituisce Array di Vector3.
+static func punti_sparsi(seme: int, quanti: int, regione: Rect2, valido: Callable, y: float = 0.05, distanza_minima: float = 4.0) -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seme
+	var tentativi := 0
+	var max_tentativi := maxi(quanti * 600, 1000)
+	var dmin2 := distanza_minima * distanza_minima
+	while out.size() < quanti and tentativi < max_tentativi:
+		tentativi += 1
+		var x := rng.randf_range(regione.position.x, regione.end.x)
+		var z := rng.randf_range(regione.position.y, regione.end.y)
+		if valido.is_valid() and not bool(valido.call(x, z)):
+			continue
+		if dmin2 > 0.0:
+			var troppo_vicino := false
+			for p_v in out:
+				var p := p_v as Vector3
+				var dx := p.x - x
+				var dz := p.z - z
+				if dx * dx + dz * dz < dmin2:
+					troppo_vicino = true
+					break
+			if troppo_vicino:
+				continue
+		out.append(Vector3(x, y, z))
+	return out

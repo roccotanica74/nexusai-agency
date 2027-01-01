@@ -8,6 +8,8 @@ extends Area3D
 @export var water_name: String = "torrente"
 ## true per la sorgente d'acqua della missione principale (acqua buona da riportare).
 @export var is_spring: bool = false
+## Obiettivo missione (tipo "action") da segnare quando si riempie il vaso qui.
+@export var action_target: String = ""
 
 
 func _ready() -> void:

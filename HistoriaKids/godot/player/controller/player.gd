@@ -1033,6 +1033,10 @@ func usa_strumento() -> void:
 				else:
 					if Ui != null:
 						Ui.show_toast("Vaso riempito d'acqua")
+				# Obiettivo missione legato a questa fonte (es. Fonte Sud di Calari):
+				# l'acqua presa con un vaso qualsiasi conta per la missione.
+				if fonte.action_target != "":
+					Quests.notify_event("action", fonte.action_target)
 			elif not vaso_pieno:
 				AudioManager.play_ui("ui_error", -4.0)
 				if Ui != null:

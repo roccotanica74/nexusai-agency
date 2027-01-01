@@ -28,6 +28,7 @@ func _esegui() -> void:
 	_test_badge_vecchie()
 	_test_tutte_nuove()
 	_test_azione()
+	_test_oggetti_missioni()
 	_test_suggerimenti()
 	_test_percorso()
 	_test_tracker_dettagli()
@@ -249,6 +250,41 @@ func _test_azione() -> void:
 	act.queue_free()
 
 
+func _test_oggetti_missioni() -> void:
+	# Qualunque esemplare di strumento posseduto (anche preso in un'altra area)
+	# completa subito l'obiettivo collect_tool della missione attiva.
+	GameState.percorso_strict = false
+	GameState.new_game("luca")
+	Quests.reset_all()
+	if not Quests.accept("calari_raccolto_pane"):
+		_fail("oggetti: accettazione calari_raccolto_pane fallita")
+	else:
+		GameState.add_tool("cesta")
+		if Quests.get_progress("calari_raccolto_pane", "prendi_cesta") == 1:
+			_ok_msg("oggetti: qualunque Cesta posseduta completa l'obiettivo collect_tool")
+		else:
+			_fail("oggetti: collect_tool non sincronizzato con l'inventario (%d)" % Quests.get_progress("calari_raccolto_pane", "prendi_cesta"))
+	# Missione accettata dopo azioni gia' compiute con un altro vaso:
+	# il gioco le riconosce e completa la missione.
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.add_tool("vaso")
+	Quests.notify_event("action", "calari_fonte_sud")
+	Quests.notify_event("action", "calari_abbeveratoio")
+	if not Quests.accept("calari_acqua_gregge"):
+		_fail("oggetti: accettazione calari_acqua_gregge fallita")
+	elif Quests.is_completed("calari_acqua_gregge"):
+		_ok_msg("oggetti: missione gia' fatta con un altro vaso riconosciuta e completata")
+	else:
+		_fail("oggetti: missione non riconosciuta (vaso=%d fonte=%d abb=%d)" % [
+			Quests.get_progress("calari_acqua_gregge", "vaso"),
+			Quests.get_progress("calari_acqua_gregge", "fonte"),
+			Quests.get_progress("calari_acqua_gregge", "abbeveratoio")])
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+
+
 func _test_suggerimenti() -> void:
 	GameState.new_game("luca")
 	Quests.reset_all()
@@ -419,6 +455,103 @@ func _test_help() -> void:
 	await get_tree().process_frame
 
 
+func _test_missione_acqua_calari(mondo: Node3D) -> void:
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	var fonte := mondo.get_node_or_null("FonteSudCalari") as QuestActionComponent
+	var abb := mondo.get_node_or_null("AbbeveratoioCalari") as QuestActionComponent
+	var fonte_nuragica := mondo.get_node_or_null("FonteNuragica_Sud") as Node3D
+	if pl == null or fonte == null or abb == null or fonte_nuragica == null:
+		_fail("acqua calari: nodi o player mancanti")
+		return
+	var ws := fonte_nuragica.find_child("AcquaFonte", true, false) as WaterSourceComponent
+	if ws == null or ws.action_target != "calari_fonte_sud":
+		_fail("acqua calari: sorgente d'acqua con action_target mancante sulla Fonte Sud")
+	# Scenario del bug: vaso preso altrove, fonte e abbeveratoio usati PRIMA di
+	# accettare la missione, poi la missione viene accettata.
+	GameState.percorso_strict = false
+	GameState.new_game("luca")
+	Quests.reset_all()
+	if pl.has_method("svuota_vaso"):
+		pl.call("svuota_vaso")
+	GameState.add_tool("vaso")
+	fonte.call("interact")
+	var vaso_dopo_fonte := str(pl.call("get_vaso_stato")) if pl.has_method("get_vaso_stato") else ""
+	if vaso_dopo_fonte != "FULL":
+		_fail("acqua calari: FonteSudCalari non riempie il vaso (%s)" % vaso_dopo_fonte)
+	abb.call("interact")
+	var vaso_dopo_abb := str(pl.call("get_vaso_stato")) if pl.has_method("get_vaso_stato") else ""
+	if vaso_dopo_abb != "EMPTY":
+		_fail("acqua calari: abbeveratoio non svuota il vaso (%s)" % vaso_dopo_abb)
+	if not fonte.can_interact() or not abb.can_interact():
+		_fail("acqua calari: fonte/abbeveratoio non riutilizzabili dopo l'uso")
+	if Quests.accept("calari_acqua_gregge"):
+		if Quests.is_completed("calari_acqua_gregge"):
+			_ok_msg("acqua calari: missione completata subito con vaso alternativo e azioni gia' fatte")
+		else:
+			# Se non completata subito, le azioni riutilizzabili devono permettere di finirla.
+			fonte.call("interact")
+			abb.call("interact")
+			if Quests.is_completed("calari_acqua_gregge"):
+				_ok_msg("acqua calari: missione completata ripetendo le azioni riutilizzabili")
+			else:
+				_fail("acqua calari: missione bloccata (vaso=%d fonte=%d abb=%d)" % [
+					Quests.get_progress("calari_acqua_gregge", "vaso"),
+					Quests.get_progress("calari_acqua_gregge", "fonte"),
+					Quests.get_progress("calari_acqua_gregge", "abbeveratoio")])
+	else:
+		_fail("acqua calari: accettazione missione fallita")
+	# Vaso vuoto all'abbeveratoio: non deve versare ne' avanzare.
+	GameState.new_game("luca")
+	Quests.reset_all()
+	if pl.has_method("svuota_vaso"):
+		pl.call("svuota_vaso")
+	GameState.add_tool("vaso")
+	Quests.accept("calari_acqua_gregge")
+	abb.call("interact")
+	if Quests.get_progress("calari_acqua_gregge", "abbeveratoio") != 0:
+		_fail("acqua calari: l'abbeveratoio ha accettato un vaso vuoto")
+	else:
+		_ok_msg("acqua calari: l'abbeveratoio richiede il vaso pieno (nessun progresso a vuoto)")
+	# E sulla fonte nuragica (FonteInteragibile) con vaso vuoto: riempie il vaso
+	# e segna l'obiettivo calari_fonte_sud, anche con vaso preso altrove.
+	GameState.new_game("luca")
+	Quests.reset_all()
+	if pl.has_method("svuota_vaso"):
+		pl.call("svuota_vaso")
+	GameState.add_tool("vaso")
+	Quests.accept("calari_acqua_gregge")
+	Ui.call("reset_energia")
+	var fi := fonte_nuragica.get_node_or_null("FonteInteragibile")
+	if fi != null:
+		fi.call("interact")
+	var vaso_dopo_e := str(pl.call("get_vaso_stato")) if pl.has_method("get_vaso_stato") else ""
+	if vaso_dopo_e == "FULL" and Quests.get_progress("calari_acqua_gregge", "fonte") == 1:
+		_ok_msg("acqua calari: E sulla Fonte Nuragica riempie il vaso e segna la Fonte Sud")
+	else:
+		_fail("acqua calari: E sulla fonte non riempie/segana (vaso=%s fonte=%d)" % [vaso_dopo_e, Quests.get_progress("calari_acqua_gregge", "fonte")])
+	# R (AZIONE) con il Vaso equipaggiato vicino alla fonte: usa la sorgente d'acqua.
+	if pl.has_method("svuota_vaso"):
+		pl.call("svuota_vaso")
+	pl.global_position = fonte_nuragica.global_position + Vector3(2.0, 0.4, 0.0)
+	if pl.has_method("equip_tool"):
+		pl.call("equip_tool", "vaso")
+	for i in range(10):
+		await get_tree().physics_frame
+	for i in range(3):
+		await get_tree().process_frame
+	if pl.has_method("usa_strumento"):
+		pl.call("usa_strumento")
+	var vaso_dopo_r := str(pl.call("get_vaso_stato")) if pl.has_method("get_vaso_stato") else ""
+	if vaso_dopo_r == "FULL":
+		_ok_msg("acqua calari: R con il Vaso vicino alla fonte riempie il vaso")
+	else:
+		_fail("acqua calari: R vicino alla fonte non riempie il vaso (%s)" % vaso_dopo_r)
+	Ui.call("reset_energia")
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+
+
 func _test_mondi() -> void:
 	var casi := [
 		["torres", "res://worlds/torres/torres_demo.tscn", [
@@ -506,6 +639,7 @@ func _test_mondi() -> void:
 					_ok_msg("Calari: foro nel prato libero sul vano scala del Pozzo + sorgente acqua")
 				else:
 					_fail("Calari: il terreno copre ancora il vano scala del Pozzo (hit y=%.2f)" % float((colpo.get("position", Vector3.ZERO) as Vector3).y))
+			await _test_missione_acqua_calari(mondo)
 		elif area == "village":
 			# Esempio richiesto: dopo la torcia, la freccia porta al VASO nella capanna.
 			GameState.percorso_strict = false
@@ -524,17 +658,18 @@ func _test_mondi() -> void:
 				_ok_msg("GuidaMissione: freccia verso il VASO nella capanna del Capotribu (passo esplicito)")
 			else:
 				_fail("GuidaMissione: freccia verso il Vaso non visibile o passo errato")
-		# Pintadere collezionabili nel mondo e negli interni visitabili
+		# Pintadere collezionabili: 200 sparse all'aperto + interne ai monumenti
 		var pin_nodi := mondo.find_children("Pintadera_*", "", true, false)
 		var pin_interni := 0
 		for pv in pin_nodi:
 			var pn := pv as Node3D
 			if pn != null and pn.get_parent() != mondo:
 				pin_interni += 1
-		if pin_nodi.size() >= 10 and pin_interni >= 1:
-			_ok_msg(area + ": pintadere nel mondo (%d, di cui %d negli interni)" % [pin_nodi.size(), pin_interni])
+		var pin_esterni := pin_nodi.size() - pin_interni
+		if pin_esterni >= 200 and pin_interni >= 1:
+			_ok_msg(area + ": pintadere nel mondo (%d all'aperto + %d negli interni)" % [pin_esterni, pin_interni])
 		else:
-			_fail(area + ": pintadere insufficienti (%d totali, %d interni)" % [pin_nodi.size(), pin_interni])
+			_fail(area + ": pintadere insufficienti (%d esterni, %d interni)" % [pin_esterni, pin_interni])
 		if pin_nodi.size() > 0:
 			var prima_pin := GameState.pintadere_raccolte
 			var pin0 := pin_nodi[0] as Node3D

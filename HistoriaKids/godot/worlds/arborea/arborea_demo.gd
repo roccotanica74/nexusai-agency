@@ -838,11 +838,23 @@ func _build_fauna_e_oggetti() -> void:
 
 # ---------------------------------------------------------------- player
 func _build_pintadere() -> void:
-	# Pintadere collezionabili in giro per il villaggio e il territorio.
+	# Pintadere collezionabili: 9 vicino ai punti principali + 200 sparse in
+	# tutto il territorio di Arborea (fuori dalle montagne e dagli edifici).
 	var punti: Array = []
 	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 40.0, 5, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE12_POS_ARBOREA.x, NURAGHE12_POS_ARBOREA.z), 40.0, 4, 0.4, 0.05))
+	punti.append_array(PintadereMondo.punti_sparsi(66119, 200, Rect2(-525.0, 150.0, 500.0, 340.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "arborea", punti)
+
+
+func _pintadera_valida(x: float, z: float) -> bool:
+	if not _dentro_territorio_arborea(x, z):
+		return false
+	if _dentro_montagne(x, z, 8.0):
+		return false
+	if _punto_occupato_edifici(x, z, 2.0):
+		return false
+	return Vector2(x - PLAYER_START.x, z - PLAYER_START.z).length() > 3.0
 
 
 func _crea_direttore_audio(id_area: String) -> void:

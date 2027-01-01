@@ -37,6 +37,17 @@ func _build_visual() -> void:
 			modello.scale = Vector3.ONE * 0.19
 			modello.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 			_visual.add_child(modello)
+	# Con centinaia di pintadere per area, oltre una certa distanza non serve
+	# disegnarle: restano comunque raccoglibili avvicinandosi.
+	var mesh_nodes: Array = []
+	if _visual is MeshInstance3D:
+		mesh_nodes.append(_visual)
+	mesh_nodes.append_array(_visual.find_children("*", "MeshInstance3D", true, false))
+	for mn_v in mesh_nodes:
+		var mn := mn_v as MeshInstance3D
+		if mn != null:
+			mn.visibility_range_end = 55.0
+			mn.visibility_range_end_margin = 6.0
 
 
 func _process(delta: float) -> void:

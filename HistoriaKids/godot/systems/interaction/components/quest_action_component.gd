@@ -14,6 +14,20 @@ extends Interactable
 @export var visual_scale: float = 1.0
 @export var area_height: float = 0.45
 @export var hide_on_use: bool = true
+## Se true l'azione resta sempre disponibile (es. fonti, abbeveratoi):
+## il giocatore puo' ripeterla anche dopo averla gia' compiuta.
+@export var ripetibile: bool = false
+## Effetti sul Vaso del giocatore (per usare qualunque vaso posseduto):
+## - vase_set_full: riempie il vaso con acqua normale (non di sorgente);
+## - vase_spring_fill: riempie il vaso con l'acqua della sorgente;
+## - vase_require_full: blocca l'azione se il vaso e' vuoto;
+## - vase_empty_on_use: svuota il vaso dopo l'azione.
+@export var vase_set_full: bool = false
+@export var vase_spring_fill: bool = false
+@export var vase_require_full: bool = false
+@export var vase_empty_on_use: bool = false
+## Eventi extra da notificare dopo l'azione, es. [{"type": "action", "target": "id"}].
+@export var extra_events: Array = []
 
 var used: bool = false
 var _visual: Node3D = null
@@ -47,7 +61,7 @@ func _assicura_forma() -> void:
 
 
 func can_interact() -> bool:
-	return enabled and not used and is_visible_in_tree()
+	return enabled and (ripetibile or not used) and is_visible_in_tree()
 
 
 func _manca_tool() -> String:
@@ -59,7 +73,7 @@ func _manca_tool() -> String:
 
 
 func interact() -> void:
-	if used:
+	if used and not ripetibile:
 		return
 	var manca := _manca_tool()
 	if manca != "":
@@ -69,15 +83,40 @@ func interact() -> void:
 		if Quests != null:
 			Quests.report_struggle("strumento_mancante")
 		return
+	var p := get_tree().get_first_node_in_group("player")
+	if vase_require_full and p != null and p.has_method("get_vaso_stato"):
+		if str(p.call("get_vaso_stato")) != "FULL":
+			AudioManager.play_ui("ui_error", -4.0)
+			if Ui != null:
+				Ui.show_toast("Il Vaso e' vuoto: riempilo d'acqua e riprova.")
+			if Quests != null:
+				Quests.report_struggle("vaso_vuoto")
+			return
 	if consume_tools:
 		for tid_v in required_tools:
 			GameState.remove_tool(str(tid_v))
-	used = true
+	if not ripetibile:
+		used = true
 	AudioManager.play_sfx("item_pickup", -2.0)
+	if p != null:
+		if vase_set_full and p.has_method("get_vaso_stato") and p.has_method("imposta_vaso_stato"):
+			# Non sovrascrive un vaso gia' pieno (es. acqua sacra della sorgente).
+			if str(p.call("get_vaso_stato")) != "FULL":
+				p.call("imposta_vaso_stato", "FULL", false)
+		if vase_spring_fill and p.has_method("imposta_vaso_stato"):
+			p.call("imposta_vaso_stato", "FULL", true)
+			if Quests != null:
+				Quests.notify_event("fill_vase", "sorgente")
+		if vase_empty_on_use and p.has_method("svuota_vaso"):
+			p.call("svuota_vaso")
 	if Quests != null:
 		Quests.notify_event(action_type, target_id)
+		for ev_v in extra_events:
+			if ev_v is Dictionary:
+				var ev: Dictionary = ev_v as Dictionary
+				Quests.notify_event(str(ev.get("type", "")), str(ev.get("target", "")))
 	if Ui != null and toast_text != "":
 		Ui.show_toast(toast_text)
-	if hide_on_use:
+	if not ripetibile and hide_on_use:
 		enabled = false
 		visible = false

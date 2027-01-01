@@ -71,6 +71,9 @@ var completed_quests: Array = []
 var quest_progress: Dictionary = {}
 ## Stato della macchina a stati delle missioni principali (es. prova_capotribu).
 var quest_states: Dictionary = {}
+## Azioni/eventi di mondo gia' compiuti (es. "action:calari_fonte_sud"):
+## il gioco riconosce cio' che il giocatore ha gia' fatto, con qualunque oggetto.
+var azioni_fatte: Array = []
 ## Stato del vaso del giocatore: "EMPTY" o "FULL"; vase_from_spring indica
 ## se l'acqua e' stata raccolta alla sorgente (necessaria per la consegna).
 var vase_state: String = "EMPTY"
@@ -160,6 +163,7 @@ func reset_progress() -> void:
 	completed_quests = []
 	quest_progress = {}
 	quest_states = {}
+	azioni_fatte = []
 	vase_state = "EMPTY"
 	vase_from_spring = false
 	missione_1_attiva = false
@@ -502,6 +506,20 @@ func is_quest_active(quest_id: String) -> bool:
 
 # ---------------------------------------------------------------- pintadere (monete collezionabili)
 
+func segna_azione(event_type: String, target_id: String) -> void:
+	if event_type == "" or target_id == "":
+		return
+	var chiave := event_type + ":" + target_id
+	if not (chiave in azioni_fatte):
+		azioni_fatte.append(chiave)
+
+
+func ha_azione(event_type: String, target_id: String) -> bool:
+	if event_type == "" or target_id == "":
+		return false
+	return (event_type + ":" + target_id) in azioni_fatte
+
+
 func ha_pintadera(id: String) -> bool:
 	return id != "" and id in pintadere_ids
 
@@ -539,6 +557,7 @@ func save_game() -> bool:
 		"completed_quests": completed_quests,
 		"quest_progress": quest_progress,
 		"quest_states": quest_states,
+		"azioni_fatte": azioni_fatte,
 		"vase_state": vase_state,
 		"vase_from_spring": vase_from_spring,
 		"missione_1_attiva": missione_1_attiva,
@@ -603,6 +622,7 @@ func load_game() -> bool:
 	if typeof(qs) == TYPE_DICTIONARY:
 		for qid in qs.keys():
 			quest_states[str(qid)] = str(qs[qid])
+	azioni_fatte = _leggi_stringhe(data.get("azioni_fatte", []))
 	vase_state = str(data.get("vase_state", "EMPTY")).to_upper()
 	if vase_state != "FULL":
 		vase_state = "EMPTY"
@@ -654,6 +674,7 @@ func new_game(char_id: String) -> void:
 	completed_quests = []
 	quest_progress = {}
 	quest_states = {}
+	azioni_fatte = []
 	vase_state = "EMPTY"
 	vase_from_spring = false
 	missione_1_attiva = false

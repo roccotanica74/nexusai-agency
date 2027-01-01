@@ -349,14 +349,8 @@ func _costruisci_casa_pastore() -> void:
 				m2.roughness = 0.92
 				m2.metallic_specular = 0.22
 				mi.set_surface_override_material(si, m2)
-	# masso dietro la casa per raccordarla alla parete rocciosa del monte
-	var mr := MeshInstance3D.new()
-	mr.name = "MassoRetroCasaPastore"
-	mr.mesh = _crea_roccia_mesh(1123, dim.x * 0.72, 5.0, 2.6)
-	mr.material_override = _mat_roccia
-	mr.position = Vector3(0.0, 1.7, -(dim.z * 0.5) - 2.05)
-	mr.rotation.y = 0.28
-	radice.add_child(mr)
+	# (Rimosso il vecchio masso dietro la casa: era enorme e copriva la visuale
+	# dal retro e di lato. La casa e' gia' addossata alla parete del monte.)
 	# collisione scatolare della casa
 	var corpo := StaticBody3D.new()
 	corpo.name = "CollisioneCasaPastore"

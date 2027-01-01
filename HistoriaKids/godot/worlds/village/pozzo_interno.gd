@@ -550,6 +550,7 @@ func _costruisci_fonte_acqua() -> void:
 	fonte.name = "AcquaVascaPozzo"
 	fonte.water_name = "Pozzo Sacro Cristina"
 	fonte.is_spring = true
+	fonte.action_target = "calari_riempi_vaso_pozzo"
 	fonte.position = Vector3(0.0, Y_FLOOR + 0.55, CH_Z)
 	var cs := CollisionShape3D.new()
 	cs.name = "Shape"

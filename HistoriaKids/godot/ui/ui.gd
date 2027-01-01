@@ -9,7 +9,7 @@ const MANO_ICON := preload("res://assets/icons/ui/mano.png")
 const PINTADERA_ICON := preload("res://assets/icons/ui/pintadera.png")
 const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
 ## Versione del gioco mostrata sotto il joystick insieme agli FPS.
-const VERSIONE_GIOCO := "2.2.3"
+const VERSIONE_GIOCO := "2.2.4"
 
 var move_vector := Vector2.ZERO
 var run_held := false

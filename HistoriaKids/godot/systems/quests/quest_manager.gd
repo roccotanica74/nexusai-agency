@@ -120,6 +120,8 @@ func _ready() -> void:
 		if qn != null:
 			quests[qn.id] = qn
 	_hint_state = get_main_quest_state()
+	if not GameState.inventory_changed.is_connected(_on_inventory_changed):
+		GameState.inventory_changed.connect(_on_inventory_changed)
 
 
 func _process(delta: float) -> void:
@@ -347,10 +349,15 @@ func accept(id: String) -> bool:
 			if o != null:
 				prog[o.id] = 0
 		GameState.quest_progress[id] = prog
-	# Azioni gia' compiute in anticipo: strumenti posseduti (anche da altre aree).
+	# Azioni gia' compiute in anticipo: strumenti posseduti (anche da altre aree)
+	# e azioni di mondo gia' svolte (fonte, abbeveratoio, ecc.).
 	for obj in q.objectives:
 		var o2 := obj as QuestObjective
-		if o2 != null and o2.type == "collect_tool" and GameState.has_tool(o2.target_id):
+		if o2 == null:
+			continue
+		if o2.type == "collect_tool" and GameState.has_tool(o2.target_id):
+			_set_progress_silent(id, o2.id, o2.required)
+		elif _azione_soddisfa(o2):
 			_set_progress_silent(id, o2.id, o2.required)
 	if not q.sequential:
 		_hint_timer_q[id] = 0.0
@@ -369,7 +376,12 @@ func accept(id: String) -> bool:
 		GameState.save_game()
 	quest_accepted.emit(id)
 	AudioManager.play_sfx("quest_accept", -2.0)
-	if Ui != null:
+	var completata_subito := false
+	if not q.sequential:
+		# Se il giocatore aveva gia' fatto tutto (con altri oggetti/azioni),
+		# la missione si chiude subito anziche' restare bloccata.
+		completata_subito = evaluate(id)
+	if Ui != null and not completata_subito:
 		Ui.show_toast("Missione accettata: " + q.title)
 		if Ui.has_method("show_reward"):
 			Ui.show_reward("Nuova missione: " + q.title)
@@ -378,6 +390,18 @@ func accept(id: String) -> bool:
 		if Ui != null and Ui.has_method("update_quest_tracker"):
 			Ui.update_quest_tracker()
 	return true
+
+
+## true se l'obiettivo (una tantum, non a conteggio) e' gia' stato soddisfatto
+## da un'azione di mondo registrata in GameState.azioni_fatte.
+func _azione_soddisfa(o: QuestObjective) -> bool:
+	if o == null or o.type == "collect_tool" or o.target_id == "":
+		return false
+	# Obiettivi a piu' colpi/raccolte: serve l'evento ripetuto, non basta
+	# averne fatto uno in passato.
+	if o.type == "gather" or o.type == "target" or o.required > 1:
+		return false
+	return GameState.ha_azione(o.type, o.target_id)
 
 
 func get_progress(id: String, objective_id: String) -> int:
@@ -719,7 +743,59 @@ func sync_with_world() -> void:
 		Ui.update_quest_tracker()
 
 
+var _sync_inventario_in_corso := false
+
+
+## Quando il giocatore ottiene (o perde) uno strumento, le missioni attive
+## registrano subito gli obiettivi "collect_tool" soddisfatti: vale qualunque
+## esemplare dello strumento, non solo quello indicato dalla missione.
+func _on_inventory_changed() -> void:
+	if _sync_inventario_in_corso:
+		return
+	_sync_inventario_in_corso = true
+	var cambiati: Array = []
+	for id_v in GameState.active_quests.duplicate():
+		var id := str(id_v)
+		var q := get_quest(id)
+		if q == null:
+			continue
+		if not GameState.quest_progress.has(id) or typeof(GameState.quest_progress[id]) != TYPE_DICTIONARY:
+			GameState.quest_progress[id] = {}
+		var prog: Dictionary = GameState.quest_progress[id]
+		for obj in q.objectives:
+			var o := obj as QuestObjective
+			if o == null or o.type != "collect_tool" or o.target_id == "":
+				continue
+			if not GameState.has_tool(o.target_id):
+				continue
+			if int(prog.get(o.id, 0)) < o.required:
+				prog[o.id] = o.required
+				cambiati.append([id, o.id])
+	_sync_inventario_in_corso = false
+	if cambiati.is_empty():
+		return
+	for coppia in cambiati:
+		quest_progressed.emit(str(coppia[0]), str(coppia[1]))
+	for id_v in GameState.active_quests.duplicate():
+		var id := str(id_v)
+		var q := get_quest(id)
+		if q == null:
+			continue
+		if not q.sequential:
+			evaluate(id)
+		else:
+			_sync_main_state()
+	GameState.quest_changed.emit()
+	if Ui != null and Ui.has_method("update_quest_tracker"):
+		Ui.update_quest_tracker()
+	if get_tree().get_first_node_in_group("player") != null:
+		GameState.save_game()
+
+
 func notify_event(type: String, target_id: String = "", amount: int = 1) -> void:
+	# Registra l'evento di mondo anche se nessuna missione e' attiva: cosi'
+	# quando la missione verra' accettata il gioco sapra' cosa e' gia' stato fatto.
+	GameState.segna_azione(type, target_id)
 	for id_v in GameState.active_quests.duplicate():
 		var id := str(id_v)
 		var q := get_quest(id)
@@ -773,6 +849,12 @@ func evaluate(id: String) -> bool:
 		var o := obj as QuestObjective
 		if o == null or o.optional:
 			continue
+		# Riconosce gli strumenti posseduti e le azioni gia' compiute anche se
+		# l'evento non e' passato da notify_event (es. caricamento salvataggio).
+		if o.type == "collect_tool" and GameState.has_tool(o.target_id):
+			_set_progress_silent(id, o.id, o.required)
+		elif _azione_soddisfa(o):
+			_set_progress_silent(id, o.id, o.required)
 		if get_progress(id, o.id) < o.required:
 			tutti = false
 			break

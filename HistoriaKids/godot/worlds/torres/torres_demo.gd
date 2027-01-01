@@ -846,13 +846,25 @@ func _build_fauna_e_oggetti() -> void:
 
 # ---------------------------------------------------------------- player
 func _build_pintadere() -> void:
-	# Pintadere collezionabili in giro per il villaggio e il territorio.
+	# Pintadere collezionabili: 17 vicino ai punti principali + 200 sparse in
+	# tutto il territorio di Torres (fuori dalla montagna e dagli edifici).
 	var punti: Array = []
 	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 42.0, 8, 0.3, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z), 40.0, 3, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE12_TORRES_POS.x, NURAGHE12_TORRES_POS.z), 39.0, 3, 1.2, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE2_TORRES_POS.x, NURAGHE2_TORRES_POS.z), 39.0, 3, 0.6, 0.05))
+	punti.append_array(PintadereMondo.punti_sparsi(77119, 200, Rect2(-525.0, -220.0, 450.0, 370.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "torres", punti)
+
+
+func _pintadera_valida(x: float, z: float) -> bool:
+	if not _dentro_territorio_torres(x, z):
+		return false
+	if Vector2(x, z).distance_to(CENTRO_MONTE) < RAGGIO_MONTE * 1.18 + 8.0:
+		return false
+	if _punto_occupato_edifici(x, z, 2.0):
+		return false
+	return Vector2(x - PLAYER_START.x, z - PLAYER_START.z).length() > 3.0
 
 
 func _crea_direttore_audio(id_area: String) -> void:
