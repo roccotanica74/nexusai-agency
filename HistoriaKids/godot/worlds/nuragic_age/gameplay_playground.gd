@@ -137,6 +137,10 @@ func _ready() -> void:
 	if Quests != null:
 		Quests.sync_with_world()
 	_ripristina_stato_missione()
+	AudioManager.set_interno(false)
+	AudioManager.set_area("playground")
+	AudioManager.set_zone("playground")
+	AudioManager.set_ambience("prato")
 	Ui.set_tool_hint("")
 	Ui.show_hud()
 	Ui.show_toast("Il villaggio ha bisogno d'acqua: parla con il Capotribu")
@@ -1238,7 +1242,7 @@ func _aggiorna_audio_ambiente(delta: float) -> void:
 	_audio_timer = 0.3
 	var p := _player.global_position
 	if is_inside_interior(p):
-		AudioManager.set_interno(true)
+		AudioManager.set_interno(true, "grotta")
 		AudioManager.set_ambience("grotta")
 		return
 	AudioManager.set_interno(false)

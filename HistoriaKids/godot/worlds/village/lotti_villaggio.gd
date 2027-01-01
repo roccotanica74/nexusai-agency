@@ -3,7 +3,7 @@ extends Node3D
 ## Gestore dei primi lotti acquistabili attorno al villaggio.
 ## Ogni lotto nasce come segnaposto; quando il backend restituisce una
 ## proprietà approvata, viene costruito l'edificio corrispondente riusando
-## i modelli esistenti (Capanna del Capotribù, Casa del pastore, Nuraghe).
+## i modelli esistenti (Capanna del Capotribù, Casa del Pastore, Nuraghe).
 ## I prezzi di bottega e fattoria dipendono dalla distanza dal centro piazza.
 
 const CAPANNA_LOTTO := preload("res://worlds/village/lotti/lotto_capanna.gd")
@@ -37,7 +37,7 @@ const LOTTI := [
 		"code": "DEMO-F01",
 		"category": "farm",
 		"name": "Fattoria del sole",
-		"description": "Fattoria vicina al centro del villaggio, con casa del pastore.",
+		"description": "Fattoria vicina al centro del villaggio, con Casa del Pastore.",
 		"pos": Vector3(14.0, 0.0, 2.0),
 		"rot": 90.0,
 		"radius": 5.5,
@@ -72,8 +72,8 @@ const LOTTI := [
 	{
 		"code": "DEMO-C01",
 		"category": "house",
-		"name": "Casa del pastore del sole",
-		"description": "Casa del pastore con interno visitabile, vicino al villaggio.",
+		"name": "Casa del Pastore del sole",
+		"description": "Casa del Pastore con interno visitabile, vicino al villaggio.",
 		"pos": Vector3(24.0, 0.0, -14.0),
 		"rot": 90.0,
 		"radius": 6.0,
@@ -81,8 +81,8 @@ const LOTTI := [
 	{
 		"code": "DEMO-C02",
 		"category": "house",
-		"name": "Casa del pastore degli ulivi",
-		"description": "Casa del pastore con interno visitabile, affacciata sulla campagna.",
+		"name": "Casa del Pastore degli ulivi",
+		"description": "Casa del Pastore con interno visitabile, affacciata sulla campagna.",
 		"pos": Vector3(-30.0, 0.0, 32.0),
 		"rot": 0.0,
 		"radius": 6.0,
@@ -91,7 +91,7 @@ const LOTTI := [
 		"code": "DEMO-N01",
 		"category": "nuraghe",
 		"name": "Nuraghe della collina",
-		"description": "Nuraghe monotorre acquisibile come proprietà.",
+		"description": "Nuraghe Monotorre 1 acquisibile come proprietà.",
 		"pos": Vector3(30.0, 0.0, 20.0),
 		"rot": 135.0,
 		"radius": 4.5,

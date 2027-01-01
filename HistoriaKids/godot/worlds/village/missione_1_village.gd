@@ -9,7 +9,7 @@ extends Node3D
 ##       (DomusInterno, ingresso strisciando dal portello basso);
 ##     * vaso nuragico da prendere in un angolo della camera interna.
 ## - Prima Domus: bastone da raccogliere vicino alla facciata.
-## - Pozzo di Santa Cristina in cima al sentiero del monte, con un fuoco sempre
+## - Pozzo Sacro Cristina in cima al sentiero del monte, con un fuoco sempre
 ##   acceso vicino al pozzo e la vasca d'acqua (WaterSourceComponent).
 ## Nessuna geometria inventata: niente torrente, barriere, scatole o sorgenti finte.
 
@@ -120,7 +120,7 @@ func _collega_seconda_domus() -> void:
 		_fuoco_pos = _fuoco_domus.global_position
 		_punto_accensione = _fuoco_domus.get_node_or_null("AccensioneTorcia") as TorchIgnitionComponent
 	# Il vaso nuragico non e' piu' nella domus: si prende nella capanna del Capotribu,
-	# mentre tavola e pagnotta sono nella camera del nuraghe monotorre.
+	# mentre tavola e pagnotta sono nella camera del Nuraghe Monotorre 1.
 
 
 func _ripristina_stato() -> void:
@@ -191,7 +191,7 @@ func _physics_process(_delta: float) -> void:
 	# 3. vaso gia' preso nella capanna: entrando nella grotta si prosegue verso il Pozzo
 	if _in_grotta(p) and Quests.get_progress(MAIN_QUEST, "prendi_vaso") >= 1 and Quests.get_progress(MAIN_QUEST, "accendi_braciere") < 1:
 		Quests.notify_event("light", "braciere_grotta")
-	# 4. arrivo al Pozzo di Santa Cristina in cima al sentiero
+	# 4. arrivo al Pozzo Sacro Cristina in cima al sentiero
 	if Quests.get_progress(MAIN_QUEST, "accendi_braciere") >= 1 and Quests.get_progress(MAIN_QUEST, "risolvi_enigma") < 1 and _al_pozzo(p):
 		Quests.notify_event("solve_puzzle", "playground_pressione")
 	# 5. discesa nella camera a tholos davanti alla vasca

@@ -3,9 +3,9 @@ extends Node3D
 ## Area del Giudicato di Calari: un grande massiccio di calcare (Monte Calari)
 ## con profilo a mesa, impronta allungata e due speroni; un solo sentiero
 ## porta in vetta passando davanti a 2 domus visitabili e 2 fonti d'energia,
-## e in cima c'e' il Nuraghe Losa visitabile. All'ingresso del sentiero: 2
+## e in cima c'e' il Nuraghe Trilobato visitabile. All'ingresso del sentiero: 2
 ## fuochi e una capanna visitabile. Nel territorio: insediamento con Capanna
-## del Capotribu' e Santu Antine, capanne, Nuraghe 2, Pozzo di Santa Cristina,
+## del Capotribu' e Nuraghe Quadrilobato, capanne, Nuraghe Monotorre 2, Pozzo Sacro Cristina,
 ## case del pastore, fonti, vegetazione, erba, uccelli e orizzonte dedicato.
 
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
@@ -13,6 +13,7 @@ const MONTE_CALARI := preload("res://worlds/calari/monte_calari.gd")
 const ORIZZONTE_CALARI := preload("res://worlds/calari/orizzonte_calari.gd")
 const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
 const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
+const AUDIO_ZONE_DIRECTOR := preload("res://worlds/shared/audio_zone_director.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -37,8 +38,14 @@ const CAPANNA_SCENE := preload("res://assets/models/Capanna_v01.glb")
 const CAPANNA2_SCENE := preload("res://assets/models/Capanna2_v01.glb")
 const CAPANNA_RIUNIONI_SCENE := preload("res://assets/models/CapannaRiunioni_v01.glb")
 const NURAGHE2_SCENE := preload("res://assets/models/Nuraghe2_v01.glb")
+const NURAGHE_SCENE := preload("res://assets/models/Nuraghe_v01.glb")
+const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
+const TOMBA_SCENE := preload("res://assets/models/TombaGiganti_v01.glb")
+const TOMBA2_SCENE := preload("res://assets/models/TombaGiganti2_v01.glb")
+const POZZO_SCENE := preload("res://assets/models/PozzoTempiesu_v01.glb")
 const DOMUS_NURAGICA := preload("res://assets/models/domus/DomusNuragica.glb")
 const DOMUS_FATE := preload("res://assets/models/domus/DomusDelleFate.glb")
+const DOMUS_NECROPOLI := preload("res://assets/models/domus/DomusNecropoli.glb")
 const CASA_PASTORE_MONTAGNA := preload("res://worlds/calari/casa_pastore_montagna.gd")
 const CASA_PASTORE_RECINTO := preload("res://worlds/village/casa_pastore_fiume.gd")
 const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
@@ -51,15 +58,21 @@ const MONTE_CALARI_ALTEZZA := 86.0
 const INSEDIAMENTO_CENTRO := Vector2(195.0, 252.0)
 const CAPANNA_CAPOTRIBU_POS := Vector3(195.0, 0.0, 252.0)
 const SANTUANTINE_POS_CALARI := Vector3(125.0, 0.0, 257.0)
-## Casa del pastore stile Monte Pulchiana nel lobo ovest.
+## Casa del Pastore stile Monte Pulchiana nel lobo ovest.
 const CASA_PASTORE_OVEST_POS := Vector3(-120.0, 0.0, 442.0)
-## Casa del pastore con recinto sul lato est/sud-est.
+## Casa del Pastore con recinto sul lato est/sud-est.
 const CASA_PASTORE_EST_POS := Vector3(335.0, 0.0, 435.0)
-## Nuraghe 2 con 5 capanne e borgo ai piedi del Monte Calari (5 capanne).
+## Nuraghe Monotorre 2 con 5 capanne e borgo ai piedi del Monte Calari (5 capanne).
 const NURAGHE2_POS_CALARI := Vector3(345.0, 0.0, 345.0)
+## Monumenti mancanti (presenti nelle altre aree) nelle zone libere vicino ai villaggi.
+const NURAGHE1_POS_CALARI := Vector3(105.0, 0.0, 500.0)
+const NURAGHE12_POS_CALARI := Vector3(95.0, 0.0, 305.0)
+const TOMBA_CALARI_POS := Vector3(95.0, 0.0, 455.0)
+const TOMBA2_CALARI_POS := Vector3(255.0, 0.0, 230.0)
+const POZZO_TEMP_CALARI_POS := Vector3(70.0, 0.0, 430.0)
 const BORGO_CALARI_CENTRO := Vector2(60.0, 485.0)
 const NURAGHE_SCALA_CALARI := 1.30
-## Pozzo di Santa Cristina nel lobo ovest, con interno visitabile.
+## Pozzo Sacro Cristina nel lobo ovest, con interno visitabile.
 const POZZO_POS := Vector3(-68.0, 0.0, 400.0)
 const POZZO_ROT_DEG := 65.0
 const FONTI_TERRITORIO := [
@@ -118,7 +131,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		await CARICAMENTO.passo(self, 0.89, "Calari: costruzione del Monte Calari...")
 	_build_monte_calari()
 	if progressivo:
-		await CARICAMENTO.passo(self, 0.93, "Calari: insediamento e nuraghe Losa...")
+		await CARICAMENTO.passo(self, 0.93, "Calari: insediamento e Nuraghe Trilobato...")
 	_build_insediamento_nord()
 	_build_nuraghe_e_capanne()
 	_build_ingresso_calari()
@@ -127,6 +140,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_pozzo_santa_cristina()
 	_build_fonti()
 	_build_case_pastore()
+	_build_monumenti_mancanti()
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.955, "Calari: alberi e vegetazione...")
 	_build_vegetazione_territorio()
@@ -138,6 +152,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_fauna_e_oggetti()
 	MissioniAreeMondo.popola_calari(self, _monte)
 	_build_player()
+	_crea_direttore_audio("calari")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
 	ciclo.set("posizioni_falo", [])
@@ -152,11 +167,10 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	if era_visita:
 		Ui.show_toast("Calari: visita guidata in preparazione, esplorazione libera")
 	else:
-		Ui.show_toast("Calari: segui il sentiero fino al Nuraghe Losa in vetta e scopri il Pozzo di Santa Cristina")
+		Ui.show_toast("Calari: segui il sentiero fino al Nuraghe Trilobato in vetta e scopri il Pozzo Sacro Cristina")
 	Ui.update_quest_tracker()
 	GameState.save_game()
-	AudioManager.set_zone("villaggio")
-	AudioManager.set_ambience("prato")
+	AudioManager.set_area("calari")
 	AudioManager.set_interno(false)
 	if OS.has_feature("web"):
 		if progressivo:
@@ -174,6 +188,8 @@ func _build_monte_calari() -> void:
 			"dim": Vector3(8.086, 4.2, 1.966), "zona": 5.3, "tappo": true, "masso_retro": true},
 		{"sentiero": 0, "t": 0.56, "tipo": "fate", "nome": "DomusCalari2", "modello": DOMUS_FATE,
 			"dim": Vector3(8.577, 2.5, 3.825), "zona": 5.8, "tappo": false, "masso_retro": false},
+		{"sentiero": 0, "t": 0.82, "tipo": "necropoli", "nome": "DomusCalari3", "modello": DOMUS_NECROPOLI,
+			"dim": Vector3(8.327, 3.0, 8.563), "zona": 6.6, "tappo": false, "masso_retro": false},
 	]
 	_monte = MONTE_CALARI.new() as Node3D
 	_monte.name = "MonteCalari"
@@ -241,7 +257,7 @@ func _aggiungi_quad_terreno(tris: Array, x0: float, z0: float, x1: float, z1: fl
 
 
 func _build_ground() -> void:
-	# Prato con foro per la scala del Pozzo di Santa Cristina: senza il foro il
+	# Prato con foro per la scala del Pozzo Sacro Cristina: senza il foro il
 	# piano visivo e la collisione a y=0 coprivano l'interno visitabile del pozzo.
 	var body := StaticBody3D.new()
 	body.name = "Ground"
@@ -347,7 +363,7 @@ func _build_insediamento_nord() -> void:
 	add_child(cap)
 	_edifici_zone.append({"pos": Vector2(CAPANNA_CAPOTRIBU_POS.x, CAPANNA_CAPOTRIBU_POS.z), "r": 5.2})
 	FAUNA.aggiungi_torcia_capanna(cap)
-	# Nuraghe Santu Antine poco piu' a ovest
+	# Nuraghe Quadrilobato poco piu' a ovest
 	_costruisci_santu_antine()
 	# 12 capanne attorno alla Capanna del Capotribu': 4 per ciascuna tipologia
 	var tipi: Array = [
@@ -364,7 +380,7 @@ func _build_insediamento_nord() -> void:
 		var yaw := atan2(dir.x, dir.y)
 		var nome := "CapannaCalari_%s_%d" % [String(tp["nome"]), int(i / 3) + 1]
 		_costruisci_edificio(nome, tp["scena"] as PackedScene, Vector3(x, 0.0, z), yaw, float(tp["h"]), float(tp["r"]))
-	# 6 capanne vicino al lato dell'ingresso di Santu Antine (2 per tipologia)
+	# 6 capanne vicino al lato dell'ingresso del Nuraghe Quadrilobato (2 per tipologia)
 	var angoli_sa: Array = [8.0, 68.0, 128.0, 188.0, 248.0, 308.0]
 	var raggi_sa: Array = [25.0, 27.0, 26.0, 25.0, 27.0, 26.0]
 	for j in range(6):
@@ -400,16 +416,16 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: f
 	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": raggio})
 
 
-# ---------------------------------------------------------------- Nuraghe 2 e capanne sparse
+# ---------------------------------------------------------------- Nuraghe Monotorre 2 e capanne sparse
 func _build_nuraghe_e_capanne() -> void:
-	# Nuraghe 2 in pietra nel settore est; il Nuraghe Losa e' invece in cima al Monte Calari.
+	# Nuraghe Monotorre 2 in pietra nel settore est; il Nuraghe Trilobato e' invece in cima al Monte Calari.
 	_costruisci_nuraghe_area("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS_CALARI, 180.0, 11.0, 8.0)
 	var tipi: Array = [
 		{"scena": CAPANNA_SCENE, "nome": "Capanna1", "h": 3.8, "r": 2.3},
 		{"scena": CAPANNA2_SCENE, "nome": "Capanna2", "h": 3.5, "r": 2.45},
 		{"scena": CAPANNA_RIUNIONI_SCENE, "nome": "Riunioni", "h": 3.6, "r": 3.1},
 	]
-	# 5 capanne miste attorno a Nuraghe 2 + 5 capanne nel borgo ai piedi del Monte Calari.
+	# 5 capanne miste attorno a Nuraghe Monotorre 2 + 5 capanne nel borgo ai piedi del Monte Calari.
 	var disposizioni: Array = [
 		{"nome": "Nuraghe2", "centro": NURAGHE2_POS_CALARI,
 			"angoli": [15.0, 82.0, 150.0, 220.0, 295.0], "raggi": [25.0, 27.0, 26.0, 24.0, 27.0],
@@ -511,7 +527,7 @@ func _build_ingresso_calari() -> void:
 
 
 func _build_fuochi_losa() -> void:
-	# I 2 fuochi sempre accesi sono in vetta, ai lati dell'ingresso del Nuraghe Losa
+	# I 2 fuochi sempre accesi sono in vetta, ai lati dell'ingresso del Nuraghe Trilobato
 	# (vestibolo rivolto a sud, verso il sentiero).
 	var nura := _monte.get_node_or_null("NuragheLosa") as Node3D
 	if nura == null:
@@ -533,7 +549,7 @@ func _build_fuochi_losa() -> void:
 		f.position = Vector3(pos_f.x, y + 0.02, pos_f.y)
 		f.set("zona", "calari")
 		f.set("sempre_acceso", true)
-		f.set("nome_fuoco", "fuoco d'ingresso del Nuraghe Losa")
+		f.set("nome_fuoco", "fuoco d'ingresso del Nuraghe Trilobato")
 		add_child(f)
 		f.call("accendi", true)
 		_edifici_zone.append({"pos": pos_f, "r": 1.25})
@@ -658,7 +674,7 @@ func _respawn_fiume(pl: CharacterBody3D, indice: int, f: Dictionary, per_regola:
 		Quests.report_struggle("fiume")
 
 
-# ---------------------------------------------------------------- Pozzo di Santa Cristina
+# ---------------------------------------------------------------- Pozzo Sacro Cristina
 func _build_pozzo_santa_cristina() -> void:
 	# Pozzo con interno visitabile: si entra dall'apertura frontale del modello
 	# (+Z locale), si scende la scala fino alla camera a tholos sotto la torre.
@@ -821,7 +837,7 @@ func _prepara_billboard(n: Node3D) -> void:
 
 # ---------------------------------------------------------------- case del pastore
 func _build_case_pastore() -> void:
-	# 1) Casa del pastore come quella sul Monte Pulchiana: modello, interno
+	# 1) Casa del Pastore come quella sul Monte Pulchiana: modello, interno
 	#    con oggetti raccoglibili, focolare, tessitrice, madre con bambino,
 	#    contadino con zappa, fumo dal tetto e 5 pecore nel cortile.
 	var casa_m := CASA_PASTORE_MONTAGNA.new() as Node3D
@@ -830,7 +846,7 @@ func _build_case_pastore() -> void:
 	casa_m.rotation.y = deg_to_rad(48.0)
 	add_child(casa_m)
 	_edifici_zone.append({"pos": Vector2(CASA_PASTORE_OVEST_POS.x, CASA_PASTORE_OVEST_POS.z), "r": 9.5})
-	# 2) Casa del pastore con recinto come quella vicino al fiume in Gallura:
+	# 2) Casa del Pastore con recinto come quella vicino al fiume in Gallura:
 	#    casa con interno, recinto con 8 pecore dentro e 5 fuori.
 	var casa_e := CASA_PASTORE_RECINTO.new() as Node3D
 	casa_e.name = "CasaPastoreRecinto"
@@ -841,6 +857,17 @@ func _build_case_pastore() -> void:
 
 
 # ---------------------------------------------------------------- vegetazione ed erba del territorio
+func _build_monumenti_mancanti() -> void:
+	# Integra a Calari i monumenti presenti nelle altre aree: Nuraghe Monotorre 1,
+	# Nuraghe Monotorre 12, Tomba dei giganti 1 e 2 e Pozzo Tempiesu, nelle zone
+	# libere attorno al borgo, all'insediamento e al territorio.
+	_costruisci_edificio("Nuraghe", NURAGHE_SCENE, NURAGHE1_POS_CALARI, deg_to_rad(25.0), 10.1, 4.4)
+	_costruisci_nuraghe_area("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS_CALARI, 40.0, 14.0, 6.8)
+	_costruisci_edificio("TombaGiganti", TOMBA_SCENE, TOMBA_CALARI_POS, deg_to_rad(20.0), 4.5, 8.6)
+	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_CALARI_POS, deg_to_rad(-30.0), 4.5, 8.5)
+	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_TEMP_CALARI_POS, deg_to_rad(-20.0), 5.85, 5.2)
+
+
 func _dentro_territorio_calari(x: float, z: float) -> bool:
 	var dentro := false
 	var n := TERRITORIO_CALARI.size()
@@ -1137,6 +1164,16 @@ func _build_fauna_e_oggetti() -> void:
 
 
 # ---------------------------------------------------------------- player
+func _crea_direttore_audio(id_area: String) -> void:
+	var d := AUDIO_ZONE_DIRECTOR.new() as Node
+	d.name = "AudioZoneDirector"
+	d.set("area", id_area)
+	add_child(d)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		d.call("aggiorna", pl.global_position)
+
+
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
 	_player.position = PLAYER_START

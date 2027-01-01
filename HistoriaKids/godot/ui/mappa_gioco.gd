@@ -1,7 +1,7 @@
 extends Control
 
 ## Mappa a schermo quasi intero di tutto il gioco: villaggio, nuraghi, capanne,
-## domus, ponti, fiume, Monte Pulchiana, casa del pastore, Pozzo di Santa
+## domus, ponti, fiume, Monte Pulchiana, Casa del Pastore, Pozzo di Santa
 ## Cristina e posizione del giocatore. Gli obiettivi della Missione 1 in corso
 ## lampeggiano (capanna del Capotribu, ponte antico, domus, Pozzo).
 
@@ -81,7 +81,7 @@ const SPIAGGIA_ESTERNA := Rect2(Vector2(-40.0, -246.0), Vector2(240.0, 22.0))
 
 ## Grande montagna di Torres (lato basso/sud del Giudicato di Torres):
 ## piu' grande e piu' alta del Monte Pulchiana, con 2 sentieri, 4 domus e
-## il nuraghe monotorre in vetta.
+## il Nuraghe Monotorre 1 in vetta.
 const MONTE_TORRES_CENTRO := Vector2(-300.0, 35.0)
 const MONTE_TORRES_RAGGIO := 104.0
 
@@ -227,7 +227,7 @@ func _obiettivo_corrente() -> String:
 		"RIVER_CROSSED", "CAVE_REACHED", "BRAZIER_LIT":
 			return "Seconda domus (fuoco e grotta)"
 		"PUZZLE_SOLVED", "SPRING_DISCOVERED", "WATER_COLLECTED":
-			return "Pozzo di Santa Cristina"
+			return "Pozzo Sacro Cristina"
 	return ""
 
 
@@ -250,13 +250,13 @@ func _aggiungi(pos: Vector3, tipo: String, label: String, missione: bool = false
 func _raccogli_marker() -> void:
 	# Nuraghi
 	for def_v in [
-		["Nuraghe", "Nuraghe monotorre", Vector2(-128.0, 5.0)],
-		["Nuraghe2", "Nuraghe 2", Vector2(11.0, 5.0)],
-		["NuragheSantuAntine", "Santu Antine", Vector2(11.0, 5.0)],
-		["NuragheLosa", "Nuraghe Losa", Vector2(-110.0, 6.0)],
-		["Nuraghe12", "Nuraghe 12", Vector2(11.0, 5.0)],
-		["NuragheArboreaOvest", "Nuraghe Ovest", Vector2(10.0, 25.0)],
-		["NuragheArboreaEst", "Nuraghe Est", Vector2(10.0, 25.0)],
+		["Nuraghe", "Nuraghe Monotorre 1", Vector2(-128.0, 5.0)],
+		["Nuraghe2", "Nuraghe Monotorre 2", Vector2(11.0, 5.0)],
+		["NuragheSantuAntine", "Nuraghe Quadrilobato", Vector2(11.0, 5.0)],
+		["NuragheLosa", "Nuraghe Trilobato", Vector2(-110.0, 6.0)],
+		["Nuraghe12", "Nuraghe Monotorre 12", Vector2(11.0, 5.0)],
+		["NuragheArboreaOvest", "Nuraghe Monotorre 1 (Ovest)", Vector2(10.0, 25.0)],
+		["NuragheArboreaEst", "Nuraghe Monotorre 1 (Est)", Vector2(10.0, 25.0)],
 	]:
 		var n := _nodo(String(def_v[0]))
 		if n != null:
@@ -264,10 +264,10 @@ func _raccogli_marker() -> void:
 			if _zona_mappa == "calari" and String(def_v[0]) == "NuragheLosa":
 				off_n = Vector2(12.0, 24.0)
 			_aggiungi(n.global_position, "nuraghe", String(def_v[1]), false, off_n)
-	# Torres: nuraghe monotorre in vetta e 4 domus (2 per sentiero)
+	# Torres: Nuraghe Monotorre 1 in vetta e 4 domus (2 per sentiero)
 	var nuraghe_t := _nodo("NuragheTorres")
 	if nuraghe_t != null:
-		_aggiungi(nuraghe_t.global_position, "nuraghe", "Nuraghe monotorre", false, Vector2(-78.0, 26.0))
+		_aggiungi(nuraghe_t.global_position, "nuraghe", "Nuraghe Monotorre 1", false, Vector2(-78.0, 26.0))
 	for def_dt in [
 		["DomusTorres1", "Domus 1", Vector2(14.0, -12.0)],
 		["DomusTorres2", "Domus 2", Vector2(-66.0, -14.0)],
@@ -317,6 +317,7 @@ func _raccogli_marker() -> void:
 	for def_dc in [
 		["DomusCalari1", "Domus 1", Vector2(14.0, -10.0)],
 		["DomusCalari2", "Domus 2", Vector2(-74.0, 8.0)],
+		["DomusCalari3", "Domus 3", Vector2(-42.0, 24.0)],
 	]:
 		var ndc := _nodo(String(def_dc[0]))
 		if ndc != null:
@@ -353,33 +354,33 @@ func _raccogli_marker() -> void:
 		_aggiungi(cap.global_position, "capanna", "Capanna del Capotribu", true, off_cap)
 	var casa := _nodo("CasaPastore")
 	if casa != null:
-		var lab_casa := "Casa del pastore (monte)"
+		var lab_casa := "Casa del Pastore (monte)"
 		var off_casa := Vector2(-118.0, 5.0)
 		if _zona_mappa == "arborea":
-			lab_casa = "Casa del pastore (ovest)"
+			lab_casa = "Casa del Pastore (ovest)"
 			off_casa = Vector2(6.0, 24.0)
 		_aggiungi(casa.global_position, "casa_pastore", lab_casa, false, off_casa)
 	var casa_f := _nodo("CasaPastoreFiume")
 	if casa_f != null:
-		_aggiungi(casa_f.global_position, "casa_pastore", "Casa del pastore (fiume)", false, Vector2(14.0, -10.0))
+		_aggiungi(casa_f.global_position, "casa_pastore", "Casa del Pastore (fiume)", false, Vector2(14.0, -10.0))
 	var casa_rec := _nodo("CasaPastoreRecinto")
 	if casa_rec != null:
 		var off_rec := Vector2(14.0, -10.0)
 		if _zona_mappa == "arborea" or _zona_mappa == "calari":
 			off_rec = Vector2(-168.0, -14.0)
-		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del pastore (recinto)", false, off_rec)
+		_aggiungi(casa_rec.global_position, "casa_pastore", "Casa del Pastore (recinto)", false, off_rec)
 	# Tombe dei giganti
 	for def_t in [
-		["TombaGiganti", "Tomba dei giganti", Vector2(12.0, 6.0)],
+		["TombaGiganti", "Tomba dei giganti 1", Vector2(12.0, 6.0)],
 		["TombaGiganti2", "Tomba dei giganti 2", Vector2(12.0, 5.0)],
 	]:
 		var nt := _nodo(String(def_t[0]))
 		if nt != null:
 			_aggiungi(nt.global_position, "tomba", String(def_t[1]), false, def_t[2])
-	# Pozzo Su Tempiesu
+	# Pozzo Tempiesu
 	var pozzo_st := _nodo("PozzoSuTempiesu")
 	if pozzo_st != null:
-		_aggiungi(pozzo_st.global_position, "pozzo", "Pozzo Su Tempiesu", false, Vector2(13.0, 5.0))
+		_aggiungi(pozzo_st.global_position, "pozzo", "Pozzo Tempiesu", false, Vector2(13.0, 5.0))
 	# Fonti nuragiche (ad Arborea le 4 sui sentieri non hanno etichetta per non affollare la mappa)
 	for c in _world.get_children():
 		if c is Node3D and String(c.name).begins_with("FonteNuragica_"):
@@ -414,10 +415,10 @@ func _raccogli_marker() -> void:
 	var p1 := _nodo("PonteLegno1")
 	if p1 != null:
 		_aggiungi(p1.global_position, "ponte", "Ponte antico (Tavola)", true, Vector2(-58.0, -15.0))
-	# Pozzo di Santa Cristina
+	# Pozzo Sacro Cristina
 	var pozzo := _nodo("PozzoSantaCristina")
 	if pozzo != null:
-		_aggiungi(pozzo.global_position, "pozzo", "Pozzo di Santa Cristina", true, Vector2(-70.0, 34.0))
+		_aggiungi(pozzo.global_position, "pozzo", "Pozzo Sacro Cristina", true, Vector2(-70.0, 34.0))
 
 
 # ================================================================ coordinate mappa

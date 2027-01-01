@@ -41,6 +41,10 @@ var _loading_prep_t := 0.0
 func _ready() -> void:
 	Ui.hide_all()
 	GameState.imposta_modo_visita(false)
+	# Scena menu: musica e ambiente dedicati al menu principale.
+	AudioManager.set_interno(false)
+	AudioManager.set_area("menu")
+	AudioManager.set_ambience("prato")
 	_build()
 	_aggiorna_etichetta_modalita()
 	_aggiorna_stile_modalita()
@@ -201,6 +205,7 @@ func _button(text: String, cb: Callable, larghezza: float = 0.0, font_size: int 
 	for stato in ["normal", "hover", "pressed", "focus"]:
 		b.add_theme_stylebox_override(stato, colori[stato])
 	b.pressed.connect(func() -> void: AudioManager.play_ui("ui_click", -3.0))
+	b.mouse_entered.connect(func() -> void: AudioManager.play_ui("ui_rollover", -9.0))
 	b.pressed.connect(cb)
 	_root.add_child(b)
 	return b
@@ -641,6 +646,7 @@ func _build_zona_panel() -> void:
 		sbh.border_color = COLOR_GOLD
 		for stato in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(stato, sbh if stato != "normal" else sb)
+		b.mouse_entered.connect(func() -> void: AudioManager.play_ui("ui_rollover", -9.0))
 		b.pressed.connect(func() -> void:
 			AudioManager.play_ui("ui_click", -3.0)
 			_scegli_zona(id)
@@ -864,7 +870,7 @@ func _help_body_text() -> String:
 	var L: Array[String] = []
 	var tot := MissioniAree.totale_completate(GameState.completed_quests)
 	L.append("OBIETTIVO")
-	L.append("Esplori la Sardegna nuragica in 4 Giudicati: Gallura (villaggio, spiaggia, Monte Pulchiana e Pozzo di Santa Cristina), Torres, Arborea e Calari. Ogni Giudicato ha 5 missioni ufficiali: devi sempre partire dalla Missione 1 e, completandola, sblocchi la Missione 2, poi la 3, la 4 e infine la 5.")
+	L.append("Esplori la Sardegna nuragica in 4 Giudicati: Gallura (villaggio, spiaggia, Monte Pulchiana e Pozzo Sacro Cristina), Torres, Arborea e Calari. Ogni Giudicato ha 5 missioni ufficiali: devi sempre partire dalla Missione 1 e, completandola, sblocchi la Missione 2, poi la 3, la 4 e infine la 5.")
 	L.append("")
 	L.append("MISSIONI E PERCORSO (1 -> 5)")
 	L.append("All'ingresso in un'area la Missione 1 parte automaticamente. Il tracker in alto a sinistra mostra numero, titolo, obiettivo e suggerimento. Parla con il personaggio che ha il punto esclamativo giallo per accettare la missione sbloccata. Le missioni di Gallura di Arciere, Tessitrice e Sacerdotessa sono Incontri facoltativi fuori dal percorso.")

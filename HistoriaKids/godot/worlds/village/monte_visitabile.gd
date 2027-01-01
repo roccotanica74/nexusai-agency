@@ -31,7 +31,7 @@ const CASA_PASTORE := preload("res://assets/models/env/CasaPastore_v01.glb")
 const CASA_PASTORE_INTERNO := preload("res://worlds/village/casa_pastore_interno.gd")
 const CASA_PASTORE_VITA := preload("res://worlds/village/casa_pastore_vita.gd")
 const FALO := preload("res://worlds/village/falo_nuragico.gd")
-## Casa del pastore (da immagine Desktop): posizione calcolata lungo il sentiero
+## Casa del Pastore (da immagine Desktop): posizione calcolata lungo il sentiero
 ## subito dopo la prima domus; 5 pecore pascolano attorno.
 const CASA_PASTORE_DIM := Vector3(8.5, 4.646, 6.926)
 const CASA_PASTORE_T := 0.076
@@ -43,7 +43,7 @@ const ALTEZZA := 64.0
 const PUNTI_SENTIERO := 112
 const ANG_START := -2.115
 const GIRI := 1.35
-## Pozzo di Santa Cristina in cima al sentiero del monte (fine del percorso).
+## Pozzo Sacro Cristina in cima al sentiero del monte (fine del percorso).
 const POZZO_VETTA_POS := Vector3(245.0, 64.0, 130.0)
 const POZZO_VETTA_ROT_DEG := 0.0
 ## Foro nel terreno per la scala interna del pozzo (coordinate locali, +Z = porta).
@@ -60,7 +60,7 @@ var trailhead := Vector2.ZERO
 var sentiero_xz: Array = []
 var domus_specs: Array = []
 var casa_pastore_spec: Dictionary = {}
-## Posizione/orientamento del Pozzo di Santa Cristina in vetta (letti da village_demo).
+## Posizione/orientamento del Pozzo Sacro Cristina in vetta (letti da village_demo).
 var pozzo_vetta_pos: Vector3 = POZZO_VETTA_POS
 var pozzo_vetta_rot_deg: float = POZZO_VETTA_ROT_DEG
 
@@ -282,7 +282,7 @@ func _costruisci_piazzole_domus() -> void:
 
 
 func _costruisci_piazzola_casa_pastore() -> void:
-	# Casa del pastore: subito dopo la prima domus lungo il sentiero del monte,
+	# Casa del Pastore: subito dopo la prima domus lungo il sentiero del monte,
 	# sul lato del monte, con una spianata (cortile) per la casa e le 5 pecore.
 	var idxf := CASA_PASTORE_T * float(PUNTI_SENTIERO)
 	var i0 := clampi(int(floor(idxf)), 0, PUNTI_SENTIERO)
@@ -379,7 +379,7 @@ func _costruisci_casa_pastore() -> void:
 	luce.omni_attenuation = 1.4
 	luce.shadow_enabled = false
 	radice.add_child(luce)
-	# Interno visitabile della casa del pastore (dall'immagine del focolare):
+	# Interno visitabile della Casa del Pastore (dall'immagine del focolare):
 	# si entra avvicinandosi alla porta del portico rotondo.
 	var porta_w := radice.to_global(Vector3(2.7, 0.0, dim.z * 0.5 + 0.10))
 	var fronte_w := radice.global_transform.basis.z
@@ -555,7 +555,7 @@ func _altezza(x: float, z: float) -> float:
 	var d_s := sqrt(migliore)
 	var w := 1.0 - smoothstep(4.5, 9.0, d_s)
 	h = lerpf(h, h_sent, w)
-	# spianata in cima per il Pozzo di Santa Cristina, alla fine del sentiero
+	# spianata in cima per il Pozzo Sacro Cristina, alla fine del sentiero
 	var d_vetta := sqrt(dx * dx + dz * dz)
 	if d_vetta < VETTA_PIANA_R + VETTA_PIANA_BLEND:
 		var wv := 1.0 - smoothstep(VETTA_PIANA_R, VETTA_PIANA_R + VETTA_PIANA_BLEND, d_vetta)
@@ -1417,7 +1417,7 @@ func _mesh_mazzetto_fiori(colore: Color) -> ArrayMesh:
 func _costruisci_fuochi_montagna() -> void:
 	# Zona "monte": 2 fuochi.
 	# 1) fuoco davanti alla seconda domus (spento di giorno, acceso di notte)
-	# 2) fuoco sempre acceso vicino al Pozzo di Santa Cristina
+	# 2) fuoco sempre acceso vicino al Pozzo Sacro Cristina
 	var spec: Dictionary = {}
 	for s_v in domus_specs:
 		var s: Dictionary = s_v
@@ -1443,7 +1443,7 @@ func _costruisci_fuochi_montagna() -> void:
 	f_pozzo.position = POZZO_VETTA_POS + Vector3(2.4, 0.02, 9.8)
 	f_pozzo.set("zona", "monte")
 	f_pozzo.set("sempre_acceso", true)
-	f_pozzo.set("nome_fuoco", "fuoco del Pozzo di Santa Cristina")
+	f_pozzo.set("nome_fuoco", "fuoco del Pozzo Sacro Cristina")
 	add_child(f_pozzo)
 	var fiamma_pozzo := f_pozzo.get_node_or_null("FiammaFalo") as Node3D
 	if fiamma_pozzo != null:
@@ -1506,7 +1506,7 @@ func _costruisci_animali_montagna() -> void:
 		var id := str(voce["id"])
 		a.run_speed = 2.4 if id == "cinghiale" else (2.8 if id == "muflone" else 3.0)
 		add_child(a)
-	# 5 pecore che pascolano attorno alla casa del pastore: se il giocatore si
+	# 5 pecore che pascolano attorno alla Casa del Pastore: se il giocatore si
 	# avvicina si allontanano brevemente e poi si girano a guardarlo.
 	if not casa_pastore_spec.is_empty():
 		var c := Vector3(float(casa_pastore_spec["x"]), 0.0, float(casa_pastore_spec["z"]))
@@ -1560,7 +1560,7 @@ func _costruisci_cinghiale_domus_fate() -> void:
 	# Cinghiale aggressivo vicino alla seconda domus (Tomba delle Fate): vede il
 	# giocatore, lo avvicina e lo urta togliendo il 5% di energia; poi aspetta
 	# 10 s prima di riavvicinarsi. Torcia accesa o bastone lo allontanano.
-	# La soluzione e' entrare nella casa del pastore e accendere la torcia al
+	# La soluzione e' entrare nella Casa del Pastore e accendere la torcia al
 	# focolare acceso dentro la casa.
 	var spec: Dictionary = {}
 	for s_v in domus_specs:
@@ -1597,7 +1597,7 @@ func _costruisci_cinghiale_domus_fate() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Di notte le pecore della casa del pastore non si vedono (sono ricoverate);
+	# Di notte le pecore della Casa del Pastore non si vedono (sono ricoverate);
 	# di giorno sono di nuovo visibili nel cortile.
 	if _pecore_casa.is_empty():
 		return
@@ -1615,7 +1615,7 @@ func _process(_delta: float) -> void:
 
 
 func _costruisci_vetta() -> void:
-	# ometto di pietre sulla cima, accanto al Pozzo di Santa Cristina
+	# ometto di pietre sulla cima, accanto al Pozzo Sacro Cristina
 	var ox := CENTRO.x + OMETTO_OFFSET.x
 	var oz := CENTRO.y + OMETTO_OFFSET.y
 	var h_c := _altezza(ox, oz)

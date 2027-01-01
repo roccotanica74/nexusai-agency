@@ -27,48 +27,48 @@ const FASI_MAIN := {
 	"FIND_HUT": {
 		"fase": 0, "totale": 7,
 		"obiettivo": "Raggiungi la capanna del Capotribu",
-		"hint1": "La capanna del Capotribu e' a ovest del villaggio, vicino al nuraghe Santu Antine.",
+		"hint1": "La capanna del Capotribu e' a ovest del villaggio, vicino al Nuraghe Quadrilobato.",
 		"hint2": "Segui l'indicatore luminoso: la capanna del Capotribu e' a ovest del villaggio, oltre le capanne. Se l'energia scende, clicca una fonte nuragica (+30%), mangia un cibo (+70%) o riposa 10 s (+20%).",
 	},
 	"ACCEPTED": {
 		"fase": 1, "totale": 7,
 		"obiettivo": "Recupera l'equipaggiamento: prendi la torcia e il vaso nella capanna del Capotribu",
 		"hint1": "La torcia e il vaso sono sul tavolo della capanna del Capotribu, vicino al fuoco.",
-		"hint2": "Avvicinati a torcia e vaso e usa il pulsante MANO (o E). La tavola per il ponte rotto e' nella camera del nuraghe monotorre. Energia: fonte nuragica +30%, cibo +70%, riposo 10 s +20%.",
+		"hint2": "Avvicinati a torcia e vaso e usa il pulsante MANO (o E). La tavola per il ponte rotto e' nella camera del Nuraghe Monotorre 1. Energia: fonte nuragica +30%, cibo +70%, riposo 10 s +20%.",
 	},
 	"EQUIPMENT_READY": {
 		"fase": 2, "totale": 7,
 		"obiettivo": "Attraversa il ponte rotto con la tavola e raggiungi la seconda domus; accendi la torcia al fuoco accanto alla domus",
 		"hint1": "Esci dalla capanna e segui il sentiero verso est: sul ponte antico rotto al centro posa la tavola con R (o AZIONE).",
-		"hint2": "Superato il ponte, raggiungi la seconda domus sul monte: accendi la torcia al fuoco accanto alla domus (o al focolare acceso dentro la casa del pastore) con AZIONE (o E). Vicino alla domus c'e' un cinghiale: torcia accesa o bastone lo allontanano. Se l'energia scende, clicca una fonte nuragica (+30%) o mangia un cibo (+70%).",
+		"hint2": "Superato il ponte, raggiungi la seconda domus sul monte: accendi la torcia al fuoco accanto alla domus (o al focolare acceso dentro la Casa del Pastore) con AZIONE (o E). Vicino alla domus c'e' un cinghiale: torcia accesa o bastone lo allontanano. Se l'energia scende, clicca una fonte nuragica (+30%) o mangia un cibo (+70%).",
 	},
 	"RIVER_CROSSED": {
 		"fase": 3, "totale": 7,
 		"obiettivo": "Entra nella grotta vicino alla seconda domus",
 		"hint1": "Accanto alla facciata della seconda domus c'e' il portello basso della grotta: avvicinati e striscia dentro.",
-		"hint2": "La torcia accesa ti fara' luce nella grotta: attraversala e prosegui verso il Pozzo di Santa Cristina. Se l'energia e' bassa, riposa 10 s (+20%) o clicca una fonte nuragica (+30%).",
+		"hint2": "La torcia accesa ti fara' luce nella grotta: attraversala e prosegui verso il Pozzo Sacro Cristina. Se l'energia e' bassa, riposa 10 s (+20%) o clicca una fonte nuragica (+30%).",
 	},
 	"CAVE_REACHED": {
 		"fase": 4, "totale": 7,
-		"obiettivo": "Attraversa la grotta e raggiungi il Pozzo di Santa Cristina",
+		"obiettivo": "Attraversa la grotta e raggiungi il Pozzo Sacro Cristina",
 		"hint1": "Hai gia' il vaso nuragico dalla capanna: attraversa la grotta della seconda domus e prosegui sul sentiero del monte.",
-		"hint2": "Segui il sentiero a tornanti fino in cima: il Pozzo di Santa Cristina si trova sulla vetta. Ricorda: fonte nuragica +30%, cibo +70%, riposo 10 s +20%.",
+		"hint2": "Segui il sentiero a tornanti fino in cima: il Pozzo Sacro Cristina si trova sulla vetta. Ricorda: fonte nuragica +30%, cibo +70%, riposo 10 s +20%.",
 	},
 	"BRAZIER_LIT": {
 		"fase": 5, "totale": 7,
-		"obiettivo": "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina",
-		"hint1": "Dal portello della grotta riprendi il sentiero a tornanti: in cima al monte si trova il Pozzo di Santa Cristina.",
+		"obiettivo": "Segui il sentiero fino alla cima e raggiungi il Pozzo Sacro Cristina",
+		"hint1": "Dal portello della grotta riprendi il sentiero a tornanti: in cima al monte si trova il Pozzo Sacro Cristina.",
 		"hint2": "Entra nel recinto del pozzo, accanto al fuoco sempre acceso, e scendi la scala di pietra. Se l'energia scende, clicca una fonte nuragica (+30%) o mangia un cibo (+70%).",
 	},
 	"PUZZLE_SOLVED": {
 		"fase": 6, "totale": 7,
-		"obiettivo": "Scendi nel Pozzo di Santa Cristina fino alla vasca",
+		"obiettivo": "Scendi nel Pozzo Sacro Cristina fino alla vasca",
 		"hint1": "Oltrepassa il portale del pozzo e scendi i gradini di pietra fino alla camera circolare.",
 		"hint2": "La vasca d'acqua turchese e' sul fondo della camera a tholos.",
 	},
 	"SPRING_DISCOVERED": {
 		"fase": 6, "totale": 7,
-		"obiettivo": "Riempi il vaso nuragico con l'acqua del Pozzo di Santa Cristina",
+		"obiettivo": "Riempi il vaso nuragico con l'acqua del Pozzo Sacro Cristina",
 		"hint1": "Equipaggia il vaso nuragico dall'inventario (I o STRUMENTI).",
 		"hint2": "Avvicinati alla vasca del pozzo e premi AZIONE (o R) per riempire il vaso.",
 	},
@@ -521,16 +521,16 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 				Ui.show_toast("Sei nella grotta: prendi il vaso nuragico nell'angolo della camera.")
 		"BRAZIER_LIT":
 			if Ui != null:
-				Ui.show_toast("Vaso preso! Ora raggiungi il Pozzo di Santa Cristina in cima al sentiero.")
+				Ui.show_toast("Vaso preso! Ora raggiungi il Pozzo Sacro Cristina in cima al sentiero.")
 		"PUZZLE_SOLVED":
 			if Ui != null:
-				Ui.show_toast("Sei al Pozzo di Santa Cristina: scendi fino alla vasca.")
+				Ui.show_toast("Sei al Pozzo Sacro Cristina: scendi fino alla vasca.")
 		"SPRING_DISCOVERED":
 			AudioManager.play_music_stinger("scoperta")
 			var nuova_scheda := GameState.discover_content("content.acqua_nuragica")
 			var prima := GameState.award_once("playground.sorgente", 100)
 			if Ui != null:
-				var testo := "Acqua del Pozzo di Santa Cristina scoperta!"
+				var testo := "Acqua del Pozzo Sacro Cristina scoperta!"
 				if prima:
 					testo += " +100 monete"
 				if nuova_scheda:
@@ -538,7 +538,7 @@ func _on_entra_stato_main(nuovo: String, _vecchio: String) -> void:
 				Ui.show_reward(testo)
 		"WATER_COLLECTED":
 			if Ui != null:
-				Ui.show_reward("Vaso pieno con l'acqua del Pozzo di Santa Cristina! Torna dal Capotribu.")
+				Ui.show_reward("Vaso pieno con l'acqua del Pozzo Sacro Cristina! Torna dal Capotribu.")
 		"COMPLETED":
 			pass
 
@@ -600,7 +600,7 @@ func get_quest_hint(id: String) -> String:
 ## Scopo breve della missione, mostrato nel riquadro laterale (SCOPO).
 func get_quest_purpose(id: String) -> String:
 	if id == MAIN_QUEST_ID:
-		return "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina: prendi Torcia e Vaso nella capanna del Capotribu', raggiungi il Pozzo, riempi il Vaso e portalo al Capotribu'."
+		return "Il villaggio ha bisogno dell'acqua del Pozzo Sacro Cristina: prendi Torcia e Vaso nella capanna del Capotribu', raggiungi il Pozzo, riempi il Vaso e portalo al Capotribu'."
 	var q := get_quest(id)
 	if q == null:
 		return ""
@@ -620,9 +620,9 @@ func get_quest_steps(id: String) -> Array:
 		var passi := [
 			["Prendi la Torcia sul tavolo della capanna del Capotribu': avvicinati e premi E (MANO).", "prendi_torcia", "main_torcia"],
 			["Prendi il Vaso nuragico: e' sul tavolo della capanna del Capotribu', accanto alla Torcia. Avvicinati e premi E (MANO): ti servira' per raccogliere l'acqua.", "prendi_vaso", "main_vaso"],
-			["Prendi la Tavola nella camera del nuraghe monotorre (E / MANO), posala sul ponte antico rotto con R (AZIONE), poi accendi la Torcia al fuoco acceso vicino alla seconda domus con F.", "supera_torrente", "main_domus_fate"],
+			["Prendi la Tavola nella camera del Nuraghe Monotorre 1 (E / MANO), posala sul ponte antico rotto con R (AZIONE), poi accendi la Torcia al fuoco acceso vicino alla seconda domus con F.", "supera_torrente", "main_domus_fate"],
 			["Entra nella grotta vicino alla seconda domus (accanto al fuoco) e prosegui verso il Pozzo.", "raggiungi_grotta", "main_grotta"],
-			["Segui il sentiero a tornanti fino in cima al Monte Pulchiana e raggiungi il Pozzo di Santa Cristina.", "risolvi_enigma", "main_pozzo"],
+			["Segui il sentiero a tornanti fino in cima al Monte Pulchiana e raggiungi il Pozzo Sacro Cristina.", "risolvi_enigma", "main_pozzo"],
 			["Scendi la scala del Pozzo fino alla vasca turchese; con il Vaso selezionato premi E (MANO) per riempirlo.", "riempi_vaso", "main_vasca"],
 			["Risalita la scala, torna alla capanna del Capotribu' e consegna il Vaso pieno parlando con lui (E / MANO).", "consegna_vaso", "main_capanna"],
 		]

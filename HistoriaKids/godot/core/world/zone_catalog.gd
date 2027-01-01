@@ -22,7 +22,7 @@ const ZONE := {
 		"colore": Color(0.74, 0.55, 0.90, 1.0),
 		"disponibile": true,
 		"stato": "Disponibile",
-		"descrizione": "Grande montagna con 2 sentieri, 4 domus e nuraghe monotorre in vetta.",
+		"descrizione": "Grande montagna con 2 sentieri, 4 domus e Nuraghe Monotorre 1 in vetta.",
 		"scena": "res://worlds/torres/torres_demo.tscn",
 	},
 	"arborea": {
@@ -38,7 +38,7 @@ const ZONE := {
 		"colore": Color(0.90, 0.65, 0.33, 1.0),
 		"disponibile": true,
 		"stato": "Disponibile",
-		"descrizione": "Monte Calari con sentiero, 2 domus, 2 fonti e Nuraghe Losa visitabile in vetta; 2 fuochi e capanna visitabile all'ingresso; Pozzo di Santa Cristina, insediamento e territorio.",
+		"descrizione": "Monte Calari con sentiero, 2 domus, 2 fonti e Nuraghe Trilobato visitabile in vetta; 2 fuochi e capanna visitabile all'ingresso; Pozzo Sacro Cristina, insediamento e territorio.",
 		"scena": "res://worlds/calari/calari_demo.tscn",
 	},
 }

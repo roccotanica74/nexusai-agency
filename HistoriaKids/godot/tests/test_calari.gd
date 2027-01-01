@@ -141,10 +141,10 @@ func _esegui() -> void:
 		_fail("domus_specs mancante")
 	else:
 		var domus_specs: Array = domus_specs_v as Array
-		if domus_specs.size() == 2:
-			_ok_msg("2 domus lungo il sentiero")
+		if domus_specs.size() == 3:
+			_ok_msg("3 domus lungo il sentiero")
 		else:
-			_fail("domus totali %d (attese 2)" % domus_specs.size())
+			_fail("domus totali %d (attese 3)" % domus_specs.size())
 		var max_aria := -999.0
 		var peggiore := ""
 		var tipi_d: Array = []
@@ -165,15 +165,15 @@ func _esegui() -> void:
 					if aria > max_aria:
 						max_aria = aria
 						peggiore = String(d["nome"])
-		if tipi_d.has("inizio") and tipi_d.has("fate"):
-			_ok_msg("le 2 domus sono di tipo visitabile (inizio e fate)")
+		if tipi_d.has("inizio") and tipi_d.has("fate") and tipi_d.has("necropoli"):
+			_ok_msg("le 3 domus coprono i tipi inizio, fate e necropoli")
 		else:
-			_fail("tipi domus non visitabili: %s" % str(tipi_d))
+			_fail("tipi domus errati: %s" % str(tipi_d))
 		if max_aria <= 0.45:
 			_ok_msg("domus appoggiate/infossate nella parete (max fuori terra %.2f m)" % max_aria)
 		else:
 			_fail("domus sollevata dal terreno: %s max %.2f m" % [peggiore, max_aria])
-	for nome_d in ["DomusCalari1", "DomusCalari2"]:
+	for nome_d in ["DomusCalari1", "DomusCalari2", "DomusCalari3"]:
 		if monte.get_node_or_null(nome_d) != null:
 			_ok_msg(nome_d + " presente")
 		else:
@@ -609,11 +609,11 @@ func _esegui() -> void:
 			if conta_m.has(tp):
 				conta_m[tp] = int(conta_m[tp]) + 1
 			labels_m.append(String(md.get("label", "")))
-		if int(conta_m["nuraghe"]) == 3 and int(conta_m["domus"]) == 2 and int(conta_m["fonte"]) == 5 and int(conta_m["capanna"]) == 30 and int(conta_m["casa_pastore"]) == 2 and int(conta_m["pozzo"]) == 1:
-			_ok_msg("mappa: marker di Calari corretti (3 nuraghi, 2 domus, 5 fonti, 30 capanne, 2 case, 1 pozzo)")
+		if int(conta_m["nuraghe"]) == 5 and int(conta_m["domus"]) == 3 and int(conta_m["fonte"]) == 5 and int(conta_m["capanna"]) == 30 and int(conta_m["casa_pastore"]) == 2 and int(conta_m["pozzo"]) == 2:
+			_ok_msg("mappa: marker di Calari corretti (5 nuraghi, 3 domus, 5 fonti, 30 capanne, 2 case, 2 pozzi)")
 		else:
 			_fail("mappa: marker di Calari errati: %s" % str(conta_m))
-		for lab_att in ["Nuraghe Losa", "Nuraghe 2", "Santu Antine", "Domus 1", "Domus 2", "Pozzo di Santa Cristina", "Capanna del Capotribu", "Casa del pastore (monte)", "Casa del pastore (recinto)"]:
+		for lab_att in ["Nuraghe Trilobato", "Nuraghe Monotorre 1", "Nuraghe Monotorre 2", "Nuraghe Monotorre 12", "Nuraghe Quadrilobato", "Domus 1", "Domus 2", "Domus 3", "Pozzo Sacro Cristina", "Pozzo Tempiesu", "Tomba dei giganti 1", "Tomba dei giganti 2", "Capanna del Capotribu", "Casa del Pastore (monte)", "Casa del Pastore (recinto)"]:
 			if not labels_m.has(lab_att):
 				_fail("mappa: etichetta mancante " + lab_att)
 		mappa.queue_free()

@@ -1,6 +1,6 @@
 extends Node3D
 
-## Interno visitabile del Pozzo di Santa Cristina (coordinate locali del modello):
+## Interno visitabile del Pozzo Sacro Cristina (coordinate locali del modello):
 ## ingresso dall'apertura frontale (+Z) -> scala discendente -> camera circolare a tholos
 ## con corone di pietra, oculo, vasca con acqua turchese e sassi sul fondo.
 ## Costruzione fedele alle immagini di riferimento: blocchi rustici caldi, tholos a
@@ -543,7 +543,7 @@ func _costruisci_fonte_acqua() -> void:
 	# L'acqua della vasca e' la sorgente della missione: il vaso si riempie qui.
 	var fonte := WaterSourceComponent.new()
 	fonte.name = "AcquaVascaPozzo"
-	fonte.water_name = "Pozzo di Santa Cristina"
+	fonte.water_name = "Pozzo Sacro Cristina"
 	fonte.is_spring = true
 	fonte.position = Vector3(0.0, Y_FLOOR + 0.55, CH_Z)
 	var cs := CollisionShape3D.new()

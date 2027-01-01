@@ -202,3 +202,20 @@ raycast di riserva; default `erba`.
   e dissolvenze su cambi di battuta.
 - Riverbero con zone/Area3D per stanze diverse.
 - Misura LUFS e test d'ascolto su Web/Android reali.
+
+---
+
+## Aggiornamento 2.2.0 (01/01/2027) - Audio per area, zona e scena
+
+- **Brani**: `mus_menu`, `mus_gallura`, `mus_torres`, `mus_torres_villaggio`, `mus_arborea`, `mus_arborea_villaggio`, `mus_calari`, `mus_calari_villaggio`, `mus_spiaggia`, `mus_pozzo` oltre a `mus_esplorazione`, `mus_villaggio`, `mus_mistero`, `mus_pericolo`, `mus_notte`, `mus_ricompensa`.
+- **Ambienti**: `amb_mare`, `amb_vento`, `amb_bosco`, `amb_villaggio`, `amb_pozzo` oltre a `amb_prato`, `amb_torrente`, `amb_grotta`, `amb_notte`.
+- **Stati musica** (`AudioManager._calcola_stato_musica`): pericolo/energia bassa -> `pericolo`; menu -> `menu`; interni -> `pozzo` (Pozzo Sacro Cristina) o `mistero` (domus/nuraghe/grotta); notte -> `notte`; di giorno `villaggio` -> tema villaggio dell'area (`villaggio` per Gallura, `torres_villaggio`, `arborea_villaggio`, `calari_villaggio`); `spiaggia`/`costa` -> `spiaggia`; `montagna`/`foresta`/`bosco`/`torrente`/`esplorazione` -> tema dell'area (`gallura`, `torres`, `arborea`, `calari`); `nuraghe`/`mistero`/`pozzo` esterno -> `mistero`.
+- **Regia nel mondo**: `worlds/shared/audio_zone_director.gd` (gruppo `audio_zone_director`) aggiorna ogni 0,35 s `AudioManager.set_area`, `set_zone` e `set_ambience` in base alla posizione del giocatore. Zone per area:
+  - Gallura: villaggio, foresta, montagna (Monte Pulchiana), spiaggia, nuraghe (monumenti isolati);
+  - Torres: villaggio, montagna, nuraghe, esplorazione;
+  - Arborea: villaggio, montagna (due montagne), foresta, nuraghe;
+  - Calari: villaggio (insediamento e borgo), montagna, foresta, pozzo (Pozzo Sacro Cristina), nuraghe, esplorazione.
+  - Interni: il player chiama `AudioManager.set_interno(true, "pozzo"|"mistero"|"grotta")` e `set_interno(false)` all'uscita; l'ambiente esterno viene ripristinato da `_ambiente_desiderato()`.
+- **Rumori ambientali**: `AudioManager.play_rumore_ambiente(zona)` sceglie un IDs da `AudioBank.rumori_zona(zona)` e lo riproduce in 3D attorno al giocatore ogni 4,5-9,5 s (disattivato in menu, `silenzio` e Prestazioni Web). Pool per zona in `AudioBank.RUMORI_ZONA` (villaggio, foresta/bosco, montagna, spiaggia, nuraghe/mistero/pozzo, torrente, esplorazione, playground).
+- **Suoni Kenney aggiuntivi**: 332 OGG CC0 in `assets/audio/kenney/{impacts,ui,notifications,rpg}/` con licenze in `AUDIO_LICENSES.csv`; `AudioBank.UI_FILES`/`SFX_FILES` ampliati con varianti (click, open/close/back/select/error/confirm, rollover, scroll, switch, tick, question, coins, creack, metalPot, doorOpen/Close, bell, impact, ecc.).
+- **Test**: `test_phase1` verifica esistenza di tutti i file AudioBank, musiche per stato, ambienti, rumori per zona, `AudioZoneDirector.zona_per_posizione`/`ambiente_per_zona` e transizioni di stato di `AudioManager`; GUT `test_audio` aggiornato ai nuovi stati interni (`mistero`/`pozzo`).

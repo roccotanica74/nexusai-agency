@@ -1,11 +1,12 @@
 extends Node3D
 
-## Villaggio nuragico (Area 1): nuraghe monotorre, secondo nuraghe, capanne,
+## Villaggio nuragico (Area 1): Nuraghe Monotorre 1, secondo nuraghe, capanne,
 ## capanna delle riunioni, erba, felci, fiori, massi, alberelli, NPC e reperti.
 ## Gli asset ambientali sono Poly Haven CC0 (vedi THIRD_PARTY_LICENSES.md).
 
 const PLAYER_SCENE := preload("res://player/controller/player.tscn")
 const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
+const AUDIO_ZONE_DIRECTOR := preload("res://worlds/shared/audio_zone_director.gd")
 const NPC_SCENE := preload("res://components/educational_npc/educational_npc.tscn")
 const COL_SCENE := preload("res://components/collectible/collectible.tscn")
 const NPC_DATA := preload("res://resources/npcs/sacerdote.tres")
@@ -56,11 +57,11 @@ const TOMBA_POS := Vector3(-52.0, 0.0, -54.0)
 const TOMBA_ALTEZZA := 4.5
 const TOMBA_RAGGIO_COLLISIONE := 8.6
 
-## Nuova area remota a sud-est: Nuraghe 12, Pozzo Su Tempiesu, Tomba 12
+## Nuova area remota a sud-est: Nuraghe Monotorre 12, Pozzo Tempiesu, Tomba 12
 const FUOCO_TORRE := preload("res://worlds/village/fuoco_torre.gd")
 const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
 const NURAGHE12_POS := Vector3(62.0, 0.0, -62.0)
-## Clone della casa del pastore (con oggetti interni) vicino al fiume e al Nuraghe 12.
+## Clone della Casa del Pastore (con oggetti interni) vicino al fiume e al Nuraghe Monotorre 12.
 const CASA_FIUME_POS := Vector3(62.0, 0.0, -112.0)
 const CASA_FIUME := preload("res://worlds/village/casa_pastore_fiume.gd")
 const FAUNA_VILLAGGIO := preload("res://worlds/village/fauna_villaggio.gd")
@@ -87,7 +88,7 @@ const TOMBA2_RAGGIO_COLLISIONE := 8.5
 
 const AREA_REMOTA_CENTRO := Vector3(62.0, 0.0, -74.0)
 
-## Capanna nuragica visitabile (interni accessibili) vicino a Santu Antine
+## Capanna nuragica visitabile (interni accessibili) vicino al Nuraghe Quadrilobato
 const CAP_VIS_MURO := preload("res://assets/models/capanna_visitabile/Muro_v01.glb")
 const CAP_VIS_TETTO := preload("res://assets/models/capanna_visitabile/Tetto_v01.glb")
 const CAP_VIS_PAVIMENTO := preload("res://assets/models/capanna_visitabile/Pavimento_v01.glb")
@@ -105,7 +106,7 @@ const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb"
 const POZZO_INTERNO := preload("res://worlds/village/pozzo_interno.gd")
 const NURAGHE_INTERNO := preload("res://worlds/village/nuraghe_interno.gd")
 const NURAGHE_COMPLESSO := preload("res://worlds/village/nuraghe_complesso.gd")
-# Profili radiali (in unita' modello) della base di Santu Antine e Losa,
+# Profili radiali (in unita' modello) della base del Nuraghe Quadrilobato e Losa,
 # campionati a 15 gradi: servono per la collisione ad anello con varco porta.
 const PROF_SANTU := [[0, 18.68], [15, 18.33], [30, 16.6], [45, 13.87], [60, 12.99], [75, 14.41],
 	[90, 15.39], [105, 17.15], [120, 22.44], [135, 23.73], [150, 22.72], [165, 19.98],
@@ -147,7 +148,7 @@ const GROUND_DIRT := preload("res://assets/textures/ground/dirt_path.png")
 const PLAYER_START := Vector3(0.0, 0.3, 16.0)
 const BOSCO_CENTRO := Vector3(0.0, 0.0, -82.0)
 const NURAGHE_SCALA := 1.30
-## Santu Antine e Losa: scala aumentata del 30% (1,40 * 1,30 = 1,82)
+## Nuraghe Quadrilobato e Losa: scala aumentata del 30% (1,40 * 1,30 = 1,82)
 const NURAGHE_SCALA_GRANDE := 1.82
 const GROUND_HALF := 380.0
 const AMBIENTE_ESTESO := preload("res://worlds/village/ambiente_esteso.gd")
@@ -186,7 +187,7 @@ var _occ_x := PackedFloat32Array()
 var _occ_z := PackedFloat32Array()
 var _occ_r := PackedFloat32Array()
 var _occ_grid: Dictionary = {}
-## Posizione/orientamento del Pozzo di Santa Cristina (impostati dal Monte Pulchiana).
+## Posizione/orientamento del Pozzo Sacro Cristina (impostati dal Monte Pulchiana).
 var _pozzo_sc_pos := Vector3(245.0, 64.0, 130.0)
 var _pozzo_sc_rot := 0.0
 
@@ -235,7 +236,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		_pozzo_sc_pos = monte.get("pozzo_vetta_pos") as Vector3
 		_pozzo_sc_rot = float(monte.get("pozzo_vetta_rot_deg"))
 	if progressivo:
-		await CARICAMENTO.passo(self, 0.95, "Gallura: Pozzo di Santa Cristina...")
+		await CARICAMENTO.passo(self, 0.95, "Gallura: Pozzo Sacro Cristina...")
 	_build_pozzo_santa_cristina()
 	_occupa(_pozzo_sc_pos, 9.6)
 	# Missione principale (Missione 5 di Gallura): solo nel gioco, mai nella Visita.
@@ -260,6 +261,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_vegetation()
 	_build_erba()
 	_build_player()
+	_crea_direttore_audio("gallura")
 	if not visita:
 		_build_npc()
 		_build_item()
@@ -276,8 +278,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	add_child(ciclo)
 	if visita:
 		Ui.hide_all()
-		AudioManager.set_zone("villaggio")
-		AudioManager.set_ambience("prato")
+		AudioManager.set_area("gallura")
 		AudioManager.set_interno(false)
 		if progressivo:
 			await CARICAMENTO.passo(self, 0.997, "Gallura: guide della visita...")
@@ -297,8 +298,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 			Ui.show_toast("Benvenuto nel villaggio nuragico")
 		Ui.update_quest_tracker()
 		GameState.save_game()
-		AudioManager.set_zone("villaggio")
-		AudioManager.set_ambience("prato")
+		AudioManager.set_area("gallura")
 		AudioManager.set_interno(false)
 		if OS.has_feature("web"):
 			if progressivo:
@@ -308,6 +308,16 @@ func _costruisci_mondo(progressivo: bool) -> void:
 			_applica_qualita_web()
 		Ui.aggiorna_caricamento(1.0)
 		Ui.nascondi_caricamento()
+
+
+func _crea_direttore_audio(id_area: String) -> void:
+	var d := AUDIO_ZONE_DIRECTOR.new() as Node
+	d.name = "AudioZoneDirector"
+	d.set("area", id_area)
+	add_child(d)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		d.call("aggiorna", pl.global_position)
 
 
 # ---------------------------------------------------------------- occupazione
@@ -682,12 +692,12 @@ func _build_nuraghe() -> void:
 	# sul fronte (+Z) e varco nella collisione per entrarci camminando.
 	_costruisci_nuraghe_visitabile("Nuraghe", NURAGHE_SCENE, NURAGHE_POS, 0.0, NURAGHE_SCALA,
 		NURAGHE_RAGGIO_COLLISIONE, 10.085, 10.10, Vector3.ONE, Vector2.ZERO)
-	# Nuraghe 2 monotorre visitabile: stesso interno, sommità più ampia e spostata
+	# Nuraghe Monotorre 2 monotorre visitabile: stesso interno, sommità più ampia e spostata
 	_costruisci_nuraghe_visitabile("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS, 180.0, NURAGHE_SCALA,
 		NURAGHE2_RAGGIO_COLLISIONE, 11.16, 999.0, Vector3(1.25, 1.12, 1.25), Vector2(-0.12, -2.55))
-	# Complessi visitabili: Santu Antine (4 camere, 3 corridoi, 2 scale + terrazza)
+	# Complessi visitabili: Nuraghe Quadrilobato (4 camere, 3 corridoi, 2 scale + terrazza)
 	# e Losa (2 camere, scala + terrazza), con collisione ad anello sul profilo.
-	# Santu Antine: la porta e' sul bastione sinistro rivolto verso la capanna
+	# Nuraghe Quadrilobato: la porta e' sul bastione sinistro rivolto verso la capanna
 	# del Capotribu (coordinate modello x=-10.5, z=+6.97, normale esterna ruotata).
 	_costruisci_complesso_visitabile("NuragheSantuAntine", SANTUANTINE_SCENE, SANTUANTINE_POS, 90.0,
 		NURAGHE_SCALA_GRANDE, SANTUANTINE_RAGGIO_COLLISIONE, "santuantine", PROF_SANTU,
@@ -697,7 +707,7 @@ func _build_nuraghe() -> void:
 		NURAGHE_SCALA_GRANDE, LOSA_RAGGIO_COLLISIONE, "losa", PROF_LOSA,
 		Vector2(0.0, 12.62), 0.072, 21.95, 999.0, Vector2(0.55, -0.58))
 	# Fuochi notturni in cima alle torri: piccoli sui monotorre, medio su
-	# Santu Antine, grande su Nuraghe Losa.
+	# Nuraghe Quadrilobato, grande su Nuraghe Trilobato.
 	_aggiungi_fuoco_torre("Nuraghe", Vector3(0.15, 10.55, -0.10), NURAGHE_SCALA, 0.55)
 	_aggiungi_fuoco_torre("Nuraghe2", Vector3(-0.09, 11.54, -2.02), NURAGHE_SCALA, 0.55)
 	_aggiungi_fuoco_torre("NuragheSantuAntine", Vector3(0.30, 25.40, -4.55), NURAGHE_SCALA_GRANDE, 0.90)
@@ -877,7 +887,7 @@ func _build_area_remota() -> void:
 
 
 func _build_fonti_nuragiche() -> void:
-	# Una fonte nuragica vicino al Nuraghe 12, una vicino al Nuraghe Losa e
+	# Una fonte nuragica vicino al Nuraghe Monotorre 12, una vicino al Nuraghe Trilobato e
 	# una vicino al fiume a nord-ovest.
 	var rotazioni := {"Nuraghe12": 35.0, "Losa": 270.0, "FiumeNO": 135.0}
 	for chiave in FONTI_POS.keys():
@@ -920,8 +930,8 @@ func _build_fauna_villaggio() -> void:
 
 
 func _build_casa_pastore_fiume() -> void:
-	# Clone della casa del pastore con interni, recinto (8 pecore dentro) e
-	# 5 pecore fuori attorno alla casa; vicino al fiume e al Nuraghe 12.
+	# Clone della Casa del Pastore con interni, recinto (8 pecore dentro) e
+	# 5 pecore fuori attorno alla casa; vicino al fiume e al Nuraghe Monotorre 12.
 	_occupa(CASA_FIUME_POS, 8.5)
 	_occupa(CASA_FIUME_POS + Vector3(-9.6, 0.0, 7.4), 8.0)
 	var casa := CASA_FIUME.new() as Node3D
@@ -968,7 +978,7 @@ func _build_lotti_villaggio() -> void:
 
 
 func _build_capanna_visitabile() -> void:
-	# Capanna circolare con interno visitabile vicino al Nuraghe Santu Antine.
+	# Capanna circolare con interno visitabile vicino al Nuraghe Quadrilobato.
 	# Misure: muratura Ø 7,0 m, h 2,4 m, spessore 0,6 m; ingresso 1,2 x 1,9 m;
 	# tetto conico Ø 7,4 m; pavimento Ø 5,8 m.
 	var corpo := StaticBody3D.new()
@@ -1109,9 +1119,9 @@ func _aggiungi_capo_capanna(corpo: StaticBody3D) -> void:
 	capo.seated_animation = &""
 	capo.auto_explain_on_enter = true
 	capo.explain_radius = 4.9
-	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina, in cima al Monte Pulchiana. Prendi la torcia e il vaso sul tavolo qui dentro. Nella camera del nuraghe monotorre troverai la tavola per il ponte antico. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prosegui verso il Pozzo; riempi il vaso alla vasca e torna da me! Se ti stanchi, riposa 10 secondi, mangia un cibo o clicca una fonte nuragica: recuperi energia (+30%)."
-	capo.active_text = "Il Pozzo di Santa Cristina si trova in cima al sentiero del Monte Pulchiana."
-	capo.delivery_text = "Hai riportato l'acqua del Pozzo di Santa Cristina! Consegnala a me: il villaggio tornera' a vivere."
+	capo.dialogue_text = "Il villaggio ha bisogno dell'acqua del Pozzo Sacro Cristina, in cima al Monte Pulchiana. Prendi la torcia e il vaso sul tavolo qui dentro. Nella camera del Nuraghe Monotorre 1 troverai la tavola per il ponte antico. Sul sentiero verso il monte c'e' un ponte antico rotto al centro: posa la tavola per attraversarlo. Alla seconda domus accendi la torcia al fuoco accanto alla domus, entra nella grotta e prosegui verso il Pozzo; riempi il vaso alla vasca e torna da me! Se ti stanchi, riposa 10 secondi, mangia un cibo o clicca una fonte nuragica: recuperi energia (+30%)."
+	capo.active_text = "Il Pozzo Sacro Cristina si trova in cima al sentiero del Monte Pulchiana."
+	capo.delivery_text = "Hai riportato l'acqua del Pozzo Sacro Cristina! Consegnala a me: il villaggio tornera' a vivere."
 	capo.completed_text = "Grazie, Custode dell'acqua! Hai dimostrato coraggio, ingegno e rispetto per l'acqua: il villaggio non dimentichera' la tua impresa."
 	capo.position = pos_loc
 	capo.rotation.y = yaw
@@ -1156,7 +1166,7 @@ func _aggiungi_oggetti_capanna(corpo: StaticBody3D) -> void:
 			gamba.position = Vector3(sx, 0.26, sz)
 			tavolo.add_child(gamba)
 	# Nella capanna del Capotribu si possono prendere: torcia e vaso.
-	# La tavola (e la pagnotta) sono nella camera del nuraghe monotorre.
+	# La tavola (e la pagnotta) sono nella camera del Nuraghe Monotorre 1.
 	var oggetti := [
 		{"id": "torcia", "nome": "Torcia", "pos": Vector3(1.27, 0.61, 0.84), "rot": Vector3(0.0, 0.0, -8.0)},
 		{"id": "vaso", "nome": "Vaso nuragico", "pos": Vector3(1.84, 0.61, 0.86), "rot": Vector3(0.0, 25.0, 0.0)},
@@ -1328,12 +1338,12 @@ func _build_vegetation() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	# Lecci (Poly Haven island_tree_02, quercia sempreverde mediterranea):
-	# due grandi alberi vicino al Nuraghe 2, come nell'ambientazione di riferimento
+	# due grandi alberi vicino al Nuraghe Monotorre 2, come nell'ambientazione di riferimento
 	_albero_fisso("Leccio_N2_1", NURAGHE2_POS + Vector3(-8.0, 0.0, -11.5), 1.35, 0.4)
 	_albero_fisso("Leccio_N2_2", NURAGHE2_POS + Vector3(8.4, 0.0, -12.2), 1.20, 2.3)
 	for i in range(3):
 		_piazza_scena("Leccio%d" % i, ENV_LECCIO, rng, 1.0, 1.35, 3.2)
-	# cespugli della macchia (Poly Haven weed_plant_02): sparsi e attorno al Nuraghe 2
+	# cespugli della macchia (Poly Haven weed_plant_02): sparsi e attorno al Nuraghe Monotorre 2
 	for i in range(9):
 		_piazza_scena("Cespuglio%d" % i, ENV_CESPUGLIO, rng, 0.9, 1.6, 1.2)
 	for i in range(5):
@@ -1676,29 +1686,29 @@ func _build_guida_visita(monte: Node3D) -> void:
 	var m_zappa: PackedScene = GUIDA_MODELLO_ZAPPA
 	var m_fabbro: PackedScene = GUIDA_MODELLO_FABBRO
 
-	# 1. Nuraghe monotorre del villaggio
-	_crea_guida_visita(lista, "nuraghe_monotorre", "Contadino nuragico", "Nuraghe monotorre",
-		"Siamo davanti a un nuraghe monotorre, la torre simbolo della civiltà nuragica. È costruito con grandi pietre a secco, senza malta; all'interno una camera a tholos custodiva oggetti e cibo, mentre dalla terrazza si controllava il territorio. La scala in pietra permetteva di salire fino in cima.",
+	# 1. Nuraghe Monotorre 1 del villaggio
+	_crea_guida_visita(lista, "nuraghe_monotorre", "Contadino nuragico", "Nuraghe Monotorre 1",
+		"Siamo davanti al Nuraghe Monotorre 1, la torre simbolo della civiltà nuragica. È costruito con grandi pietre a secco, senza malta; all'interno una camera a tholos custodiva oggetti e cibo, mentre dalla terrazza si controllava il territorio. La scala in pietra permetteva di salire fino in cima.",
 		m_cont, NURAGHE_POS + Vector3(2.8, 0.05, 6.7), NURAGHE_POS + Vector3(0.0, 0.05, 3.7), 8.5, "Visita un nuraghe")
 
-	# 2. Nuraghe Santu Antine
+	# 2. Nuraghe Quadrilobato
 	var sa := _davanti_porta(SANTUANTINE_POS, 90.0, Vector2(-10.5, 6.97), NURAGHE_SCALA_GRANDE, 4.2, 2.6)
-	_crea_guida_visita(lista, "santu_antine", "Capotribù", "Nuraghe Santu Antine",
-		"Il complesso di Santu Antine è uno dei più imponenti della Sardegna nuragica. Attorno alla torre centrale si sviluppano bastioni, cortili, camere e corridoi: un vero villaggio fortificato che mostra l'abilità degli architetti nuragici.",
+	_crea_guida_visita(lista, "santu_antine", "Capotribù", "Nuraghe Quadrilobato",
+		"Il complesso del Nuraghe Quadrilobato è uno dei più imponenti della Sardegna nuragica. Attorno alla torre centrale si sviluppano bastioni, cortili, camere e corridoi: un vero villaggio fortificato che mostra l'abilità degli architetti nuragici.",
 		m_capo, sa["pos"], sa["porta"], 8.5, "Visita un nuraghe")
 
-	# 4. Pozzo di Santa Cristina (Monte Pulchiana)
+	# 4. Pozzo Sacro Cristina (Monte Pulchiana)
 	var t_p := Transform3D(Basis(Vector3.UP, deg_to_rad(_pozzo_sc_rot)), _pozzo_sc_pos)
 	var guarda_p := t_p * Vector3(0.0, 0.0, 4.9) + Vector3(0.0, 0.05, 0.0)
 	var pos_p := t_p * Vector3(2.8, 0.0, 10.6)
 	pos_p.y = _pozzo_sc_pos.y + 0.05
-	_crea_guida_visita(lista, "pozzo_santa_cristina", "Artigiana", "Pozzo di Santa Cristina",
-		"Il Pozzo di Santa Cristina è un celebre pozzo sacro nuragico. La scala scende fino a una camera a tholos e a una vasca dove scorreva l'acqua: qui si svolgevano riti legati al culto delle acque e al ciclo delle stagioni.",
+	_crea_guida_visita(lista, "pozzo_santa_cristina", "Artigiana", "Pozzo Sacro Cristina",
+		"Il Pozzo Sacro Cristina è un celebre pozzo sacro nuragico. La scala scende fino a una camera a tholos e a una vasca dove scorreva l'acqua: qui si svolgevano riti legati al culto delle acque e al ciclo delle stagioni.",
 		m_artig, pos_p, guarda_p, 8.5, "Visita un pozzo sacro")
 
-	# 5. Pozzo Su Tempiesu
-	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Aiuto contadino", "Pozzo Su Tempiesu",
-		"Il Pozzo Su Tempiesu è un pozzo sacro costruito con pietre accuratamente squadrate. La copertura a tholos e la vasca interna lo rendono uno straordinario esempio di architettura legata all'acqua e alla religiosità nuragica.",
+	# 5. Pozzo Tempiesu
+	_crea_guida_visita(lista, "pozzo_su_tempiesu", "Aiuto contadino", "Pozzo Tempiesu",
+		"Il Pozzo Tempiesu è un pozzo sacro costruito con pietre accuratamente squadrate. La copertura a tholos e la vasca interna lo rendono uno straordinario esempio di architettura legata all'acqua e alla religiosità nuragica.",
 		m_aiuto, POZZO_POS + Vector3(-4.8, 0.05, 4.8), POZZO_POS + Vector3(0.0, 0.05, 0.0), 8.5, "Visita un pozzo sacro")
 
 	# 6. Tomba dei giganti (sud-ovest)
@@ -1745,7 +1755,7 @@ func _build_guida_visita(monte: Node3D) -> void:
 		"Questa capanna circolare in pietra è la Capanna del Capotribù, con la fucina del fabbro. Il tetto conico, il focolare e gli oggetti quotidiani mostrano come si viveva e si lavorava nel villaggio nuragico; il capo guidava la comunità e organizzava le risorse.",
 		m_fabbro, pos_cap, guarda_cap, 8.5, "Visita una capanna")
 
-	# 9. Casa del pastore sul Monte Pulchiana
+	# 9. Casa del Pastore sul Monte Pulchiana
 	if monte != null:
 		var radice_casa := monte.get_node_or_null("CasaPastore") as Node3D
 		if radice_casa != null:
@@ -1758,9 +1768,9 @@ func _build_guida_visita(monte: Node3D) -> void:
 			var pos_c := porta_c + fronte_c * 3.4 + lat_c * 2.4
 			pos_c.y = radice_casa.global_position.y + 0.05
 			var guarda_c := porta_c + Vector3(0.0, 0.05, 0.0)
-			_crea_guida_visita(lista, "casa_pastore_monte", "Pastore antico", "Casa del pastore sul Monte Pulchiana",
-				"La casa del pastore ci apre una finestra sulla vita quotidiana nuragica. Il focolare riscaldava e illuminava l'ambiente, il telaio serviva per filare e tessere la lana, mentre il recinto e il gregge ricordano il ruolo centrale della pastorizia.",
-				m_pastore, pos_c, guarda_c, 8.5, "Visita una casa del pastore")
+			_crea_guida_visita(lista, "casa_pastore_monte", "Pastore antico", "Casa del Pastore sul Monte Pulchiana",
+				"La Casa del Pastore ci apre una finestra sulla vita quotidiana nuragica. Il focolare riscaldava e illuminava l'ambiente, il telaio serviva per filare e tessere la lana, mentre il recinto e il gregge ricordano il ruolo centrale della pastorizia.",
+				m_pastore, pos_c, guarda_c, 8.5, "Visita una Casa del Pastore")
 
 	_hud_visita = VISITA_HUD_SCRIPT.new() as CanvasLayer
 	_hud_visita.name = "VisitaHud"

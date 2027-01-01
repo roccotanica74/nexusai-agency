@@ -3,7 +3,7 @@ extends Node3D
 ## Montagna dell'area di Calari: massiccio di calcare chiaro con profilo a
 ## mesa (fianchi ripidi e cima piatta), impronta allungata e lobata, due
 ## speroni rocciosi secondari e un solo grande sentiero che sale in vetta.
-## Lungo il sentiero: 2 domus visitabili e 2 fonti; in cima il Nuraghe Losa
+## Lungo il sentiero: 2 domus visitabili e 2 fonti; in cima il Nuraghe Trilobato
 ## visitabile. E' volutamente diversa dalle cupole di Torres, Arborea e
 ## Monte Pulchiana.
 
@@ -13,6 +13,7 @@ const TEX_ERBA := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg
 const TEX_ROCCIA := preload("res://assets/textures/spiaggia/roccia_rosata.jpg")
 const DOMUS_NURAGICA := preload("res://assets/models/domus/DomusNuragica.glb")
 const DOMUS_FATE := preload("res://assets/models/domus/DomusDelleFate.glb")
+const DOMUS_NECROPOLI := preload("res://assets/models/domus/DomusNecropoli.glb")
 const DOMUS_INTERNO := preload("res://worlds/village/domus_interno.gd")
 const DOMUS_INTERNO_1 := preload("res://worlds/village/domus_interno_1.gd")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
@@ -38,7 +39,7 @@ const PUNTI_SENTIERO := 120
 const RAGGIO_VETTA := 26.0
 const VETTA_PIANA_R := 30.0
 const VETTA_PIANA_BLEND := 8.0
-## Nuraghe Losa visitabile in cima: stessa scala di Santu Antine a Calari (1.0).
+## Nuraghe Trilobato visitabile in cima: stessa scala del Nuraghe Quadrilobato a Calari (1.0).
 const NURAGHE_LOSA_SCALA := 1.0
 const NURAGHE_LOSA_RAGGIO := 19.4
 const NURAGHE_LOSA_SOMMITA := 21.95
@@ -60,14 +61,14 @@ const FIUME_RACCORDO_T := 0.014
 const RAGGIO_MAPPA_FATTORE := 1.15
 const RAGGIO_MESH_FATTORE := 1.18
 
-## Profilo radiale della base di Nuraghe Losa (unita' modello, campioni a 15 gradi).
+## Profilo radiale della base di Nuraghe Trilobato (unita' modello, campioni a 15 gradi).
 const PROF_LOSA := [[0, 15.04], [15, 15.03], [30, 16.25], [45, 20.13], [60, 21.56], [75, 21.5],
 	[90, 20.24], [105, 18.79], [120, 20.93], [135, 21.09], [150, 19.12], [165, 16.42],
 	[180, 16.53], [195, 16.4], [210, 18.94], [225, 21.15], [240, 20.93], [255, 19.03],
 	[270, 20.32], [285, 21.57], [300, 21.61], [315, 19.97], [330, 16.17], [345, 15.28]]
 
 ## Un solo sentiero: parte dal lato sud del massiccio, compie un giro
-## completo e arriva alla spianata in cima, davanti al Nuraghe Losa.
+## completo e arriva alla spianata in cima, davanti al Nuraghe Trilobato.
 var sentieri_def: Array = [
 	{"id": "sud", "nome": "Sentiero del Calari", "ang_start": 0.10, "giri": 1.0},
 ]
@@ -79,6 +80,8 @@ var domus_defs: Array = [
 		"dim": Vector3(8.086, 4.2, 1.966), "zona": 5.3, "tappo": true, "masso_retro": true},
 	{"sentiero": 0, "t": 0.56, "tipo": "fate", "nome": "DomusCalari2", "modello": DOMUS_FATE,
 		"dim": Vector3(8.577, 2.5, 3.825), "zona": 5.8, "tappo": false, "masso_retro": false},
+	{"sentiero": 0, "t": 0.82, "tipo": "necropoli", "nome": "DomusCalari3", "modello": DOMUS_NECROPOLI,
+		"dim": Vector3(8.327, 3.0, 8.563), "zona": 6.6, "tappo": false, "masso_retro": false},
 ]
 
 const _TERRENO_NS := 560
@@ -586,7 +589,7 @@ func _altezza(x: float, z: float) -> float:
 	var h_sent := info_s.y
 	var w := 1.0 - smoothstep(4.8, 9.6, d_s)
 	h = lerpf(h, h_sent, w)
-	# spianata sommitale per il Nuraghe 12
+	# spianata sommitale per il Nuraghe Trilobato
 	if r < VETTA_PIANA_R + VETTA_PIANA_BLEND:
 		var wv := 1.0 - smoothstep(VETTA_PIANA_R, VETTA_PIANA_R + VETTA_PIANA_BLEND, r)
 		h = lerpf(h, altezza, wv)
@@ -1443,7 +1446,7 @@ func _costruisci_domus() -> void:
 
 # ---------------------------------------------------------------- nuraghe in vetta
 func _costruisci_nuraghe_vetta() -> void:
-	# In cima al Monte Calari c'e' il Nuraghe Losa, complesso visitabile con
+	# In cima al Monte Calari c'e' il Nuraghe Trilobato, complesso visitabile con
 	# interni (camere, scala, terrazza) e collisione sul profilo della base.
 	# La porta e' rivolta a sud, verso il sentiero.
 	_costruisci_complesso_visitabile(nome_nuraghe, LOSA_SCENE, nuraghe_vetta_pos, yaw_nuraghe,
@@ -1594,7 +1597,7 @@ func _costruisci_cartelli() -> void:
 		radice.add_child(asse)
 		var lab := Label3D.new()
 		lab.name = "Testo"
-		lab.text = String(def["nome"]) + "\n2 domus · 2 fonti · Nuraghe 12"
+		lab.text = String(def["nome"]) + "\n2 domus · 2 fonti · Nuraghe Trilobato"
 		lab.font_size = 44
 		lab.pixel_size = 0.0085
 		lab.modulate = Color(1.0, 0.94, 0.78)

@@ -46,17 +46,23 @@ var _reverb_effects: Array[AudioEffectReverb] = []
 var _reverb_buses: Array[int] = []
 
 var _zona: String = "playground"
+var _area: String = ""
 var _ora: float = 10.0
 var _notte: bool = false
 var _ambience_base: String = "prato"
 var _interno: bool = false
+var _tipo_interno: String = "mistero"
 var _pericolo_timer: float = 0.0
 var _energia_bassa: bool = false
+var _rumore_timer: float = 6.0
+var _rumori_attivi: bool = true
 
 var ui_played := 0
 var sfx_played := 0
 var sfx_3d_played := 0
 var sfx_3d_skipped := 0
+var rumori_played := 0
+var _last_rumore_zona: Dictionary = {}
 
 
 func _ready() -> void:
@@ -90,6 +96,7 @@ func _process(delta: float) -> void:
 			var p := v.get("node") as AudioStreamPlayer3D
 			if p != null and not p.playing:
 				v["busy"] = false
+	_aggiorna_rumori(delta)
 
 
 # ---------------------------------------------------------------- bus e impostazioni
@@ -381,6 +388,9 @@ func reset_test_counters() -> void:
 	sfx_played = 0
 	sfx_3d_played = 0
 	sfx_3d_skipped = 0
+	rumori_played = 0
+	_rumore_timer = 6.0
+	_last_rumore_zona.clear()
 	for v in _voices_3d:
 		var p := v.get("node") as AudioStreamPlayer3D
 		if p != null:
@@ -404,6 +414,19 @@ func set_zone(zona: String) -> void:
 
 func get_zone() -> String:
 	return _zona
+
+
+func set_area(area: String) -> void:
+	## Area/Giudicato corrente ("gallura", "torres", "arborea", "calari",
+	## "playground", "menu"): cambia il tema musicale dell'area.
+	if _area == area:
+		return
+	_area = area
+	_aggiorna_musica()
+
+
+func get_area() -> String:
+	return _area
 
 
 func set_time_of_day(ora: float) -> void:
@@ -435,25 +458,40 @@ func is_notte_audio() -> bool:
 	return _notte
 
 
-func set_interno(attivo: bool) -> void:
-	if _interno == attivo:
+func set_interno(attivo: bool, tipo: String = "mistero") -> void:
+	## tipo: "pozzo" (interno del pozzo sacro), "grotta" (grotta) o "mistero"
+	## (domus e nuraghi visitabili). Cambia musica, ambiente e riverbero.
+	var nuovo_tipo := tipo if attivo else ""
+	if _interno == attivo and _tipo_interno == nuovo_tipo:
 		return
 	_interno = attivo
+	_tipo_interno = nuovo_tipo
 	_apply_reverb()
+	_aggiorna_ambiente(1.4)
 	_aggiorna_musica()
 
 
+func get_tipo_interno() -> String:
+	return _tipo_interno
+
+
 func _ambience_effettivo(id: String) -> String:
-	# Di notte il prato (con gli uccellini) lascia il posto ai suoni notturni.
-	if _notte and id == "prato":
+	# Di notte il prato e il bosco lasciano il posto ai suoni notturni.
+	if _notte and (id == "prato" or id == "bosco" or id == "villaggio"):
 		return "notte"
 	return id
+
+
+func _ambiente_desiderato() -> String:
+	if _interno:
+		return "pozzo" if _tipo_interno == "pozzo" else "grotta"
+	return _ambience_effettivo(_ambience_base)
 
 
 func _aggiorna_ambiente(fade: float = 1.8) -> void:
 	if ambience == null:
 		return
-	var eff := _ambience_effettivo(_ambience_base)
+	var eff := _ambiente_desiderato()
 	if ambience.get_ambiente() != eff:
 		ambience.set_ambiente(eff, fade)
 
@@ -461,7 +499,7 @@ func _aggiorna_ambiente(fade: float = 1.8) -> void:
 func set_ambience(id: String, fade: float = 2.5) -> void:
 	_ambience_base = id
 	if ambience != null:
-		ambience.set_ambiente(_ambience_effettivo(id), fade)
+		_aggiorna_ambiente(fade)
 
 
 func flash_pericolo(durata: float = 1.6) -> void:
@@ -481,28 +519,68 @@ func is_energia_bassa() -> bool:
 	return _energia_bassa
 
 
+func _tema_area() -> String:
+	match _area:
+		"gallura":
+			return "gallura"
+		"torres":
+			return "torres"
+		"arborea":
+			return "arborea"
+		"calari":
+			return "calari"
+		_:
+			return "esplorazione"
+
+
+func _tema_villaggio_area() -> String:
+	match _area:
+		"torres":
+			return "torres_villaggio"
+		"arborea":
+			return "arborea_villaggio"
+		"calari":
+			return "calari_villaggio"
+		_:
+			return "villaggio"
+
+
 func _calcola_stato_musica() -> String:
 	if _energia_bassa:
 		return "pericolo"
 	if _pericolo_timer > 0.0:
 		return "pericolo"
+	if _area == "menu":
+		return "menu"
+	if _zona == "silenzio" and not _interno:
+		return "nessuna"
 	if _interno:
-		return "nessuna"
-	if _zona == "silenzio":
-		return "nessuna"
+		# Interni visitabili: pozzo sacro con tema dedicato, grotta/domus/nuraghe
+		# con il tema del mistero.
+		if _tipo_interno == "pozzo":
+			return "pozzo"
+		return "mistero"
 	if _notte:
 		# Di notte musica piu' paurosa (drone, dissonanze, rintocchi).
 		return "notte"
 	var giorno := _ora >= 6.0 and _ora < 20.0
+	if not giorno:
+		return "notte"
 	match _zona:
 		"villaggio":
-			return "villaggio" if giorno else "notte"
-		"foresta", "costa", "playground", "esplorazione":
-			return "esplorazione" if giorno else "notte"
+			return _tema_villaggio_area()
+		"spiaggia", "costa":
+			return "spiaggia"
+		"montagna", "foresta", "bosco", "torrente", "esplorazione":
+			return _tema_area()
+		"pozzo":
+			return "mistero"
 		"nuraghe", "mistero":
 			return "mistero"
+		"playground":
+			return "esplorazione" if _area == "" else _tema_area()
 		_:
-			return "esplorazione" if giorno else "notte"
+			return _tema_area()
 
 
 func _aggiorna_musica() -> void:
@@ -534,6 +612,77 @@ func play_checkpoint() -> void:
 	var ok := play_sfx("checkpoint", -2.0)
 	if not ok:
 		play_ui("ui_confirm2")
+
+
+# ---------------------------------------------------------------- rumori ambientali (one-shot)
+
+func imposta_rumori_attivi(attivo: bool) -> void:
+	_rumori_attivi = attivo
+
+
+func zona_rumori_effettiva() -> String:
+	if _area == "menu":
+		return "silenzio"
+	if _interno:
+		return "pozzo" if _tipo_interno == "pozzo" else "nuraghe"
+	var z := _zona
+	if z == "costa":
+		z = "spiaggia"
+	if z == "" or z == "esplorazione":
+		if _area == "gallura" or _area == "arborea":
+			z = "bosco"
+		elif _area == "calari" or _area == "torres":
+			z = "montagna"
+	return z
+
+
+func play_rumore_ambiente(zona_forzata: String = "") -> bool:
+	## Riproduce un rumore ambientale (ramo, uccellino, goccia, attrezzo...)
+	## in un punto casuale attorno al giocatore. Usato ogni 4-9 secondi.
+	var z := _zona if zona_forzata == "" else zona_forzata
+	if z == "costa":
+		z = "spiaggia"
+	if z == "esplorazione" or z == "foresta":
+		z = "bosco" if (_area == "gallura" or _area == "arborea") else z
+	var ids: Array = AudioBank.rumori_zona(z)
+	if ids.is_empty():
+		return false
+	var scelta := ""
+	var ultimo := str(_last_rumore_zona.get(z, ""))
+	for _tentativo in range(4):
+		scelta = str(ids[randi() % ids.size()])
+		if scelta != ultimo or ids.size() <= 1:
+			break
+	_last_rumore_zona[z] = scelta
+	var pl: Node3D = null
+	if is_inside_tree():
+		pl = get_tree().get_first_node_in_group("player") as Node3D
+	var pos := Vector3.ZERO
+	if pl != null:
+		var ang := randf_range(0.0, TAU)
+		var dist := randf_range(5.0, 13.0)
+		pos = pl.global_position + Vector3(cos(ang) * dist, randf_range(0.4, 2.6), sin(ang) * dist)
+	if not play_sfx_3d(scelta, pos, "SFX", 1, 0.1, -10.0):
+		return false
+	rumori_played += 1
+	return true
+
+
+func _aggiorna_rumori(delta: float) -> void:
+	if not _rumori_attivi:
+		return
+	_rumore_timer -= delta
+	if _rumore_timer > 0.0:
+		return
+	_rumore_timer = randf_range(4.5, 9.5)
+	if _area == "menu" or _zona == "silenzio" or _prestazioni_web():
+		return
+	if not is_inside_tree():
+		return
+	var z := zona_rumori_effettiva()
+	if z == "silenzio":
+		return
+	play_rumore_ambiente(z)
 
 
 func _exit_tree() -> void:

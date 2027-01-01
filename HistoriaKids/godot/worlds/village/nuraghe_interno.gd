@@ -710,7 +710,7 @@ func _entra() -> void:
 	_player.call("imposta_strisciamento", false)
 	_player.call("imposta_prima_persona", true)
 	if Ui != null:
-		Ui.show_toast("Entri nel nuraghe")
+		Ui.show_toast("Entri nel Nuraghe Monotorre")
 
 
 func _esci() -> void:

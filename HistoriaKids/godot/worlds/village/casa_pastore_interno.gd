@@ -450,7 +450,7 @@ func _costruisci_focolare() -> void:
 	# Nel fuoco del focolare (sempre acceso) si puo' accendere la torcia.
 	var acc_f := TorchIgnitionComponent.new()
 	acc_f.name = "AccensioneTorciaFocolare"
-	acc_f.fuel_name = "focolare della casa del pastore"
+	acc_f.fuel_name = "focolare della Casa del Pastore"
 	acc_f.area_radius = 1.65
 	acc_f.position = Vector3(cx, 0.58, cz)
 	add_child(acc_f)
@@ -610,7 +610,7 @@ func _costruisci_luci() -> void:
 
 # ================================================================ ingresso / uscita
 func is_acceso() -> bool:
-	# Il focolare della casa del pastore e' sempre acceso: qui si accende la torcia.
+	# Il focolare della Casa del Pastore e' sempre acceso: qui si accende la torcia.
 	return true
 
 
@@ -628,7 +628,7 @@ func _entra() -> void:
 	_player.call("imposta_strisciamento", false)
 	_player.call("imposta_prima_persona", true)
 	if Ui != null:
-		Ui.show_toast("Entri nella casa del pastore")
+		Ui.show_toast("Entri nella Casa del Pastore")
 
 
 func _esci() -> void:
@@ -641,7 +641,7 @@ func _esci() -> void:
 	_orienta_player(Vector2(esterno_fx, esterno_fz))
 	_player.call("imposta_prima_persona", false)
 	if Ui != null:
-		Ui.show_toast("Esci dalla casa del pastore")
+		Ui.show_toast("Esci dalla Casa del Pastore")
 
 
 func _orienta_player(dir: Vector2) -> void:

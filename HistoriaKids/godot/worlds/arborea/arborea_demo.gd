@@ -1,8 +1,8 @@
 extends Node3D
 
 ## Area del Giudicato di Arborea: due grandi montagne ai lati opposti (ovest
-## ed est), ciascuna con 2 sentieri, 4 domus e un nuraghe monotorre in vetta,
-## piu' l'insediamento con Capanna del Capotribu', Santu Antine, capanne,
+## ed est), ciascuna con 2 sentieri, 4 domus e un Nuraghe Monotorre 1 in vetta,
+## piu' l'insediamento con Capanna del Capotribu', Nuraghe Quadrilobato, capanne,
 ## fonti, case del pastore, nuraghi 12 e 2, vegetazione, erba, uccelli e
 ## orizzonte montuoso.
 
@@ -11,6 +11,7 @@ const MONTE_ARBOREA := preload("res://worlds/arborea/monte_arborea.gd")
 const ORIZZONTE_ARBOREA := preload("res://worlds/arborea/orizzonte_arborea.gd")
 const FAUNA := preload("res://worlds/shared/fauna_aree.gd")
 const CARICAMENTO := preload("res://worlds/shared/caricamento_mondo.gd")
+const AUDIO_ZONE_DIRECTOR := preload("res://worlds/shared/audio_zone_director.gd")
 const CICLO_GIORNO_NOTTE := preload("res://worlds/village/ciclo_giorno_notte.gd")
 const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
@@ -35,6 +36,11 @@ const CAPANNA2_SCENE := preload("res://assets/models/Capanna2_v01.glb")
 const CAPANNA_RIUNIONI_SCENE := preload("res://assets/models/CapannaRiunioni_v01.glb")
 const NURAGHE12_SCENE := preload("res://assets/models/Nuraghe12_v01.glb")
 const NURAGHE2_SCENE := preload("res://assets/models/Nuraghe2_v01.glb")
+const LOSA_SCENE := preload("res://assets/models/Losa_v01.glb")
+const TOMBA_SCENE := preload("res://assets/models/TombaGiganti_v01.glb")
+const TOMBA2_SCENE := preload("res://assets/models/TombaGiganti2_v01.glb")
+const POZZO_SCENE := preload("res://assets/models/PozzoTempiesu_v01.glb")
+const POZZO_SC_SCENE := preload("res://assets/models/PozzoSantaCristina_v01.glb")
 const DOMUS_NURAGICA := preload("res://assets/models/domus/DomusNuragica.glb")
 const DOMUS_FATE := preload("res://assets/models/domus/DomusDelleFate.glb")
 const DOMUS_NECROPOLI := preload("res://assets/models/domus/DomusNecropoli.glb")
@@ -51,13 +57,19 @@ const MONTAGNA_EST_ALTEZZA := 82.0
 const INSEDIAMENTO_CENTRO := Vector2(-260.0, 190.0)
 const CAPANNA_CAPOTRIBU_POS := Vector3(-260.0, 0.0, 190.0)
 const SANTUANTINE_POS_ARBOREA := Vector3(-335.0, 0.0, 195.0)
-## Casa del pastore stile Monte Pulchiana sul lato ovest/nord-ovest.
+## Casa del Pastore stile Monte Pulchiana sul lato ovest/nord-ovest.
 const CASA_PASTORE_NORDOVEST_POS := Vector3(-490.0, 0.0, 180.0)
-## Casa del pastore con recinto stile "vicino al fiume" sul lato est/nord-est.
+## Casa del Pastore con recinto stile "vicino al fiume" sul lato est/nord-est.
 const CASA_PASTORE_EST_POS := Vector3(-95.0, 0.0, 185.0)
-## Nuraghe 12 (sud) e Nuraghe 2 (zona nord), con 5 capanne ciascuno.
+## Nuraghe Monotorre 12 (sud) e Nuraghe Monotorre 2 (zona nord), con 5 capanne ciascuno.
 const NURAGHE12_POS_ARBOREA := Vector3(-385.0, 0.0, 410.0)
 const NURAGHE2_POS_ARBOREA := Vector3(-190.0, 0.0, 190.0)
+## Monumenti mancanti (presenti nelle altre aree) nelle zone libere vicino al villaggio.
+const NURAGHE_LOSA_ARBOREA_POS := Vector3(-380.0, 0.0, 158.0)
+const TOMBA_ARBOREA_POS := Vector3(-235.0, 0.0, 240.0)
+const TOMBA2_ARBOREA_POS := Vector3(-290.0, 0.0, 255.0)
+const POZZO_SC_ARBOREA_POS := Vector3(-255.0, 0.0, 295.0)
+const POZZO_TEMP_ARBOREA_POS := Vector3(-310.0, 0.0, 235.0)
 const NURAGHE_SCALA_ARBOREA := 1.30
 const FONTI_TERRITORIO := [
 	{"nome": "Nord", "pos": Vector3(-298.0, 0.02, 168.0), "rot": 30.0},
@@ -114,6 +126,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_nuraghe_e_capanne()
 	_build_fonti()
 	_build_case_pastore()
+	_build_monumenti_mancanti()
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.96, "Arborea: alberi e vegetazione...")
 	_build_vegetazione_territorio()
@@ -123,6 +136,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_fauna_e_oggetti()
 	MissioniAreeMondo.popola_arborea(self, _monte_o, _monte_e)
 	_build_player()
+	_crea_direttore_audio("arborea")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
 	ciclo.name = "CicloGiornoNotte"
 	ciclo.set("posizioni_falo", [])
@@ -140,8 +154,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		Ui.show_toast("Arborea: sali sui sentieri delle due montagne fino ai nuraghi in vetta")
 	Ui.update_quest_tracker()
 	GameState.save_game()
-	AudioManager.set_zone("villaggio")
-	AudioManager.set_ambience("prato")
+	AudioManager.set_area("arborea")
 	AudioManager.set_interno(false)
 	if OS.has_feature("web"):
 		if progressivo:
@@ -293,7 +306,7 @@ func _build_insediamento_nord() -> void:
 	add_child(cap)
 	_edifici_zone.append({"pos": Vector2(CAPANNA_CAPOTRIBU_POS.x, CAPANNA_CAPOTRIBU_POS.z), "r": 5.2})
 	FAUNA.aggiungi_torcia_capanna(cap)
-	# Nuraghe Santu Antine poco piu' a ovest
+	# Nuraghe Quadrilobato poco piu' a ovest
 	_costruisci_santu_antine()
 	# 12 capanne attorno alla Capanna del Capotribu': 4 per ciascuna tipologia
 	var tipi: Array = [
@@ -310,7 +323,7 @@ func _build_insediamento_nord() -> void:
 		var yaw := atan2(dir.x, dir.y)
 		var nome := "CapannaArborea_%s_%d" % [String(tp["nome"]), int(i / 3) + 1]
 		_costruisci_edificio(nome, tp["scena"] as PackedScene, Vector3(x, 0.0, z), yaw, float(tp["h"]), float(tp["r"]))
-	# 6 capanne vicino al lato dell'ingresso di Santu Antine (2 per tipologia)
+	# 6 capanne vicino al lato dell'ingresso del Nuraghe Quadrilobato (2 per tipologia)
 	var angoli_sa: Array = [10.0, 67.0, 124.0, 181.0, 238.0, 295.0]
 	var raggi_sa: Array = [29.0, 30.0, 28.0, 30.0, 29.0, 27.0]
 	for j in range(6):
@@ -346,7 +359,7 @@ func _costruisci_edificio(nome: String, scena: PackedScene, pos: Vector3, yaw: f
 	_edifici_zone.append({"pos": Vector2(pos.x, pos.z), "r": raggio})
 
 
-# ---------------------------------------------------------------- Nuraghe 12 (sud) e Nuraghe 2 (nord)
+# ---------------------------------------------------------------- Nuraghe Monotorre 12 (sud) e Nuraghe Monotorre 2 (nord)
 func _build_nuraghe_e_capanne() -> void:
 	_costruisci_nuraghe_area("Nuraghe12", NURAGHE12_SCENE, NURAGHE12_POS_ARBOREA, -42.0, 14.0, 6.8)
 	_costruisci_nuraghe_area("Nuraghe2", NURAGHE2_SCENE, NURAGHE2_POS_ARBOREA, 180.0, 11.0, 8.0)
@@ -504,7 +517,7 @@ func _prepara_billboard(n: Node3D) -> void:
 
 # ---------------------------------------------------------------- case del pastore
 func _build_case_pastore() -> void:
-	# 1) Casa del pastore come quella sul Monte Pulchiana: modello, interno
+	# 1) Casa del Pastore come quella sul Monte Pulchiana: modello, interno
 	#    con oggetti raccoglibili, focolare, tessitrice, madre con bambino,
 	#    contadino con zappa, fumo dal tetto e 5 pecore nel cortile.
 	var casa_m := CASA_PASTORE_MONTAGNA.new() as Node3D
@@ -513,7 +526,7 @@ func _build_case_pastore() -> void:
 	casa_m.rotation.y = deg_to_rad(55.0)
 	add_child(casa_m)
 	_edifici_zone.append({"pos": Vector2(CASA_PASTORE_NORDOVEST_POS.x, CASA_PASTORE_NORDOVEST_POS.z), "r": 9.5})
-	# 2) Casa del pastore con recinto come quella vicino al fiume in Gallura:
+	# 2) Casa del Pastore con recinto come quella vicino al fiume in Gallura:
 	#    casa con interno, recinto con 8 pecore dentro e 5 fuori.
 	var casa_e := CASA_PASTORE_RECINTO.new() as Node3D
 	casa_e.name = "CasaPastoreRecinto"
@@ -524,6 +537,17 @@ func _build_case_pastore() -> void:
 
 
 # ---------------------------------------------------------------- vegetazione ed erba del territorio
+func _build_monumenti_mancanti() -> void:
+	# Integra ad Arborea i monumenti presenti nelle altre aree: Nuraghe Trilobato,
+	# Tomba dei giganti 1 e 2, Pozzo Sacro Cristina e Pozzo Tempiesu, nelle zone
+	# libere vicino al villaggio, con esclusione da alberi ed erba.
+	_costruisci_edificio("NuragheLosa", LOSA_SCENE, NURAGHE_LOSA_ARBOREA_POS, deg_to_rad(25.0), 22.0, 19.0)
+	_costruisci_edificio("TombaGiganti", TOMBA_SCENE, TOMBA_ARBOREA_POS, deg_to_rad(20.0), 4.5, 8.6)
+	_costruisci_edificio("TombaGiganti2", TOMBA2_SCENE, TOMBA2_ARBOREA_POS, deg_to_rad(-30.0), 4.5, 8.5)
+	_costruisci_edificio("PozzoSantaCristina", POZZO_SC_SCENE, POZZO_SC_ARBOREA_POS, deg_to_rad(60.0), 5.85, 5.2)
+	_costruisci_edificio("PozzoSuTempiesu", POZZO_SCENE, POZZO_TEMP_ARBOREA_POS, deg_to_rad(-20.0), 5.85, 5.2)
+
+
 func _dentro_territorio_arborea(x: float, z: float) -> bool:
 	var dentro := false
 	var n := TERRITORIO_ARBOREA.size()
@@ -812,6 +836,16 @@ func _build_fauna_e_oggetti() -> void:
 
 
 # ---------------------------------------------------------------- player
+func _crea_direttore_audio(id_area: String) -> void:
+	var d := AUDIO_ZONE_DIRECTOR.new() as Node
+	d.name = "AudioZoneDirector"
+	d.set("area", id_area)
+	add_child(d)
+	var pl := get_tree().get_first_node_in_group("player") as Node3D
+	if pl != null:
+		d.call("aggiorna", pl.global_position)
+
+
 func _build_player() -> void:
 	_player = PLAYER_SCENE.instantiate()
 	_player.position = PLAYER_START

@@ -13,7 +13,7 @@ const MEDALS := {
 	"collezionista": {"name": "Collezionista", "description": "Hai raccolto 3 reperti.", "area": "speciale"},
 	"aiutante_villaggio": {"name": "Aiutante del villaggio", "description": "Hai completato 3 missioni.", "area": "speciale"},
 	"capitolo_1": {"name": "Capitolo 1", "description": "Hai completato il primo capitolo.", "area": "speciale"},
-	"custode_sorgente": {"name": "Custode della sorgente", "description": "Hai riportato l'acqua del Pozzo di Santa Cristina al villaggio.", "area": "gallura"},
+	"custode_sorgente": {"name": "Custode della sorgente", "description": "Hai riportato l'acqua del Pozzo Sacro Cristina al villaggio.", "area": "gallura"},
 	"arciere": {"name": "Occhio dell'arciere", "description": "Hai colpito il bersaglio con l'arco.", "area": "gallura"},
 
 	# --- Gallura (missioni storiche + nuova festa sulla spiaggia)
@@ -42,8 +42,8 @@ const MEDALS := {
 	"badge_panettiere": {"name": "Panettiere del villaggio", "description": "Hai raccolto il grano per il pane di Calari.", "area": "calari"},
 	"badge_acqua_gregge": {"name": "Acqua per il gregge", "description": "Hai portato l'acqua alla Fonte Sud per le pecore di Calari.", "area": "calari"},
 	"badge_amico_cinghiale": {"name": "Amico del cinghiale", "description": "Hai calmato il cinghiale con il pane e osservato la stele della Domus delle Fate.", "area": "calari"},
-	"badge_fuoco_losa": {"name": "Portatore del fuoco di Losa", "description": "Hai portato il fuoco del Nuraghe Losa al braciere del Capotribu di Calari.", "area": "calari"},
-	"badge_custode_pozzo": {"name": "Custode del pozzo", "description": "Hai riempito il Vaso con l'acqua sacra del Pozzo di Santa Cristina.", "area": "calari"},
+	"badge_fuoco_losa": {"name": "Portatore del fuoco del Nuraghe Trilobato", "description": "Hai portato il fuoco del Nuraghe Trilobato al braciere del Capotribu di Calari.", "area": "calari"},
+	"badge_custode_pozzo": {"name": "Custode del pozzo", "description": "Hai riempito il Vaso con l'acqua sacra del Pozzo Sacro Cristina.", "area": "calari"},
 }
 
 ## Missione completata -> distintivo da sbloccare.

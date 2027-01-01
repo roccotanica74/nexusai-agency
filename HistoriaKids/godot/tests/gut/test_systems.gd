@@ -191,7 +191,7 @@ func test_missione_azioni_in_anticipo_e_salvataggio() -> void:
 	assert_true(GameState.vase_from_spring, "provenienza sorgente non ripristinata")
 	assert_true(Quests.is_active("prova_capotribu"), "missione attiva non ripristinata")
 	assert_eq(Quests.get_main_quest_state(), "BRAZIER_LIT", "stato missione non ripristinato")
-	assert_eq(Quests.get_current_objective_text(), "Segui il sentiero fino alla cima e raggiungi il Pozzo di Santa Cristina", "obiettivo corrente non coerente dopo load")
+	assert_eq(Quests.get_current_objective_text(), "Segui il sentiero fino alla cima e raggiungi il Pozzo Sacro Cristina", "obiettivo corrente non coerente dopo load")
 
 
 func test_missioni_secondarie_logica() -> void:

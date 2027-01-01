@@ -345,6 +345,14 @@ func _esegui() -> void:
 			_ok_msg("velocità camminata sul sentiero normale (%.2f m/s)" % vel_h)
 		else:
 			_fail("velocità camminata anomala sul sentiero: %.2f m/s" % vel_h)
+	# Monumenti mancanti aggiunti a Torres (stesse tipologie delle altre aree)
+	var ok_mon_t := true
+	for nm_mon in ["NuragheLosa", "TombaGiganti", "TombaGiganti2", "PozzoSantaCristina", "PozzoSuTempiesu"]:
+		if mondo.get_node_or_null(nm_mon) == null:
+			ok_mon_t = false
+			_fail("Torres: monumento mancante " + nm_mon)
+	if ok_mon_t:
+		_ok_msg("Torres: presenti Nuraghe Trilobato, Tomba dei giganti 1 e 2, Pozzo Sacro Cristina e Pozzo Tempiesu")
 	_concludi()
 
 

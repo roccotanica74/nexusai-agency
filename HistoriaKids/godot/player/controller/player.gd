@@ -1399,9 +1399,14 @@ func _process(delta: float) -> void:
 					break
 		if dentro_ambiente != _audio_interno:
 			_audio_interno = dentro_ambiente
-			AudioManager.set_interno(dentro_ambiente)
-			if get_tree().get_first_node_in_group("interno_ambienti") == null:
-				AudioManager.set_ambience("grotta" if dentro_ambiente else "prato")
+			# Il tipo di interno decide musica e ambiente: pozzo sacro, grotta o
+			# domus/nuraghe. L'ambiente esterno resta gestito da AudioZoneDirector.
+			var tipo_interno := "mistero"
+			if dentro:
+				tipo_interno = "pozzo"
+			elif not dentro_dom:
+				tipo_interno = "grotta"
+			AudioManager.set_interno(dentro_ambiente, tipo_interno)
 		if prima_persona:
 			spring.spring_length = 0.04
 		elif crawling:

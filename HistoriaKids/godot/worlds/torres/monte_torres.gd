@@ -3,7 +3,7 @@ extends Node3D
 ## Montagna dell'area di Torres (lato basso/sud del Giudicato di Torres):
 ## cupola di granito piu' grande e piu' alta del Monte Pulchiana (Gallura),
 ## con DUE sentieri che salgono da sud fino alla spianata sommitale, 2 domus
-## lungo ciascun sentiero (4 in totale) e un nuraghe monotorre sulla vetta.
+## lungo ciascun sentiero (4 in totale) e un Nuraghe Monotorre 1 sulla vetta.
 
 const TERRENO_SHADER := preload("res://worlds/village/monte_terreno.gdshader")
 const TEX_TERRA := preload("res://assets/textures/ground/dirt_path.png")
@@ -395,7 +395,7 @@ func _altezza(x: float, z: float) -> float:
 	var h_sent := info_s.y
 	var w := 1.0 - smoothstep(4.8, 9.6, d_s)
 	h = lerpf(h, h_sent, w)
-	# spianata sommitale per il nuraghe monotorre
+	# spianata sommitale per il Nuraghe Monotorre 1
 	if r < VETTA_PIANA_R + VETTA_PIANA_BLEND:
 		var wv := 1.0 - smoothstep(VETTA_PIANA_R, VETTA_PIANA_R + VETTA_PIANA_BLEND, r)
 		h = lerpf(h, ALTEZZA, wv)

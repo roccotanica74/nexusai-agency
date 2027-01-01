@@ -407,7 +407,7 @@ func _altezza(x: float, z: float) -> float:
 	var h_sent := info_s.y
 	var w := 1.0 - smoothstep(4.8, 9.6, d_s)
 	h = lerpf(h, h_sent, w)
-	# spianata sommitale per il nuraghe monotorre
+	# spianata sommitale per il Nuraghe Monotorre 1
 	if r < VETTA_PIANA_R + VETTA_PIANA_BLEND:
 		var wv := 1.0 - smoothstep(VETTA_PIANA_R, VETTA_PIANA_R + VETTA_PIANA_BLEND, r)
 		h = lerpf(h, altezza, wv)

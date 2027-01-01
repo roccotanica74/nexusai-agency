@@ -361,7 +361,7 @@ func _test_oggetti_e_mano() -> void:
 	await _processa(3)
 	# versione e FPS in piccolo sotto il joystick; pulsante STRUMENTI piu' grande
 	var fps_lbl := Ui.get("_fps_label") as Label
-	if fps_lbl == null or not fps_lbl.visible or not fps_lbl.text.contains("FPS") or not fps_lbl.text.contains("v0."):
+	if fps_lbl == null or not fps_lbl.visible or not fps_lbl.text.contains("FPS") or not fps_lbl.text.begins_with("v"):
 		_fail("HUD: etichetta versione/FPS sotto il joystick mancante (%s)" % (fps_lbl.text if fps_lbl != null else "null"))
 	var inv_btn_hud := Ui.get("_hud").get_node_or_null("PulsanteStrumenti") as Button
 	if inv_btn_hud == null or inv_btn_hud.custom_minimum_size.x < 170 or inv_btn_hud.custom_minimum_size.y < 54:
@@ -392,7 +392,7 @@ func _test_oggetti_e_mano() -> void:
 			if panel_mappa.size.x < vp.x * 0.85 or panel_mappa.size.y < vp.y * 0.85:
 				_fail("MAPPA: la mappa non e' quasi a tutto schermo (%.0fx%.0f)" % [panel_mappa.size.x, panel_mappa.size.y])
 			var ob_map: Array = mappa.call("ottieni_obiettivi_missione")
-			for atteso in ["Capanna del Capotribu", "Ponte antico (Tavola)", "Prima domus", "Seconda domus (fuoco e grotta)", "Pozzo di Santa Cristina"]:
+			for atteso in ["Capanna del Capotribu", "Ponte antico (Tavola)", "Prima domus", "Seconda domus (fuoco e grotta)", "Pozzo Sacro Cristina"]:
 				if not ob_map.has(atteso):
 					_fail("MAPPA: obiettivo missione lampeggiante mancante: " + atteso)
 			if (mappa.call("ottieni_posizione_giocatore") as Vector2) == Vector2.INF:

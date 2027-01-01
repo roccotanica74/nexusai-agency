@@ -411,8 +411,8 @@ static func popola_torres(mondo: Node3D, monte: Node3D) -> void:
 	# T1 Pane e cortesia
 	var pos_cont := _davanti_casa(casa_m, Vector3(2.6, 0.04, 5.7))
 	_crea_npc(mondo, "NpcTorresContadino", "torres_contadino", "Contadino di Torres", MOD_CONTADINO, pos_cont, "torres_pane_cortesia",
-		"Ho lavorato nei campi tutto il giorno e la pancia brontola. Nella casa del pastore c'e' una pagnotta sul tavolo: la prenderesti per me?",
-		"Grazie! Ho ancora un po' di fame: il pane e' sul tavolo dentro la casa del pastore, a nord-ovest.",
+		"Ho lavorato nei campi tutto il giorno e la pancia brontola. Nella Casa del Pastore c'e' una pagnotta sul tavolo: la prenderesti per me?",
+		"Grazie! Ho ancora un po' di fame: il pane e' sul tavolo dentro la Casa del Pastore, a nord-ovest.",
 		"Che buono questo pane! Sei un vero amico. Le porte di Torres sono sempre aperte per te.")
 	_crea_action(mondo, "ConsegnaPaneTorres", pos_cont + Vector3(0.9, 0.35, 0.45), "torres_pane_consegnato", "Consegna la Pagnotta al contadino", ["pagnotta"], true, "Hai consegnato il pane al contadino.")
 
@@ -472,8 +472,8 @@ static func popola_torres(mondo: Node3D, monte: Node3D) -> void:
 	# T5 La veglia sulla terrazza
 	var pos_sac := Vector3(-340.0, 0.02, -126.0)
 	_crea_npc(mondo, "NpcTorresSacerdotessa", "torres_sacerdotessa", "Sacerdotessa di Torres", MOD_SACERDOTESSA, pos_sac, "torres_veglia_terrazza",
-		"Per la veglia sulla terrazza mi servono due cose: la ciotola di offerta vicino a Santu Antine e il braciere acceso sulla terrazza del Nuraghe in vetta. Puoi occupartene tu?",
-		"La ciotola e' il punto luminoso accanto a Santu Antine. Poi sali al Nuraghe in vetta e raggiungi la terrazza per accendere il braciere con la Torcia.",
+		"Per la veglia sulla terrazza mi servono due cose: la ciotola di offerta vicino al Nuraghe Quadrilobato e il braciere acceso sulla terrazza del Nuraghe in vetta. Puoi occupartene tu?",
+		"La ciotola e' il punto luminoso accanto al Nuraghe Quadrilobato. Poi sali al Nuraghe in vetta e raggiungi la terrazza per accendere il braciere con la Torcia.",
 		"La veglia e' pronta: il fuoco sulla terrazza protegge Torres. Grazie!")
 	_crea_action(mondo, "CiotolaOffertaTorres", Vector3(-340.0, 0.45, -128.0), "torres_ciotola_presa", "Prendi la ciotola di offerta", [], false, "Hai preso la ciotola di offerta.", MOD_CIOTOLA, 0.9)
 	var terrazza := _trova_terrazza(monte, "NuragheTorres")
@@ -518,7 +518,7 @@ static func popola_arborea(mondo: Node3D, monte_o: Node3D, monte_e: Node3D) -> v
 	var pos_madre := _davanti_casa(casa_m, Vector3(-1.6, 0.04, 5.8))
 	_crea_npc(mondo, "NpcArboreaMadre", "arborea_madre", "Madre di Arborea", MOD_DONNA, pos_madre, "arborea_tavola_pastori",
 		"I pastori tornano dal pascolo e devo preparare il pranzo. Entra in casa, prendi Pagnotta, Formaggio, Banchetto e Borraccia dal tavolo, e portali qui.",
-		"Entra nella casa del pastore: i 4 cibi sono i punti luminosi sul grande tavolo. Avvicinati a ciascuno e premi E (MANO), poi torna qui da me.",
+		"Entra nella Casa del Pastore: i 4 cibi sono i punti luminosi sul grande tavolo. Avvicinati a ciascuno e premi E (MANO), poi torna qui da me.",
 		"Che bel pranzo! I pastori saranno felici. Grazie per l'aiuto!")
 	var interno: Node3D = null
 	if casa_m != null:
@@ -622,15 +622,15 @@ static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 	_crea_inspect(mondo, "OsservazioneSteleCalari", _pos_davanti_domus(monte, "fate"), "calari_stele_domus2", "Stele della Domus delle Fate", "La stele e i rilievi della Domus delle Fate raccontano il culto degli antenati e il passaggio dei pellegrini.")
 	_crea_inspect(mondo, "OsservazioneSpiraliCalari", _pos_davanti_domus(monte, "inizio"), "calari_spirali_domus1", "Spirali dipinte della DomusCalari1", "Quattro spirali rosse su fondo ocra decorano la parete della prima domus: un segno legato all'acqua e al ciclo della vita.")
 
-	# C4 Il fuoco di Losa
+	# C4 Il fuoco del Nuraghe Trilobato
 	var pos_capo := Vector3(195.0, 0.02, 252.0)
 	if cap != null:
 		pos_capo = cap.to_global(Vector3(0.0, 0.04, 4.8))
 		pos_capo.y = 0.02
 	_crea_npc(mondo, "NpcCalariCapotribu", "calari_capotribu", "Capotribu di Calari", MOD_CAPOTRIBU, pos_capo, "calari_fuoco_losa",
-		"Il braciere della capanna deve bruciare con il fuoco del Nuraghe Losa. Prendi la Torcia, sali fino ai due fuochi all'ingresso di Losa e torna ad accendere il braciere qui dentro.",
-		"Torcia dalla capanna; primo fiume = DOPPIO SALTO; secondo fiume = TAVOLA (R); in vetta avvicinati ai due fuochi di Losa (checkpoint); poi torna e accendi il braciere (E / MANO).",
-		"Il fuoco di Losa illumina la capanna! Il Capotribu ti e' grato.")
+		"Il braciere della capanna deve bruciare con il fuoco del Nuraghe Trilobato. Prendi la Torcia, sali fino ai due fuochi all'ingresso del Nuraghe Trilobato e torna ad accendere il braciere qui dentro.",
+		"Torcia dalla capanna; primo fiume = DOPPIO SALTO; secondo fiume = TAVOLA (R); in vetta avvicinati ai due fuochi del Nuraghe Trilobato (checkpoint); poi torna e accendi il braciere (E / MANO).",
+		"Il fuoco del Nuraghe Trilobato illumina la capanna! Il Capotribu ti e' grato.")
 	var f1 := mondo.get_node_or_null("FuocoLosa1") as Node3D
 	var f2 := mondo.get_node_or_null("FuocoLosa2") as Node3D
 	var pos_losa := Vector3(190.0, 86.5, 390.0)
@@ -640,14 +640,14 @@ static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 	if cap != null:
 		_crea_braciere(cap, "BraciereMissioneCapannaCalari", Vector3(0.0, 0.05, 1.6), "braciere della capanna", "braciere_capanna_calari")
 
-	# C5 Il segreto del Pozzo di Santa Cristina
+	# C5 Il segreto del Pozzo Sacro Cristina
 	var pozzo := mondo.get_node_or_null("PozzoSantaCristina") as Node3D
 	var pos_sac := Vector3(-68.0, 0.02, 400.0)
 	if pozzo != null:
 		pos_sac = pozzo.to_global(Vector3(3.2, 0.04, 11.8))
 		pos_sac.y = 0.02
 	_crea_npc(mondo, "NpcCalariSacerdotessa", "calari_sacerdotessa", "Sacerdotessa del Pozzo", MOD_SACERDOTESSA, pos_sac, "calari_pozzo_santa_cristina",
-		"Il Pozzo di Santa Cristina custodisce l'acqua sacra. Prendi il vaso qui vicino, scendi fino alla vasca, osservala e riempilo con la sua acqua.",
+		"Il Pozzo Sacro Cristina custodisce l'acqua sacra. Prendi il vaso qui vicino, scendi fino alla vasca, osservala e riempilo con la sua acqua.",
 		"Il vaso e' qui vicino a me. Entra nel recinto del pozzo, scendi la scala di pietra fino alla camera a tholos e avvicinati alla vasca turchese: premi E (MANO) per osservarla e riempire il Vaso.",
 		"L'acqua sacra del pozzo e' con te. Che il tuo cammino sia benedetto.")
 	_crea_tool(mondo, "VasoPozzoCalari", pos_sac + Vector3(-1.2, 0.25, 0.8), "vaso", "Vaso")
@@ -655,11 +655,11 @@ static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 	if pozzo != null:
 		interno = pozzo.get_node_or_null("PozzoInterno") as Node3D
 	if interno != null:
-		_crea_inspect(interno, "OsservazioneVascaPozzo", Vector3(0.0, -3.35, -2.15), "calari_pozzo_vasca", "Vasca del Pozzo di Santa Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos: qui i nuragici celebravano il culto delle acque.")
-		_crea_action(interno, "RiempiVasoPozzo", Vector3(0.95, -3.35, -2.15), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo di Santa Cristina.")
+		_crea_inspect(interno, "OsservazioneVascaPozzo", Vector3(0.0, -3.35, -2.15), "calari_pozzo_vasca", "Vasca del Pozzo Sacro Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos: qui i nuragici celebravano il culto delle acque.")
+		_crea_action(interno, "RiempiVasoPozzo", Vector3(0.95, -3.35, -2.15), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
 	else:
-		_crea_inspect(mondo, "OsservazioneVascaPozzo", Vector3(-68.0, 0.8, 400.0), "calari_pozzo_vasca", "Vasca del Pozzo di Santa Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos.")
-		_crea_action(mondo, "RiempiVasoPozzo", Vector3(-67.0, 0.6, 400.0), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo di Santa Cristina.")
+		_crea_inspect(mondo, "OsservazioneVascaPozzo", Vector3(-68.0, 0.8, 400.0), "calari_pozzo_vasca", "Vasca del Pozzo Sacro Cristina", "La vasca d'acqua turchese si trova sul fondo della camera a tholos.")
+		_crea_action(mondo, "RiempiVasoPozzo", Vector3(-67.0, 0.6, 400.0), "calari_riempi_vaso_pozzo", "Riempi il Vaso alla vasca sacra", ["vaso"], false, "Hai riempito il Vaso con l'acqua del Pozzo Sacro Cristina.")
 
 
 static func _trova_terrazza(monte: Node3D, nome_nuraghe: String) -> Node3D:

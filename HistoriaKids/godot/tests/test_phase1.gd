@@ -329,11 +329,32 @@ func _ready() -> void:
 			"res://assets/audio/music/mus_mistero.ogg",
 			"res://assets/audio/music/mus_pericolo.ogg",
 			"res://assets/audio/music/mus_ricompensa.ogg",
+			"res://assets/audio/music/mus_notte.ogg",
+			"res://assets/audio/music/mus_menu.ogg",
+			"res://assets/audio/music/mus_gallura.ogg",
+			"res://assets/audio/music/mus_torres.ogg",
+			"res://assets/audio/music/mus_torres_villaggio.ogg",
+			"res://assets/audio/music/mus_arborea.ogg",
+			"res://assets/audio/music/mus_arborea_villaggio.ogg",
+			"res://assets/audio/music/mus_calari.ogg",
+			"res://assets/audio/music/mus_calari_villaggio.ogg",
+			"res://assets/audio/music/mus_spiaggia.ogg",
+			"res://assets/audio/music/mus_pozzo.ogg",
 			"res://assets/audio/ambience/amb_prato.ogg",
 			"res://assets/audio/ambience/amb_torrente.ogg",
 			"res://assets/audio/ambience/amb_grotta.ogg",
+			"res://assets/audio/ambience/amb_notte.ogg",
+			"res://assets/audio/ambience/amb_mare.ogg",
+			"res://assets/audio/ambience/amb_vento.ogg",
+			"res://assets/audio/ambience/amb_bosco.ogg",
+			"res://assets/audio/ambience/amb_villaggio.ogg",
+			"res://assets/audio/ambience/amb_pozzo.ogg",
 			"res://assets/audio/ui/click_001.ogg",
 			"res://assets/audio/sfx/chop.ogg",
+			"res://assets/audio/sfx/sfx_uccellino_0.ogg",
+			"res://assets/audio/kenney/impacts/impactBell_heavy_000.ogg",
+			"res://assets/audio/kenney/rpg/metalPot1.ogg",
+			"res://assets/audio/kenney/notifications/rollover1.ogg",
 			"res://assets/audio/footsteps/footstep_grass_000.ogg",
 			"res://assets/audio/animals/animal_pecora_0.ogg"]:
 		if not ResourceLoader.exists(risorsa):
@@ -370,6 +391,98 @@ func _ready() -> void:
 		for p_audio in AudioBank.paths(str(suono_id)):
 			if not ResourceLoader.exists(str(p_audio)):
 				_fails.append("file audio mancante per %s: %s" % [str(suono_id), str(p_audio)])
+	# Audio: musica per area/zona/scena, ambienti e rumori
+	for stato_m in ["menu", "villaggio", "esplorazione", "gallura", "torres", "torres_villaggio", "arborea", "arborea_villaggio", "calari", "calari_villaggio", "spiaggia", "pozzo", "mistero", "notte", "pericolo", "ricompensa", "scoperta"]:
+		var mp := AudioBank.music_path(stato_m)
+		if mp == "" or not ResourceLoader.exists(mp):
+			_fails.append("musica mancante per stato %s: %s" % [stato_m, mp])
+	for amb_id in ["prato", "torrente", "grotta", "notte", "mare", "vento", "bosco", "villaggio", "pozzo"]:
+		var ap := AudioBank.ambience_path(amb_id)
+		if ap == "" or not ResourceLoader.exists(ap):
+			_fails.append("ambiente mancante: " + amb_id)
+	for zona_r in ["villaggio", "foresta", "bosco", "montagna", "spiaggia", "nuraghe", "mistero", "pozzo", "torrente", "esplorazione", "playground"]:
+		var ids_r := AudioBank.rumori_zona(zona_r)
+		if ids_r.is_empty():
+			_fails.append("rumori ambientali mancanti per zona " + zona_r)
+		for id_r in ids_r:
+			if AudioBank.paths(str(id_r)).is_empty():
+				_fails.append("rumore senza file: " + str(id_r))
+	# Audio: regia per area e zona (musica che cambia con zona e scena)
+	var zone_attese := [
+		["gallura", Vector3(0, 0, 16), "villaggio"],
+		["gallura", Vector3(50, 0, -200), "spiaggia"],
+		["gallura", Vector3(245, 60, 130), "montagna"],
+		["gallura", Vector3(-62, 0, 10), "nuraghe"],
+		["gallura", Vector3(-100, 0, -120), "foresta"],
+		["torres", Vector3(-245, 0, -135), "villaggio"],
+		["torres", Vector3(-300, 50, 35), "montagna"],
+		["torres", Vector3(-455, 0, -100), "nuraghe"],
+		["arborea", Vector3(-260, 0, 190), "villaggio"],
+		["arborea", Vector3(-432, 40, 270), "montagna"],
+		["arborea", Vector3(-385, 0, 410), "nuraghe"],
+		["calari", Vector3(195, 0, 252), "villaggio"],
+		["calari", Vector3(190, 50, 300), "montagna"],
+		["calari", Vector3(-68, 0, 400), "pozzo"],
+		["calari", Vector3(345, 0, 345), "nuraghe"],
+	]
+	for za_v in zone_attese:
+		var za: Array = za_v as Array
+		var z_get := AudioZoneDirector.zona_per_posizione(str(za[0]), za[1] as Vector3)
+		if z_get != str(za[2]):
+			_fails.append("AudioZoneDirector: %s in %s -> '%s' (atteso '%s')" % [str(za[0]), str(za[1]), z_get, str(za[2])])
+	var amb_mare := AudioZoneDirector.ambiente_per_zona("gallura", "spiaggia")
+	var amb_vill := AudioZoneDirector.ambiente_per_zona("torres", "villaggio")
+	var amb_bosco := AudioZoneDirector.ambiente_per_zona("gallura", "foresta")
+	if amb_mare != "mare" or amb_vill != "villaggio" or amb_bosco != "bosco":
+		_fails.append("AudioZoneDirector: ambienti per zona errati (%s, %s, %s)" % [amb_mare, amb_vill, amb_bosco])
+	var area_prima := AudioManager.get_area()
+	var zona_prima := AudioManager.get_zone()
+	var ora_prima := AudioManager.get_time_of_day()
+	var notte_prima := AudioManager.is_notte_audio()
+	AudioManager.set_interno(false)
+	AudioManager.set_energia_bassa(false)
+	AudioManager.set_notte(false)
+	AudioManager.set_time_of_day(10.0)
+	var stati_attesi := [
+		["gallura", "villaggio", "villaggio", false, ""],
+		["gallura", "foresta", "gallura", false, ""],
+		["torres", "villaggio", "torres_villaggio", false, ""],
+		["torres", "montagna", "torres", false, ""],
+		["arborea", "villaggio", "arborea_villaggio", false, ""],
+		["arborea", "foresta", "arborea", false, ""],
+		["calari", "villaggio", "calari_villaggio", false, ""],
+		["calari", "montagna", "calari", false, ""],
+		["calari", "spiaggia", "spiaggia", false, ""],
+		["calari", "villaggio", "pozzo", true, "pozzo"],
+		["calari", "villaggio", "mistero", true, "mistero"],
+		["menu", "villaggio", "menu", false, ""],
+	]
+	for sa_v in stati_attesi:
+		var sa: Array = sa_v as Array
+		AudioManager.set_interno(false)
+		AudioManager.set_area(str(sa[0]))
+		AudioManager.set_zone(str(sa[1]))
+		if bool(sa[3]):
+			AudioManager.set_interno(true, str(sa[4]))
+		var st_get := AudioManager.get_desired_music_state()
+		if st_get != str(sa[2]):
+			_fails.append("AudioManager: area=%s zona=%s interno=%s/%s -> '%s' (atteso '%s')" % [str(sa[0]), str(sa[1]), str(sa[3]), str(sa[4]), st_get, str(sa[2])])
+	AudioManager.set_interno(false)
+	AudioManager.set_area("gallura")
+	AudioManager.set_zone("villaggio")
+	AudioManager.set_time_of_day(22.0)
+	if AudioManager.get_desired_music_state() != "notte":
+		_fails.append("AudioManager: di notte atteso stato notte, trovato " + AudioManager.get_desired_music_state())
+	AudioManager.set_time_of_day(10.0)
+	AudioManager.reset_test_counters()
+	if not AudioManager.play_rumore_ambiente("villaggio") or AudioManager.rumori_played < 1:
+		_fails.append("AudioManager: rumore ambientale non riprodotto")
+	AudioManager.set_interno(false)
+	AudioManager.set_area(area_prima)
+	AudioManager.set_zone(zona_prima)
+	AudioManager.set_time_of_day(ora_prima)
+	AudioManager.set_notte(notte_prima)
+	AudioManager.reset_test_counters()
 
 	# riepilogo
 	if _fails.is_empty():

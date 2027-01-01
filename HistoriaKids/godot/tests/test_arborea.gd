@@ -471,11 +471,11 @@ func _esegui() -> void:
 			if conta_m.has(tp):
 				conta_m[tp] = int(conta_m[tp]) + 1
 			labels_m.append(String(md.get("label", "")))
-		if int(conta_m["nuraghe"]) == 5 and int(conta_m["domus"]) == 8 and int(conta_m["fonte"]) == 7 and int(conta_m["capanna"]) == 29 and int(conta_m["casa_pastore"]) == 2:
-			_ok_msg("mappa: marker di Arborea corretti (5 nuraghi, 8 domus, 7 fonti, 29 capanne, 2 case)")
+		if int(conta_m["nuraghe"]) == 6 and int(conta_m["domus"]) == 8 and int(conta_m["fonte"]) == 7 and int(conta_m["capanna"]) == 29 and int(conta_m["casa_pastore"]) == 2:
+			_ok_msg("mappa: marker di Arborea corretti (6 nuraghi, 8 domus, 7 fonti, 29 capanne, 2 case)")
 		else:
 			_fail("mappa: marker di Arborea errati: %s" % str(conta_m))
-		for lab_att in ["Nuraghe Ovest", "Nuraghe Est", "Domus Ovest 1", "Domus Est 4", "Casa del pastore (ovest)", "Casa del pastore (recinto)"]:
+		for lab_att in ["Nuraghe Monotorre 1 (Ovest)", "Nuraghe Monotorre 1 (Est)", "Nuraghe Trilobato", "Domus Ovest 1", "Domus Est 4", "Casa del Pastore (ovest)", "Casa del Pastore (recinto)", "Tomba dei giganti 1", "Tomba dei giganti 2", "Pozzo Sacro Cristina", "Pozzo Tempiesu"]:
 			if not labels_m.has(lab_att):
 				_fail("mappa: etichetta mancante " + lab_att)
 		mappa.queue_free()

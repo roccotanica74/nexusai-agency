@@ -1,14 +1,14 @@
 extends Node3D
 
 ## Nuraghe complesso visitabile:
-## - Santu Antine: ingresso al piano terra (camera1) con la scala che porta al
+## - Nuraghe Quadrilobato: ingresso al piano terra (camera1) con la scala che porta al
 ##   primo piano e due ingressi dei corridoi che portano al cortile all'aperto
 ##   (corridoio1 e corridoio2 collegano camera1 <-> cortile); al primo piano
 ##   (camera2) c'e' solo una camera con la scala per il secondo piano
 ##   (camera3); al secondo piano solo una camera con la scala che porta in cima
 ##   alla terrazza. Nessun corridoio ai piani superiori.
 ## - Losa: 2 camere + scala + terrazza.
-## Ogni camera riusa il modulo del nuraghe monotorre (camera a tholos, porta,
+## Ogni camera riusa il modulo del Nuraghe Monotorre 1 (camera a tholos, porta,
 ## finestrino, nicchie e scala a 25 gradini); i corridoi usano il modulo di
 ## pietra a volta ogivale; il cortile e' uno spazio circolare in pietra a cielo
 ## aperto con due portali d'ingresso. I moduli sono collegati da passaggi
@@ -44,7 +44,7 @@ const COR_L := 5.0
 const COR_FLOOR := 0.05
 const COR_TRIG := 2.02
 
-# cortile all'aperto di Santu Antine (due corridoi arrivano qui)
+# cortile all'aperto del Nuraghe Quadrilobato (due corridoi arrivano qui)
 const COR_R := 7.2
 const COR_WALL_R := 7.55
 const COR_WALL_OUT := 8.35
@@ -135,7 +135,7 @@ func _crea_set_materiali(ocra: bool = false) -> Dictionary:
 		"PietraD": Color(0.62, 0.56, 0.49),
 	}
 	if ocra:
-		# prima camera di Santu Antine: pietre tinte di rosso ocra
+		# prima camera del Nuraghe Quadrilobato: pietre tinte di rosso ocra
 		tints = {
 			"PietraA": Color(0.86, 0.43, 0.25),
 			"PietraB": Color(0.80, 0.37, 0.21),
@@ -1152,8 +1152,8 @@ func _entra() -> void:
 	_cooldown = 0.95
 	_metti_in_zona("camera1", Vector3(0.0, SUOLO_CAMERA + 0.06, 1.60), Vector3(0.0, 0.0, -1.0))
 	if Ui != null:
-		var nome := "Santu Antine" if tipo == "santuantine" else "Nuraghe Losa"
-		Ui.show_toast("Entri nel nuraghe " + nome)
+		var nome := "Nuraghe Quadrilobato" if tipo == "santuantine" else "Nuraghe Trilobato"
+		Ui.show_toast("Entri nel " + nome)
 
 
 func _esci() -> void:
@@ -1382,7 +1382,7 @@ func _process(delta: float) -> void:
 		return
 	var kind_z := String(d["kind"])
 	if kind_z == "camera":
-		# piano terra di Santu Antine: due porte dei corridoi sulla parete
+		# piano terra del Nuraghe Quadrilobato: due porte dei corridoi sulla parete
 		if tipo == "santuantine" and _zona == "camera1" and lp.y < 2.25 and lp.y > -0.3:
 			var rr := Vector2(lp.x, lp.z).length()
 			if rr > R_FLOOR - 1.15:

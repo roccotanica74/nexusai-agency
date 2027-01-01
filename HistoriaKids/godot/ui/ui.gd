@@ -8,7 +8,7 @@ const COLOR_GOLD := Color(1.0, 0.85, 0.45)
 const MANO_ICON := preload("res://assets/icons/ui/mano.png")
 const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
 ## Versione del gioco mostrata sotto il joystick insieme agli FPS.
-const VERSIONE_GIOCO := "0.6.0"
+const VERSIONE_GIOCO := "2.2.0"
 
 var move_vector := Vector2.ZERO
 var run_held := false
@@ -1915,7 +1915,7 @@ func _build_map() -> void:
 		["Capanne e case (tetto marrone)", Color(0.92, 0.74, 0.48)],
 		["Domus de Janas (viola)", Color(0.82, 0.72, 1.0)],
 		["Ponti sul fiume (azzurro)", Color(0.60, 0.86, 1.0)],
-		["Pozzo di Santa Cristina (blu)", Color(0.72, 0.92, 1.0)],
+		["Pozzo Sacro Cristina (blu)", Color(0.72, 0.92, 1.0)],
 		["Obiettivi missione (lampeggiano)", Color(1.0, 0.88, 0.36)],
 	]:
 		var l := Label.new()
