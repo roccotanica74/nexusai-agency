@@ -30,6 +30,7 @@ func _esegui() -> void:
 	_test_azione()
 	_test_suggerimenti()
 	_test_percorso()
+	_test_tracker_dettagli()
 	await _test_help()
 	await _test_mondi()
 	if _errori == 0:
@@ -268,6 +269,52 @@ func _test_percorso() -> void:
 		_fail("HUD: tracker senza numero missione: " + (qt.text if qt != null else "null"))
 
 
+func _test_tracker_dettagli() -> void:
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+	GameState.current_area = "torres"
+	Quests.avvia_percorso_area("torres")
+	Ui.update_status()
+	var scopo := Ui.get("_quest_scopo") as Label
+	var box := Ui.get("_quest_steps_box") as VBoxContainer
+	var h1 := Ui.get("_quest_scopo_header") as Label
+	var h2 := Ui.get("_quest_steps_header") as Label
+	if scopo != null and scopo.text.length() > 30 and scopo.text.contains("contadino"):
+		_ok_msg("tracker: SCOPO della missione presente")
+	else:
+		_fail("tracker: SCOPO mancante o troppo corto")
+	if box != null and box.get_child_count() > 0:
+		var primo := box.get_child(0) as Label
+		if primo != null and primo.text.contains("Pagnotta"):
+			_ok_msg("tracker: COSA FARE elenca i passi (primo passo: Pagnotta)")
+		else:
+			_fail("tracker: primo passo inatteso: " + (primo.text if primo != null else "null"))
+	else:
+		_fail("tracker: elenco COSA FARE vuoto")
+	if h1 != null and h1.text == "SCOPO DELLA MISSIONE" and h2 != null and h2.text == "COSA FARE":
+		_ok_msg("tracker: intestazioni SCOPO DELLA MISSIONE / COSA FARE")
+	else:
+		_fail("tracker: intestazioni mancanti")
+	# Missione principale: passi espliciti (Vaso nella capanna del Capotribu)
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = false
+	Quests.start_mission_1()
+	Ui.update_status()
+	var boxm := Ui.get("_quest_steps_box") as VBoxContainer
+	var testotutti := ""
+	if boxm != null:
+		for c in boxm.get_children():
+			if c is Label:
+				testotutti += (c as Label).text + "\n"
+	if testotutti.contains("capanna del Capotribu"):
+		_ok_msg("tracker main: passo esplicito 'capanna del Capotribu'")
+	else:
+		_fail("tracker main: passo capanna mancante")
+	GameState.percorso_strict = true
+
+
 func _test_help() -> void:
 	var scn := load("res://ui/main_menu.tscn") as PackedScene
 	if scn == null:
@@ -346,6 +393,58 @@ func _test_mondi() -> void:
 			_ok_msg(area + ": tutti i nodi missione presenti")
 		else:
 			_fail(area + ": nodi mancanti " + ", ".join(mancanti))
+		var guida := mondo.find_child("GuidaMissione", true, false)
+		if guida == null:
+			_fail(area + ": GuidaMissione mancante")
+		elif area == "calari":
+			# Simula 2 minuti sullo stesso passo: la freccia dorata deve comparire.
+			GameState.percorso_strict = true
+			Quests.reset_all()
+			Quests.avvia_percorso_area("calari")
+			guida.call("_process", 0.01)
+			guida.set("_timer", 130.0)
+			guida.call("_process", 0.01)
+			var freccia := guida.get("_freccia") as Node3D
+			if freccia != null and freccia.visible:
+				_ok_msg("GuidaMissione: freccia dorata visibile dopo 2 minuti sul passo")
+			else:
+				_fail("GuidaMissione: freccia non visibile dopo 2 minuti")
+			# Pozzo Calari: il prato NON deve coprire il vano scala; acqua sorgente presente.
+			var pozzo_c := mondo.get_node_or_null("PozzoSantaCristina") as Node3D
+			var interno_c := pozzo_c.get_node_or_null("PozzoInterno") as Node3D if pozzo_c != null else null
+			if interno_c == null:
+				_fail("Calari: PozzoInterno mancante")
+			else:
+				var acqua := interno_c.find_child("AcquaVascaPozzo", true, false) as WaterSourceComponent
+				if acqua == null or not acqua.is_spring:
+					_fail("Calari: sorgente AcquaVascaPozzo mancante o non is_spring")
+				var da := pozzo_c.to_global(Vector3(0.0, 1.0, 2.0))
+				var a := pozzo_c.to_global(Vector3(0.0, -0.5, 2.0))
+				var q := PhysicsRayQueryParameters3D.create(da, a)
+				q.collision_mask = 1
+				var colpo := mondo.get_world_3d().direct_space_state.intersect_ray(q)
+				if colpo.is_empty():
+					_ok_msg("Calari: foro nel prato libero sul vano scala del Pozzo + sorgente acqua")
+				else:
+					_fail("Calari: il terreno copre ancora il vano scala del Pozzo (hit y=%.2f)" % float((colpo.get("position", Vector3.ZERO) as Vector3).y))
+		elif area == "village":
+			# Esempio richiesto: dopo la torcia, la freccia porta al VASO nella capanna.
+			GameState.percorso_strict = false
+			GameState.new_game("luca")
+			Quests.reset_all()
+			Quests.accept("prova_capotribu")
+			GameState.add_tool("torcia")
+			Quests.notify_event("collect_tool", "torcia")
+			guida.call("_process", 0.01)
+			guida.set("_timer", 130.0)
+			guida.call("_process", 0.01)
+			var freccia_v := guida.get("_freccia") as Node3D
+			var steps_v: Array = Quests.get_quest_steps("prova_capotribu")
+			var secondo_ok := steps_v.size() >= 2 and String((steps_v[1] as Dictionary).get("target", "")) == "main_vaso" and String((steps_v[1] as Dictionary).get("testo", "")).contains("Vaso")
+			if freccia_v != null and freccia_v.visible and secondo_ok:
+				_ok_msg("GuidaMissione: freccia verso il VASO nella capanna del Capotribu (passo esplicito)")
+			else:
+				_fail("GuidaMissione: freccia verso il Vaso non visibile o passo errato")
 		mondo.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame

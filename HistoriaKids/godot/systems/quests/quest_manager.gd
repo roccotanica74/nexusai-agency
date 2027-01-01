@@ -105,6 +105,9 @@ var _hint_timer_q: Dictionary = {}
 var _hint_stage_q: Dictionary = {}
 var _hint_progress_q: Dictionary = {}
 var _struggle_q: Dictionary = {}
+## Dopo errori ripetuti la GuidaMissione mostra subito le frecce dorate.
+var guida_anticipata: bool = false
+var _struggle_totale: int = 0
 
 
 func _ready() -> void:
@@ -191,6 +194,9 @@ func _firma_progresso(id: String, q: QuestData) -> String:
 ## nel fiume, cinghiale, strumento sbagliato...). Dopo 2 segnali il suggerimento
 ## diventa quello esplicito (hint3) e viene mostrato subito.
 func report_struggle(reason: String = "") -> void:
+	_struggle_totale += 1
+	if _struggle_totale >= 2:
+		guida_anticipata = true
 	var mostra := ""
 	var attivi: Array = GameState.active_quests.duplicate()
 	if is_main_active():
@@ -330,6 +336,8 @@ func accept(id: String) -> bool:
 	if q == null:
 		return false
 	GameState.active_quests.append(id)
+	guida_anticipata = false
+	_struggle_totale = 0
 	if not GameState.quest_progress.has(id):
 		var prog: Dictionary = {}
 		for obj in q.objectives:
@@ -589,6 +597,49 @@ func get_quest_hint(id: String) -> String:
 	return ""
 
 
+## Scopo breve della missione, mostrato nel riquadro laterale (SCOPO).
+func get_quest_purpose(id: String) -> String:
+	if id == MAIN_QUEST_ID:
+		return "Il villaggio ha bisogno dell'acqua del Pozzo di Santa Cristina: prendi Torcia e Vaso nella capanna del Capotribu', raggiungi il Pozzo, riempi il Vaso e portalo al Capotribu'."
+	var q := get_quest(id)
+	if q == null:
+		return ""
+	return q.description
+
+
+## Elenco puntuale dei passi da fare per il riquadro laterale (COSA FARE).
+## Ogni voce: { "testo": String, "fatto": bool, "facoltativo": bool,
+##              "tipo": String, "target": String }.
+func get_quest_steps(id: String) -> Array:
+	var out: Array = []
+	if id == MAIN_QUEST_ID and is_main_quest(id):
+		var stato := get_main_quest_state(id)
+		if stato == "NOT_STARTED" or stato == "FIND_HUT":
+			out.append({"testo": "Vai alla capanna del Capotribu' (segui l'indicatore giallo) e parla con lui: premi E (MANO).", "fatto": false, "facoltativo": false, "tipo": "guida", "target": "main_capanna"})
+			return out
+		var passi := [
+			["Prendi la Torcia sul tavolo della capanna del Capotribu': avvicinati e premi E (MANO).", "prendi_torcia", "main_torcia"],
+			["Prendi il Vaso nuragico: e' sul tavolo della capanna del Capotribu', accanto alla Torcia. Avvicinati e premi E (MANO): ti servira' per raccogliere l'acqua.", "prendi_vaso", "main_vaso"],
+			["Prendi la Tavola nella camera del nuraghe monotorre (E / MANO), posala sul ponte antico rotto con R (AZIONE), poi accendi la Torcia al fuoco acceso vicino alla seconda domus con F.", "supera_torrente", "main_domus_fate"],
+			["Entra nella grotta vicino alla seconda domus (accanto al fuoco) e prosegui verso il Pozzo.", "raggiungi_grotta", "main_grotta"],
+			["Segui il sentiero a tornanti fino in cima al Monte Pulchiana e raggiungi il Pozzo di Santa Cristina.", "risolvi_enigma", "main_pozzo"],
+			["Scendi la scala del Pozzo fino alla vasca turchese; con il Vaso selezionato premi E (MANO) per riempirlo.", "riempi_vaso", "main_vasca"],
+			["Risalita la scala, torna alla capanna del Capotribu' e consegna il Vaso pieno parlando con lui (E / MANO).", "consegna_vaso", "main_capanna"],
+		]
+		for p_v in passi:
+			var pp: Array = p_v
+			out.append({"testo": String(pp[0]), "fatto": get_progress(id, String(pp[1])) >= 1, "facoltativo": false, "tipo": "guida", "target": String(pp[2])})
+		return out
+	var q := get_quest(id)
+	if q == null:
+		return out
+	for obj in q.objectives:
+		var o := obj as QuestObjective
+		if o == null:
+			continue
+		out.append({"testo": o.description, "fatto": get_progress(id, o.id) >= o.required, "facoltativo": o.optional, "tipo": o.type, "target": o.target_id})
+	return out
+
 func get_quest_progress_indicator(id: String) -> String:
 	var q := get_quest(id)
 	if q == null:
@@ -806,6 +857,8 @@ func _facoltativi_completi(id: String, q: QuestData) -> bool:
 
 
 func reset_all() -> void:
+	guida_anticipata = false
+	_struggle_totale = 0
 	_hint_timer_q.clear()
 	_hint_stage_q.clear()
 	_hint_progress_q.clear()

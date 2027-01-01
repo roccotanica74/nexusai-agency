@@ -233,7 +233,16 @@ func _build_sky() -> void:
 
 
 # ---------------------------------------------------------------- prato
+func _aggiungi_quad_terreno(tris: Array, x0: float, z0: float, x1: float, z1: float) -> void:
+	if x1 <= x0 or z1 <= z0:
+		return
+	tris.append([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1)])
+	tris.append([Vector2(x0, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+
 func _build_ground() -> void:
+	# Prato con foro per la scala del Pozzo di Santa Cristina: senza il foro il
+	# piano visivo e la collisione a y=0 coprivano l'interno visitabile del pozzo.
 	var body := StaticBody3D.new()
 	body.name = "Ground"
 	var mat := StandardMaterial3D.new()
@@ -248,18 +257,81 @@ func _build_ground() -> void:
 	mat.uv1_scale = Vector3(650.0, 650.0, 1.0)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(GROUND_HALF * 2.0, GROUND_HALF * 2.0)
+
+	var half := GROUND_HALF
+	var tris: Array = []
+	# Foro della scala in coordinate locali del pozzo (stessa impronta del foro
+	# del Monte Pulchiana in Gallura), ruotato come la radice del pozzo.
+	var rot := deg_to_rad(POZZO_ROT_DEG)
+	var hole_local := [Vector2(-0.98, -0.95), Vector2(0.98, -0.95), Vector2(0.98, 4.64), Vector2(-0.98, 4.64)]
+	var hole: Array = []
+	var minx := 1.0e18
+	var maxx := -1.0e18
+	var minz := 1.0e18
+	var maxz := -1.0e18
+	for h_v in hole_local:
+		var hl: Vector2 = h_v as Vector2
+		var wx := POZZO_POS.x + hl.x * cos(rot) + hl.y * sin(rot)
+		var wz := POZZO_POS.z - hl.x * sin(rot) + hl.y * cos(rot)
+		var p := Vector2(wx, wz)
+		hole.append(p)
+		minx = minf(minx, wx)
+		maxx = maxf(maxx, wx)
+		minz = minf(minz, wz)
+		maxz = maxf(maxz, wz)
+	# Verso antiorario del poligono del foro (area positiva in coordinate x,z).
+	var area := 0.0
+	for i in range(hole.size()):
+		var a0: Vector2 = hole[i] as Vector2
+		var a1: Vector2 = hole[(i + 1) % hole.size()] as Vector2
+		area += a0.x * a1.y - a1.x * a0.y
+	if area < 0.0:
+		hole.reverse()
+	# Quattro grandi rettangoli attorno al foro.
+	_aggiungi_quad_terreno(tris, -half, -half, minx, half)
+	_aggiungi_quad_terreno(tris, maxx, -half, half, half)
+	_aggiungi_quad_terreno(tris, minx, -half, maxx, minz)
+	_aggiungi_quad_terreno(tris, minx, maxz, maxx, half)
+	# Quattro triangoli d'angolo tra l'AABB del foro e il rettangolo ruotato.
+	var angoli := [Vector2(minx, minz), Vector2(maxx, minz), Vector2(maxx, maxz), Vector2(minx, maxz)]
+	for i in range(hole.size()):
+		var p0: Vector2 = hole[i] as Vector2
+		var p1: Vector2 = hole[(i + 1) % hole.size()] as Vector2
+		var edge := p1 - p0
+		var migliore := -1
+		var valore_min := 1.0e18
+		for j in range(angoli.size()):
+			var c: Vector2 = angoli[j] as Vector2
+			var cr := edge.x * (c.y - p0.y) - edge.y * (c.x - p0.x)
+			if cr < valore_min:
+				valore_min = cr
+				migliore = j
+		if migliore >= 0:
+			var c2: Vector2 = angoli[migliore] as Vector2
+			tris.append([p0, p1, c2])
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces := PackedVector3Array()
+	for t_v in tris:
+		var t: Array = t_v as Array
+		for p_v in t:
+			var p2: Vector2 = p_v as Vector2
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(p2.x / (half * 2.0) + 0.5, p2.y / (half * 2.0) + 0.5))
+			st.add_vertex(Vector3(p2.x, 0.0, p2.y))
+			faces.append(Vector3(p2.x, 0.0, p2.y))
 	var mi := MeshInstance3D.new()
 	mi.name = "Prato"
-	mi.mesh = pm
+	mi.mesh = st.commit()
 	mi.material_override = mat
 	body.add_child(mi)
-	var box := BoxShape3D.new()
-	box.size = Vector3(GROUND_HALF * 2.0, 1.0, GROUND_HALF * 2.0)
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	shape.backface_collision = true
 	var col := CollisionShape3D.new()
-	col.shape = box
-	col.position = Vector3(0.0, -0.5, 0.0)
+	col.name = "Shape"
+	col.shape = shape
 	body.add_child(col)
 	add_child(body)
 

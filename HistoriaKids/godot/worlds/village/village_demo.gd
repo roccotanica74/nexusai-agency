@@ -2058,6 +2058,11 @@ func _build_personaggi_nuragici() -> void:
 			npc.quest_offer_id = str(voce["quest"])
 			npc.active_text = str(voce.get("attivo", npc.active_text))
 			npc.completed_text = str(voce.get("completato", npc.completed_text))
+		var guida_map := {"contadino": "contadino_raccolto", "artigiana": "artigiana_forno", "pastore": "pastore_recinto", "suonatore": "gallura_festa_spiaggia"}
+		var id_npc := str(voce["id"])
+		if guida_map.has(id_npc):
+			npc.add_to_group("guida_npc")
+			npc.set_meta("guida_quest", str(guida_map[id_npc]))
 		npc.position = voce["pos"]
 		add_child(npc)
 		_occupa(voce["pos"], 1.4)

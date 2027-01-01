@@ -18,6 +18,8 @@ const MOD_SUONATORE := preload("res://assets/models/personaggi/Suonatore_sardo.g
 const MOD_FASCIO_GRANO := preload("res://assets/models/props/Fascio_grano_v01.glb")
 const MOD_FUSO := preload("res://assets/models/props/Fuso_lana_v01.glb")
 const MOD_CIOTOLA := preload("res://assets/models/props/Ciotola_offerta_v01.glb")
+const MOD_BRONZETTO := preload("res://assets/models/props/Bronzetto_v01.glb")
+const MOD_BERSAGLIO := preload("res://assets/models/props/Bersaglio_v01.glb")
 const MOD_PAGNOTTA := preload("res://assets/models/cibo/Pagnotta.glb")
 const MOD_FORMAGGIO := preload("res://assets/models/cibo/Formaggio.glb")
 const MOD_BANCHETTO := preload("res://assets/models/cibo/Banchetto.glb")
@@ -82,6 +84,8 @@ static func _crea_npc(parent: Node3D, nome: String, npc_id: String, display: Str
 	npc.active_text = attivo
 	npc.completed_text = completato
 	npc.position = pos
+	npc.add_to_group("guida_npc")
+	npc.set_meta("guida_quest", quest_id)
 	parent.add_child(npc)
 	return npc
 
@@ -102,6 +106,9 @@ static func _crea_inspect(parent: Node3D, nome: String, pos: Vector3, inspect_id
 			vis.name = "Modello"
 			insp.add_child(vis)
 	insp.position = pos
+	insp.add_to_group("guida_target")
+	insp.set_meta("guida_tipo", "inspect")
+	insp.set_meta("guida_id", inspect_id)
 	parent.add_child(insp)
 	return insp
 
@@ -120,6 +127,9 @@ static func _crea_action(parent: Node3D, nome: String, pos: Vector3, target: Str
 	act.visual_model = modello
 	act.visual_scale = scala
 	act.position = pos
+	act.add_to_group("guida_target")
+	act.set_meta("guida_tipo", "action")
+	act.set_meta("guida_id", target)
 	parent.add_child(act)
 	return act
 
@@ -134,6 +144,9 @@ static func _crea_tool(parent: Node3D, nome: String, pos: Vector3, tool_id: Stri
 	tc.visual_scale = scala
 	tc.area_height = 0.45
 	tc.position = pos
+	tc.add_to_group("guida_target")
+	tc.set_meta("guida_tipo", "collect_tool")
+	tc.set_meta("guida_id", tool_id)
 	parent.add_child(tc)
 	return tc
 
@@ -153,6 +166,9 @@ static func _crea_checkpoint(parent: Node3D, nome: String, pos: Vector3, checkpo
 	cs.position = Vector3(0.0, box_size.y * 0.5, 0.0)
 	cp.add_child(cs)
 	cp.position = pos
+	cp.add_to_group("guida_target")
+	cp.set_meta("guida_tipo", "checkpoint")
+	cp.set_meta("guida_id", checkpoint_id)
 	parent.add_child(cp)
 	return cp
 
@@ -183,6 +199,9 @@ static func _crea_braciere(parent: Node3D, nome: String, pos: Vector3, fuel: Str
 	fuoco.needs_torch = true
 	fuoco.position = Vector3(0.0, 0.45, 0.0)
 	root.add_child(fuoco)
+	root.add_to_group("guida_target")
+	root.set_meta("guida_tipo", "light")
+	root.set_meta("guida_id", objective_id)
 	parent.add_child(root)
 	return root
 
@@ -199,6 +218,9 @@ static func _crea_repairable(parent: Node3D, nome: String, pos: Vector3, repair_
 	rep.reward_xp = 25
 	rep.position = pos
 	rep.rotation_degrees.y = yaw_deg
+	rep.add_to_group("guida_target")
+	rep.set_meta("guida_tipo", "repair")
+	rep.set_meta("guida_id", repair_id)
 	parent.add_child(rep)
 	return rep
 
@@ -218,8 +240,68 @@ static func _crea_covone(parent: Node3D, nome: String, pos: Vector3, resource_id
 		vis.name = "VisualGrano"
 		rn.add_child(vis)
 	rn.position = pos
+	rn.add_to_group("guida_target")
+	rn.set_meta("guida_tipo", "gather")
+	rn.set_meta("guida_id", resource_id)
 	parent.add_child(rn)
 	return rn
+
+
+static func _crea_ceppo(parent: Node3D, nome: String, pos: Vector3) -> ResourceNodeComponent:
+	if parent == null:
+		return null
+	var rn := ResourceNodeComponent.new()
+	rn.name = nome
+	rn.resource_id = "legna"
+	rn.display_name = "Ceppo di legna"
+	rn.required_tool = "ascia"
+	rn.amount = 1
+	rn.uses_total = 3
+	var vis := MeshInstance3D.new()
+	vis.name = "VisualCeppo"
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.34
+	cyl.bottom_radius = 0.38
+	cyl.height = 0.62
+	cyl.radial_segments = 12
+	vis.mesh = cyl
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.42, 0.28, 0.16)
+	mat.roughness = 0.92
+	vis.material_override = mat
+	vis.position = Vector3(0.0, 0.31, 0.0)
+	vis.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	rn.add_child(vis)
+	rn.position = pos
+	rn.add_to_group("guida_target")
+	rn.set_meta("guida_tipo", "gather")
+	rn.set_meta("guida_id", "legna")
+	parent.add_child(rn)
+	return rn
+
+
+static func _crea_bersaglio(parent: Node3D, nome: String, pos: Vector3) -> TargetComponent:
+	if parent == null:
+		return null
+	var t := TargetComponent.new()
+	t.name = nome
+	t.position = pos
+	var cs := CollisionShape3D.new()
+	cs.name = "Shape"
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.9, 1.3, 0.3)
+	cs.shape = box
+	cs.position = Vector3(0.0, 0.85, 0.0)
+	t.add_child(cs)
+	var vis := MOD_BERSAGLIO.instantiate() as Node3D
+	if vis != null:
+		vis.name = "Modello"
+		t.add_child(vis)
+	t.add_to_group("guida_target")
+	t.set_meta("guida_tipo", "target")
+	t.set_meta("guida_id", "bersaglio")
+	parent.add_child(t)
+	return t
 
 
 static func _crea_abbeveratoio(parent: Node3D, nome: String, pos: Vector3, target: String) -> QuestActionComponent:
@@ -260,14 +342,28 @@ static func _crea_abbeveratoio(parent: Node3D, nome: String, pos: Vector3, targe
 	act.add_child(tino)
 	act.add_child(acqua)
 	act.position = pos
+	act.add_to_group("guida_target")
+	act.set_meta("guida_tipo", "action")
+	act.set_meta("guida_id", target)
 	parent.add_child(act)
 	return act
+
+
+static func _assicura_guida(mondo: Node3D) -> void:
+	if mondo == null:
+		return
+	if mondo.get_node_or_null("GuidaMissione") != null:
+		return
+	var g := GuidaMissione.new()
+	g.name = "GuidaMissione"
+	mondo.add_child(g)
 
 
 # ================================================================ GALLURA (nuova missione spiaggia)
 static func popola_gallura(mondo: Node3D, extra: Node3D) -> void:
 	if mondo == null:
 		return
+	_assicura_guida(mondo)
 	var spiaggia: Node3D = null
 	if extra != null:
 		spiaggia = extra.get_node_or_null("Spiaggia") as Node3D
@@ -289,12 +385,25 @@ static func popola_gallura(mondo: Node3D, extra: Node3D) -> void:
 		q_tram = float(spiaggia.call("_quota_sabbia", 38.0, -192.0))
 	_crea_inspect(mondo, "TramontoSpiaggiaGallura", Vector3(38.0, q_tram + 0.8, -192.0), "gallura_tramonto_spiaggia", "Tramonto sulla spiaggia", "Il sole scende sul mare di Gallura: e' il momento migliore per la festa del villaggio.")
 	_crea_tool(mondo, "TorciaFestaSpiaggia", Vector3(-1.5, 0.35, 12.6), "torcia", "Torcia")
+	# Oggetti delle missioni storiche di Gallura, per renderle completabili anche nel villaggio.
+	_crea_tool(mondo, "CestaGallura", Vector3(10.6, 0.25, 5.9), "cesta", "Cesta")
+	_crea_covone(mondo, "CovoneGallura", Vector3(12.4, 0.05, 6.3), "grano", "cesta", 2)
+	_crea_tool(mondo, "AsciaGallura", Vector3(-7.4, 0.25, -0.2), "ascia", "Ascia")
+	_crea_ceppo(mondo, "CeppoGallura", Vector3(-8.4, 0.05, -1.4))
+	_crea_tool(mondo, "MartelloGallura", Vector3(-12.6, 0.25, 12.4), "martello", "Martello")
+	_crea_repairable(mondo, "StaccionataGallura", Vector3(-18.5, 0.05, 14.6), "staccionata", "Staccionata del recinto")
+	_crea_tool(mondo, "ArcoGallura", Vector3(10.0, 0.25, -6.2), "arco", "Arco")
+	_crea_bersaglio(mondo, "BersaglioGallura", Vector3(11.8, 0.05, -8.0))
+	_crea_inspect(mondo, "FusoGallura", Vector3(-11.2, 0.25, -5.6), "pg.fuso", "Fuso con il gomitolo", "Il fuso e' un piccolo peso che si fa girare per filare la lana: la tessitrice lo usa davanti al telaio.", MOD_FUSO)
+	_crea_inspect(mondo, "CiotolaGallura", Vector3(6.2, 0.35, 5.0), "pg.ciotola", "Ciotola di offerta", "La ciotola raccoglieva offerte di cibo e bevande per gli dei del villaggio.", MOD_CIOTOLA)
+	_crea_inspect(mondo, "BronzettoGallura", Vector3(3.0, 0.35, 2.2), "pg.bronzetto", "Bronzetto nuragico", "Piccola statuetta di bronzo offerta come voto agli dei.", MOD_BRONZETTO)
 
 
 # ================================================================ TORRES
 static func popola_torres(mondo: Node3D, monte: Node3D) -> void:
 	if mondo == null:
 		return
+	_assicura_guida(mondo)
 	var casa_m := mondo.get_node_or_null("CasaPastore") as Node3D
 	var casa_e := mondo.get_node_or_null("CasaPastoreRecinto") as Node3D
 	var cap := mondo.get_node_or_null("CapannaVisitabile") as Node3D
@@ -382,6 +491,7 @@ static func popola_torres(mondo: Node3D, monte: Node3D) -> void:
 static func popola_arborea(mondo: Node3D, monte_o: Node3D, monte_e: Node3D) -> void:
 	if mondo == null:
 		return
+	_assicura_guida(mondo)
 	var casa_m := mondo.get_node_or_null("CasaPastore") as Node3D
 	var casa_e := mondo.get_node_or_null("CasaPastoreRecinto") as Node3D
 	var cap := mondo.get_node_or_null("CapannaVisitabile") as Node3D
@@ -468,6 +578,7 @@ static func popola_arborea(mondo: Node3D, monte_o: Node3D, monte_e: Node3D) -> v
 static func popola_calari(mondo: Node3D, monte: Node3D) -> void:
 	if mondo == null:
 		return
+	_assicura_guida(mondo)
 	var casa_m := mondo.get_node_or_null("CasaPastore") as Node3D
 	var casa_e := mondo.get_node_or_null("CasaPastoreRecinto") as Node3D
 	var cap := mondo.get_node_or_null("CapannaVisitabile") as Node3D

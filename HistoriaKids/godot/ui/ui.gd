@@ -32,6 +32,13 @@ var _quest_objective: Label
 var _quest_progress: Label
 var _quest_hint: Label
 var _quest_bar: ProgressBar
+var _quest_scopo: Label
+var _quest_scopo_header: Label
+var _quest_steps_header: Label
+var _quest_steps_box: VBoxContainer
+var _quest_objective_header: Label
+var _quest_hint_header: Label
+var _quest_kit_header: Label
 var _reward_banner: PanelContainer
 var _reward_label: Label
 var _reward_timer := 0.0
@@ -470,62 +477,113 @@ func _build_hud() -> void:
 	)
 	_hud.add_child(menu_btn)
 
-	# --- tracker missione principale: un solo obiettivo alla volta + suggerimento
+	# --- tracker missione: SCOPO + OBIETTIVO ATTUALE + COSA FARE + suggerimento
 	_quest_panel = PanelContainer.new()
 	_quest_panel.name = "QuestTracker"
 	_quest_panel.position = Vector2(20, 118)
-	_quest_panel.custom_minimum_size = Vector2(390, 0)
-	_quest_panel.add_theme_stylebox_override("panel", _style(Color(0.07, 0.09, 0.12, 0.62), 14))
+	_quest_panel.custom_minimum_size = Vector2(500, 0)
+	_quest_panel.add_theme_stylebox_override("panel", _style(Color(0.055, 0.075, 0.10, 0.82), 14))
 	_quest_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_panel.visible = false
 	_hud.add_child(_quest_panel)
 	var qvb := VBoxContainer.new()
-	qvb.add_theme_constant_override("separation", 4)
+	qvb.add_theme_constant_override("separation", 3)
 	qvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_panel.add_child(qvb)
 	_quest_title = Label.new()
+	_quest_title.name = "QuestTitle"
 	_quest_title.add_theme_font_size_override("font_size", 16)
 	_quest_title.add_theme_color_override("font_color", COLOR_GOLD)
 	_quest_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_title.custom_minimum_size = Vector2(350, 0)
+	_quest_title.custom_minimum_size = Vector2(460, 0)
 	_quest_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qvb.add_child(_quest_title)
-	_quest_objective = Label.new()
-	_quest_objective.add_theme_font_size_override("font_size", 15)
-	_quest_objective.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
-	_quest_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_objective.custom_minimum_size = Vector2(350, 0)
-	_quest_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	qvb.add_child(_quest_objective)
 	_quest_bar = ProgressBar.new()
 	_quest_bar.min_value = 0.0
 	_quest_bar.max_value = 7.0
 	_quest_bar.step = 1.0
 	_quest_bar.show_percentage = false
-	_quest_bar.custom_minimum_size = Vector2(350, 9)
+	_quest_bar.custom_minimum_size = Vector2(460, 8)
 	_quest_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb_bg := StyleBoxFlat.new()
 	sb_bg.bg_color = Color(1.0, 1.0, 1.0, 0.14)
-	sb_bg.set_corner_radius_all(5)
+	sb_bg.set_corner_radius_all(4)
 	var sb_fill := StyleBoxFlat.new()
 	sb_fill.bg_color = Color(1.0, 0.80, 0.35, 0.95)
-	sb_fill.set_corner_radius_all(5)
+	sb_fill.set_corner_radius_all(4)
 	_quest_bar.add_theme_stylebox_override("background", sb_bg)
 	_quest_bar.add_theme_stylebox_override("fill", sb_fill)
 	qvb.add_child(_quest_bar)
 	_quest_progress = Label.new()
-	_quest_progress.add_theme_font_size_override("font_size", 13)
+	_quest_progress.add_theme_font_size_override("font_size", 12)
 	_quest_progress.add_theme_color_override("font_color", Color(0.78, 0.88, 1.0))
 	_quest_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	qvb.add_child(_quest_progress)
+
+	_quest_objective_header = Label.new()
+	_quest_objective_header.text = "OBIETTIVO ATTUALE"
+	_quest_objective_header.add_theme_font_size_override("font_size", 11)
+	_quest_objective_header.add_theme_color_override("font_color", Color(0.60, 0.80, 1.0))
+	_quest_objective_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_objective_header)
+	_quest_objective = Label.new()
+	_quest_objective.add_theme_font_size_override("font_size", 14)
+	_quest_objective.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0))
+	_quest_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_objective.custom_minimum_size = Vector2(460, 0)
+	_quest_objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_objective)
+
+	_quest_scopo_header = Label.new()
+	_quest_scopo_header.text = "SCOPO DELLA MISSIONE"
+	_quest_scopo_header.add_theme_font_size_override("font_size", 11)
+	_quest_scopo_header.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 0.95))
+	_quest_scopo_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_scopo_header)
+	_quest_scopo = Label.new()
+	_quest_scopo.add_theme_font_size_override("font_size", 13)
+	_quest_scopo.add_theme_color_override("font_color", Color(0.90, 0.93, 0.96))
+	_quest_scopo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_scopo.custom_minimum_size = Vector2(460, 0)
+	_quest_scopo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_scopo)
+
+	_quest_steps_header = Label.new()
+	_quest_steps_header.text = "COSA FARE"
+	_quest_steps_header.add_theme_font_size_override("font_size", 11)
+	_quest_steps_header.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45, 0.95))
+	_quest_steps_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_steps_header)
+	_quest_steps_box = VBoxContainer.new()
+	_quest_steps_box.name = "QuestSteps"
+	_quest_steps_box.add_theme_constant_override("separation", 2)
+	_quest_steps_box.custom_minimum_size = Vector2(460, 0)
+	_quest_steps_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_steps_box)
+
+	_quest_hint_header = Label.new()
+	_quest_hint_header.text = "SUGGERIMENTO"
+	_quest_hint_header.add_theme_font_size_override("font_size", 11)
+	_quest_hint_header.add_theme_color_override("font_color", Color(1.0, 0.86, 0.55, 0.95))
+	_quest_hint_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_hint_header.visible = false
+	qvb.add_child(_quest_hint_header)
 	_quest_hint = Label.new()
-	_quest_hint.add_theme_font_size_override("font_size", 13)
+	_quest_hint.add_theme_font_size_override("font_size", 12)
 	_quest_hint.add_theme_color_override("font_color", Color(1.0, 0.92, 0.65))
 	_quest_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_quest_hint.custom_minimum_size = Vector2(350, 0)
+	_quest_hint.custom_minimum_size = Vector2(460, 0)
 	_quest_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quest_hint.visible = false
 	qvb.add_child(_quest_hint)
+
+	_quest_kit_header = Label.new()
+	_quest_kit_header.add_theme_font_size_override("font_size", 11)
+	_quest_kit_header.add_theme_color_override("font_color", Color(0.72, 0.80, 0.86, 0.9))
+	_quest_kit_header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_kit_header.custom_minimum_size = Vector2(460, 0)
+	_quest_kit_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	qvb.add_child(_quest_kit_header)
 
 	# --- notifica temporanea delle ricompense
 	_reward_banner = PanelContainer.new()
@@ -592,6 +650,56 @@ func _on_quest_state_changed(_quest_id: String, _new_state: String) -> void:
 	update_quest_tracker()
 
 
+func _svuota_passi_tracker() -> void:
+	if _quest_steps_box == null:
+		return
+	for c in _quest_steps_box.get_children():
+		_quest_steps_box.remove_child(c)
+		c.queue_free()
+
+
+func _popola_passi_tracker(passi: Array) -> void:
+	_svuota_passi_tracker()
+	if _quest_steps_box == null:
+		return
+	var primo_aperto := true
+	for passo_v in passi:
+		var passo := passo_v as Dictionary
+		var fatto := bool(passo.get("fatto", false))
+		var testo := String(passo.get("testo", ""))
+		if bool(passo.get("facoltativo", false)):
+			testo += " (facoltativo)"
+		var lbl := Label.new()
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.custom_minimum_size = Vector2(440, 0)
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 12)
+		if fatto:
+			lbl.text = "[x] " + testo
+			lbl.add_theme_color_override("font_color", Color(0.62, 0.90, 0.66))
+		elif primo_aperto:
+			lbl.text = "> " + testo
+			lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.72))
+			lbl.add_theme_color_override("font_outline_color", Color(0.05, 0.06, 0.08, 0.9))
+			lbl.add_theme_constant_override("outline_size", 2)
+			primo_aperto = false
+		else:
+			lbl.text = "[ ] " + testo
+			lbl.add_theme_color_override("font_color", Color(0.80, 0.85, 0.90))
+		_quest_steps_box.add_child(lbl)
+
+
+func _imposta_tracker_visibile(visibile: bool) -> void:
+	if _quest_panel != null:
+		_quest_panel.visible = visibile
+	if _quest_objective_header != null:
+		_quest_objective_header.visible = visibile
+	if _quest_scopo_header != null:
+		_quest_scopo_header.visible = visibile
+	if _quest_steps_header != null:
+		_quest_steps_header.visible = visibile
+
+
 func update_quest_tracker() -> void:
 	if _quest_panel == null or Quests == null:
 		return
@@ -602,8 +710,8 @@ func update_quest_tracker() -> void:
 		if q == null:
 			_quest_panel.visible = false
 			return
-		_quest_panel.visible = true
-		_quest_title.text = "Missione 5 di 5 · " + q.title if MissioniAree.numero_missione(id) > 0 else q.title
+		_imposta_tracker_visibile(true)
+		_quest_title.text = ("Missione 5 di 5 - " + q.title) if MissioniAree.numero_missione(id) > 0 else q.title
 		_quest_objective.text = Quests.get_current_objective_text(id)
 		_quest_progress.text = Quests.get_progress_indicator(id)
 		var info: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(id), {})
@@ -611,34 +719,58 @@ func update_quest_tracker() -> void:
 		_quest_bar.value = float(info.get("fase", 1))
 		if Quests.is_completed(id):
 			_quest_bar.value = _quest_bar.max_value
+		_quest_scopo.text = Quests.get_quest_purpose(id)
+		_popola_passi_tracker(Quests.get_quest_steps(id))
+		_quest_kit_header.text = "Ricompensa: %d monete + distintivo" % q.reward_xp
 		var hint := Quests.get_current_hint(id)
 		if hint != "" and not Quests.is_completed(id):
 			_quest_hint.text = "Suggerimento: " + hint
 			_quest_hint.visible = true
+			if _quest_hint_header != null:
+				_quest_hint_header.visible = true
 		else:
 			_quest_hint.visible = false
+			if _quest_hint_header != null:
+				_quest_hint_header.visible = false
 		return
-	# 2) Nessuna missione principale attiva: mostra la prima missione secondaria attiva.
+	# 2) Nessuna missione principale attiva: mostra la missione del percorso in corso.
 	var sid := ""
-	for qid_v in GameState.active_quests:
-		var qid := str(qid_v)
-		if Quests.get_quest(qid) != null:
-			sid = qid
+	var area_att := MissioniAree.area_per_zona(GameState.current_area if GameState.current_area != "" else GameState.zona_selezionata)
+	for qid_v in MissioniAree.percorso(area_att):
+		if str(qid_v) in GameState.active_quests:
+			sid = str(qid_v)
 			break
 	if sid == "":
+		for qid_v in GameState.active_quests:
+			var qid := str(qid_v)
+			if Quests.get_quest(qid) != null:
+				sid = qid
+				break
+	if sid == "":
 		# Nessuna missione attiva: mostra la prossima missione sbloccata del percorso.
-		var area_att := MissioniAree.area_per_zona(GameState.current_area if GameState.current_area != "" else GameState.zona_selezionata)
 		var prossima := MissioniAree.missione_corrente(area_att, GameState.completed_quests)
 		var pq: QuestData = Quests.get_quest(prossima) if prossima != "" else null
 		if pq != null and Quests.can_accept(prossima):
-			_quest_panel.visible = true
-			_quest_title.text = "Prossima: Missione %d di 5 · %s" % [MissioniAree.numero_missione(prossima), pq.title]
+			_imposta_tracker_visibile(true)
+			_quest_title.text = "Prossima: Missione %d di 5 - %s" % [MissioniAree.numero_missione(prossima), pq.title]
 			_quest_objective.text = "Parla con " + pq.giver_name + " per accettare la missione."
 			_quest_progress.text = "Missioni completate: %d/%d" % [MissioniAree.totale_completate(GameState.completed_quests), MissioniAree.totale_percorso()]
 			_quest_bar.max_value = 5.0
 			_quest_bar.value = float(MissioniAree.completate_area(area_att, GameState.completed_quests))
-			_quest_hint.text = "Suggerimento: " + pq.hint1 if pq.hint1 != "" else ""
-			_quest_hint.visible = pq.hint1 != ""
+			_quest_scopo.text = Quests.get_quest_purpose(prossima)
+			var passi_p: Array = [{"testo": "Parla con " + pq.giver_name + " (punto esclamativo giallo) per accettare la missione", "fatto": false, "facoltativo": false}]
+			for p_v in Quests.get_quest_steps(prossima):
+				passi_p.append(p_v)
+			_popola_passi_tracker(passi_p)
+			_quest_kit_header.text = "Ricompensa: %d monete + distintivo" % pq.reward_xp
+			var hint_p := pq.hint1
+			if hint_p == "":
+				var infop: Dictionary = Quests.FASI_MAIN.get(Quests.get_main_quest_state(prossima), {})
+				hint_p = str(infop.get("hint1", ""))
+			_quest_hint.text = "Suggerimento: " + hint_p if hint_p != "" else ""
+			_quest_hint.visible = hint_p != ""
+			if _quest_hint_header != null:
+				_quest_hint_header.visible = hint_p != ""
 			return
 		_quest_panel.visible = false
 		return
@@ -646,12 +778,12 @@ func update_quest_tracker() -> void:
 	if qs == null:
 		_quest_panel.visible = false
 		return
-	_quest_panel.visible = true
+	_imposta_tracker_visibile(true)
 	var num_s := MissioniAree.numero_missione(sid)
 	if num_s > 0:
-		_quest_title.text = "Missione %d di 5 · %s" % [num_s, qs.title]
+		_quest_title.text = "Missione %d di 5 - %s" % [num_s, qs.title]
 	else:
-		_quest_title.text = "Incontro facoltativo · " + qs.title
+		_quest_title.text = "Incontro facoltativo - " + qs.title
 	_quest_objective.text = Quests.get_quest_current_objective(sid)
 	_quest_progress.text = Quests.get_quest_progress_indicator(sid)
 	var tot := 0
@@ -664,15 +796,21 @@ func update_quest_tracker() -> void:
 				fatti += 1
 	_quest_bar.max_value = float(maxi(tot, 1))
 	_quest_bar.value = float(fatti)
+	_quest_scopo.text = Quests.get_quest_purpose(sid)
+	_popola_passi_tracker(Quests.get_quest_steps(sid))
+	_quest_kit_header.text = "Ricompensa: %d monete + distintivo" % qs.reward_xp
 	var hint_s := Quests.get_current_hint(sid)
 	if hint_s == "" and qs.hint1 != "":
 		hint_s = qs.hint1
 	if hint_s != "":
 		_quest_hint.text = "Suggerimento: " + hint_s
 		_quest_hint.visible = true
+		if _quest_hint_header != null:
+			_quest_hint_header.visible = true
 	else:
 		_quest_hint.visible = false
-
+		if _quest_hint_header != null:
+			_quest_hint_header.visible = false
 
 func show_reward(text: String) -> void:
 	if _reward_banner == null or _reward_label == null:
