@@ -93,6 +93,11 @@ func _ready() -> void:
 	_costruisci_vasca()
 	_costruisci_fonte_acqua()
 	_costruisci_luci()
+	PintadereMondo.popola_interno(self, [
+		Vector3(1.95, Y_FLOOR + 0.05, CH_Z),
+		Vector3(-1.95, Y_FLOOR + 0.05, CH_Z + 0.35),
+		Vector3(0.0, Y_TOP + 0.05, 3.9),
+	])
 
 
 func _nuovo_materiale(normal_scale: float, rough: float, tinta: Color) -> StandardMaterial3D:

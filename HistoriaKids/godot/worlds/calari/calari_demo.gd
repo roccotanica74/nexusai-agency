@@ -151,6 +151,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		await CARICAMENTO.passo(self, 0.985, "Calari: animali e personaggi...")
 	_build_fauna_e_oggetti()
 	MissioniAreeMondo.popola_calari(self, _monte)
+	_build_pintadere()
 	_build_player()
 	_crea_direttore_audio("calari")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -642,34 +643,28 @@ func _physics_process(delta: float) -> void:
 				_fiume1_doppio = false
 
 
-func _respawn_fiume(pl: CharacterBody3D, indice: int, f: Dictionary, per_regola: bool) -> void:
+func _respawn_fiume(pl: CharacterBody3D, indice: int, _f: Dictionary, per_regola: bool) -> void:
 	_fiume_cd = 1.1
-	var r: Vector3 = f["ritorno"] as Vector3
-	var terreno := float(_monte.call("_altezza_rete", r.x, r.z))
-	r.y = maxf(r.y, terreno + 0.15)
-	pl.global_position = r
-	pl.velocity = Vector3.ZERO
-	var tang: Vector2 = f["tangente"] as Vector2
-	var yaw := atan2(-tang.x, -tang.y)
-	pl.set("yaw", yaw)
-	var piv := pl.get_node_or_null("CameraPivot") as Node3D
-	if piv != null:
-		piv.rotation.y = yaw
-	var vis := pl.get_node_or_null("Visual") as Node3D
-	if vis != null:
-		vis.rotation.y = yaw
+	# Caduta nel fiume: la missione in corso NON viene azzerata; il giocatore
+	# torna al punto di partenza dell'area e riprende dal passo in cui era.
+	if pl.has_method("riavvia_posizione_inizio"):
+		pl.call("riavvia_posizione_inizio")
+	else:
+		var r: Vector3 = _f["ritorno"] as Vector3
+		pl.global_position = r
+		pl.velocity = Vector3.ZERO
 	_fiume_prev_ok[indice] = false
 	_fiume1_doppio = false
 	if indice == 0:
 		if per_regola:
-			Ui.show_toast("Il primo fiume si supera con un doppio salto!")
+			Ui.show_toast("Il primo fiume si supera con un doppio salto! Riprendi la missione dal punto di partenza.")
 		else:
-			Ui.show_toast("Sei caduto nel primo fiume! Riprova con un doppio salto.")
+			Ui.show_toast("Sei caduto nel primo fiume! Riprendi la missione dal punto di partenza e riprova con un doppio salto.")
 	else:
 		if per_regola:
-			Ui.show_toast("Il secondo fiume va attraversato sulla Tavola!")
+			Ui.show_toast("Il secondo fiume va attraversato sulla Tavola! Riprendi la missione dal punto di partenza.")
 		else:
-			Ui.show_toast("Sei caduto nel secondo fiume! Prendi la Tavola e posala per attraversare.")
+			Ui.show_toast("Sei caduto nel secondo fiume! Riprendi la missione dal punto di partenza: prendi la Tavola e posala per attraversare.")
 	if Quests != null and Quests.has_method("report_struggle"):
 		Quests.report_struggle("fiume")
 
@@ -1164,6 +1159,15 @@ func _build_fauna_e_oggetti() -> void:
 
 
 # ---------------------------------------------------------------- player
+func _build_pintadere() -> void:
+	# Pintadere collezionabili in giro per l'insediamento, il borgo e la partenza.
+	var punti: Array = []
+	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 36.0, 5, 0.35, 0.05))
+	punti.append_array(PintadereMondo.punti_anello(BORGO_CALARI_CENTRO, 34.0, 4, 0.9, 0.05))
+	punti.append_array(PintadereMondo.punti_anello(Vector2(PLAYER_START.x, PLAYER_START.z), 18.0, 4, 0.9, 0.05))
+	PintadereMondo.popola_esterno(self, "calari", punti)
+
+
 func _crea_direttore_audio(id_area: String) -> void:
 	var d := AUDIO_ZONE_DIRECTOR.new() as Node
 	d.name = "AudioZoneDirector"
@@ -1172,6 +1176,10 @@ func _crea_direttore_audio(id_area: String) -> void:
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
 		d.call("aggiorna", pl.global_position)
+	if get_node_or_null("Pioggia") == null:
+		var pioggia := Pioggia.new() as Node3D
+		pioggia.name = "Pioggia"
+		add_child(pioggia)
 
 
 func _build_player() -> void:

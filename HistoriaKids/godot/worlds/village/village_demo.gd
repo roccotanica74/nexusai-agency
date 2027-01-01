@@ -268,6 +268,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_fuochi_extra()
 	if not visita:
 		MissioniAreeMondo.popola_gallura(self, extra)
+	_build_pintadere()
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.99, "Gallura: ultimazione...")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -310,6 +311,19 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		Ui.nascondi_caricamento()
 
 
+func _build_pintadere() -> void:
+	# Pintadere collezionabili in giro per il villaggio e il bosco.
+	PintadereMondo.popola_esterno(self, "gallura", [
+		Vector3(4.5, 0.05, 12.0), Vector3(-5.5, 0.05, 13.0),
+		Vector3(10.0, 0.05, 18.0), Vector3(-12.0, 0.05, 20.0),
+		Vector3(14.0, 0.05, 4.0), Vector3(-14.0, 0.05, 4.0),
+		Vector3(8.0, 0.05, -3.0), Vector3(-10.0, 0.05, -6.0),
+		Vector3(18.0, 0.05, 32.0), Vector3(-24.0, 0.05, 34.0),
+		Vector3(24.0, 0.05, 48.0), Vector3(-28.0, 0.05, 56.0),
+		Vector3(40.0, 0.05, -44.0), Vector3(48.0, 0.05, -56.0),
+	])
+
+
 func _crea_direttore_audio(id_area: String) -> void:
 	var d := AUDIO_ZONE_DIRECTOR.new() as Node
 	d.name = "AudioZoneDirector"
@@ -318,6 +332,10 @@ func _crea_direttore_audio(id_area: String) -> void:
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
 		d.call("aggiorna", pl.global_position)
+	if get_node_or_null("Pioggia") == null:
+		var pioggia := Pioggia.new() as Node3D
+		pioggia.name = "Pioggia"
+		add_child(pioggia)
 
 
 # ---------------------------------------------------------------- occupazione

@@ -650,28 +650,31 @@ func _esegui() -> void:
 	if fiumi_v != null and typeof(fiumi_v) == TYPE_ARRAY and (fiumi_v as Array).size() == 2 and player != null:
 		var f1t: Dictionary = (fiumi_v as Array)[0] as Dictionary
 		var f2t: Dictionary = (fiumi_v as Array)[1] as Dictionary
-		# 1) primo fiume: con un salto singolo si viene riportati indietro
+		var start_pos := player.get("_start_position") as Vector3
+		Quests.avvia_percorso_area("calari")
+		var attive_fiume := str(GameState.active_quests)
+		var progressi_fiume := str(GameState.quest_progress)
+		# 1) primo fiume: con un salto singolo si viene riportati al punto di
+		# partenza del gioco, senza azzerare la missione in corso
 		await _attendi_fisica(85)
 		await _posa_fiume(monte, f1t, player, -(float(f1t["gap_half"]) + 0.55))
 		await _attendi_fisica(26)
-		var rit1: Vector3 = f1t["ritorno"] as Vector3
 		var tornato_sing := false
 		Input.action_press("move_forward")
 		Input.action_press("jump")
 		await _attendi_fisica(2)
 		Input.action_release("jump")
-		for i in range(160):
+		for i in range(220):
 			await get_tree().physics_frame
-			if Vector2(player.global_position.x - rit1.x, player.global_position.z - rit1.z).length() < 1.6:
+			if Vector2(player.global_position.x - start_pos.x, player.global_position.z - start_pos.z).length() < 3.0:
 				tornato_sing = true
 				break
 		Input.action_release("move_forward")
 		await _attendi_fisica(8)
-		var s_sing := _s_fiume(f1t, player.global_position)
-		if tornato_sing and s_sing < -float(f1t["gap_half"]) * 0.5:
-			_ok_msg("primo fiume: con un salto singolo si viene riportati indietro (serve il doppio salto)")
+		if tornato_sing and str(GameState.active_quests) == attive_fiume and str(GameState.quest_progress) == progressi_fiume:
+			_ok_msg("primo fiume: con un salto singolo si torna al punto di partenza senza azzerare la missione (serve il doppio salto)")
 		else:
-			_fail("primo fiume: il salto singolo non viene bloccato (tornato=%s s=%.2f pos=%s)" % [str(tornato_sing), s_sing, str(player.global_position)])
+			_fail("primo fiume: il salto singolo non viene bloccato o azzera la missione (tornato=%s pos=%s)" % [str(tornato_sing), str(player.global_position)])
 		# 1) primo fiume: con il doppio salto si attraversa
 		await _attendi_fisica(85)
 		await _posa_fiume(monte, f1t, player, -(float(f1t["gap_half"]) + 0.45))
@@ -702,7 +705,6 @@ func _esegui() -> void:
 		await _attendi_fisica(85)
 		await _posa_fiume(monte, f2t, player, -(float(f2t["gap_half"]) + 1.0))
 		await _attendi_fisica(26)
-		var rit2: Vector3 = f2t["ritorno"] as Vector3
 		var tornato2 := false
 		Input.action_press("move_forward")
 		Input.action_press("jump")
@@ -712,18 +714,17 @@ func _esegui() -> void:
 		Input.action_press("jump")
 		await _attendi_fisica(2)
 		Input.action_release("jump")
-		for i in range(190):
+		for i in range(240):
 			await get_tree().physics_frame
-			if Vector2(player.global_position.x - rit2.x, player.global_position.z - rit2.z).length() < 1.6:
+			if Vector2(player.global_position.x - start_pos.x, player.global_position.z - start_pos.z).length() < 3.0:
 				tornato2 = true
 				break
 		Input.action_release("move_forward")
 		await _attendi_fisica(8)
-		var s_senza := _s_fiume(f2t, player.global_position)
-		if tornato2 and s_senza < 0.0:
-			_ok_msg("secondo fiume: senza Tavola non si attraversa (riportati indietro)")
+		if tornato2 and str(GameState.active_quests) == attive_fiume and str(GameState.quest_progress) == progressi_fiume:
+			_ok_msg("secondo fiume: senza Tavola si torna al punto di partenza senza azzerare la missione")
 		else:
-			_fail("secondo fiume: attraversato senza Tavola (tornato=%s s=%.2f pos=%s)" % [str(tornato2), s_senza, str(player.global_position)])
+			_fail("secondo fiume: attraversato senza Tavola o missione azzerata (tornato=%s pos=%s)" % [str(tornato2), str(player.global_position)])
 		# 2) raccolta della Tavola vicino al secondo fiume
 		await _attendi_fisica(85)
 		var tav_node := mondo.get_node_or_null("TavolaFiume2") as ToolComponent

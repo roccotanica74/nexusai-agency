@@ -1234,6 +1234,75 @@ def rumori_ambiente(out):
     save_ogg(out, "sfx_vento_fischio_0", finalize_loop(stereo(gust, np.roll(gust, int(0.05 * SR)) * 0.92), 0.56))
 
 
+def musica_pioggia(out):
+    """Musica malinconica per la pioggia (28 s loop, minore)."""
+    dur = 28.0
+    n = int(dur * SR)
+    L = np.zeros(n)
+    R = np.zeros(n)
+    chords = [
+        [45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 59],
+        [45, 52, 57, 60], [41, 48, 53, 57], [48, 55, 60, 64], [43, 50, 55, 62],
+        [45, 52, 57, 64], [41, 48, 53, 60],
+    ]
+    bar = dur / len(chords)
+    beat = bar / 4.0
+    _pad_prog(L, R, chords, bar, amp=0.28, bright=0.18, seed0=2000)
+    _basso_prog(L, R, chords, bar, amp=0.13)
+    scala = [69, 72, 74, 76, 79, 81, 84]
+    pat = [0, 2, 4, 3, 5, 4, 2, 1, 0, 3, 5, 6, 5, 3, 2, 4]
+    _arpeggio(L, R, scala, pat, beat * 0.75, int(dur / (beat * 0.75)), dur=1.6, amp=0.16, bright=0.35, salta={2, 6}, fase=0.7)
+    mel = [
+        (0, 76, 1.2), (1.5, 74, 0.8), (2.5, 72, 0.9), (4, 74, 1.0), (5.5, 76, 0.8),
+        (7, 79, 1.2), (8.5, 76, 0.8), (10, 74, 0.9), (11.5, 72, 0.8), (13, 69, 1.2),
+        (14.5, 72, 0.8), (16, 74, 1.0), (17.5, 76, 0.8), (19, 74, 0.9), (20.5, 72, 0.8),
+        (22, 69, 1.0), (23.5, 72, 0.8), (25, 74, 1.2), (26.5, 76, 0.8), (28, 72, 1.2),
+    ]
+    _melodia_flauto(L, R, mel, beat, amp=0.14)
+    r = np.random.default_rng(2001)
+    for i in range(80):
+        p = int(r.uniform(0, dur - 0.1) * SR)
+        f0 = r.uniform(1800, 4200)
+        nc = int(0.035 * SR)
+        tc = t_axis(nc)
+        sig = np.sin(2 * np.pi * f0 * tc) * np.exp(-tc * 80) * 0.03
+        add_wrap(L, p, sig)
+        add_wrap(R, p + int(0.01 * SR), sig * 0.8)
+    airL = band_noise(n, 250, 1800, seed=2002) * 0.025
+    airR = band_noise(n, 250, 1800, seed=2003) * 0.025
+    L += airL
+    R += airR
+    _finalizza_brano(out, "mus_pioggia", L, R, 0.75)
+
+
+def amb_pioggia(out):
+    """Pioggia in loop con gocce e tuoni lontani (24 s)."""
+    dur = 24.0
+    n = int(dur * SR)
+    tt = t_axis(n)
+    rainL = band_noise(n, 500, 5200, seed=2101) * 0.18 * (0.85 + 0.15 * np.sin(2 * np.pi * 0.13 * tt))
+    rainR = band_noise(n, 500, 5200, seed=2102) * 0.18 * (0.85 + 0.15 * np.sin(2 * np.pi * 0.11 * tt + 0.7))
+    lowL = band_noise(n, 80, 450, seed=2103) * 0.08
+    lowR = band_noise(n, 80, 450, seed=2104) * 0.08
+    L = rainL + lowL
+    R = rainR + lowR
+    r = np.random.default_rng(2105)
+    for i in range(160):
+        p = int(r.uniform(0, dur - 0.08) * SR)
+        ln = int(r.uniform(0.003, 0.012) * SR)
+        drop = band_noise(ln, 1800, 6500, seed=2200 + i) * r.uniform(0.2, 0.7) * np.exp(-t_axis(ln) * 150) * 0.08
+        pan = r.uniform(0.1, 0.9)
+        add_wrap(L, p, drop * (1 - pan))
+        add_wrap(R, p, drop * pan)
+    for k, t0 in enumerate([5.5, 15.5]):
+        nd = int(2.2 * SR)
+        tb = t_axis(nd)
+        rumble = band_noise(nd, 30, 220, seed=2300 + k) * np.exp(-tb * 1.5) * np.sin(np.pi * np.clip(tb / 2.2, 0, 1)) ** 1.2 * 0.16
+        add_wrap(L, int(t0 * SR), rumble)
+        add_wrap(R, int(t0 * SR), rumble * 0.92)
+    save_ogg(out, "amb_pioggia", finalize_loop(stereo(L, R), 0.55))
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "/work/audio_gen"
     for sub in ("music", "ambience", "sfx", "animals"):
@@ -1248,6 +1317,7 @@ def main():
     musica_gallura(os.path.join(out, "music"))
     musica_spiaggia(os.path.join(out, "music"))
     musica_pozzo(os.path.join(out, "music"))
+    musica_pioggia(os.path.join(out, "music"))
     musica_aree(os.path.join(out, "music"))
     amb_prato(os.path.join(out, "ambience"))
     amb_torrente(os.path.join(out, "ambience"))
@@ -1258,6 +1328,7 @@ def main():
     amb_bosco(os.path.join(out, "ambience"))
     amb_villaggio(os.path.join(out, "ambience"))
     amb_pozzo(os.path.join(out, "ambience"))
+    amb_pioggia(os.path.join(out, "ambience"))
     sfx_fire_ignite(os.path.join(out, "sfx"))
     sfx_fire_out(os.path.join(out, "sfx"))
     sfx_water_fill(os.path.join(out, "sfx"))

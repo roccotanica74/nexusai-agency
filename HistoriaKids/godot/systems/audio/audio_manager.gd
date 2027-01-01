@@ -52,6 +52,7 @@ var _notte: bool = false
 var _ambience_base: String = "prato"
 var _interno: bool = false
 var _tipo_interno: String = "mistero"
+var _pioggia: bool = false
 var _pericolo_timer: float = 0.0
 var _energia_bassa: bool = false
 var _rumore_timer: float = 6.0
@@ -475,6 +476,20 @@ func get_tipo_interno() -> String:
 	return _tipo_interno
 
 
+func set_pioggia(attiva: bool) -> void:
+	## Pioggia: cambia musica e ambiente (pioggia fuori, ambiente interno
+	## riparato dentro nuraghi/capanne/case/pozzi).
+	if _pioggia == attiva:
+		return
+	_pioggia = attiva
+	_aggiorna_ambiente(1.5)
+	_aggiorna_musica()
+
+
+func is_pioggia() -> bool:
+	return _pioggia
+
+
 func _ambience_effettivo(id: String) -> String:
 	# Di notte il prato e il bosco lasciano il posto ai suoni notturni.
 	if _notte and (id == "prato" or id == "bosco" or id == "villaggio"):
@@ -485,6 +500,8 @@ func _ambience_effettivo(id: String) -> String:
 func _ambiente_desiderato() -> String:
 	if _interno:
 		return "pozzo" if _tipo_interno == "pozzo" else "grotta"
+	if _pioggia:
+		return "pioggia"
 	return _ambience_effettivo(_ambience_base)
 
 
@@ -552,6 +569,8 @@ func _calcola_stato_musica() -> String:
 		return "pericolo"
 	if _area == "menu":
 		return "menu"
+	if _pioggia:
+		return "pioggia"
 	if _zona == "silenzio" and not _interno:
 		return "nessuna"
 	if _interno:

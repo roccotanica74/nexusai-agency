@@ -31,6 +31,7 @@ func _esegui() -> void:
 	_test_suggerimenti()
 	_test_percorso()
 	_test_tracker_dettagli()
+	await _test_ripristino_missione()
 	await _test_help()
 	await _test_mondi()
 	if _errori == 0:
@@ -39,6 +40,69 @@ func _esegui() -> void:
 	else:
 		print("TEST_MISSIONI_AREE_FAIL (%d errori, %d ok)" % [_errori, _ok])
 		get_tree().quit(1)
+
+
+func _test_ripristino_missione() -> void:
+	# Chiusura e riapertura del gioco: si riprende dalla missione in corso
+	# (non dalla Missione 1) con i suoi progressi e l'area salvata.
+	SaveSystem.erase()
+	GameState.new_game("luca")
+	GameState.percorso_strict = true
+	GameState.set_zona_selezionata("torres")
+	GameState.current_area = "torres"
+	Quests.reset_all()
+	var prima := Quests.avvia_percorso_area("torres")
+	if prima != "torres_pane_cortesia":
+		_fail("ripristino: missione 1 Torres non avviata (%s)" % prima)
+		return
+	GameState.add_tool("pagnotta")
+	Quests.notify_event("collect_tool", "pagnotta")
+	Quests.notify_event("action", "torres_pane_consegnato")
+	if not Quests.is_completed("torres_pane_cortesia"):
+		_fail("ripristino: missione 1 Torres non completata nella simulazione")
+		return
+	var seconda := Quests.avvia_percorso_area("torres")
+	if seconda != "torres_gregge_recinto":
+		_fail("ripristino: missione 2 Torres non avviata (%s)" % seconda)
+		return
+	GameState.add_tool("cesta")
+	Quests.notify_event("collect_tool", "cesta")
+	var prog_seconda := Quests.get_progress("torres_gregge_recinto", "prendi_cesta")
+	if prog_seconda < 1:
+		_fail("ripristino: progresso missione 2 non registrato")
+		return
+	if not GameState.save_game():
+		_fail("ripristino: salvataggio fallito")
+		return
+	# Simula chiusura e riapertura dell'app
+	GameState.new_game("luca")
+	Quests.reset_all()
+	if not GameState.load_game():
+		_fail("ripristino: caricamento salvataggio fallito")
+		return
+	var area := MissioniAree.area_per_zona(GameState.current_area)
+	var ripresa := Quests.avvia_percorso_area(area)
+	if ripresa == "torres_gregge_recinto" and Quests.is_active("torres_gregge_recinto") and Quests.is_completed("torres_pane_cortesia") and Quests.get_progress("torres_gregge_recinto", "prendi_cesta") == prog_seconda and GameState.get_zona_selezionata() == "torres":
+		_ok_msg("ripristino: dopo la chiusura si riprende dalla Missione 2 di Torres con i progressi salvati")
+	else:
+		_fail("ripristino errato: area=%s ripresa=%s attive=%s progresso=%d" % [area, ripresa, str(GameState.active_quests), Quests.get_progress("torres_gregge_recinto", "prendi_cesta")])
+	# Pulsante Continua del menu principale
+	var sc_menu := load("res://ui/main_menu.tscn") as PackedScene
+	if sc_menu != null:
+		var menu := sc_menu.instantiate() as Node
+		add_child(menu)
+		await get_tree().process_frame
+		var testo := str(menu.call("_testo_continua"))
+		if testo.contains("Missione 2 di 5") and testo.contains("Torres"):
+			_ok_msg("menu: pulsante Continua riprende la Missione 2 di Torres")
+		else:
+			_fail("menu: testo Continua errato: " + testo)
+		menu.queue_free()
+		await get_tree().process_frame
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+	SaveSystem.erase()
 
 
 func _test_dati() -> void:
@@ -87,16 +151,31 @@ func _test_monete_e_salvataggio() -> void:
 	GameState.collect("village.bronzetto")
 	if GameState.coins_earned != 250:
 		_fail("reperto non ha dato 100 monete: %d" % GameState.coins_earned)
+	# Pintadere: raccolta, contatore HUD e salvataggio/ripristino del numero
+	var pin1 := GameState.raccogli_pintadera("test_pint_1")
+	var pin2 := GameState.raccogli_pintadera("test_pint_2")
+	var pin3 := GameState.raccogli_pintadera("test_pint_1")
+	if not pin1 or not pin2 or pin3 or GameState.pintadere_raccolte != 2:
+		_fail("pintadere: raccolta/conteggio errato (%d)" % GameState.pintadere_raccolte)
+	var lbl_pin := Ui.get("_pintadera_count") as Label
+	if lbl_pin == null or lbl_pin.text != "2":
+		_fail("pintadere: contatore HUD non aggiornato (%s)" % (lbl_pin.text if lbl_pin != null else "null"))
 	if not GameState.save_game():
 		_fail("salvataggio monete fallito")
 	GameState.new_game("luca")
 	if GameState.coins_earned != 0:
 		_fail("new_game non azzera monete")
+	if GameState.pintadere_raccolte != 0 or not GameState.pintadere_ids.is_empty():
+		_fail("new_game non azzera le pintadere")
 	GameState.load_game()
 	if GameState.coins_earned != 250:
 		_fail("monete non ripristinate: %d" % GameState.coins_earned)
+	if GameState.pintadere_raccolte != 2 or not GameState.ha_pintadera("test_pint_1") or not GameState.ha_pintadera("test_pint_2"):
+		_fail("pintadere non ripristinate dopo load: %d %s" % [GameState.pintadere_raccolte, str(GameState.pintadere_ids)])
+	elif lbl_pin == null or lbl_pin.text != "2":
+		_fail("pintadere: contatore HUD non ripristinato dopo load")
 	else:
-		_ok_msg("monete uniche, una tantum, salvate e ripristinate")
+		_ok_msg("monete uniche, una tantum, salvate e ripristinate; pintadere raccolte, contatore HUD e salvataggio ripristinati")
 
 
 func _test_badge_vecchie() -> void:
@@ -445,6 +524,66 @@ func _test_mondi() -> void:
 				_ok_msg("GuidaMissione: freccia verso il VASO nella capanna del Capotribu (passo esplicito)")
 			else:
 				_fail("GuidaMissione: freccia verso il Vaso non visibile o passo errato")
+		# Pintadere collezionabili nel mondo e negli interni visitabili
+		var pin_nodi := mondo.find_children("Pintadera_*", "", true, false)
+		var pin_interni := 0
+		for pv in pin_nodi:
+			var pn := pv as Node3D
+			if pn != null and pn.get_parent() != mondo:
+				pin_interni += 1
+		if pin_nodi.size() >= 10 and pin_interni >= 1:
+			_ok_msg(area + ": pintadere nel mondo (%d, di cui %d negli interni)" % [pin_nodi.size(), pin_interni])
+		else:
+			_fail(area + ": pintadere insufficienti (%d totali, %d interni)" % [pin_nodi.size(), pin_interni])
+		if pin_nodi.size() > 0:
+			var prima_pin := GameState.pintadere_raccolte
+			var pin0 := pin_nodi[0] as Node3D
+			if pin0 != null and pin0.has_method("forza_raccolta"):
+				pin0.call("forza_raccolta")
+				await get_tree().process_frame
+				if GameState.pintadere_raccolte == prima_pin + 1:
+					_ok_msg(area + ": pintadera raccolta e contata (%d)" % GameState.pintadere_raccolte)
+				else:
+					_fail(area + ": pintadera non contata")
+		# Pioggia: timer, cambio musica/ambiente, danno energia e riparo
+		if area == "calari":
+			var pioggia := mondo.get_node_or_null("Pioggia") as Pioggia
+			if pioggia == null:
+				_fail("calari: nodo Pioggia mancante")
+			else:
+				AudioManager.set_interno(false)
+				AudioManager.set_notte(false)
+				AudioManager.set_time_of_day(10.0)
+				pioggia.set("_timer", 779.9)
+				pioggia.call("_process", 0.2)
+				if not pioggia.is_pioggia_attiva() or AudioManager.get_desired_music_state() != "pioggia" or AudioManager.ambience.get_ambiente() != "pioggia":
+					_fail("pioggia: non partita o musica/ambiente non cambiati (attiva=%s stato=%s amb=%s)" % [str(pioggia.is_pioggia_attiva()), AudioManager.get_desired_music_state(), AudioManager.ambience.get_ambiente()])
+				else:
+					_ok_msg("pioggia: parte dopo il timer di gioco e cambia musica e ambiente")
+				var pl_p := get_tree().get_first_node_in_group("player") as Node3D
+				Ui.call("reset_energia")
+				Ui.call("imposta_energia", 50.0)
+				pioggia.set("_esposizione", 0.0)
+				if pl_p != null:
+					pl_p.global_position = Vector3(190.0, 0.6, 512.0)
+				pioggia.call("_process", 5.2)
+				if absf(float(Ui.call("energia_attuale")) - 45.0) > 0.2:
+					_fail("pioggia: sotto la pioggia 5 s atteso -5%% (energia=%.1f)" % float(Ui.call("energia_attuale")))
+				else:
+					_ok_msg("pioggia: 5 secondi sotto la pioggia tolgono 5% di energia")
+				var cap_cal := mondo.get_node_or_null("CapannaVisitabile") as Node3D
+				if cap_cal != null:
+					if pl_p != null:
+						pl_p.global_position = cap_cal.global_position + Vector3(0.0, 0.5, 0.0)
+					Ui.call("imposta_energia", 50.0)
+					pioggia.set("_esposizione", 0.0)
+					pioggia.call("_process", 6.0)
+					if absf(float(Ui.call("energia_attuale")) - 50.0) > 0.2:
+						_fail("pioggia: dentro la capanna non si deve perdere energia (%.1f)" % float(Ui.call("energia_attuale")))
+					else:
+						_ok_msg("pioggia: dentro la capanna si e' al riparo")
+				pioggia.forza_pioggia(false)
+				Ui.call("reset_energia")
 		mondo.queue_free()
 		await get_tree().process_frame
 		await get_tree().process_frame

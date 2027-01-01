@@ -14,6 +14,7 @@ signal chapter_unlocked(chapter_id: String)
 signal settings_changed
 signal camera_mode_changed(mode: String)
 signal web_graphics_changed
+signal pintadere_changed
 
 const SAVE_VERSION := 5
 const DEFAULT_UNLOCKED_CONTENT := ["content.nuraghe", "content.bronzetti", "content.vita"]
@@ -79,6 +80,10 @@ var missione_1_attiva: bool = false
 var resources: Dictionary = {}
 var medals: Array = []
 var chapters: Array = []
+## Pintadere raccolte nel mondo (monete collezionabili): contatore e ID unici.
+var pintadere_raccolte: int = 0
+var pintadere_ids: Array = []
+var _autosave_timer: float = 0.0
 
 const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
@@ -89,6 +94,36 @@ func _ready() -> void:
 		web_renderer_software = _rileva_renderer_software()
 		print("WEB_QUALITA: renderer_software=", web_renderer_software, " modo=", get_web_graphics())
 	_applica_scala_render_web.call_deferred()
+
+
+func _salva_se_in_partita() -> void:
+	# Salva solo mentre si sta giocando in un mondo (non nel menu o nella Visita):
+	# evita di sovrascrivere il salvataggio con lo stato vuoto del menu.
+	if modo_visita:
+		return
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	if not tree.current_scene.scene_file_path.begins_with("res://worlds/"):
+		return
+	save_game()
+
+
+func _process(delta: float) -> void:
+	# Autosalvataggio periodico durante la partita: se il gioco o l'app viene
+	# chiusa all'improvviso si riprende dalla missione in corso.
+	if modo_visita or OS.has_feature("headless"):
+		return
+	_autosave_timer += delta
+	if _autosave_timer >= 10.0:
+		_autosave_timer = 0.0
+		_salva_se_in_partita()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_GO_BACK_REQUEST:
+			_salva_se_in_partita()
 
 
 func _rileva_renderer_software() -> bool:
@@ -131,10 +166,13 @@ func reset_progress() -> void:
 	resources = {}
 	medals = []
 	chapters = []
+	pintadere_raccolte = 0
+	pintadere_ids = []
 	collection_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
 	quest_changed.emit()
+	pintadere_changed.emit()
 	settings_changed.emit()
 	_applica_scala_render_web()
 	web_graphics_changed.emit()
@@ -462,6 +500,22 @@ func is_quest_active(quest_id: String) -> bool:
 	return quest_id in active_quests
 
 
+# ---------------------------------------------------------------- pintadere (monete collezionabili)
+
+func ha_pintadera(id: String) -> bool:
+	return id != "" and id in pintadere_ids
+
+
+func raccogli_pintadera(id: String) -> bool:
+	if id == "" or id in pintadere_ids:
+		return false
+	pintadere_ids.append(id)
+	pintadere_raccolte += 1
+	pintadere_changed.emit()
+	save_game()
+	return true
+
+
 # ---------------------------------------------------------------- salvataggio
 
 func save_game() -> bool:
@@ -491,6 +545,8 @@ func save_game() -> bool:
 		"resources": resources,
 		"medals": medals,
 		"chapters": chapters,
+		"pintadere_raccolte": pintadere_raccolte,
+		"pintadere_ids": pintadere_ids,
 	}
 	var scritto := SaveSystem.write(data)
 	if scritto:
@@ -559,11 +615,16 @@ func load_game() -> bool:
 			resources[str(rid)] = int(rsrc[rid])
 	medals = _leggi_stringhe(data.get("medals", []))
 	chapters = _leggi_stringhe(data.get("chapters", []))
+	pintadere_ids = _leggi_stringhe(data.get("pintadere_ids", []))
+	pintadere_raccolte = int(data.get("pintadere_raccolte", pintadere_ids.size()))
+	if pintadere_raccolte < pintadere_ids.size():
+		pintadere_raccolte = pintadere_ids.size()
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
 	quest_changed.emit()
+	pintadere_changed.emit()
 	settings_changed.emit()
 	_applica_scala_render_web()
 	web_graphics_changed.emit()
@@ -599,8 +660,11 @@ func new_game(char_id: String) -> void:
 	resources = {}
 	medals = []
 	chapters = []
+	pintadere_raccolte = 0
+	pintadere_ids = []
 	collection_changed.emit()
 	character_changed.emit()
 	progression_changed.emit()
 	inventory_changed.emit()
 	quest_changed.emit()
+	pintadere_changed.emit()

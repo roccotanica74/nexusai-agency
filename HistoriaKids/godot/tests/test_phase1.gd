@@ -205,7 +205,7 @@ func _ready() -> void:
 	for percorso in ["res://assets/models/Fabbro_v01.glb", "res://assets/models/TombaGiganti_v01.glb",
 			"res://assets/models/Nuraghe12_v01.glb", "res://assets/models/PozzoTempiesu_v01.glb",
 			"res://assets/models/TombaGiganti2_v01.glb", "res://assets/models/Sacerdote_v01.glb",
-			"res://assets/models/PozzoSantaCristina_v01.glb"]:
+			"res://assets/models/PozzoSantaCristina_v01.glb", "res://assets/models/oggetti/Pintadera_v01.glb"]:
 		var sc: PackedScene = load(percorso) as PackedScene
 		if sc == null or not sc.can_instantiate():
 			_fails.append("modello non caricabile: " + percorso)
@@ -340,6 +340,7 @@ func _ready() -> void:
 			"res://assets/audio/music/mus_calari_villaggio.ogg",
 			"res://assets/audio/music/mus_spiaggia.ogg",
 			"res://assets/audio/music/mus_pozzo.ogg",
+			"res://assets/audio/music/mus_pioggia.ogg",
 			"res://assets/audio/ambience/amb_prato.ogg",
 			"res://assets/audio/ambience/amb_torrente.ogg",
 			"res://assets/audio/ambience/amb_grotta.ogg",
@@ -349,6 +350,7 @@ func _ready() -> void:
 			"res://assets/audio/ambience/amb_bosco.ogg",
 			"res://assets/audio/ambience/amb_villaggio.ogg",
 			"res://assets/audio/ambience/amb_pozzo.ogg",
+			"res://assets/audio/ambience/amb_pioggia.ogg",
 			"res://assets/audio/ui/click_001.ogg",
 			"res://assets/audio/sfx/chop.ogg",
 			"res://assets/audio/sfx/sfx_uccellino_0.ogg",
@@ -392,11 +394,11 @@ func _ready() -> void:
 			if not ResourceLoader.exists(str(p_audio)):
 				_fails.append("file audio mancante per %s: %s" % [str(suono_id), str(p_audio)])
 	# Audio: musica per area/zona/scena, ambienti e rumori
-	for stato_m in ["menu", "villaggio", "esplorazione", "gallura", "torres", "torres_villaggio", "arborea", "arborea_villaggio", "calari", "calari_villaggio", "spiaggia", "pozzo", "mistero", "notte", "pericolo", "ricompensa", "scoperta"]:
+	for stato_m in ["menu", "villaggio", "esplorazione", "gallura", "torres", "torres_villaggio", "arborea", "arborea_villaggio", "calari", "calari_villaggio", "spiaggia", "pozzo", "pioggia", "mistero", "notte", "pericolo", "ricompensa", "scoperta"]:
 		var mp := AudioBank.music_path(stato_m)
 		if mp == "" or not ResourceLoader.exists(mp):
 			_fails.append("musica mancante per stato %s: %s" % [stato_m, mp])
-	for amb_id in ["prato", "torrente", "grotta", "notte", "mare", "vento", "bosco", "villaggio", "pozzo"]:
+	for amb_id in ["prato", "torrente", "grotta", "notte", "mare", "vento", "bosco", "villaggio", "pozzo", "pioggia"]:
 		var ap := AudioBank.ambience_path(amb_id)
 		if ap == "" or not ResourceLoader.exists(ap):
 			_fails.append("ambiente mancante: " + amb_id)
@@ -470,6 +472,13 @@ func _ready() -> void:
 	AudioManager.set_interno(false)
 	AudioManager.set_area("gallura")
 	AudioManager.set_zone("villaggio")
+	AudioManager.set_time_of_day(10.0)
+	AudioManager.set_pioggia(true)
+	if AudioManager.get_desired_music_state() != "pioggia":
+		_fails.append("AudioManager: con pioggia attesa musica pioggia, trovato " + AudioManager.get_desired_music_state())
+	if AudioManager.ambience.get_ambiente() != "pioggia":
+		_fails.append("AudioManager: con pioggia atteso ambiente pioggia, trovato " + AudioManager.ambience.get_ambiente())
+	AudioManager.set_pioggia(false)
 	AudioManager.set_time_of_day(22.0)
 	if AudioManager.get_desired_music_state() != "notte":
 		_fails.append("AudioManager: di notte atteso stato notte, trovato " + AudioManager.get_desired_music_state())

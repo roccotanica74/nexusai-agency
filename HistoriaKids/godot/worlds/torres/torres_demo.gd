@@ -127,6 +127,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 		await CARICAMENTO.passo(self, 0.98, "Torres: animali e personaggi...")
 	_build_fauna_e_oggetti()
 	MissioniAreeMondo.popola_torres(self, _monte)
+	_build_pintadere()
 	_build_player()
 	_crea_direttore_audio("torres")
 	var ciclo := CICLO_GIORNO_NOTTE.new() as Node3D
@@ -844,6 +845,16 @@ func _build_fauna_e_oggetti() -> void:
 
 
 # ---------------------------------------------------------------- player
+func _build_pintadere() -> void:
+	# Pintadere collezionabili in giro per il villaggio e il territorio.
+	var punti: Array = []
+	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 42.0, 8, 0.3, 0.05))
+	punti.append_array(PintadereMondo.punti_anello(Vector2(SANTUANTINE_POS_TORRES.x, SANTUANTINE_POS_TORRES.z), 40.0, 3, 0.9, 0.05))
+	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE12_TORRES_POS.x, NURAGHE12_TORRES_POS.z), 39.0, 3, 1.2, 0.05))
+	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE2_TORRES_POS.x, NURAGHE2_TORRES_POS.z), 39.0, 3, 0.6, 0.05))
+	PintadereMondo.popola_esterno(self, "torres", punti)
+
+
 func _crea_direttore_audio(id_area: String) -> void:
 	var d := AUDIO_ZONE_DIRECTOR.new() as Node
 	d.name = "AudioZoneDirector"
@@ -852,6 +863,10 @@ func _crea_direttore_audio(id_area: String) -> void:
 	var pl := get_tree().get_first_node_in_group("player") as Node3D
 	if pl != null:
 		d.call("aggiorna", pl.global_position)
+	if get_node_or_null("Pioggia") == null:
+		var pioggia := Pioggia.new() as Node3D
+		pioggia.name = "Pioggia"
+		add_child(pioggia)
 
 
 func _build_player() -> void:

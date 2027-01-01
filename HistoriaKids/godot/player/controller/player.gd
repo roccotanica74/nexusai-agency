@@ -1195,14 +1195,16 @@ func _check_fall() -> void:
 
 
 func riavvia_posizione_inizio() -> void:
-	# Energia a 0: il giocatore riparte dal punto di inizio gioco, senza strumenti.
+	# Energia a 0 o caduta nel fiume: il giocatore torna al punto di partenza
+	# dell'area SENZA azzerare missione, strumenti o stato del vaso, ma gli
+	# oggetti consumati nel mondo (grano, strumenti, ponti, enigmi) tornano
+	# disponibili cosi' le missioni restano sempre completabili.
+	if Ui != null and Ui.has_method("ripristina_oggetti_mondo"):
+		Ui.call("ripristina_oggetti_mondo")
 	if grabbed_prop != null:
 		rilascia_oggetto_afferrato()
 	if carried_prop != null:
 		lascia_oggetto()
-	disequipaggia()
-	vaso_pieno = false
-	vaso_da_sorgente = false
 	imposta_prima_persona(false)
 	if has_method("imposta_strisciamento"):
 		call("imposta_strisciamento", false)

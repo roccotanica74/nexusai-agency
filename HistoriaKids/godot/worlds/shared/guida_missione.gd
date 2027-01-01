@@ -37,71 +37,75 @@ func _costruisci_freccia() -> void:
 	oro.emission_energy_multiplier = 3.0
 	oro.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	oro.no_depth_test = true
+	oro.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	_freccia = Node3D.new()
 	_freccia.name = "FrecciaGuida"
 	_freccia.visible = false
 	add_child(_freccia)
-	# Punta lungo -Z locale (direzione "avanti" di Godot).
-	var asta := MeshInstance3D.new()
-	asta.name = "Asta"
-	var c_asta := CylinderMesh.new()
-	c_asta.top_radius = 0.13
-	c_asta.bottom_radius = 0.13
-	c_asta.height = 0.9
-	c_asta.radial_segments = 10
-	asta.mesh = c_asta
-	asta.material_override = oro
-	asta.rotation_degrees.x = 90.0
-	asta.position = Vector3(0.0, 0.0, 0.45)
-	asta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_freccia.add_child(asta)
-	var punta := MeshInstance3D.new()
-	punta.name = "Punta"
-	var c_punta := CylinderMesh.new()
-	c_punta.top_radius = 0.0
-	c_punta.bottom_radius = 0.42
-	c_punta.height = 0.72
-	c_punta.radial_segments = 12
-	punta.mesh = c_punta
-	punta.material_override = oro
-	punta.rotation_degrees.x = 90.0
-	punta.position = Vector3(0.0, 0.0, -0.36)
-	punta.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_freccia.add_child(punta)
+	# Piccola freccia piatta gialla, sempre rivolta alla telecamera e orientata
+	# verso l'obiettivo: sostituisce il vecchio cono 3D che, visto da dietro
+	# lungo la direzione di marcia, sembrava un grande cerchio giallo.
+	var freccia_mesh := MeshInstance3D.new()
+	freccia_mesh.name = "FrecciaPiatta"
+	freccia_mesh.mesh = _crea_mesh_freccia()
+	freccia_mesh.material_override = oro
+	freccia_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_freccia.add_child(freccia_mesh)
 
 	_etichetta = Label3D.new()
 	_etichetta.name = "EtichettaGuida"
-	_etichetta.font_size = 64
-	_etichetta.outline_size = 14
+	_etichetta.font_size = 30
+	_etichetta.pixel_size = 0.0018
+	_etichetta.outline_size = 8
 	_etichetta.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_etichetta.no_depth_test = true
 	_etichetta.modulate = Color(1.0, 0.90, 0.42)
 	_etichetta.outline_modulate = Color(0.05, 0.04, 0.02, 0.95)
-	_etichetta.position = Vector3(0.0, 0.95, 0.0)
+	_etichetta.position = Vector3(0.0, 0.20, 0.0)
 	_freccia.add_child(_etichetta)
 
-	# Colonna luminosa sul punto esatto da raggiungere.
+	# Colonna luminosa discreta sul punto esatto da raggiungere.
 	var mat_col := StandardMaterial3D.new()
-	mat_col.albedo_color = Color(1.0, 0.82, 0.25, 0.55)
+	mat_col.albedo_color = Color(1.0, 0.82, 0.25, 0.32)
 	mat_col.emission_enabled = true
 	mat_col.emission = Color(1.0, 0.75, 0.2)
-	mat_col.emission_energy_multiplier = 2.0
+	mat_col.emission_energy_multiplier = 1.4
 	mat_col.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat_col.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_col.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_colonna = MeshInstance3D.new()
 	_colonna.name = "ColonnaGuida"
 	var cil := CylinderMesh.new()
-	cil.top_radius = 0.22
-	cil.bottom_radius = 0.22
-	cil.height = 12.0
-	cil.radial_segments = 12
+	cil.top_radius = 0.10
+	cil.bottom_radius = 0.12
+	cil.height = 6.0
+	cil.radial_segments = 10
 	_colonna.mesh = cil
 	_colonna.material_override = mat_col
 	_colonna.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_colonna.visible = false
 	add_child(_colonna)
+
+
+func _crea_mesh_freccia() -> ArrayMesh:
+	# Freccia piatta nel piano XY, punta verso +Y locale.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var a := Vector2(0.0, 0.16)
+	var b := Vector2(0.11, 0.02)
+	var c := Vector2(0.045, 0.02)
+	var d := Vector2(0.045, -0.13)
+	var e := Vector2(-0.045, -0.13)
+	var f := Vector2(-0.045, 0.02)
+	var g := Vector2(-0.11, 0.02)
+	for tri in [[a, b, c], [a, c, f], [c, d, e], [c, e, f], [a, f, g]]:
+		for p_v in tri:
+			var p: Vector2 = p_v as Vector2
+			st.set_normal(Vector3(0.0, 0.0, 1.0))
+			st.set_uv(Vector2(p.x + 0.5, p.y + 0.5))
+			st.add_vertex(Vector3(p.x, p.y, 0.0))
+	return st.commit()
 
 
 func _process(delta: float) -> void:
@@ -186,9 +190,7 @@ func _process(delta: float) -> void:
 		return
 	var dir_n := dir / maxf(dist, 0.001)
 	_freccia.visible = true
-	_freccia.global_position = pp + dir_n * 2.7 + Vector3(0.0, 1.45 + sin(_tempo * 3.5) * 0.12, 0.0)
-	_freccia.rotation.y = atan2(-dir_n.x, -dir_n.z)
-	_freccia.scale = Vector3.ONE * (1.25 + 0.08 * sin(_tempo * 5.0))
+	_posiziona_freccia(pp, dir_n)
 	var testo := "SEGUI LA FRECCIA - %d m" % int(round(dist))
 	if anticipata:
 		testo = "VAI QUI - %d m" % int(round(dist))
@@ -197,11 +199,39 @@ func _process(delta: float) -> void:
 	var stessa_quota := absf(_target_pos.y - pp.y) < 7.0 and dist < 140.0
 	_colonna.visible = stessa_quota
 	if stessa_quota:
-		_colonna.global_position = Vector3(_target_pos.x, _target_pos.y + 6.0, _target_pos.z)
+		_colonna.global_position = Vector3(_target_pos.x, _target_pos.y + 3.0, _target_pos.z)
 	if not _mostrata_per_chiave:
 		_mostrata_per_chiave = true
 		if Ui != null:
 			Ui.show_toast("Suggerimento: segui la freccia dorata, ti porta all'obiettivo!")
+
+
+func _posiziona_freccia(pp: Vector3, dir_n: Vector3) -> void:
+	# Piccola freccia davanti alla telecamera, piatta e rivolta verso lo schermo:
+	# punta verso l'obiettivo (in alto se e' davanti, a destra/sinistra se e' di
+	# lato, in basso se e' alle spalle). Resta piccola e non diventa mai un cerchio.
+	var scala := 0.95 + 0.06 * sin(_tempo * 5.0)
+	var cam: Camera3D = null
+	if is_inside_tree():
+		cam = get_viewport().get_camera_3d()
+	if cam != null:
+		var cb := cam.global_transform.basis.orthonormalized()
+		var avanti := -cb.z
+		avanti.y = 0.0
+		if avanti.length() < 0.001:
+			avanti = Vector3(0.0, 0.0, -1.0)
+		avanti = avanti.normalized()
+		var destra := Vector3(-avanti.z, 0.0, avanti.x)
+		var sx := dir_n.dot(destra)
+		var sy := dir_n.dot(avanti)
+		var ang := atan2(-sx, sy)
+		var b := cb * Basis(Vector3(0.0, 0.0, 1.0), ang)
+		var pos_schermo := cam.global_transform * Vector3(0.0, -0.17, -1.7)
+		_freccia.global_transform = Transform3D(b * scala, pos_schermo)
+	else:
+		_freccia.global_position = pp + dir_n * 2.2 + Vector3(0.0, 1.35 + sin(_tempo * 3.5) * 0.10, 0.0)
+		_freccia.rotation.y = atan2(-dir_n.x, -dir_n.z)
+		_freccia.scale = Vector3.ONE * scala
 
 
 func _risolvi_target(tipo: String, target: String) -> void:

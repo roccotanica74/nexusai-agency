@@ -110,6 +110,14 @@ func _ready() -> void:
 	# il nuraghe monotorre principale ha nella camera la tavola e la pagnotta
 	if get_parent() != null and get_parent().name == "Nuraghe":
 		_aggiungi_oggetti_camera()
+	PintadereMondo.popola_interno(self, [
+		Vector3(-1.55, 0.58, 0.35),
+		Vector3(1.45, 0.58, -0.20),
+	])
+	if _terrazza != null:
+		PintadereMondo.popola_interno(_terrazza, [
+			Vector3(1.4, TERR_SUOLO + 0.58, -1.2),
+		])
 
 
 func _aggiungi_oggetti_camera() -> void:

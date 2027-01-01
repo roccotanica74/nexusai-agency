@@ -2654,22 +2654,23 @@ func _test_ponte_rotto() -> void:
 	var lp_salto := ponte.to_local(_player.global_position)
 	if lp_salto.y < H - 0.12 or lp_salto.z < -(L_end - 0.6) or lp_salto.z > -(gap_half + 0.2):
 		_fail("ponte antico: salto dal ciglio non riuscito (y=%.2f z=%.2f)" % [lp_salto.y, lp_salto.z])
-	# 3. camminando nel varco centrale si cade in acqua e si torna a 10 s dal ponte
+	# 3. camminando nel varco centrale si cade in acqua e si torna al punto di
+	# partenza del gioco, senza azzerare la missione in corso
 	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 0.8))), yaw_avanti, -0.05)
 	await _fisica(16)
 	Input.action_press("move_forward")
 	var tornato_cam := false
 	for i in range(140):
 		await get_tree().physics_frame
-		if _player.global_position.distance_to(p_ret) < 1.6:
+		if Vector2(_player.global_position.x - 0.0, _player.global_position.z - 16.0).length() < 3.0:
 			tornato_cam = true
 			break
 	Input.action_release("move_forward")
 	await _fisica(8)
 	if not tornato_cam:
-		_fail("ponte antico: cadendo camminando nel varco non si torna a 10 s dal ponte (pos=%s)" % str(_player.global_position))
+		_fail("ponte antico: cadendo camminando nel varco non si torna al punto di partenza (pos=%s)" % str(_player.global_position))
 	await _fisica(100)
-	# 4. tentando di attraversare il varco con un salto (anche in corsa) si cade e si torna indietro
+	# 4. tentando di attraversare il varco con un salto (anche in corsa) si cade e si torna al punto di partenza
 	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 0.5))), yaw_avanti, -0.05)
 	await _fisica(16)
 	Input.action_press("move_forward")
@@ -2678,14 +2679,14 @@ func _test_ponte_rotto() -> void:
 	var tornato_salto := false
 	for i in range(180):
 		await get_tree().physics_frame
-		if _player.global_position.distance_to(p_ret) < 1.6:
+		if Vector2(_player.global_position.x - 0.0, _player.global_position.z - 16.0).length() < 3.0:
 			tornato_salto = true
 			break
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
 	await _fisica(8)
 	if not tornato_salto:
-		_fail("ponte antico: saltando nel varco senza tavola non si cade/torna indietro (pos=%s)" % str(_player.global_position))
+		_fail("ponte antico: saltando nel varco senza tavola non si cade/torna al punto di partenza (pos=%s)" % str(_player.global_position))
 	await _fisica(100)
 	# 5. con la tavola posata al centro si attraversa il varco a piedi
 	_posa(ponte.to_global(Vector3(0.0, H + 0.15, -(gap_half + 1.0))), yaw_avanti, -0.05)
@@ -2711,7 +2712,7 @@ func _test_ponte_rotto() -> void:
 	if lp_fin.z <= gap_half + 0.6 or lp_fin.y < H - 0.2:
 		_fail("ponte antico: attraversamento con la tavola non riuscito (y=%.2f z=%.2f)" % [lp_fin.y, lp_fin.z])
 	else:
-		_ok("ponte antico: solo con salto si sale, varco ampio, caduta in acqua con ritorno a 10 s, traversata solo con tavola")
+		_ok("ponte antico: solo con salto si sale, varco ampio, caduta in acqua con ritorno al punto di partenza, traversata solo con tavola")
 
 
 func _test_percorso_missione() -> void:
@@ -3174,7 +3175,8 @@ func _test_energia_riposo_e_zero() -> void:
 	Ui.call("aggiorna_energia", 1.2)
 	if absf(float(Ui.call("energia_attuale")) - 70.0) > 0.05:
 		_fail("ENERGIA_RIPOSO: dopo 10 s effettivi da fermo atteso 70%%, trovato %.2f%%" % float(Ui.call("energia_attuale")))
-	# energia a 0%: progressi missione azzerati e ripartenza dal punto di inizio gioco
+	# energia a 0%: la missione in corso NON si azzera, il giocatore torna al
+	# punto di inizio gioco e riprende dal passo in cui era.
 	Ui.call("reset_energia")
 	var tool_pick := _capanna.get_node_or_null("OggettoCapanna_torcia") as ToolComponent
 	if tool_pick != null:
@@ -3182,24 +3184,38 @@ func _test_energia_riposo_e_zero() -> void:
 		tool_pick.enabled = false
 		tool_pick.visible = false
 	GameState.add_tool("torcia")
+	var covone_zero := _world.get_node_or_null("CovoneGallura") as ResourceNodeComponent
+	if covone_zero != null:
+		covone_zero.uses_left = 0
+		covone_zero.enabled = false
+	var stato_prima := Quests.get_main_quest_state()
+	var completata_prima := GameState.is_quest_completed("prova_capotribu")
+	var attive_prima := GameState.active_quests.duplicate()
+	var completate_prima := GameState.completed_quests.duplicate()
+	var missione1_prima := GameState.missione_1_attiva
+	_player.global_position = Vector3(120.0, 1.0, -60.0)
 	Ui.call("imposta_energia", 9.0)
 	_player.set("velocity", Vector3(3.0, 0.0, 0.0))
 	Ui.call("aggiorna_energia", 5.0)
 	if absf(float(Ui.call("energia_attuale")) - 100.0) > 0.05:
 		_fail("ENERGIA_ZERO: dopo lo svenimento l'energia deve tornare al 100%% (trovato %.2f%%)" % float(Ui.call("energia_attuale")))
-	if Quests.get_main_quest_state() != "FIND_HUT" or GameState.is_quest_completed("prova_capotribu"):
-		_fail("ENERGIA_ZERO: i progressi della missione non sono stati azzerati (stato=%s)" % Quests.get_main_quest_state())
-	if GameState.has_tool("torcia") or GameState.has_tool("vaso") or GameState.has_tool("tavola"):
-		_fail("ENERGIA_ZERO: gli strumenti devono essere azzerati al riavvio")
+	if Quests.get_main_quest_state() != stato_prima or GameState.is_quest_completed("prova_capotribu") != completata_prima:
+		_fail("ENERGIA_ZERO: la missione in corso non deve ripartire da zero (stato %s -> %s)" % [stato_prima, Quests.get_main_quest_state()])
+	if str(GameState.active_quests) != str(attive_prima) or str(GameState.completed_quests) != str(completate_prima) or GameState.missione_1_attiva != missione1_prima:
+		_fail("ENERGIA_ZERO: missioni attive/completate non devono essere azzerate")
+	if not GameState.has_tool("torcia"):
+		_fail("ENERGIA_ZERO: gli strumenti gia' posseduti devono restare")
 	if tool_pick != null and (tool_pick.taken or not tool_pick.visible or not tool_pick.enabled):
-		_fail("ENERGIA_ZERO: la torcia nella capanna deve tornare raccoglibile")
+		_fail("ENERGIA_ZERO: gli oggetti consumati (torcia) devono tornare in gioco dopo la morte")
+	if covone_zero != null and (covone_zero.uses_left <= 0 or not covone_zero.enabled):
+		_fail("ENERGIA_ZERO: il covone di grano esaurito deve tornare raccoglibile dopo la morte")
 	var d_start := Vector2(_player.global_position.x - 0.0, _player.global_position.z - 16.0).length()
 	if d_start > 3.0:
-		_fail("ENERGIA_ZERO: il giocatore non e' ripartito dal punto di inizio gioco (pos=%s)" % str(_player.global_position))
+		_fail("ENERGIA_ZERO: il giocatore non e' tornato al punto di partenza del gioco (pos=%s)" % str(_player.global_position))
 	if _player.velocity.length() > 0.2:
 		_fail("ENERGIA_ZERO: il giocatore deve ripartire fermo")
 	if _fails.size() == nf:
-		_ok("ENERGIA: riposo da fermo 10 s = +20%% con ricarica dopo 5 minuti; a 0%% progressi missione azzerati, oggetti ripristinati e ripartenza dal punto di inizio")
+		_ok("ENERGIA: riposo da fermo 10 s = +20%% con ricarica dopo 5 minuti; a 0%% la missione continua, il giocatore torna al punto di partenza e gli oggetti consumati tornano in gioco")
 
 
 func _finisci() -> void:

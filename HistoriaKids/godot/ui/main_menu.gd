@@ -43,6 +43,7 @@ func _ready() -> void:
 	GameState.imposta_modo_visita(false)
 	# Scena menu: musica e ambiente dedicati al menu principale.
 	AudioManager.set_interno(false)
+	AudioManager.set_pioggia(false)
 	AudioManager.set_area("menu")
 	AudioManager.set_ambience("prato")
 	_build()
@@ -85,7 +86,7 @@ func _build() -> void:
 	pannello.add_child(margine)
 
 	_root = VBoxContainer.new()
-	_root.add_theme_constant_override("separation", 6)
+	_root.add_theme_constant_override("separation", 4)
 	margine.add_child(_root)
 
 	var title := Label.new()
@@ -117,7 +118,13 @@ func _build() -> void:
 	sezione.add_theme_color_override("font_color", COLOR_GOLD)
 	_root.add_child(sezione)
 
-	_button("Gioca · Missione 1 di 5\nScegli il Giudicato e inizia l'avventura", _request_missione_1, 0.0, 18, true)
+	var testo_continua := _testo_continua()
+	if testo_continua != "":
+		_button(testo_continua, _request_continue, 0.0, 18, true)
+		var b_nuova := _button("Nuova partita - Missione 1 di 5\nScegli il Giudicato e ricomincia", _request_missione_1, 0.0, 14, false)
+		b_nuova.custom_minimum_size.y = 34.0
+	else:
+		_button("Gioca - Missione 1 di 5\nScegli il Giudicato e inizia l'avventura", _request_missione_1, 0.0, 18, true)
 	_button("Visita Divulgativa", _request_visita, 0.0, 21, true)
 	_button("Conosciamo i Nuragici", func() -> void: Ui.open_encyclopedia())
 	_button("La mia collezione", func() -> void: Ui.open_collection())
@@ -756,10 +763,59 @@ func _request_new_game() -> void:
 	_mostra_scelta_zona("new")
 
 
-func _request_continue() -> void:
+func _testo_continua() -> String:
+	# Testo del pulsante "Continua": area e missione in corso trovate nel
+	# salvataggio, senza modificare lo stato corrente del gioco.
 	if not GameState.has_save():
+		return ""
+	var data := SaveSystem.read()
+	if data.is_empty():
+		return ""
+	var zona := str(data.get("zona", "gallura"))
+	if not ZoneCatalog.ZONE.has(zona):
+		zona = "gallura"
+	var area := MissioniAree.area_per_zona(zona)
+	var attive: Array = []
+	var ac = data.get("active_quests", [])
+	if typeof(ac) == TYPE_ARRAY:
+		for v in (ac as Array):
+			attive.append(str(v))
+	var completate: Array = []
+	var cq = data.get("completed_quests", [])
+	if typeof(cq) == TYPE_ARRAY:
+		for v in (cq as Array):
+			completate.append(str(v))
+	var qid := ""
+	if bool(data.get("missione_1_attiva", false)) and area == "village" and not ("prova_capotribu" in completate):
+		qid = "prova_capotribu"
+	if qid == "":
+		for q_v in MissioniAree.percorso(area):
+			if str(q_v) in attive:
+				qid = str(q_v)
+				break
+	if qid == "":
+		qid = MissioniAree.missione_corrente(area, completate)
+	var area_nome := ZoneCatalog.nome_zona(zona)
+	if qid == "":
+		return "Continua - %s\nTutte le missioni completate" % area_nome
+	var num := MissioniAree.numero_missione(qid)
+	var titolo := qid
+	var q := Quests.get_quest(qid)
+	if q != null and q.title != "":
+		titolo = q.title
+	if num >= 1:
+		return "Continua - %s\nMissione %d di 5: %s" % [area_nome, num, titolo]
+	return "Continua - %s\n%s" % [area_nome, titolo]
+
+
+func _request_continue() -> void:
+	# Riprende direttamente dal salvataggio: stessa area, stessa missione in
+	# corso e stessi progressi. Nessuna nuova partita dalla Missione 1.
+	if not GameState.has_save():
+		_request_missione_1()
 		return
-	_mostra_scelta_zona("continue")
+	if not _continue_game(""):
+		_request_missione_1()
 
 
 func _request_missione_1() -> void:
@@ -906,7 +962,7 @@ func _help_body_text() -> String:
 	L.append("WASD o frecce: muoviti; mouse: guarda e mira; SPAZIO: salta (premi due volte in aria per il doppio salto); E o pulsante MANO: parla, raccogli, osserva, interagisci; R o pulsante AZIONE: usa lo strumento selezionato (Ascia, Cesta, Martello, Arco, Tavola, Vaso...); F: accendi o spegni la Torcia; I o TAB: Strumenti e inventario; SHIFT: corri; CTRL/C: accovacciati; G/Q: lascia un oggetto; ESC: pausa e mappa.")
 	L.append("")
 	L.append("ENERGIA")
-	L.append("Camminare e correre consumano energia. Da fermo recuperi +20% dopo 10 secondi; un cibo recupera +70%; una fonte nuragica +30%; il giaciglio +100%. Se l'energia arriva a 0 riparti dall'inizio dell'area.")
+	L.append("Camminare e correre consumano energia. Da fermo recuperi +20% dopo 10 secondi; un cibo recupera +70%; una fonte nuragica +30%; il giaciglio +100%. Se l'energia arriva a 0 torni al punto di partenza dell'area e riprendi la missione in corso. Anche se chiudi il gioco, alla riapertura riprendi dalla missione che stavi giocando.")
 	return "\n".join(L)
 
 

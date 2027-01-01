@@ -51,6 +51,19 @@ func _update_prompt() -> void:
 	prompt_text = "Raccogli %s con %s (%d)" % [display_name, ToolCatalog.display_name(required_tool), uses_left]
 
 
+func ripristina() -> void:
+	# Reinserisce in gioco il nodo di raccolta (es. covone di grano esaurito)
+	# dopo una caduta o energia a 0, cosi' la missione resta completabile.
+	uses_left = uses_total
+	enabled = true
+	visible = true
+	_t = 0.0
+	if _visual_node != null:
+		_visual_node.visible = true
+		_visual_node.scale = _base_scale
+	_update_prompt()
+
+
 func _process(delta: float) -> void:
 	if _t > 0.0:
 		_t = maxf(_t - delta * 3.0, 0.0)

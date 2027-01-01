@@ -72,6 +72,10 @@ func _ready() -> void:
 	_costruisci_rilievi()
 	_costruisci_tunnel()
 	_costruisci_involucro()
+	PintadereMondo.popola_interno(self, [
+		Vector3(-2.4, 0.05, -2.4),
+		Vector3(2.6, 0.05, -3.0),
+	])
 	# Nessuna luce fissa: la camera e' buia e serve la torcia accesa per vedere.
 
 

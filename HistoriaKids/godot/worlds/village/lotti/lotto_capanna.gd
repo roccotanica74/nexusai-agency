@@ -15,10 +15,21 @@ const FIAMMA := preload("res://worlds/village/fiamma_fucina.gd")
 var _fumo: CPUParticles3D = null
 
 
+func contiene_player(pos_globale: Vector3) -> bool:
+	# Riparo dalla pioggia: dentro il cerchio della capanna.
+	var lp := to_local(pos_globale)
+	return Vector2(lp.x, lp.z).length() < 2.65 and lp.y > -0.3 and lp.y < 3.0
+
+
 func _ready() -> void:
+	add_to_group("riparo_pioggia")
 	collision_layer = 1
 	collision_mask = 0
 	_costruisci()
+	PintadereMondo.popola_interno(self, [
+		Vector3(-2.2, 0.05, 1.6),
+		Vector3(2.2, 0.05, 1.4),
+	])
 
 
 func _costruisci() -> void:

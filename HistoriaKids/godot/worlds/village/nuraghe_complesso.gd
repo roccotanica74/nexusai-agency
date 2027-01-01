@@ -121,6 +121,10 @@ func _ready() -> void:
 	_istanzia_terrazza()
 	_costruisci_vedute()
 	_costruisci_zone()
+	if _terrazza != null:
+		PintadereMondo.popola_interno(_terrazza, [
+			Vector3(2.0, TERR_SUOLO + 0.58, 1.5),
+		])
 	_aggiorna_ciclo()
 	_aggiorna_luci_notte(_notte)
 
@@ -721,8 +725,15 @@ func _costruisci_zone() -> void:
 			if ocra:
 				_costruisci_spirali_camera1(root)
 				_costruisci_porte_corridoio_camera1(root)
+			PintadereMondo.popola_interno(root, [
+				Vector3(-1.35, SUOLO_CAMERA + 0.58, 0.25),
+				Vector3(1.25, SUOLO_CAMERA + 0.58, -0.45),
+			])
 		elif String(d["kind"]) == "cortile":
 			_costruisci_cortile(root, id, body)
+			PintadereMondo.popola_interno(root, [
+				Vector3(0.0, COR_SUOLO + 0.58, 0.0),
+			])
 		else:
 			var mod := MODELLO_CORRIDOIO.instantiate() as Node3D
 			mod.name = "CorridoioModulo"
@@ -731,6 +742,9 @@ func _costruisci_zone() -> void:
 			_costruisci_collisione_corridoio(body)
 			_costruisci_vedute_corridoio(root)
 			_costruisci_luci_corridoio(root, id)
+			PintadereMondo.popola_interno(root, [
+				Vector3(0.0, COR_FLOOR + 0.58, 0.0),
+			])
 
 
 func _costruisci_vedute_camera(root: Node3D, id: String, body: StaticBody3D) -> void:

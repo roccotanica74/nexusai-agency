@@ -6,9 +6,10 @@ extends CanvasLayer
 const COLOR_BG := Color(0.07, 0.09, 0.12, 0.92)
 const COLOR_GOLD := Color(1.0, 0.85, 0.45)
 const MANO_ICON := preload("res://assets/icons/ui/mano.png")
+const PINTADERA_ICON := preload("res://assets/icons/ui/pintadera.png")
 const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
 ## Versione del gioco mostrata sotto il joystick insieme agli FPS.
-const VERSIONE_GIOCO := "2.2.0"
+const VERSIONE_GIOCO := "2.2.3"
 
 var move_vector := Vector2.ZERO
 var run_held := false
@@ -86,6 +87,8 @@ var _loading_percent: Label = null
 var _loading_bar: ProgressBar = null
 var _energia_panel: PanelContainer = null
 var _energia_title: Label = null
+var _pintadera_icon: TextureRect = null
+var _pintadera_count: Label = null
 var _energia_bar: ProgressBar = null
 var _energia_fill: StyleBoxFlat = null
 var _energia_warning: Label = null
@@ -118,11 +121,13 @@ func _ready() -> void:
 	GameState.inventory_changed.connect(update_status)
 	GameState.inventory_changed.connect(_on_inventory_changed)
 	GameState.quest_changed.connect(update_status)
+	GameState.pintadere_changed.connect(_aggiorna_pintadere)
 	if Quests != null and Quests.has_signal("quest_state_changed"):
 		Quests.quest_state_changed.connect(_on_quest_state_changed)
 	update_counter()
 	update_status()
 	update_quest_tracker()
+	_aggiorna_pintadere()
 
 
 func _process(delta: float) -> void:
@@ -362,13 +367,39 @@ func _build_hud() -> void:
 	evb.add_theme_constant_override("separation", 4)
 	evb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_energia_panel.add_child(evb)
+	# Riga titolo: "Energia 100%" + piccola icona Pintadera e numero raccolto.
+	var riga_energia := HBoxContainer.new()
+	riga_energia.name = "RigaTitoloEnergia"
+	riga_energia.alignment = BoxContainer.ALIGNMENT_CENTER
+	riga_energia.add_theme_constant_override("separation", 8)
+	riga_energia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	evb.add_child(riga_energia)
 	_energia_title = Label.new()
 	_energia_title.text = "Energia  100%"
 	_energia_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_energia_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_energia_title.add_theme_font_size_override("font_size", 18)
 	_energia_title.add_theme_color_override("font_color", COLOR_GOLD)
 	_energia_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	evb.add_child(_energia_title)
+	riga_energia.add_child(_energia_title)
+	_pintadera_icon = TextureRect.new()
+	_pintadera_icon.name = "IconaPintadera"
+	_pintadera_icon.texture = PINTADERA_ICON
+	_pintadera_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_pintadera_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_pintadera_icon.custom_minimum_size = Vector2(22, 22)
+	_pintadera_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga_energia.add_child(_pintadera_icon)
+	_pintadera_count = Label.new()
+	_pintadera_count.name = "PintadereRaccolte"
+	_pintadera_count.text = str(GameState.pintadere_raccolte)
+	_pintadera_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pintadera_count.add_theme_font_size_override("font_size", 16)
+	_pintadera_count.add_theme_color_override("font_color", Color(0.96, 0.90, 0.72))
+	_pintadera_count.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.02, 0.9))
+	_pintadera_count.add_theme_constant_override("outline_size", 3)
+	_pintadera_count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	riga_energia.add_child(_pintadera_count)
 	_energia_bar = ProgressBar.new()
 	_energia_bar.name = "BarraEnergia"
 	_energia_bar.min_value = 0.0
@@ -865,7 +896,7 @@ func _aggiorna_progressi_pausa() -> void:
 			ris.append("%s x%d" % [str(rid).capitalize(), q])
 	if not ris.is_empty():
 		righe.append("Risorse: " + " · ".join(ris))
-	righe.append("Energia: camminata -9% / 5 s, corsa massima -16% / 5 s; da fermo 10 s +20% (poi 5 min); cibo +70%; fonte nuragica +30%; giaciglio 100%; a 0% la missione riparte dall'inizio.")
+	righe.append("Energia: camminata -9% / 5 s, corsa massima -16% / 5 s; da fermo 10 s +20% (poi 5 min); cibo +70%; fonte nuragica +30%; giaciglio 100%; a 0% torni al punto di partenza e riprendi la missione in corso.")
 	righe.append("Missioni attive:")
 	if GameState.active_quests.is_empty():
 		righe.append("- Nessuna missione attiva")
@@ -1781,17 +1812,20 @@ func aggiorna_energia(delta: float) -> void:
 	_aggiorna_visual_energia()
 
 
-func _azzera_progressi_energia_zero() -> void:
-	# Energia a 0%: si azzerano i progressi della missione e si riparte dal
-	# punto di inizio gioco (mondo, oggetti e diario ripristinati).
-	var era_missione := GameState.missione_1_attiva or Quests.is_active("prova_capotribu") or Quests.is_completed("prova_capotribu")
-	var personaggio := GameState.selected_character
+func ripristina_oggetti_mondo() -> void:
+	# Reinserisce in gioco gli oggetti consumati o esauriti (grano, ceppi,
+	# strumenti raccolti, ponti, enigmi) e riporta gli interni a "fuori".
+	# Usato dopo caduta nel fiume o energia a 0, senza toccare la missione.
 	var scena := get_tree().current_scene
 	if scena != null:
 		for n_v in scena.find_children("*", "ToolComponent", true, false):
 			var tc := n_v as ToolComponent
 			if tc != null:
 				tc.ripristina()
+		for n_v in scena.find_children("*", "ResourceNodeComponent", true, false):
+			var rn := n_v as ResourceNodeComponent
+			if rn != null:
+				rn.ripristina()
 	for n_v in get_tree().get_nodes_in_group("plank_slots"):
 		var ps := n_v as PlankBridgeSlot
 		if ps != null and ps.is_placed():
@@ -1801,7 +1835,6 @@ func _azzera_progressi_energia_zero() -> void:
 			var pm := n_v as PuzzleManager
 			if pm != null:
 				pm.reset_puzzle()
-	# riporta gli interni visitabili allo stato "fuori" (la telecamera torna libera)
 	for grp in ["limite_camera_domus", "limite_camera_pozzo", "interno_ambienti"]:
 		for n_v in get_tree().get_nodes_in_group(String(grp)):
 			if n_v == null:
@@ -1810,11 +1843,12 @@ func _azzera_progressi_energia_zero() -> void:
 				n_v.set("_dentro", false)
 			if "_modo" in n_v:
 				n_v.set("_modo", "fuori")
-	GameState.new_game(personaggio)
-	if Quests != null:
-		Quests.reset_all()
-		if era_missione:
-			Quests.start_mission_1()
+
+
+func _azzera_progressi_energia_zero() -> void:
+	# Energia a 0%: la missione in corso NON viene azzerata. Il giocatore torna
+	# al punto di partenza dell'area con energia piena e riprende dal passo in
+	# cui era; gli oggetti consumati tornano in gioco (ripristina_oggetti_mondo).
 	GameState.save_game()
 	var pl := get_tree().get_first_node_in_group("player")
 	if pl is PlayerController:
@@ -1826,11 +1860,16 @@ func _azzera_progressi_energia_zero() -> void:
 	if _panel_inventory != null and _panel_inventory.visible:
 		close_inventory()
 	_aggiorna_visual_energia()
-	show_reward("Energia esaurita! Progressi della missione azzerati: riparti dall'inizio.")
+	show_reward("Energia esaurita! Riprendi la missione dal punto di partenza.")
 	if Quests != null and Quests.has_method("report_struggle"):
 		Quests.report_struggle("energia")
 	if AudioManager != null:
 		AudioManager.play_ui("ui_error", -3.0)
+
+
+func _aggiorna_pintadere() -> void:
+	if _pintadera_count != null:
+		_pintadera_count.text = str(GameState.pintadere_raccolte)
 
 
 func _aggiorna_visual_energia() -> void:

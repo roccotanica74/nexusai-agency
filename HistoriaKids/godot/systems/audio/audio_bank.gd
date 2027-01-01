@@ -263,6 +263,7 @@ const MUSIC_FILES := {
 	"calari_villaggio": "music/mus_calari_villaggio.ogg",
 	"spiaggia": "music/mus_spiaggia.ogg",
 	"pozzo": "music/mus_pozzo.ogg",
+	"pioggia": "music/mus_pioggia.ogg",
 }
 
 const AMBIENCE_FILES := {
@@ -275,6 +276,7 @@ const AMBIENCE_FILES := {
 	"bosco": "ambience/amb_bosco.ogg",
 	"villaggio": "ambience/amb_villaggio.ogg",
 	"pozzo": "ambience/amb_pozzo.ogg",
+	"pioggia": "ambience/amb_pioggia.ogg",
 }
 
 ## Rumori ambientali one-shot (3D attorno al giocatore) per zona.

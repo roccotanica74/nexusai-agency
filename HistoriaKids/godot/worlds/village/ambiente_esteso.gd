@@ -717,27 +717,21 @@ func _physics_process(delta: float) -> void:
 	# caduto nell'acqua del fiume nel varco/ai piedi del ponte antico
 	if _respawn_ponte_cd <= 0.0 and late <= _ponte_antico_lato_half and lungo <= _ponte_antico_acqua_half and pos.y < _ponte_antico_H - 0.38:
 		_respawn_ponte_cd = 1.5
-		var destinazione := _punto_ritorno_ponte
-		if not _ha_punto_ritorno_ponte:
-			# fallback: 36 m indietro lungo il lato villaggio del ponte
-			var q := _ponte_antico_centro - _ponte_antico_n * (_ponte_antico_w + 7.6 + 36.0)
-			destinazione = Vector3(q.x, 0.25, q.y)
-		_player_ponte.global_position = destinazione
-		if _player_ponte is CharacterBody3D:
-			(_player_ponte as CharacterBody3D).velocity = Vector3.ZERO
-		var dir := Vector3(_ponte_antico_centro.x - destinazione.x, 0.0, _ponte_antico_centro.y - destinazione.z)
-		if dir.length() > 0.01:
-			dir = dir.normalized()
-			var yaw := atan2(-dir.x, -dir.z)
-			_player_ponte.set("yaw", yaw)
-			var piv := _player_ponte.get_node_or_null("CameraPivot") as Node3D
-			if piv != null:
-				piv.rotation.y = yaw
-			var vis := _player_ponte.get_node_or_null("Visual") as Node3D
-			if vis != null:
-				vis.rotation.y = yaw
+		# La missione in corso NON viene azzerata: il giocatore torna al punto
+		# di partenza dell'area e riprende dal passo in cui era.
+		if _player_ponte.has_method("riavvia_posizione_inizio"):
+			_player_ponte.call("riavvia_posizione_inizio")
+		else:
+			var destinazione := _punto_ritorno_ponte
+			if not _ha_punto_ritorno_ponte:
+				# fallback: 36 m indietro lungo il lato villaggio del ponte
+				var q := _ponte_antico_centro - _ponte_antico_n * (_ponte_antico_w + 7.6 + 36.0)
+				destinazione = Vector3(q.x, 0.25, q.y)
+			_player_ponte.global_position = destinazione
+			if _player_ponte is CharacterBody3D:
+				(_player_ponte as CharacterBody3D).velocity = Vector3.ZERO
 		if Ui != null:
-			Ui.show_toast("Sei caduto nell'acqua! Torna al sentiero, a 10 secondi dal ponte.")
+			Ui.show_toast("Sei caduto nell'acqua! Riprendi la missione dal punto di partenza.")
 
 
 # ================================================================ vegetazione sulle rive

@@ -1013,17 +1013,18 @@ func _test_percorsi_torrente() -> void:
 
 
 func _test_caduta_checkpoint() -> void:
-	var pos_checkpoint := _player.global_position
+	var pos_inizio := _player.get("_start_position") as Vector3
+	var attive_prima := GameState.active_quests.duplicate()
 	# caduta voluta nel torrente lontano dalle pietre
 	_posa(Vector3(-8.0, -0.95, -1.0), 0.0)
 	await _fisica(18)
 	if _player.global_position.y < -0.2:
-		_fail("caduta: il recupero al checkpoint non e' scattato (pos=%s)" % str(_player.global_position))
-	if _player.global_position.z > -1.5:
-		_fail("caduta: il giocatore non e' tornato sulla sponda nord (pos=%s)" % str(_player.global_position))
-	if _player.global_position.distance_to(Vector3(0.0, 0.14, -3.2)) > 4.5:
-		_fail("caduta: respawn lontano dal checkpoint (pos=%s, rif=%s)" % [str(_player.global_position), str(pos_checkpoint)])
-	_ok("caduta nel torrente: recupero automatico al checkpoint senza penalita' (pos=%s)" % str(_player.global_position.snapped(Vector3(0.01, 0.01, 0.01))))
+		_fail("caduta: il recupero al punto di partenza non e' scattato (pos=%s)" % str(_player.global_position))
+	if _player.global_position.distance_to(pos_inizio) > 4.0:
+		_fail("caduta: il giocatore non e' tornato al punto di partenza (pos=%s, inizio=%s)" % [str(_player.global_position), str(pos_inizio)])
+	if str(GameState.active_quests) != str(attive_prima):
+		_fail("caduta: la missione in corso non deve essere azzerata")
+	_ok("caduta nel torrente: ritorno al punto di partenza senza azzerare la missione (pos=%s)" % str(_player.global_position.snapped(Vector3(0.01, 0.01, 0.01))))
 
 
 func _finisci() -> void:

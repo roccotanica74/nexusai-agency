@@ -119,6 +119,10 @@ func _ready() -> void:
 	_costruisci_sentiero_naturale()
 	_costruisci_rocce_e_ostacoli()
 	_costruisci_grotta()
+	PintadereMondo.popola_interno(self, [
+		Vector3(CAVE_CENTRO_X + 0.6, 0.05, CAVE_CENTRO_Z),
+		Vector3(CAVE_CENTRO_X - 0.5, 0.05, CAVE_CENTRO_Z + 1.2),
+	])
 	_costruisci_torce_e_oggetti()
 	_costruisci_strumenti()
 	_costruisci_animali()
@@ -141,6 +145,10 @@ func _ready() -> void:
 	AudioManager.set_area("playground")
 	AudioManager.set_zone("playground")
 	AudioManager.set_ambience("prato")
+	if get_node_or_null("Pioggia") == null:
+		var pioggia := Pioggia.new() as Node3D
+		pioggia.name = "Pioggia"
+		add_child(pioggia)
 	Ui.set_tool_hint("")
 	Ui.show_hud()
 	Ui.show_toast("Il villaggio ha bisogno d'acqua: parla con il Capotribu")
@@ -1201,9 +1209,13 @@ func _physics_process(delta: float) -> void:
 	if p.y < -0.75 and p.y > -4.0 and p.z > STREAM_Z_NORTH - 0.15 and p.z < STREAM_Z_SOUTH + 0.15 and absf(p.x) < 13.0:
 		_caduta_cooldown = 0.7
 		AudioManager.flash_pericolo(1.8)
-		if _player.has_method("respawn_at_checkpoint"):
+		# Caduta nel torrente: nessun azzeramento della missione, si torna al
+		# punto di partenza dell'area e si riprende dal passo in cui si era.
+		if _player.has_method("riavvia_posizione_inizio"):
+			_player.call("riavvia_posizione_inizio")
+		elif _player.has_method("respawn_at_checkpoint"):
 			_player.call("respawn_at_checkpoint")
-		Ui.show_toast("Sei caduto nel torrente! Riprova dal checkpoint.")
+		Ui.show_toast("Sei caduto nel torrente! Riprendi la missione dal punto di partenza.")
 		return
 
 	# --- eventi di missione legati alla posizione (gestiscono anche azioni

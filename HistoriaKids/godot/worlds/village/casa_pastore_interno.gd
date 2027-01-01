@@ -75,6 +75,7 @@ var _mat_verde: StandardMaterial3D
 
 
 func _ready() -> void:
+	add_to_group("riparo_pioggia")
 	_crea_materiali()
 	_fisica = StaticBody3D.new()
 	_fisica.name = "CollisioneCasaPastoreInterno"
@@ -90,6 +91,11 @@ func _ready() -> void:
 	_costruisci_tessitrice()
 	_costruisci_cibo()
 	_costruisci_luci()
+	PintadereMondo.popola_interno(self, [
+		Vector3(-3.1, 0.05, 2.1),
+		Vector3(3.5, 0.05, -2.7),
+		Vector3(0.1, 0.05, -2.8),
+	])
 
 
 # ================================================================ materiali

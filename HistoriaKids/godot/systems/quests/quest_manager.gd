@@ -260,6 +260,8 @@ func start_mission_1() -> void:
 	else:
 		_hint_state = get_main_quest_state()
 	GameState.quest_changed.emit()
+	if get_tree().get_first_node_in_group("player") != null:
+		GameState.save_game()
 	if Ui != null and Ui.has_method("update_quest_tracker"):
 		Ui.update_quest_tracker()
 
@@ -363,6 +365,8 @@ func accept(id: String) -> bool:
 		_help_emesso = false
 		quest_state_changed.emit(id, "ACCEPTED")
 	GameState.quest_changed.emit()
+	if get_tree().get_first_node_in_group("player") != null:
+		GameState.save_game()
 	quest_accepted.emit(id)
 	AudioManager.play_sfx("quest_accept", -2.0)
 	if Ui != null:
@@ -756,6 +760,8 @@ func notify_event(type: String, target_id: String = "", amount: int = 1) -> void
 			_sync_main_state()
 			if Ui != null and Ui.has_method("update_quest_tracker"):
 				Ui.update_quest_tracker()
+		if changed and get_tree().get_first_node_in_group("player") != null:
+			GameState.save_game()
 
 
 func evaluate(id: String) -> bool:

@@ -219,3 +219,11 @@ raycast di riserva; default `erba`.
 - **Rumori ambientali**: `AudioManager.play_rumore_ambiente(zona)` sceglie un IDs da `AudioBank.rumori_zona(zona)` e lo riproduce in 3D attorno al giocatore ogni 4,5-9,5 s (disattivato in menu, `silenzio` e Prestazioni Web). Pool per zona in `AudioBank.RUMORI_ZONA` (villaggio, foresta/bosco, montagna, spiaggia, nuraghe/mistero/pozzo, torrente, esplorazione, playground).
 - **Suoni Kenney aggiuntivi**: 332 OGG CC0 in `assets/audio/kenney/{impacts,ui,notifications,rpg}/` con licenze in `AUDIO_LICENSES.csv`; `AudioBank.UI_FILES`/`SFX_FILES` ampliati con varianti (click, open/close/back/select/error/confirm, rollover, scroll, switch, tick, question, coins, creack, metalPot, doorOpen/Close, bell, impact, ecc.).
 - **Test**: `test_phase1` verifica esistenza di tutti i file AudioBank, musiche per stato, ambienti, rumori per zona, `AudioZoneDirector.zona_per_posizione`/`ambiente_per_zona` e transizioni di stato di `AudioManager`; GUT `test_audio` aggiornato ai nuovi stati interni (`mistero`/`pozzo`).
+---
+
+## Aggiornamento 2.2.3 (01/01/2027) - Pioggia e audio della pioggia
+
+- Nuovi file generati da `tools/genera_audio.py`: `assets/audio/ambience/amb_pioggia.ogg` (pioggia con gocce e tuoni lontani, 24 s loop) e `assets/audio/music/mus_pioggia.ogg` (28 s loop malinconico in minore).
+- `AudioBank`: aggiunti `"pioggia"` in `MUSIC_FILES` e `AMBIENCE_FILES`.
+- `AudioManager`: `set_pioggia(true/false)` e `is_pioggia()`; con pioggia attiva `_calcola_stato_musica()` restituisce `"pioggia"` (dopo pericolo/menu) e `_ambiente_desiderato()` restituisce `"pioggia"` all'aperto, mentre negli interni resta l'ambiente interno (pozzo/grotta).
+- `worlds/shared/pioggia.gd`: dopo 780 s di gioco, se e' giorno (ora 6-20 e non notte), avvia 60 s di pioggia con CPUParticles3D; danno 5% energia ogni 5 s allo scoperto tramite `Ui.danneggia_energia(5.0)`, esposizione azzerata quando il player e' dentro un riparo (`limite_camera_domus`, `limite_camera_pozzo`, `interno_ambienti`, `riparo_pioggia`). Aggiunti `contiene_player` a `lotto_capanna.gd` e gruppo `riparo_pioggia` a `casa_pastore_interno.gd`.
