@@ -24,7 +24,11 @@ func test_autoload_online_pronto() -> void:
 		"fetch_world_properties",
 		"track_property_visit",
 		"maybe_submit_score",
+		"maybe_submit_progress",
+		"fetch_account",
 	]:
 		assert_true(online.has_method(metodo), "metodo Online mancante: " + metodo)
 	assert_true(online.has_signal("properties_updated"), "segnale properties_updated mancante")
 	assert_true(online.has_signal("wallet_changed"), "segnale wallet_changed mancante")
+	assert_true(online.has_signal("progress_updated"), "segnale progress_updated mancante")
+	assert_true(GameState.has_method("get_progress_online"), "GameState.get_progress_online mancante")

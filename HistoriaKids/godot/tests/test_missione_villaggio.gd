@@ -379,6 +379,12 @@ func _test_oggetti_e_mano() -> void:
 	var map_btn := Ui.get("_map_btn") as Button
 	if map_btn == null or map_btn.text != "MAPPA" or inv_btn_hud == null or map_btn.position.x >= inv_btn_hud.position.x:
 		_fail("HUD: pulsante MAPPA mancante o non di fianco a STRUMENTI")
+	# Bussola missione a sinistra del pulsante MAPPA
+	var bussola := Ui.get("_hud").get_node_or_null("BussolaMissione") as Control
+	if bussola == null or not bussola.visible or map_btn == null or bussola.position.x >= map_btn.position.x:
+		_fail("HUD: bussola missione mancante o non a sinistra del pulsante MAPPA")
+	elif not bool(bussola.get("_ha_obiettivo")):
+		_fail("HUD: bussola missione senza direzione verso l'obiettivo")
 	if map_btn != null:
 		map_btn.emit_signal("pressed")
 		for i in range(8):
@@ -397,6 +403,8 @@ func _test_oggetti_e_mano() -> void:
 					_fail("MAPPA: obiettivo missione lampeggiante mancante: " + atteso)
 			if (mappa.call("ottieni_posizione_giocatore") as Vector2) == Vector2.INF:
 				_fail("MAPPA: posizione del giocatore non mostrata")
+			if (mappa.call("ottieni_obiettivo_posizione") as Vector2) == Vector2.INF:
+				_fail("MAPPA: punto luminoso dell'obiettivo corrente mancante")
 			var conta_m := {"nuraghe": 0, "capanna": 0, "domus": 0, "ponte": 0, "pozzo": 0}
 			for mv in mappa.get("_markers"):
 				var md: Dictionary = mv

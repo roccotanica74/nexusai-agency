@@ -205,6 +205,20 @@ func ottieni_posizione_giocatore() -> Vector2:
 	return Vector2(pl.global_position.x, pl.global_position.z)
 
 
+## Posizione (x,z) dell'obiettivo corrente della missione giocata: e' il punto
+## luminoso da raggiungere sulla mappa.
+func ottieni_obiettivo_posizione() -> Vector2:
+	if _world == null:
+		return Vector2.INF
+	var ob := ObiettivoMissione.corrente()
+	if ob.is_empty():
+		return Vector2.INF
+	var n := ObiettivoMissione.trova_nodo(_world, str(ob.get("tipo", "")), str(ob.get("target", "")))
+	if n == null or not is_instance_valid(n):
+		return Vector2.INF
+	return Vector2(n.global_position.x, n.global_position.z)
+
+
 func ottieni_missione_attiva() -> bool:
 	return _missione_attiva()
 
@@ -783,6 +797,28 @@ func _draw() -> void:
 			"guida":
 				draw_circle(pm, 4.5, Color(1.0, 0.88, 0.42))
 				draw_arc(pm, 6.5, 0.0, TAU, 16, Color(0.20, 0.14, 0.04), 1.5, true)
+
+	# Punto luminoso dell'obiettivo corrente della missione giocata.
+	var ob_pos := ottieni_obiettivo_posizione()
+	if ob_pos != Vector2.INF:
+		var pob := _p2(ob_pos)
+		var pul_ob := 0.5 + 0.5 * sin(_fase * 5.0)
+		draw_circle(pob, 27.0 + 8.0 * pul_ob, Color(1.0, 0.84, 0.20, 0.10 + 0.12 * pul_ob))
+		draw_circle(pob, 18.0 + 5.0 * pul_ob, Color(1.0, 0.88, 0.25, 0.18 + 0.18 * pul_ob))
+		draw_arc(pob, 15.0 + 4.0 * pul_ob, 0.0, TAU, 30, Color(1.0, 0.95, 0.55, 0.60 + 0.38 * pul_ob), 2.6, true)
+		for k in range(8):
+			var a_ob := TAU * float(k) / 8.0 + _fase * 0.7
+			var dir_ob := Vector2(cos(a_ob), sin(a_ob))
+			var r0_ob := 21.0 + 4.0 * pul_ob
+			var r1_ob := r0_ob + (6.0 if k % 2 == 0 else 3.5)
+			draw_line(pob + dir_ob * r0_ob, pob + dir_ob * r1_ob, Color(1.0, 0.93, 0.48, 0.55 + 0.40 * pul_ob), 2.0, true)
+		var rb_ob := 8.0 + 1.6 * pul_ob
+		draw_colored_polygon(PackedVector2Array([
+			pob + Vector2(0.0, -rb_ob), pob + Vector2(rb_ob * 0.68, 0.0),
+			pob + Vector2(0.0, rb_ob), pob + Vector2(-rb_ob * 0.68, 0.0),
+		]), Color(1.0, 0.95, 0.55))
+		draw_circle(pob, 3.2, Color(1.0, 1.0, 0.92))
+		_testo_mappa(pob + Vector2(22.0, -16.0), "OBIETTIVO", Color(1.0, 0.95, 0.62), 12)
 
 	# giocatore (posizione e direzione)
 	var pl := get_tree().get_first_node_in_group("player") as Node3D

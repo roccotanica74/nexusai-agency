@@ -110,14 +110,31 @@ func _ready() -> void:
 	# il nuraghe monotorre principale ha nella camera la tavola e la pagnotta
 	if get_parent() != null and get_parent().name == "Nuraghe":
 		_aggiungi_oggetti_camera()
-	PintadereMondo.popola_interno(self, [
+	# 3 pintadere nella stanza + 3 lungo la scala del nuraghe.
+	var pin_camera: Array = [
 		Vector3(-1.55, 0.58, 0.35),
 		Vector3(1.45, 0.58, -0.20),
-	])
+		Vector3(0.0, 0.58, 1.55),
+	]
+	pin_camera.append_array(_pintadere_scala())
+	PintadereMondo.popola_interno(self, pin_camera)
 	if _terrazza != null:
+		# 3 pintadere in cima, sulla terrazza.
 		PintadereMondo.popola_interno(_terrazza, [
 			Vector3(1.4, TERR_SUOLO + 0.58, -1.2),
+			Vector3(-1.6, TERR_SUOLO + 0.58, 1.2),
+			Vector3(1.3, TERR_SUOLO + 0.58, 1.8),
 		])
+
+
+func _pintadere_scala() -> Array:
+	var out: Array = []
+	var run := STAIR_S_END - STAIR_S0
+	for sv in [2.2, 4.2, 6.2]:
+		var s := float(sv)
+		var y := SUOLO_CAMERA + (STAIR_H - SUOLO_CAMERA) * (s / run) + 0.55
+		out.append(Vector3(0.0, y, -(STAIR_S0 + s)))
+	return out
 
 
 func _aggiungi_oggetti_camera() -> void:

@@ -27,6 +27,7 @@ var _toggle_mode_button: Button
 var _buttons_login: Array = []
 var _busy := false
 var _register_mode := false
+var _mostra_progressi_attivo := false
 
 
 func _ready() -> void:
@@ -36,6 +37,7 @@ func _ready() -> void:
 	Online.auth_changed.connect(_on_auth_changed)
 	Online.wallet_changed.connect(_on_wallet_changed)
 	Online.leaderboards_updated.connect(_on_leaderboards_updated)
+	Online.progress_updated.connect(_on_progress_updated)
 	_aggiorna_vista()
 
 
@@ -198,6 +200,7 @@ func _build() -> void:
 	_account_box.add_child(azioni)
 	_bottone_azione(azioni, "Aggiorna dati", _aggiorna)
 	_bottone_azione(azioni, "Acquista monete", _acquista_monete, true)
+	_bottone_azione(azioni, "Punteggi e missioni", _mostra_progressi, true)
 	_bottone_azione(azioni, "Classifiche", _mostra_classifiche)
 	_bottone_azione(azioni, "Le mie proprietà", _mostra_proprieta)
 	_bottone_azione(azioni, "Movimenti", _mostra_movimenti)
@@ -355,6 +358,11 @@ func _on_leaderboards_updated(_rows: Array) -> void:
 	pass
 
 
+func _on_progress_updated(_progress: Dictionary) -> void:
+	if _mostra_progressi_attivo:
+		_mostra_progressi()
+
+
 func _accedi() -> void:
 	if _email_edit.text.strip_edges() == "" or _password_edit.text == "":
 		_mostra_errore("Inserisci email e password.")
@@ -369,6 +377,7 @@ func _accedi() -> void:
 	_password_edit.text = ""
 	_status_label.text = ""
 	_aggiorna_vista()
+	_mostra_progressi()
 
 
 func _registra() -> void:
@@ -401,12 +410,14 @@ func _registra() -> void:
 	if _register_mode:
 		_cambia_modalita()
 	_aggiorna_vista()
+	_mostra_progressi()
 
 
 func _aggiorna() -> void:
 	_status_label.text = "Aggiornamento dati…"
 	await Online.refresh_all()
 	_aggiorna_vista()
+	_mostra_progressi()
 	_status_label.text = "Dati aggiornati."
 
 
@@ -415,7 +426,70 @@ func _acquista_monete() -> void:
 	_status_label.text = "Apri il sito per acquistare monete, poi premi Aggiorna dati al ritorno."
 
 
+func _testo_progressi() -> String:
+	var r: Dictionary = Online.progress
+	var righe: Array[String] = []
+	righe.append("PUNTEGGI")
+	var punti := int(r.get("punteggio", 0))
+	if punti > 0:
+		righe.append("Punteggio attuale (Monete del Tempo): %d" % punti)
+	else:
+		righe.append("Nessun punteggio ancora sincronizzato da questo dispositivo.")
+	if Online.best_score > 0:
+		righe.append("Miglior punteggio online: %d" % Online.best_score)
+	if not Online.my_scores.is_empty():
+		var ultimi: Array[String] = []
+		for sv in Online.my_scores:
+			if typeof(sv) == TYPE_DICTIONARY and ultimi.size() < 5:
+				ultimi.append(str(int((sv as Dictionary).get("score", 0))))
+		if not ultimi.is_empty():
+			righe.append("Ultimi punteggi online: " + ", ".join(ultimi))
+	righe.append("")
+	righe.append("MISSIONI")
+	var att = r.get("missione_attiva", {})
+	if typeof(att) == TYPE_DICTIONARY and not (att as Dictionary).is_empty():
+		var a: Dictionary = att as Dictionary
+		righe.append("In corso: %s" % str(a.get("titolo", "")))
+		var ob_txt := str(a.get("obiettivo", ""))
+		if ob_txt != "":
+			righe.append("Obiettivo: " + ob_txt)
+	var comp = r.get("missioni_completate", [])
+	if typeof(comp) == TYPE_ARRAY and not (comp as Array).is_empty():
+		righe.append("Completate: %d/%d" % [int(r.get("missioni_completate_num", (comp as Array).size())), int(r.get("missioni_totali", 20))])
+		for cv in (comp as Array):
+			if typeof(cv) == TYPE_DICTIONARY:
+				var c: Dictionary = cv as Dictionary
+				var area_txt := str(c.get("area", ""))
+				var riga := "- " + str(c.get("titolo", c.get("id", "?")))
+				if area_txt != "":
+					riga += " (" + area_txt + ")"
+				righe.append(riga)
+	elif not r.is_empty():
+		righe.append("Nessuna missione completata sincronizzata.")
+	else:
+		righe.append("Nessun progresso di missione ancora sincronizzato: gioca e salva con l'account connesso.")
+	var distintivi = r.get("distintivi", [])
+	if typeof(distintivi) == TYPE_ARRAY and not (distintivi as Array).is_empty():
+		righe.append("Distintivi: %d" % (distintivi as Array).size())
+	if r.has("pintadere"):
+		righe.append("Pintadere raccolte: %d" % int(r.get("pintadere", 0)))
+	var agg := str(r.get("aggiornato", ""))
+	if agg != "":
+		righe.append("Ultimo aggiornamento: " + agg)
+	return "\n".join(righe).strip_edges()
+
+
+func _mostra_progressi() -> void:
+	_mostra_progressi_attivo = true
+	_status_label.text = ""
+	if not Online.logged_in:
+		_details_label.text = "Accedi per vedere punteggi e missioni del tuo account online."
+		return
+	_details_label.text = _testo_progressi()
+
+
 func _mostra_classifiche() -> void:
+	_mostra_progressi_attivo = false
 	_status_label.text = "Caricamento classifiche…"
 	var righe: Array = await Online.fetch_leaderboards()
 	if righe.is_empty():

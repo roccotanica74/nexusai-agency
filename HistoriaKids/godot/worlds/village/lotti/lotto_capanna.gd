@@ -29,6 +29,7 @@ func _ready() -> void:
 	PintadereMondo.popola_interno(self, [
 		Vector3(-2.2, 0.05, 1.6),
 		Vector3(2.2, 0.05, 1.4),
+		Vector3(0.0, 0.05, 1.9),
 	])
 
 

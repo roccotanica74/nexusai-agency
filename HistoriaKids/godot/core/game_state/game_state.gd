@@ -87,6 +87,11 @@ var chapters: Array = []
 var pintadere_raccolte: int = 0
 var pintadere_ids: Array = []
 var _autosave_timer: float = 0.0
+var _autosave_richiesto: bool = false
+var _salvando: bool = false
+var _caricamento_in_corso: bool = false
+## Contatore dei salvataggi riusciti (usato anche dai test di autosalvataggio).
+var salvataggi_eseguiti: int = 0
 
 const TOTAL_BY_AREA := {"village": 8, "monuments": 8, "coast": 8}
 
@@ -97,12 +102,28 @@ func _ready() -> void:
 		web_renderer_software = _rileva_renderer_software()
 		print("WEB_QUALITA: renderer_software=", web_renderer_software, " modo=", get_web_graphics())
 	_applica_scala_render_web.call_deferred()
+	# Autosalvataggio immediato a ogni avanzamento di punteggi, missioni,
+	# strumenti, risorse, scoperte e pintadere.
+	if not progression_changed.is_connected(_richiedi_autosave):
+		progression_changed.connect(_richiedi_autosave)
+	if not quest_changed.is_connected(_richiedi_autosave):
+		quest_changed.connect(_richiedi_autosave)
+	if not inventory_changed.is_connected(_richiedi_autosave):
+		inventory_changed.connect(_richiedi_autosave)
+	if not pintadere_changed.is_connected(_richiedi_autosave):
+		pintadere_changed.connect(_richiedi_autosave)
+	if not collection_changed.is_connected(_richiedi_autosave):
+		collection_changed.connect(_richiedi_autosave)
+	if not character_changed.is_connected(_richiedi_autosave):
+		character_changed.connect(_richiedi_autosave)
+	if not settings_changed.is_connected(_richiedi_autosave):
+		settings_changed.connect(_richiedi_autosave)
 
 
 func _salva_se_in_partita() -> void:
 	# Salva solo mentre si sta giocando in un mondo (non nel menu o nella Visita):
 	# evita di sovrascrivere il salvataggio con lo stato vuoto del menu.
-	if modo_visita:
+	if modo_visita or _caricamento_in_corso:
 		return
 	var tree := get_tree()
 	if tree == null or tree.current_scene == null:
@@ -112,13 +133,33 @@ func _salva_se_in_partita() -> void:
 	save_game()
 
 
+## Segnala che lo stato di gioco e' cambiato: l'autosalvataggio parte subito
+## (a fine frame, una sola scrittura anche se arrivano piu' eventi insieme).
+func segnala_modifica() -> void:
+	_richiedi_autosave()
+
+
+func _richiedi_autosave() -> void:
+	if _caricamento_in_corso or _salvando or _autosave_richiesto:
+		return
+	_autosave_richiesto = true
+	call_deferred("_esegui_autosave_richiesto")
+
+
+func _esegui_autosave_richiesto() -> void:
+	_autosave_richiesto = false
+	if _caricamento_in_corso or _salvando:
+		return
+	_salva_se_in_partita()
+
+
 func _process(delta: float) -> void:
-	# Autosalvataggio periodico durante la partita: se il gioco o l'app viene
-	# chiusa all'improvviso si riprende dalla missione in corso.
+	# Autosalvataggio periodico di sicurezza durante la partita; gli eventi di
+	# gioco (punteggi, missioni, oggetti, pintadere) salvano comunque subito.
 	if modo_visita or OS.has_feature("headless"):
 		return
 	_autosave_timer += delta
-	if _autosave_timer >= 10.0:
+	if _autosave_timer >= 5.0:
 		_autosave_timer = 0.0
 		_salva_se_in_partita()
 
@@ -147,6 +188,7 @@ func _rileva_renderer_software() -> bool:
 
 
 func reset_progress() -> void:
+	_caricamento_in_corso = true
 	selected_character = "luca"
 	current_area = "village"
 	zona_selezionata = "gallura"
@@ -181,6 +223,8 @@ func reset_progress() -> void:
 	_applica_scala_render_web()
 	web_graphics_changed.emit()
 	camera_mode_changed.emit(get_camera_mode())
+	_autosave_richiesto = false
+	_caricamento_in_corso = false
 
 
 func set_character(id: String) -> void:
@@ -192,7 +236,9 @@ func set_character(id: String) -> void:
 
 func set_zona_selezionata(id: String) -> void:
 	if ZoneCatalog.ZONE.has(id):
-		zona_selezionata = id
+		if zona_selezionata != id:
+			zona_selezionata = id
+			_richiedi_autosave()
 
 
 func get_zona_selezionata() -> String:
@@ -333,6 +379,7 @@ func mark_heard(content_id: String) -> void:
 		return
 	heard.append(content_id)
 	content_heard.emit()
+	_richiedi_autosave()
 	if content_id.begins_with("content."):
 		award_once("scheda." + content_id, ProgressionRules.coins_for("scheda"))
 
@@ -512,6 +559,7 @@ func segna_azione(event_type: String, target_id: String) -> void:
 	var chiave := event_type + ":" + target_id
 	if not (chiave in azioni_fatte):
 		azioni_fatte.append(chiave)
+		_richiedi_autosave()
 
 
 func ha_azione(event_type: String, target_id: String) -> bool:
@@ -537,6 +585,9 @@ func raccogli_pintadera(id: String) -> bool:
 # ---------------------------------------------------------------- salvataggio
 
 func save_game() -> bool:
+	if _salvando:
+		return false
+	_salvando = true
 	var data := {
 		"version": SAVE_VERSION,
 		"character": selected_character,
@@ -568,11 +619,66 @@ func save_game() -> bool:
 		"pintadere_ids": pintadere_ids,
 	}
 	var scritto := SaveSystem.write(data)
+	_salvando = false
 	if scritto:
+		_autosave_richiesto = false
+		salvataggi_eseguiti += 1
 		var online := get_node_or_null("/root/Online")
 		if online != null and online.has_method("maybe_submit_score"):
 			online.call_deferred("maybe_submit_score", coins_earned)
+		if online != null and online.has_method("maybe_submit_progress"):
+			online.call_deferred("maybe_submit_progress", get_progress_online())
 	return scritto
+
+
+## Riepilogo compatto di punteggi e missioni da mostrare/sincronizzare
+## nell'account online (Supabase user_metadata + game_scores).
+func get_progress_online() -> Dictionary:
+	var complete: Array = []
+	for qid_v in completed_quests:
+		var id := str(qid_v)
+		var q: QuestData = Quests.get_quest(id) if Quests != null else null
+		var titolo := q.title if q != null else id
+		var area_nome := ""
+		if q != null:
+			area_nome = str(MissioniAree.NOMI_AREE.get(q.area_id, ""))
+		if area_nome == "":
+			area_nome = str(MissioniAree.NOMI_AREE.get(MissioniAree.area_di(id), ""))
+		complete.append({"id": id, "titolo": titolo, "area": area_nome})
+	var attiva: Dictionary = {}
+	if Quests != null:
+		var ob := ObiettivoMissione.corrente()
+		if not ob.is_empty():
+			var id_a := str(ob.get("id", ""))
+			var qa: QuestData = Quests.get_quest(id_a)
+			var obiettivo := ""
+			if Quests.is_main_quest(id_a):
+				obiettivo = Quests.get_current_objective_text(id_a)
+			else:
+				obiettivo = Quests.get_quest_current_objective(id_a)
+			attiva = {
+				"id": id_a,
+				"titolo": qa.title if qa != null else id_a,
+				"obiettivo": obiettivo,
+				"area": str(MissioniAree.NOMI_AREE.get(qa.area_id, "")) if qa != null else "",
+			}
+	var distintivi: Array = []
+	for m_v in medals:
+		var mid := str(m_v)
+		var info: Dictionary = MedalCatalog.get_medal(mid)
+		distintivi.append(str(info.get("name", mid)))
+	return {
+		"punteggio": coins_earned,
+		"monete": coins_earned,
+		"missioni_completate": complete,
+		"missioni_completate_num": complete.size(),
+		"missioni_totali": MissioniAree.totale_percorso(),
+		"missione_attiva": attiva,
+		"distintivi": distintivi,
+		"pintadere": pintadere_raccolte,
+		"personaggio": selected_character,
+		"aggiornato": Time.get_datetime_string_from_system(),
+	}
 
 
 func _leggi_stringhe(value) -> Array:
@@ -587,6 +693,7 @@ func load_game() -> bool:
 	var data := SaveSystem.read()
 	if data.is_empty():
 		return false
+	_caricamento_in_corso = true
 	selected_character = str(data.get("character", "luca"))
 	current_area = str(data.get("area", "village"))
 	var zona_salvata := str(data.get("zona", "gallura"))
@@ -649,6 +756,8 @@ func load_game() -> bool:
 	_applica_scala_render_web()
 	web_graphics_changed.emit()
 	camera_mode_changed.emit(get_camera_mode())
+	_autosave_richiesto = false
+	_caricamento_in_corso = false
 	return true
 
 
@@ -657,6 +766,7 @@ func has_save() -> bool:
 
 
 func new_game(char_id: String) -> void:
+	_caricamento_in_corso = true
 	if modo_visita:
 		modo_visita = false
 		_applica_scala_render_web()
@@ -689,3 +799,5 @@ func new_game(char_id: String) -> void:
 	inventory_changed.emit()
 	quest_changed.emit()
 	pintadere_changed.emit()
+	_autosave_richiesto = false
+	_caricamento_in_corso = false

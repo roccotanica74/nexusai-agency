@@ -29,6 +29,7 @@ func _esegui() -> void:
 	_test_tutte_nuove()
 	_test_azione()
 	_test_ambiente_aree()
+	await _test_autosave_online()
 	_test_oggetti_missioni()
 	_test_suggerimenti()
 	_test_percorso()
@@ -300,6 +301,43 @@ func _test_ambiente_aree() -> void:
 	AudioManager.set_notte(notte_prima)
 
 
+func _test_autosave_online() -> void:
+	# Autosalvataggio immediato su ogni avanzamento + riepilogo per account online.
+	GameState.percorso_strict = false
+	GameState.new_game("luca")
+	Quests.reset_all()
+	await get_tree().process_frame
+	GameState.add_tool("vaso")
+	if not bool(GameState.get("_autosave_richiesto")):
+		_fail("autosave: cambio inventario non richiede il salvataggio immediato")
+	var salvataggi_prima := int(GameState.get("salvataggi_eseguiti"))
+	if not Quests.accept("calari_acqua_gregge"):
+		_fail("autosave: accettazione missione fallita")
+	Quests.notify_event("action", "calari_fonte_sud")
+	Quests.notify_event("action", "calari_abbeveratoio")
+	if not Quests.is_completed("calari_acqua_gregge"):
+		_fail("autosave: missione non completata per il test")
+	if int(GameState.get("salvataggi_eseguiti")) <= salvataggi_prima:
+		_fail("autosave: completamento missione non salva automaticamente")
+	else:
+		_ok_msg("autosave: avanzamento punteggi/missioni e completamento salvano subito")
+	var pr := GameState.get_progress_online()
+	var comp: Array = pr.get("missioni_completate", []) as Array
+	var trovata := false
+	for c_v in comp:
+		if typeof(c_v) == TYPE_DICTIONARY and str((c_v as Dictionary).get("id", "")) == "calari_acqua_gregge":
+			trovata = true
+	if trovata and int(pr.get("punteggio", -1)) == GameState.coins_earned and pr.has("missione_attiva") and pr.has("distintivi"):
+		_ok_msg("account online: riepilogo punteggi e missioni (completate + attiva + distintivi) pronto")
+	else:
+		_fail("account online: riepilogo progressi incompleto")
+	await get_tree().process_frame
+	GameState.new_game("luca")
+	Quests.reset_all()
+	GameState.percorso_strict = true
+	await get_tree().process_frame
+
+
 func _test_oggetti_missioni() -> void:
 	# Qualunque esemplare di strumento posseduto (anche preso in un'altra area)
 	# completa subito l'obiettivo collect_tool della missione attiva.
@@ -503,6 +541,59 @@ func _test_help() -> void:
 		_fail("Help non completo o non visibile")
 	menu.queue_free()
 	await get_tree().process_frame
+
+
+func _verifica_pintadere_nuraghi(mondo: Node3D, area: String) -> void:
+	var interni := mondo.find_children("NuragheInterno", "", true, false)
+	var ok := true
+	if interni.is_empty():
+		_fail(area + ": nessun NuragheInterno per il controllo pintadere")
+		return
+	for n_v in interni:
+		var nint := n_v as Node3D
+		var tot := nint.find_children("Pintadera_*", "", true, false)
+		if tot.size() < 6:
+			ok = false
+			_fail(area + ": nuraghe con solo %d pintadere interne (attese >=6)" % tot.size())
+		var terr := nint.get_node_or_null("Terrazza") as Node3D
+		if terr == null:
+			ok = false
+			_fail(area + ": Terrazza mancante nel nuraghe")
+		else:
+			var pt := terr.find_children("Pintadera_*", "", true, false)
+			if pt.size() < 3:
+				ok = false
+				_fail(area + ": terrazza del nuraghe con solo %d pintadere (attese 3)" % pt.size())
+		# Monotorre: 3 pintadere nella stanza (y bassa) + 3 lungo la scala (y alta).
+		var diretti := 0
+		var stanza := 0
+		var scala := 0
+		for c in nint.get_children():
+			if c is Node3D and String(c.name).begins_with("Pintadera_"):
+				diretti += 1
+				if (c as Node3D).position.y > 0.9:
+					scala += 1
+				else:
+					stanza += 1
+		if diretti > 0 and (stanza < 3 or scala < 3):
+			ok = false
+			_fail(area + ": monotorre con stanza=%d scala=%d (attesi 3+3)" % [stanza, scala])
+	# Camere dei nuraghi complessi: 3 nella stanza + 3 sulla scala.
+	for z_v in mondo.find_children("Zona_camera*", "", true, false):
+		var z := z_v as Node3D
+		var pz := z.find_children("Pintadera_*", "", true, false)
+		var stanza_c := 0
+		var scala_c := 0
+		for p in pz:
+			if (p as Node3D).position.y > 0.9:
+				scala_c += 1
+			else:
+				stanza_c += 1
+		if stanza_c < 3 or scala_c < 3:
+			ok = false
+			_fail(area + ": camera nuraghe %s con stanza=%d scala=%d (attesi 3+3)" % [String(z.name), stanza_c, scala_c])
+	if ok:
+		_ok_msg(area + ": nuraghi con 3 pintadere in stanza + 3 sulla scala + 3 in terrazza")
 
 
 func _test_missione_acqua_calari(mondo: Node3D) -> void:
@@ -788,10 +879,11 @@ func _test_mondi() -> void:
 			if pn != null and pn.get_parent() != mondo:
 				pin_interni += 1
 		var pin_esterni := pin_nodi.size() - pin_interni
-		if pin_esterni >= 200 and pin_interni >= 1:
+		if pin_esterni >= 300 and pin_interni >= 1:
 			_ok_msg(area + ": pintadere nel mondo (%d all'aperto + %d negli interni)" % [pin_esterni, pin_interni])
 		else:
 			_fail(area + ": pintadere insufficienti (%d esterni, %d interni)" % [pin_esterni, pin_interni])
+		_verifica_pintadere_nuraghi(mondo, area)
 		if pin_nodi.size() > 0:
 			var prima_pin := GameState.pintadere_raccolte
 			var pin0 := pin_nodi[0] as Node3D

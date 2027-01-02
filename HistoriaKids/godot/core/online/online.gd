@@ -8,6 +8,7 @@ signal wallet_changed(balance: int)
 signal properties_updated(properties: Array)
 signal own_properties_updated(properties: Array)
 signal leaderboards_updated(rows: Array)
+signal progress_updated(progress: Dictionary)
 signal online_error(operation: String, message: String)
 
 const SESSION_PATH := "user://online_session.json"
@@ -24,10 +25,15 @@ var ledger: Array = []
 var own_properties: Array = []
 var world_properties: Array = []
 var leaderboards: Array = []
+## Punteggi personali e progressi (punteggio, missioni, distintivi) dell'account online.
+var my_scores: Array = []
+var best_score := 0
+var progress: Dictionary = {}
 var logged_in := false
 
 var _presence_timer := 0.0
 var _last_submitted_score := -1
+var _last_progress_json := ""
 
 
 func _ready() -> void:
@@ -151,6 +157,11 @@ func _azzera_sessione(emit_signal_flag: bool = true) -> void:
 	balance = 0
 	ledger = []
 	own_properties = []
+	my_scores = []
+	best_score = 0
+	progress = {}
+	_last_progress_json = ""
+	_last_submitted_score = -1
 	logged_in = false
 	_presence_timer = 0.0
 	if FileAccess.file_exists(SESSION_PATH):
@@ -175,15 +186,14 @@ func _riprendi_sessione() -> void:
 	access_token = str(d.get("access_token", ""))
 	refresh_token = str(d.get("refresh_token", refresh_token))
 	var user = d.get("user", {})
-	if typeof(user) == TYPE_DICTIONARY:
-		user_id = str((user as Dictionary).get("id", user_id))
-		email = str((user as Dictionary).get("email", email))
+	_leggi_utente(user)
 	logged_in = true
 	_salva_sessione()
 	await fetch_account()
 	await fetch_own_properties()
 	await fetch_world_properties()
 	auth_changed.emit(true)
+	_sincronizza_progresso_locale_se_presente()
 
 
 func login(email_input: String, password: String) -> Dictionary:
@@ -199,9 +209,9 @@ func login(email_input: String, password: String) -> Dictionary:
 	access_token = str(d.get("access_token", ""))
 	refresh_token = str(d.get("refresh_token", ""))
 	var user = d.get("user", {})
-	if typeof(user) == TYPE_DICTIONARY:
-		user_id = str((user as Dictionary).get("id", ""))
-		email = str((user as Dictionary).get("email", email_input))
+	_leggi_utente(user)
+	if email == "" or email == user_id:
+		email = email_input.strip_edges()
 	logged_in = access_token != "" and user_id != ""
 	if not logged_in:
 		return {"ok": false, "error": "Risposta di accesso non valida."}
@@ -210,6 +220,7 @@ func login(email_input: String, password: String) -> Dictionary:
 	await fetch_own_properties()
 	await fetch_world_properties()
 	auth_changed.emit(true)
+	_sincronizza_progresso_locale_se_presente()
 	return {"ok": true}
 
 
@@ -234,15 +245,16 @@ func register(email_input: String, password: String, username_input: String, dis
 		access_token = str(d.get("access_token", ""))
 		refresh_token = str(d.get("refresh_token", ""))
 		var user = d.get("user", {})
-		if typeof(user) == TYPE_DICTIONARY:
-			user_id = str((user as Dictionary).get("id", ""))
-			email = str((user as Dictionary).get("email", email_input))
+		_leggi_utente(user)
+		if email == "" or email == user_id:
+			email = email_input.strip_edges()
 		logged_in = true
 		_salva_sessione()
 		await fetch_account()
 		await fetch_own_properties()
 		await fetch_world_properties()
 		auth_changed.emit(true)
+		_sincronizza_progresso_locale_se_presente()
 		return {"ok": true, "needs_confirmation": false}
 	return {
 		"ok": true,
@@ -259,9 +271,57 @@ func logout() -> void:
 
 # ---------------------------------------------------------------- dati
 
+func _leggi_utente(user: Variant) -> void:
+	if typeof(user) != TYPE_DICTIONARY:
+		return
+	var u: Dictionary = user as Dictionary
+	if str(u.get("id", "")) != "":
+		user_id = str(u.get("id", user_id))
+	if str(u.get("email", "")) != "":
+		email = str(u.get("email", email))
+	var meta = u.get("user_metadata", {})
+	if typeof(meta) == TYPE_DICTIONARY:
+		var m: Dictionary = meta as Dictionary
+		var pr = m.get("historiakids_progress", {})
+		if typeof(pr) == TYPE_DICTIONARY:
+			progress = pr as Dictionary
+			progress_updated.emit(progress)
+
+
+func _sincronizza_progresso_locale_se_presente() -> void:
+	# Se in questo dispositivo c'e' gia' una partita, la carica nell'account
+	# appena si accede (punteggio e missioni).
+	var gs := get_node_or_null("/root/GameState")
+	if gs == null:
+		return
+	var punti := int(gs.get("coins_earned"))
+	var comp: Array = gs.get("completed_quests") as Array
+	if punti > 0 or not comp.is_empty():
+		maybe_submit_score(punti)
+		if gs.has_method("get_progress_online"):
+			maybe_submit_progress(gs.call("get_progress_online") as Dictionary)
+
+
 func fetch_account() -> void:
 	if access_token == "" or user_id == "":
 		return
+	# Profilo utente aggiornato (contiene anche i progressi di gioco in user_metadata).
+	var user_result := await _http(HTTPClient.METHOD_GET, _base() + "/auth/v1/user", null, true)
+	if bool(user_result["ok"]):
+		_leggi_utente(user_result["data"])
+	# Punteggi personali dell'account (tabella game_scores, leggibili dal proprietario).
+	var scores_result := await _http(
+		HTTPClient.METHOD_GET,
+		_base() + "/rest/v1/game_scores?select=score,created_at&user_id=eq." + user_id + "&order=created_at.desc&limit=20",
+		null,
+		true
+	)
+	if bool(scores_result["ok"]) and typeof(scores_result["data"]) == TYPE_ARRAY:
+		my_scores = scores_result["data"] as Array
+		best_score = 0
+		for s_v in my_scores:
+			if typeof(s_v) == TYPE_DICTIONARY:
+				best_score = maxi(best_score, int((s_v as Dictionary).get("score", 0)))
 	var wallet_result := await _http(
 		HTTPClient.METHOD_GET,
 		_base() + "/rest/v1/wallets?select=balance&user_id=eq." + user_id,
@@ -391,12 +451,42 @@ func maybe_submit_score(score_value: int) -> void:
 	if score_value == _last_submitted_score:
 		return
 	_last_submitted_score = score_value
-	await _http(
+	var r := await _http(
 		HTTPClient.METHOD_POST,
 		_base() + "/rest/v1/rpc/submit_game_score",
 		{"p_score": score_value},
 		true
 	)
+	if bool(r["ok"]):
+		my_scores.push_front({"score": score_value, "created_at": Time.get_datetime_string_from_system()})
+		if my_scores.size() > 20:
+			my_scores.resize(20)
+		best_score = maxi(best_score, score_value)
+	else:
+		_last_submitted_score = -1
+
+
+## Salva nell'account online (Supabase user_metadata) punteggi e missioni
+## completate/in corso, cosi' sono visibili sia nel gioco sia sul portale.
+func maybe_submit_progress(progress_payload: Dictionary) -> void:
+	if access_token == "" or progress_payload.is_empty():
+		return
+	var json_testo := JSON.stringify(progress_payload)
+	if json_testo == _last_progress_json:
+		return
+	_last_progress_json = json_testo
+	var r := await _http(
+		HTTPClient.METHOD_PUT,
+		_base() + "/auth/v1/user",
+		{"data": {"historiakids_progress": progress_payload}},
+		true
+	)
+	if bool(r["ok"]):
+		progress = progress_payload.duplicate(true)
+		_leggi_utente(r["data"])
+		progress_updated.emit(progress)
+	else:
+		_last_progress_json = ""
 
 
 func apri_pagina_monete() -> void:

@@ -122,8 +122,11 @@ func _ready() -> void:
 	_costruisci_vedute()
 	_costruisci_zone()
 	if _terrazza != null:
+		# 3 pintadere in cima, sulla terrazza grande.
 		PintadereMondo.popola_interno(_terrazza, [
 			Vector3(2.0, TERR_SUOLO + 0.58, 1.5),
+			Vector3(-2.2, TERR_SUOLO + 0.58, 1.8),
+			Vector3(0.6, TERR_SUOLO + 0.58, 3.4),
 		])
 	_aggiorna_ciclo()
 	_aggiorna_luci_notte(_notte)
@@ -725,14 +728,20 @@ func _costruisci_zone() -> void:
 			if ocra:
 				_costruisci_spirali_camera1(root)
 				_costruisci_porte_corridoio_camera1(root)
-			PintadereMondo.popola_interno(root, [
+			# 3 pintadere nella stanza + 3 lungo la scala della camera.
+			var pin_cam: Array = [
 				Vector3(-1.35, SUOLO_CAMERA + 0.58, 0.25),
 				Vector3(1.25, SUOLO_CAMERA + 0.58, -0.45),
-			])
+				Vector3(0.0, SUOLO_CAMERA + 0.58, 1.55),
+			]
+			pin_cam.append_array(_pintadere_scala_camera())
+			PintadereMondo.popola_interno(root, pin_cam)
 		elif String(d["kind"]) == "cortile":
 			_costruisci_cortile(root, id, body)
 			PintadereMondo.popola_interno(root, [
 				Vector3(0.0, COR_SUOLO + 0.58, 0.0),
+				Vector3(2.4, COR_SUOLO + 0.58, 1.8),
+				Vector3(-2.4, COR_SUOLO + 0.58, -1.8),
 			])
 		else:
 			var mod := MODELLO_CORRIDOIO.instantiate() as Node3D
@@ -743,8 +752,20 @@ func _costruisci_zone() -> void:
 			_costruisci_vedute_corridoio(root)
 			_costruisci_luci_corridoio(root, id)
 			PintadereMondo.popola_interno(root, [
+				Vector3(0.0, COR_FLOOR + 0.58, -1.4),
 				Vector3(0.0, COR_FLOOR + 0.58, 0.0),
+				Vector3(0.0, COR_FLOOR + 0.58, 1.4),
 			])
+
+
+func _pintadere_scala_camera() -> Array:
+	var out: Array = []
+	var run := STAIR_S_END - STAIR_S0
+	for sv in [2.2, 4.2, 6.2]:
+		var s := float(sv)
+		var y := SUOLO_CAMERA + (STAIR_H - SUOLO_CAMERA) * (s / run) + 0.55
+		out.append(Vector3(0.0, y, -(STAIR_S0 + s)))
+	return out
 
 
 func _costruisci_vedute_camera(root: Node3D, id: String, body: StaticBody3D) -> void:

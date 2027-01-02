@@ -8,8 +8,9 @@ const COLOR_GOLD := Color(1.0, 0.85, 0.45)
 const MANO_ICON := preload("res://assets/icons/ui/mano.png")
 const PINTADERA_ICON := preload("res://assets/icons/ui/pintadera.png")
 const MAPPA_SCRIPT := preload("res://ui/mappa_gioco.gd")
+const BUSSOLA_SCRIPT := preload("res://ui/bussola.gd")
 ## Versione del gioco mostrata sotto il joystick insieme agli FPS.
-const VERSIONE_GIOCO := "2.3.0"
+const VERSIONE_GIOCO := "2.3.2"
 
 var move_vector := Vector2.ZERO
 var run_held := false
@@ -63,6 +64,7 @@ var _mappa_titolo: Label = null
 var _mappa_obiettivi_label: Label = null
 var _mappa_stato_label: Label = null
 var _map_btn: Button = null
+var _bussola: Control = null
 var _inventory_grid: GridContainer
 var _inventory_scroll: ScrollContainer = null
 var _inventory_slots: Dictionary = {}
@@ -477,6 +479,17 @@ func _build_hud() -> void:
 		open_map()
 	)
 	_hud.add_child(_map_btn)
+
+	# Piccola bussola a sinistra del pulsante MAPPA: indica la direzione
+	# dell'obiettivo corrente della missione e la distanza.
+	_bussola = BUSSOLA_SCRIPT.new() as Control
+	_bussola.name = "BussolaMissione"
+	_bussola.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_bussola.position = Vector2(-560, 10)
+	_bussola.size = Vector2(76, 76)
+	_bussola.custom_minimum_size = Vector2(76, 76)
+	_bussola.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_bussola)
 
 	# Versione del gioco e FPS in piccolo, sotto il joystick in basso a sinistra
 	_fps_label = Label.new()

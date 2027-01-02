@@ -872,6 +872,7 @@ func _build_pintadere() -> void:
 	punti.append_array(PintadereMondo.punti_anello(INSEDIAMENTO_CENTRO, 40.0, 5, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(NURAGHE12_POS_ARBOREA.x, NURAGHE12_POS_ARBOREA.z), 40.0, 4, 0.4, 0.05))
 	punti.append_array(PintadereMondo.punti_sparsi(66119, 200, Rect2(-525.0, 150.0, 500.0, 340.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
+	punti.append_array(PintadereMondo.punti_sparsi(66219, 100, Rect2(-525.0, 150.0, 500.0, 340.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "arborea", punti)
 
 

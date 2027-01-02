@@ -324,6 +324,7 @@ func _build_pintadere() -> void:
 		Vector3(40.0, 0.05, -44.0), Vector3(48.0, 0.05, -56.0),
 	]
 	punti.append_array(PintadereMondo.punti_sparsi(55119, 200, Rect2(-140.0, -140.0, 280.0, 280.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
+	punti.append_array(PintadereMondo.punti_sparsi(55219, 100, Rect2(-140.0, -140.0, 280.0, 280.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "gallura", punti)
 
 

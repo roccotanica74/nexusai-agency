@@ -1198,6 +1198,7 @@ func _build_pintadere() -> void:
 	punti.append_array(PintadereMondo.punti_anello(BORGO_CALARI_CENTRO, 34.0, 4, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_anello(Vector2(PLAYER_START.x, PLAYER_START.z), 18.0, 4, 0.9, 0.05))
 	punti.append_array(PintadereMondo.punti_sparsi(88119, 200, Rect2(-200.0, 216.0, 620.0, 324.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
+	punti.append_array(PintadereMondo.punti_sparsi(88219, 100, Rect2(-200.0, 216.0, 620.0, 324.0), Callable(self, "_pintadera_valida"), 0.05, 4.0))
 	PintadereMondo.popola_esterno(self, "calari", punti)
 
 
