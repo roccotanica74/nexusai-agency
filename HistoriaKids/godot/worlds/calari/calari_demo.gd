@@ -264,7 +264,8 @@ func _build_ground() -> void:
 	body.name = "Ground"
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = GROUND_DIFF
-	mat.albedo_color = Color(0.82, 0.92, 0.76)
+	# Calari: mesa calcarea arida, prato secco giallo-ocra.
+	mat.albedo_color = Color(1.0, 0.92, 0.66)
 	mat.normal_enabled = true
 	mat.normal_texture = GROUND_NOR
 	mat.normal_scale = 1.0
@@ -970,11 +971,12 @@ func _build_vegetazione_territorio() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77119
 	var zones := _zone_vegetazione()
+	# Calari: paesaggio arido, pochi alberi (soprattutto ulivi) e chiome secche.
 	var tipi_albero: Array = [
-		{"scena": ENV_PINO, "quanti": 60, "smin": 1.0, "smax": 1.9},
-		{"scena": ENV_QUERCIA, "quanti": 34, "smin": 0.95, "smax": 1.7},
-		{"scena": ENV_ULIVO, "quanti": 34, "smin": 0.9, "smax": 1.5},
-		{"scena": ENV_LECCIO, "quanti": 20, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_PINO, "quanti": 24, "smin": 0.95, "smax": 1.65},
+		{"scena": ENV_QUERCIA, "quanti": 16, "smin": 0.95, "smax": 1.6, "tinta": Color(0.92, 0.82, 0.52)},
+		{"scena": ENV_ULIVO, "quanti": 52, "smin": 0.9, "smax": 1.5, "tinta": Color(0.98, 0.88, 0.58)},
+		{"scena": ENV_LECCIO, "quanti": 12, "smin": 0.9, "smax": 1.45, "tinta": Color(0.90, 0.82, 0.54)},
 	]
 	var idx_alb := 0
 	for t_v in tipi_albero:
@@ -996,13 +998,16 @@ func _build_vegetazione_territorio() -> void:
 			n.rotation.y = rng.randf_range(0.0, TAU)
 			add_child(n)
 			_prepara_billboard(n)
+			if t.has("tinta"):
+				_tingi_albero(n, t["tinta"] as Color)
 			_alberi_territorio.append(p)
 			posati += 1
+	# Sottobosco arido: cespugli e arbusti secchi, poche felci.
 	var tipi_sotto: Array = [
-		{"scena": ENV_CESPUGLIO, "quanti": 115, "smin": 0.85, "smax": 1.55},
-		{"scena": ENV_ARBUSTO, "quanti": 95, "smin": 0.85, "smax": 1.5},
-		{"scena": ENV_FELCE, "quanti": 72, "smin": 0.9, "smax": 1.5},
-		{"scena": ENV_FIORE, "quanti": 118, "smin": 0.85, "smax": 1.4},
+		{"scena": ENV_CESPUGLIO, "quanti": 130, "smin": 0.8, "smax": 1.45, "tinta": Color(0.78, 0.66, 0.32)},
+		{"scena": ENV_ARBUSTO, "quanti": 112, "smin": 0.8, "smax": 1.4, "tinta": Color(0.82, 0.70, 0.36)},
+		{"scena": ENV_FELCE, "quanti": 18, "smin": 0.85, "smax": 1.3, "tinta": Color(0.80, 0.72, 0.38)},
+		{"scena": ENV_FIORE, "quanti": 34, "smin": 0.85, "smax": 1.35, "tinta": Color(1.0, 0.82, 0.44)},
 	]
 	var idx_sotto := 0
 	for t_v in tipi_sotto:
@@ -1023,7 +1028,28 @@ func _build_vegetazione_territorio() -> void:
 			n.scale = Vector3.ONE * rng.randf_range(float(t["smin"]), float(t["smax"]))
 			n.rotation.y = rng.randf_range(0.0, TAU)
 			add_child(n)
+			if t.has("tinta"):
+				_tingi_albero(n, t["tinta"] as Color)
 			posati += 1
+
+
+func _tingi_albero(n: Node3D, colore: Color) -> void:
+	# Duplica il materiale dell'albero e lo tinge di secco (Calari).
+	var lista: Array = []
+	if n is MeshInstance3D:
+		lista.append(n)
+	lista.append_array(n.find_children("*", "MeshInstance3D", true, false))
+	for nodo in lista:
+		var mi := nodo as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		for s in range(mi.mesh.get_surface_count()):
+			var mat := mi.get_active_material(s) as StandardMaterial3D
+			if mat != null:
+				var m2 := mat.duplicate() as StandardMaterial3D
+				var base := m2.albedo_color
+				m2.albedo_color = Color(base.r * colore.r, base.g * colore.g, base.b * colore.b, base.a)
+				mi.set_surface_override_material(s, m2)
 
 
 func _zone_erba() -> Array:
@@ -1135,15 +1161,16 @@ func _build_erba_territorio() -> void:
 	mat_erba.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_erba.roughness = 1.0
 	mat_erba.normal_enabled = false
-	var mesh_bassa := _mesh_ciuffo_erba(12, 0.22, 0.46, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24))
-	var mesh_alta := _mesh_ciuffo_erba(15, 0.48, 0.98, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28))
-	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
-	var mesh_secca := _mesh_ciuffo_erba(12, 0.34, 0.78, 0.020, 0.034, Color(0.42, 0.34, 0.16), Color(0.82, 0.70, 0.38))
-	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 3800, rng, 0.75, 1.7, mat_erba)
+	# Calari: erba secca giallo-ocra, ciuffi bassi e tanti ciuffi secchi.
+	var mesh_bassa := _mesh_ciuffo_erba(12, 0.20, 0.42, 0.020, 0.035, Color(0.42, 0.35, 0.14), Color(0.84, 0.72, 0.32))
+	var mesh_alta := _mesh_ciuffo_erba(14, 0.40, 0.80, 0.022, 0.038, Color(0.48, 0.40, 0.16), Color(0.90, 0.78, 0.36))
+	var mesh_dorata := _mesh_ciuffo_erba(13, 0.38, 0.74, 0.022, 0.036, Color(0.52, 0.42, 0.15), Color(0.94, 0.80, 0.36))
+	var mesh_secca := _mesh_ciuffo_erba(13, 0.32, 0.68, 0.022, 0.036, Color(0.48, 0.36, 0.14), Color(0.90, 0.72, 0.32))
+	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 2600, rng, 0.7, 1.55, mat_erba)
 	if not (OS.has_feature("web") and GameState.web_performance_attiva()):
-		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1600, rng, 0.75, 1.5, mat_erba)
-		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1100, rng, 0.75, 1.45, mat_erba)
-		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 800, rng, 0.75, 1.4, mat_erba)
+		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1500, rng, 0.7, 1.4, mat_erba)
+		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 2200, rng, 0.72, 1.45, mat_erba)
+		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 2900, rng, 0.72, 1.45, mat_erba)
 
 
 # ---------------------------------------------------------------- fauna e oggetti (come in Gallura)

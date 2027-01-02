@@ -117,6 +117,15 @@ static func ambiente_per_zona(id_area: String, zona: String) -> String:
 		"villaggio":
 			return "villaggio"
 		"foresta", "bosco", "esplorazione":
-			return "bosco" if (id_area == "gallura" or id_area == "arborea" or id_area == "calari") else "prato"
+			# Carattere sonoro del Giudicato: Gallura e Arborea bosco,
+			# Torres torrente (terra umida e ricca d'acqua), Calari vento caldo.
+			match id_area:
+				"torres":
+					return "torrente"
+				"calari":
+					return "vento"
+				"gallura", "arborea":
+					return "bosco"
+			return "prato"
 		_:
 			return "prato"

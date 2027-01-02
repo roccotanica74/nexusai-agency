@@ -704,6 +704,32 @@ def _melodia_flauto(L, R, melodia, beat, amp=0.16):
         add_wrap(R, int(b * beat * SR), f * 0.6)
 
 
+def _campana(freq, dur, amp=0.08):
+    n = int(dur * SR)
+    t = t_axis(n)
+    sig = (np.sin(2 * np.pi * freq * t)
+           + 0.50 * np.sin(2 * np.pi * freq * 2.01 * t)
+           + 0.25 * np.sin(2 * np.pi * freq * 3.00 * t)) * np.exp(-t * 3.5)
+    att = max(1, int(0.004 * SR))
+    sig[:att] *= np.linspace(0, 1, att)
+    return sig * amp
+
+
+def _melodia_pluck(L, R, melodia, beat, amp=0.16):
+    for b, m, d in melodia:
+        s = pluck(midi(m), d * beat * 0.9, amp=amp, bright=0.85, detune=0.0)
+        add_wrap(L, int(b * beat * SR), s * 0.95)
+        add_wrap(R, int(b * beat * SR), s * 0.55)
+
+
+def _campanacci(L, R, n_beat, beat, seed0=400):
+    for b in range(0, n_beat, 2):
+        freq = 740.0 + 160.0 * np.sin(b * 1.7 + seed0)
+        c = _campana(freq, 0.9, amp=0.07)
+        add_wrap(L, int(b * beat * SR), c * 0.8)
+        add_wrap(R, int((b + 0.02) * beat * SR), c)
+
+
 def _percussione(L, R, n_beat, beat, accento=0.15, shaker=True, seed0=300):
     for b in range(n_beat):
         if b % 4 == 0 or b % 8 == 6:
@@ -880,24 +906,80 @@ def _musica_areale(out, nome, dur, bpm, chords, scala, pat, mel, stile, seed0, p
     R = np.zeros(n)
     beat = 60.0 / bpm
     bar = dur / len(chords)
-    _pad_prog(L, R, chords, bar, amp=0.29 if stile == "villaggio" else 0.24, bright=0.30 if stile == "villaggio" else 0.22, seed0=seed0)
-    _basso_prog(L, R, chords, bar, amp=0.14)
-    if stile == "villaggio":
+    n_beat = int(dur / beat)
+    # Ogni Giudicato ha timbro, strumentazione e ritmo propri:
+    # - Torres: bosco umido, tamburi e flauto ritmico, fruscio di pioggia/acqua;
+    # - Arborea: altopiano pastorale, archi caldi e campanacci delle pecore;
+    # - Calari: mesa arida, pizzichi secchi e tamburello, niente archi lunghi;
+    # - Gallura: villaggio luminoso, arpeggio brillante, flauto e shaker.
+    if stile in ("torres", "torres_villaggio"):
+        _pad_prog(L, R, chords, bar, amp=0.25 if stile == "torres_villaggio" else 0.22,
+                  bright=0.24 if stile == "torres_villaggio" else 0.18, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.18)
+        _arpeggio(L, R, scala, pat, beat * 0.5, int(dur / (beat * 0.5)), dur=0.8,
+                  amp=0.18 if stile == "torres_villaggio" else 0.16, bright=0.55,
+                  salta={3, 7}, fase=0.7)
+        _melodia_flauto(L, R, mel, beat, amp=0.19 if stile == "torres_villaggio" else 0.17)
+        _percussione(L, R, n_beat, beat, accento=0.24, shaker=True, seed0=seed0 + 300)
+        for b in range(0, n_beat, 2):
+            nd = int(0.22 * SR)
+            tt = t_axis(nd)
+            drum = np.sin(2 * np.pi * 48 * tt * (1 - 0.35 * tt)) * np.exp(-tt * 20.0) * 0.16
+            add_wrap(L, int(b * beat * SR), drum)
+            add_wrap(R, int(b * beat * SR), drum)
+        airL = band_noise(n, 120, 1600, seed=seed0 + 71) * 0.055
+        airR = band_noise(n, 120, 1600, seed=seed0 + 72) * 0.055
+    elif stile in ("arborea", "arborea_villaggio"):
+        _pad_prog(L, R, chords, bar, amp=0.29, bright=0.22, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.13)
+        _arpeggio(L, R, scala, pat, beat * (0.75 if stile == "arborea_villaggio" else 1.0),
+                  int(dur / (beat * (0.75 if stile == "arborea_villaggio" else 1.0))),
+                  dur=1.7 if stile == "arborea" else 1.3, amp=0.15, bright=0.40, salta={1, 5}, fase=2.0)
+        _melodia_flauto(L, R, mel, beat, amp=0.16 if stile == "arborea" else 0.18)
+        _campanacci(L, R, n_beat, beat, seed0 + 90)
+        if stile == "arborea_villaggio":
+            _percussione(L, R, n_beat, beat, accento=0.12, shaker=True, seed0=seed0 + 300)
+        airL = band_noise(n, 300, 2400, seed=seed0 + 71) * 0.05
+        airR = band_noise(n, 300, 2400, seed=seed0 + 72) * 0.05
+    elif stile in ("calari", "calari_villaggio"):
+        _pad_prog(L, R, chords, bar, amp=0.20 if stile == "calari" else 0.23, bright=0.30, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.16)
+        _arpeggio(L, R, scala, pat, beat * 0.5, int(dur / (beat * 0.5)),
+                  dur=0.55, amp=0.20 if stile == "calari" else 0.21, bright=0.92, salta={2, 5}, fase=0.2)
+        _melodia_pluck(L, R, mel, beat, amp=0.17 if stile == "calari" else 0.19)
+        _percussione(L, R, n_beat, beat, accento=0.26, shaker=True, seed0=seed0 + 300)
+        airL = band_noise(n, 400, 2600, seed=seed0 + 71) * 0.025
+        airR = band_noise(n, 400, 2600, seed=seed0 + 72) * 0.025
+    elif stile == "gallura_villaggio":
+        _pad_prog(L, R, chords, bar, amp=0.24, bright=0.30, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.14)
+        _arpeggio(L, R, scala, pat, beat * 0.5, int(dur / (beat * 0.5)), dur=0.8, amp=0.20,
+                  bright=0.78, salta={4}, fase=0.4)
+        _melodia_flauto(L, R, mel, beat, amp=0.19)
+        _percussione(L, R, n_beat, beat, accento=0.18, shaker=True, seed0=seed0 + 300)
+        airL = band_noise(n, 240, 2200, seed=seed0 + 71) * 0.035
+        airR = band_noise(n, 240, 2200, seed=seed0 + 72) * 0.035
+    elif stile == "villaggio":
+        _pad_prog(L, R, chords, bar, amp=0.29, bright=0.30, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.14)
         _arpeggio(L, R, scala, pat, beat / 2.0, int(dur / (beat / 2.0)), dur=0.9, amp=0.21, bright=0.7, salta={7}, fase=0.5)
         _melodia_flauto(L, R, mel, beat, amp=0.17)
-        _percussione(L, R, int(dur / beat), beat, accento=0.16, shaker=True, seed0=seed0 + 300)
+        _percussione(L, R, n_beat, beat, accento=0.16, shaker=True, seed0=seed0 + 300)
+        airL = band_noise(n, 220, 1800, seed=seed0 + 71) * 0.03
+        airR = band_noise(n, 220, 1800, seed=seed0 + 72) * 0.03
     else:
+        _pad_prog(L, R, chords, bar, amp=0.24, bright=0.22, seed0=seed0)
+        _basso_prog(L, R, chords, bar, amp=0.14)
         _arpeggio(L, R, scala, pat, beat * 0.75, int(dur / (beat * 0.75)), dur=1.4, amp=0.18, bright=0.5, salta={2, 6}, fase=1.3)
         _melodia_flauto(L, R, mel, beat, amp=0.14)
-        # tamburo lontano ogni 4 battute
-        for b in range(0, int(dur / beat), 4):
+        for b in range(0, n_beat, 4):
             nd = int(0.3 * SR)
             tt = t_axis(nd)
             th = np.sin(2 * np.pi * 54 * tt * (1 - 0.3 * tt)) * np.exp(-tt * 16.0) * 0.13
             add_wrap(L, int(b * beat * SR), th)
             add_wrap(R, int(b * beat * SR), th)
-    airL = band_noise(n, 220, 1800, seed=seed0 + 71) * 0.03
-    airR = band_noise(n, 220, 1800, seed=seed0 + 72) * 0.03
+        airL = band_noise(n, 220, 1800, seed=seed0 + 71) * 0.03
+        airR = band_noise(n, 220, 1800, seed=seed0 + 72) * 0.03
     L += airL
     R += airR
     _finalizza_brano(out, nome, L, R, peak)
@@ -919,7 +1001,7 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_torres", 30.0, 84.0, chords_torres,
                    [62, 64, 67, 69, 71, 74, 76, 79], [0, 2, 4, 3, 5, 4, 2, 1, 0, 3, 5, 6, 5, 3, 2, 4],
-                   mel_torres, "esplorazione", 1500, 0.78)
+                   mel_torres, "torres", 1500, 0.78)
     # Torres villaggio: variante calda in Sol maggiore, 92 BPM, 24 s
     chords_tv = [
         [43, 50, 55, 59], [50, 57, 62, 66], [48, 55, 60, 64], [50, 57, 62, 66],
@@ -937,7 +1019,7 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_torres_villaggio", 24.0, 92.0, chords_tv,
                    [67, 71, 74, 76, 79, 81, 83], [0, 2, 1, 3, 2, 4, 3, 5],
-                   mel_tv, "villaggio", 1550, 0.78)
+                   mel_tv, "torres_villaggio", 1550, 0.78)
     # Arborea: foresta morbida in Fa maggiore, 76 BPM, 30 s
     chords_arb = [
         [41, 48, 53, 57], [38, 45, 50, 53], [46, 53, 58, 62], [48, 55, 60, 64],
@@ -953,7 +1035,7 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_arborea", 30.0, 76.0, chords_arb,
                    [65, 69, 72, 74, 77, 81, 84], [0, 2, 4, 3, 5, 4, 2, 1, 0, 3, 5, 6, 5, 3, 2, 4],
-                   mel_arb, "esplorazione", 1600, 0.78)
+                   mel_arb, "arborea", 1600, 0.78)
     # Arborea villaggio: bosco brioso in Do maggiore, 96 BPM, 24 s
     chords_av = [
         [48, 55, 60, 64], [53, 60, 65, 69], [55, 62, 67, 71], [48, 55, 60, 64],
@@ -971,7 +1053,7 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_arborea_villaggio", 24.0, 96.0, chords_av,
                    [72, 74, 76, 79, 81, 84, 86], [0, 2, 1, 3, 2, 4, 3, 5],
-                   mel_av, "villaggio", 1650, 0.78)
+                   mel_av, "arborea_villaggio", 1650, 0.78)
     # Calari: sole e tamburello, 88 BPM, 28 s, La minore/maggiore mediterranea
     chords_cal = [
         [45, 52, 57, 61], [50, 57, 62, 66], [47, 54, 59, 62], [45, 52, 57, 61],
@@ -988,7 +1070,7 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_calari", 28.0, 88.0, chords_cal,
                    [61, 64, 66, 69, 71, 73, 74, 76], [0, 2, 4, 3, 5, 4, 2, 1, 0, 3, 5, 6, 5, 3, 2, 4],
-                   mel_cal, "esplorazione", 1700, 0.78)
+                   mel_cal, "calari", 1700, 0.78)
     # Calari villaggio: allegro in La maggiore, 100 BPM, 24 s
     chords_cv = [
         [45, 52, 57, 61], [50, 57, 62, 66], [49, 56, 61, 64], [45, 52, 57, 61],
@@ -1006,7 +1088,25 @@ def musica_aree(out):
     ]
     _musica_areale(out, "mus_calari_villaggio", 24.0, 100.0, chords_cv,
                    [69, 73, 76, 78, 81, 85, 88], [0, 2, 1, 3, 2, 4, 3, 5],
-                   mel_cv, "villaggio", 1750, 0.78)
+                   mel_cv, "calari_villaggio", 1750, 0.78)
+    # Gallura villaggio: luminoso in Do maggiore, 104 BPM, 24 s
+    chords_gv = [
+        [48, 55, 60, 64], [50, 57, 62, 66], [47, 54, 59, 62], [45, 52, 57, 61],
+        [48, 55, 60, 64], [50, 57, 62, 66], [43, 50, 55, 59], [45, 52, 57, 61],
+        [47, 54, 59, 62], [48, 55, 60, 64],
+    ]
+    mel_gv = [
+        (0, 72, 0.9), (1, 74, 0.5), (1.5, 76, 0.9), (2.5, 79, 0.5), (3, 76, 0.9),
+        (4, 74, 0.8), (5, 72, 0.8), (6, 74, 1.2), (7.5, 76, 0.7), (8.5, 79, 0.9),
+        (9.5, 81, 0.7), (10.5, 79, 0.8), (11.5, 76, 1.0), (13, 74, 0.8), (14, 72, 1.0),
+        (15.5, 74, 0.8), (16.5, 76, 0.9), (17.5, 74, 0.8), (18.5, 71, 1.0), (20, 72, 0.8),
+        (21, 74, 0.9), (22, 79, 0.8), (23, 81, 1.2), (24.5, 79, 0.7), (25.5, 76, 0.8),
+        (27, 74, 1.0), (28.5, 72, 0.8), (30, 74, 1.2), (32, 79, 1.2), (34, 76, 0.8),
+        (35, 74, 1.0),
+    ]
+    _musica_areale(out, "mus_gallura_villaggio", 24.0, 104.0, chords_gv,
+                   [72, 74, 76, 79, 81, 83, 84], [0, 2, 4, 3, 5, 4, 2, 1, 0, 3, 5, 6, 5, 3, 2, 4],
+                   mel_gv, "gallura_villaggio", 1800, 0.78)
 
 
 # ---------------------------------------------------------------- NUOVI AMBIENTI

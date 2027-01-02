@@ -1,7 +1,8 @@
 class_name Pioggia
 extends Node3D
 
-## Pioggia dinamica: ogni ~13 minuti di gioco, se e' giorno, inizia a piovere.
+## Pioggia dinamica: la frequenza dipende dal Giudicato (AreaAmbiente):
+## Torres ogni 7 minuti, Arborea ~11 minuti, Calari 13 minuti, Gallura ~18 minuti.
 ## Sotto la pioggia il giocatore perde 5% di energia ogni 5 secondi trascorsi
 ## allo scoperto. L'unico riparo sono gli interni visitabili (nuraghi, capanne,
 ## case, pozzi, domus, grotta). Durante la pioggia cambiano musica e ambiente.
@@ -14,6 +15,10 @@ const SECONDI_ESPOSIZIONE := 5.0
 const DANNO_ENERGIA := 5.0
 const GRUPPI_RIPARO := ["limite_camera_domus", "limite_camera_pozzo", "interno_ambienti", "riparo_pioggia"]
 
+## Valori effettivi dell'area corrente (impostati da _applica_area).
+var intervallo: float = INTERVALLO_SECONDI
+var durata: float = DURATA_PIOGGIA
+
 var _timer: float = 0.0
 var _pioggia_attiva: bool = false
 var _durata_rimasta: float = 0.0
@@ -25,7 +30,14 @@ var _check_timer: float = 0.0
 
 func _ready() -> void:
 	add_to_group("pioggia")
+	_applica_area()
 	_crea_particelle()
+
+
+func _applica_area() -> void:
+	var area := GameState.current_area if GameState.current_area != "" else GameState.zona_selezionata
+	intervallo = AreaAmbiente.intervallo_pioggia(area)
+	durata = AreaAmbiente.durata_pioggia(area)
 
 
 func _crea_particelle() -> void:
@@ -99,7 +111,7 @@ func _process(delta: float) -> void:
 		return
 	if not _pioggia_attiva:
 		_timer += delta
-		if _timer >= INTERVALLO_SECONDI and _e_giorno():
+		if _timer >= intervallo and _e_giorno():
 			_avvia_pioggia()
 		return
 	_durata_rimasta -= delta
@@ -124,7 +136,7 @@ func _avvia_pioggia() -> void:
 	if _pioggia_attiva:
 		return
 	_pioggia_attiva = true
-	_durata_rimasta = DURATA_PIOGGIA
+	_durata_rimasta = durata
 	_esposizione = 0.0
 	_timer = 0.0
 	_check_timer = 0.0

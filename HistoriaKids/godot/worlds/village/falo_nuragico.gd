@@ -13,11 +13,16 @@ const MODELLO_FOCOLARE := preload("res://assets/models/env/FocolareRustico.glb")
 var zona: String = "villaggio"
 var sempre_acceso: bool = false
 var nome_fuoco: String = "falo"
+## Obiettivo missione "light" di questo focolare (es. fuoco_sentiero_torres_2).
+## Se valorizzato il focolare resta spento finche' il giocatore non lo accende
+## con la torcia e poi resta acceso (non segue piu' il ciclo giorno/notte).
+var mission_objective: String = ""
 
 var _fiamma: Node3D
 var _luce: OmniLight3D
 var _acceso := false
 var _inizializzato := false
+var _mission_ignita := false
 var _tempo := 0.0
 var _particelle: CPUParticles3D
 
@@ -78,7 +83,40 @@ func is_acceso() -> bool:
 	return _acceso
 
 
+## Rende questo focolare l'obiettivo di missione (senza aggiungere bracieri o
+## modelli extra): l'accensione avviene con la torcia e notifica Quests.
+func abilita_missione(objective_id: String) -> void:
+	if objective_id == "":
+		return
+	if mission_objective == objective_id and get_node_or_null("AccensioneMissione") != null:
+		return
+	mission_objective = objective_id
+	_mission_ignita = false
+	add_to_group("guida_target")
+	set_meta("guida_tipo", "light")
+	set_meta("guida_id", objective_id)
+	var f := FlammableComponent.new()
+	f.name = "AccensioneMissione"
+	f.fuel_name = nome_fuoco
+	f.objective_id = objective_id
+	f.needs_torch = true
+	f.senza_visuale = true
+	f.position = Vector3(0.0, 0.45, 0.0)
+	add_child(f)
+	f.ignited.connect(_on_mission_ignited)
+	accendi(false)
+
+
+func _on_mission_ignited() -> void:
+	_mission_ignita = true
+	accendi(true)
+
+
 func accendi(acceso: bool) -> void:
+	# I focolari di missione ignorano il ciclo giorno/notte: spenti finche'
+	# il giocatore non li accende, poi restano accesi.
+	if mission_objective != "":
+		acceso = _mission_ignita
 	if acceso == _acceso and _fiamma != null and _inizializzato:
 		return
 	_acceso = acceso

@@ -552,6 +552,8 @@ func _tema_area() -> String:
 
 func _tema_villaggio_area() -> String:
 	match _area:
+		"gallura":
+			return "gallura_villaggio"
 		"torres":
 			return "torres_villaggio"
 		"arborea":

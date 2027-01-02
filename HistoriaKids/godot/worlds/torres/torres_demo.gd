@@ -15,6 +15,8 @@ const CIELO_SHADER := preload("res://worlds/village/cielo.gdshader")
 const GROUND_DIFF := preload("res://assets/textures/ground/grass_ground_diff_1k.jpg")
 const GROUND_NOR := preload("res://assets/textures/ground/grass_ground_nor_gl_1k.jpg")
 const GROUND_ROUGH := preload("res://assets/textures/ground/grass_ground_rough_1k.jpg")
+const FIUME_SHADER := preload("res://worlds/village/fiume.gdshader")
+const AMB_TORRENTE := preload("res://assets/audio/ambience/amb_torrente.ogg")
 const ENV_SASSO := preload("res://assets/models/env/Sasso_v01.glb")
 const ENV_BOULDER := preload("res://assets/models/env/Boulder_v01.glb")
 const ENV_CESPUGLIO := preload("res://assets/models/env/Cespuglio_v01.glb")
@@ -118,6 +120,7 @@ func _costruisci_mondo(progressivo: bool) -> void:
 	_build_fonti()
 	_build_case_pastore()
 	_build_monumenti_mancanti()
+	_build_fiumi_territorio()
 	if progressivo:
 		await CARICAMENTO.passo(self, 0.96, "Torres: alberi e vegetazione...")
 	_build_vegetazione_esterna()
@@ -203,7 +206,8 @@ func _build_ground() -> void:
 	body.name = "Ground"
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = GROUND_DIFF
-	mat.albedo_color = Color(0.82, 0.92, 0.76)
+	# Torres: bosco umido, prato verde intenso e rigoglioso.
+	mat.albedo_color = Color(0.70, 0.94, 0.64)
 	mat.normal_enabled = true
 	mat.normal_texture = GROUND_NOR
 	mat.normal_scale = 1.0
@@ -234,9 +238,10 @@ func _build_vegetazione_esterna() -> void:
 	# Alberi e macchia attorno alla base della montagna, lasciando libero
 	# l'ingresso sud con i due sentieri e il punto di partenza del giocatore.
 	var tipi_albero: Array = [
-		{"scena": ENV_PINO, "quanti": 46, "smin": 1.0, "smax": 1.9},
-		{"scena": ENV_QUERCIA, "quanti": 24, "smin": 0.95, "smax": 1.7},
-		{"scena": ENV_ULIVO, "quanti": 18, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_PINO, "quanti": 74, "smin": 1.0, "smax": 1.9},
+		{"scena": ENV_QUERCIA, "quanti": 44, "smin": 0.95, "smax": 1.7},
+		{"scena": ENV_ULIVO, "quanti": 14, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_LECCIO, "quanti": 26, "smin": 0.9, "smax": 1.55},
 	]
 	for t_v in tipi_albero:
 		var t: Dictionary = t_v
@@ -662,11 +667,12 @@ func _build_vegetazione_territorio() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 44102
 	var zones := _zone_vegetazione()
+	# Torres: bosco fitto e rigoglioso (molti piu' alberi delle altre aree).
 	var tipi_albero: Array = [
-		{"scena": ENV_PINO, "quanti": 62, "smin": 1.0, "smax": 1.9},
-		{"scena": ENV_QUERCIA, "quanti": 36, "smin": 0.95, "smax": 1.7},
-		{"scena": ENV_ULIVO, "quanti": 28, "smin": 0.9, "smax": 1.5},
-		{"scena": ENV_LECCIO, "quanti": 14, "smin": 0.9, "smax": 1.5},
+		{"scena": ENV_PINO, "quanti": 100, "smin": 1.0, "smax": 1.95},
+		{"scena": ENV_QUERCIA, "quanti": 62, "smin": 0.95, "smax": 1.75},
+		{"scena": ENV_ULIVO, "quanti": 20, "smin": 0.9, "smax": 1.45},
+		{"scena": ENV_LECCIO, "quanti": 46, "smin": 0.9, "smax": 1.55},
 	]
 	var idx_alb := 0
 	for t_v in tipi_albero:
@@ -691,10 +697,10 @@ func _build_vegetazione_territorio() -> void:
 			_alberi_territorio.append(p)
 			posati += 1
 	var tipi_sotto: Array = [
-		{"scena": ENV_CESPUGLIO, "quanti": 100, "smin": 0.85, "smax": 1.55},
-		{"scena": ENV_ARBUSTO, "quanti": 82, "smin": 0.85, "smax": 1.5},
-		{"scena": ENV_FELCE, "quanti": 62, "smin": 0.9, "smax": 1.5},
-		{"scena": ENV_FIORE, "quanti": 105, "smin": 0.85, "smax": 1.4},
+		{"scena": ENV_CESPUGLIO, "quanti": 155, "smin": 0.9, "smax": 1.65},
+		{"scena": ENV_ARBUSTO, "quanti": 135, "smin": 0.9, "smax": 1.55},
+		{"scena": ENV_FELCE, "quanti": 160, "smin": 0.95, "smax": 1.6},
+		{"scena": ENV_FIORE, "quanti": 85, "smin": 0.85, "smax": 1.4},
 	]
 	var idx_sotto := 0
 	for t_v in tipi_sotto:
@@ -823,15 +829,16 @@ func _build_erba_territorio() -> void:
 	mat_erba.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_erba.roughness = 1.0
 	mat_erba.normal_enabled = false
-	var mesh_bassa := _mesh_ciuffo_erba(12, 0.22, 0.46, 0.020, 0.035, Color(0.18, 0.30, 0.10), Color(0.42, 0.64, 0.24))
-	var mesh_alta := _mesh_ciuffo_erba(15, 0.48, 0.98, 0.022, 0.038, Color(0.20, 0.30, 0.09), Color(0.58, 0.66, 0.28))
-	var mesh_dorata := _mesh_ciuffo_erba(13, 0.42, 0.85, 0.022, 0.036, Color(0.38, 0.34, 0.14), Color(0.78, 0.68, 0.36))
-	var mesh_secca := _mesh_ciuffo_erba(12, 0.34, 0.78, 0.020, 0.034, Color(0.42, 0.34, 0.16), Color(0.82, 0.70, 0.38))
-	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 3600, rng, 0.75, 1.7, mat_erba)
+	# Torres: tantissima erba alta verde brillante (bosco umido).
+	var mesh_bassa := _mesh_ciuffo_erba(13, 0.30, 0.62, 0.020, 0.036, Color(0.10, 0.34, 0.08), Color(0.36, 0.80, 0.22))
+	var mesh_alta := _mesh_ciuffo_erba(17, 0.72, 1.42, 0.022, 0.040, Color(0.10, 0.34, 0.07), Color(0.50, 0.86, 0.24))
+	var mesh_dorata := _mesh_ciuffo_erba(14, 0.60, 1.15, 0.022, 0.038, Color(0.24, 0.38, 0.10), Color(0.68, 0.84, 0.30))
+	var mesh_secca := _mesh_ciuffo_erba(12, 0.40, 0.80, 0.020, 0.034, Color(0.32, 0.36, 0.14), Color(0.70, 0.72, 0.34))
+	_crea_erba_territorio("ErbaBassaTerritorio", mesh_bassa, 4200, rng, 0.8, 1.85, mat_erba)
 	if not (OS.has_feature("web") and GameState.web_performance_attiva()):
-		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 1700, rng, 0.75, 1.5, mat_erba)
-		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1000, rng, 0.75, 1.45, mat_erba)
-		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 750, rng, 0.75, 1.4, mat_erba)
+		_crea_erba_territorio("ErbaAltaTerritorio", mesh_alta, 3200, rng, 0.8, 1.6, mat_erba)
+		_crea_erba_territorio("ErbaDorataTerritorio", mesh_dorata, 1500, rng, 0.8, 1.5, mat_erba)
+		_crea_erba_territorio("ErbaSeccaTerritorio", mesh_secca, 500, rng, 0.75, 1.35, mat_erba)
 
 
 # ---------------------------------------------------------------- fauna e oggetti (come in Gallura)
@@ -845,6 +852,175 @@ func _build_fauna_e_oggetti() -> void:
 
 
 # ---------------------------------------------------------------- player
+# ---------------------------------------------------------------- fiumi del territorio
+func _fiume_territorio_pts(ctrl: Array, passi: int) -> Array:
+	var out: Array = []
+	for i in range(ctrl.size() - 1):
+		var p0: Vector2 = ctrl[max(i - 1, 0)]
+		var p1: Vector2 = ctrl[i]
+		var p2: Vector2 = ctrl[i + 1]
+		var p3: Vector2 = ctrl[min(i + 2, ctrl.size() - 1)]
+		for k in range(passi):
+			var t := float(k) / float(passi)
+			var t2 := t * t
+			var t3 := t2 * t
+			out.append(0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3))
+	out.append(ctrl[ctrl.size() - 1])
+	return out
+
+
+func _fiume_territorio_mesh(pts: Array, larghezza: float, y: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var have_prev := false
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	var prev_v := 0.0
+	var dist := 0.0
+	for i in range(pts.size()):
+		var p: Vector2 = pts[i] as Vector2
+		var t: Vector2
+		if i == 0:
+			t = (pts[1] as Vector2) - p
+		elif i == pts.size() - 1:
+			t = p - (pts[i - 1] as Vector2)
+		else:
+			t = (pts[i + 1] as Vector2) - (pts[i - 1] as Vector2)
+		if t.length() < 0.0001:
+			t = Vector2(1.0, 0.0)
+		t = t.normalized()
+		var nrm := Vector2(-t.y, t.x)
+		if i > 0:
+			dist += p.distance_to(pts[i - 1] as Vector2)
+		var hw := larghezza * 0.5
+		var l := Vector3(p.x + nrm.x * hw, y, p.y + nrm.y * hw)
+		var r := Vector3(p.x - nrm.x * hw, y, p.y - nrm.y * hw)
+		var v := dist / 4.0
+		if have_prev:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.0, prev_v))
+			st.add_vertex(prev_l)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(1.0, prev_v))
+			st.add_vertex(prev_r)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(1.0, v))
+			st.add_vertex(r)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.0, prev_v))
+			st.add_vertex(prev_l)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(1.0, v))
+			st.add_vertex(r)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.0, v))
+			st.add_vertex(l)
+		prev_l = l
+		prev_r = r
+		prev_v = v
+		have_prev = true
+	return st.commit()
+
+
+func _fiume_territorio_ponticello(root: Node3D, pos: Vector2, yaw: float, lunghezza: float) -> void:
+	var ponte := Node3D.new()
+	ponte.name = "Ponticello"
+	ponte.position = Vector3(pos.x, 0.06, pos.y)
+	ponte.rotation.y = yaw
+	root.add_child(ponte)
+	var legno := StandardMaterial3D.new()
+	legno.albedo_color = Color(0.38, 0.25, 0.14)
+	legno.roughness = 0.95
+	var n_assi := 7
+	for i in range(n_assi):
+		var asse := MeshInstance3D.new()
+		asse.name = "Asse%d" % i
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.30, 0.10, 1.85)
+		asse.mesh = bm
+		asse.material_override = legno
+		var fx := (float(i) / float(n_assi - 1) - 0.5) * (lunghezza - 0.34)
+		asse.position = Vector3(fx, 0.05, 0.0)
+		ponte.add_child(asse)
+	for lato in [-1.0, 1.0]:
+		var trave := MeshInstance3D.new()
+		trave.name = "Trave"
+		var tb := BoxMesh.new()
+		tb.size = Vector3(lunghezza, 0.12, 0.14)
+		trave.mesh = tb
+		trave.material_override = legno
+		trave.position = Vector3(0.0, 0.09, lato * 0.92)
+		ponte.add_child(trave)
+
+
+func _fiume_territorio_suono(nome: String, pos: Vector3) -> void:
+	var p := AudioStreamPlayer3D.new()
+	p.name = nome
+	p.position = pos
+	var st := AMB_TORRENTE.duplicate() as AudioStream
+	if st is AudioStreamOggVorbis:
+		(st as AudioStreamOggVorbis).loop = true
+	p.stream = st
+	p.volume_db = -15.0
+	p.unit_size = 9.0
+	p.max_distance = 55.0
+	p.autoplay = true
+	p.bus = "Ambience"
+	add_child(p)
+
+
+func _costruisci_fiume_territorio(nome: String, ctrl: Array, larghezza: float, ponti_frac: Array = []) -> void:
+	var pts := _fiume_territorio_pts(ctrl, 8)
+	var root := Node3D.new()
+	root.name = nome
+	add_child(root)
+	var sponde := MeshInstance3D.new()
+	sponde.name = "Sponde"
+	sponde.mesh = _fiume_territorio_mesh(pts, larghezza + 2.4, 0.026)
+	var mat_terra := StandardMaterial3D.new()
+	mat_terra.albedo_color = Color(0.34, 0.28, 0.21)
+	mat_terra.roughness = 1.0
+	sponde.material_override = mat_terra
+	sponde.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sponde)
+	var acqua := MeshInstance3D.new()
+	acqua.name = "Acqua"
+	acqua.mesh = _fiume_territorio_mesh(pts, larghezza, 0.045)
+	var mat_acqua := ShaderMaterial.new()
+	mat_acqua.shader = FIUME_SHADER
+	acqua.material_override = mat_acqua
+	acqua.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(acqua)
+	# Esclude alberi, erba e pintadere dal letto del fiume.
+	for i in range(0, pts.size(), 4):
+		var p_e: Vector2 = pts[i] as Vector2
+		_edifici_zone.append({"pos": p_e, "r": larghezza * 0.5 + 1.8})
+	var mid: Vector2 = pts[int(pts.size() / 2)] as Vector2
+	_fiume_territorio_suono("Suono" + nome, Vector3(mid.x, 0.6, mid.y))
+	for f_v in ponti_frac:
+		var idx := clampi(int(round(float(f_v) * float(pts.size() - 1))), 1, pts.size() - 2)
+		var p_b: Vector2 = pts[idx] as Vector2
+		var t_b := ((pts[idx + 1] as Vector2) - (pts[idx - 1] as Vector2)).normalized()
+		var n_b := Vector2(-t_b.y, t_b.x)
+		var yaw_b := atan2(-n_b.y, n_b.x)
+		_fiume_territorio_ponticello(root, p_b, yaw_b, larghezza + 2.6)
+
+
+func _build_fiumi_territorio() -> void:
+	# Due ruscelli nel territorio di Torres: uno lungo il bordo ovest, uno a
+	# sud dell'insediamento, con ponticelli di legno e suono dell'acqua.
+	var ovest: Array = [
+		Vector2(-512.0, 140.0), Vector2(-498.0, 100.0), Vector2(-488.0, 55.0),
+		Vector2(-500.0, 15.0), Vector2(-512.0, -30.0), Vector2(-512.0, -85.0),
+	]
+	_costruisci_fiume_territorio("FiumeTorres1", ovest, 4.6, [0.35, 0.72])
+	var sud: Array = [
+		Vector2(-470.0, -145.0), Vector2(-425.0, -168.0), Vector2(-380.0, -182.0),
+		Vector2(-340.0, -180.0), Vector2(-300.0, -168.0),
+	]
+	_costruisci_fiume_territorio("FiumeTorres2", sud, 4.2, [0.42, 0.78])
+
+
 func _build_pintadere() -> void:
 	# Pintadere collezionabili: 17 vicino ai punti principali + 200 sparse in
 	# tutto il territorio di Torres (fuori dalla montagna e dagli edifici).

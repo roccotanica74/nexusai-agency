@@ -28,6 +28,7 @@ func _esegui() -> void:
 	_test_badge_vecchie()
 	_test_tutte_nuove()
 	_test_azione()
+	_test_ambiente_aree()
 	_test_oggetti_missioni()
 	_test_suggerimenti()
 	_test_percorso()
@@ -248,6 +249,55 @@ func _test_azione() -> void:
 	else:
 		_fail("QuestActionComponent non ha consegnato/consumato: progresso=%d pagnotta=%s used=%s" % [Quests.get_progress("torres_pane_cortesia", "consegna_pane"), str(GameState.has_tool("pagnotta")), str(act.used)])
 	act.queue_free()
+
+
+func _test_ambiente_aree() -> void:
+	# Pioggia diversa per Giudicato: Torres 7 min, Arborea 11 min, Calari 13 min, Gallura 18 min.
+	var attesi := {"torres": 420.0, "arborea": 660.0, "calari": 780.0, "gallura": 1080.0, "village": 1080.0}
+	var pioggia_ok := true
+	for a_v in attesi.keys():
+		if absf(AreaAmbiente.intervallo_pioggia(str(a_v)) - float(attesi[a_v])) > 0.1:
+			pioggia_ok = false
+			_fail("ambiente: pioggia %s = %.0f s (attesa %.0f s)" % [str(a_v), AreaAmbiente.intervallo_pioggia(str(a_v)), float(attesi[a_v])])
+		if AreaAmbiente.durata_pioggia(str(a_v)) <= 0.0:
+			pioggia_ok = false
+	if pioggia_ok:
+		_ok_msg("ambiente: pioggia per area (Torres 420 s, Arborea 660 s, Calari 780 s, Gallura 1080 s)")
+	# Musica di sottofondo diversa per ogni Giudicato (stato diverso e file esistente).
+	var area_prima := AudioManager.get_area()
+	var zona_prima := AudioManager.get_zone()
+	var ora_prima := AudioManager.get_time_of_day()
+	var notte_prima := AudioManager.is_notte_audio()
+	AudioManager.set_interno(false)
+	AudioManager.set_pioggia(false)
+	AudioManager.set_notte(false)
+	AudioManager.set_time_of_day(12.0)
+	var temi := {"gallura": "gallura_villaggio", "torres": "torres_villaggio", "arborea": "arborea_villaggio", "calari": "calari_villaggio"}
+	var musica_ok := true
+	for a_m in temi.keys():
+		AudioManager.set_area(str(a_m))
+		AudioManager.set_zone("villaggio")
+		var st := AudioManager.get_desired_music_state()
+		if st != str(temi[a_m]):
+			musica_ok = false
+			_fail("ambiente: tema villaggio %s = %s (atteso %s)" % [str(a_m), st, str(temi[a_m])])
+	for a_f in ["gallura", "torres", "arborea", "calari"]:
+		AudioManager.set_area(str(a_f))
+		AudioManager.set_zone("foresta")
+		var st2 := AudioManager.get_desired_music_state()
+		var mp := AudioBank.music_path(st2)
+		if mp == "" or not ResourceLoader.exists(mp):
+			musica_ok = false
+			_fail("ambiente: file musica mancante per %s (%s)" % [str(a_f), mp])
+	if AudioBank.music_path("gallura_villaggio") == "" or not ResourceLoader.exists(AudioBank.music_path("gallura_villaggio")):
+		musica_ok = false
+		_fail("ambiente: manca mus_gallura_villaggio.ogg")
+	if musica_ok:
+		_ok_msg("ambiente: musica diversa per ogni Giudicato (temi e file distinti, inclusa Gallura villaggio)")
+	AudioManager.set_area(area_prima)
+	AudioManager.set_zone(zona_prima)
+	AudioManager.set_time_of_day(ora_prima)
+	AudioManager.set_notte(notte_prima)
 
 
 func _test_oggetti_missioni() -> void:
@@ -557,7 +607,7 @@ func _test_mondi() -> void:
 		["torres", "res://worlds/torres/torres_demo.tscn", [
 			"NpcTorresContadino", "ConsegnaPaneTorres", "NpcTorresPastore", "CestaTorres", "CovoneTorres",
 			"NpcTorresPellegrino", "OsservazioneSpiraliTorres", "OsservazioneSteleTorres",
-			"BraciereMissioneFuocoSentieroOvest", "BraciereMissioneFuocoSentieroEst",
+			"FuocoSentieroTorres1", "FuocoSentieroTorres2",
 			"CheckpointFuocoVettaTorres", "BraciereMissioneCapannaTorres", "NpcTorresCapotribu",
 			"NpcTorresSacerdotessa", "CiotolaOffertaTorres", "CheckpointTerrazzaTorres", "BraciereMissioneTerrazzaTorres"]],
 		["arborea", "res://worlds/arborea/arborea_demo.tscn", [
@@ -597,6 +647,12 @@ func _test_mondi() -> void:
 			var nome := String(nome_v)
 			if mondo.find_child(nome, true, false) == null:
 				mancanti.append(nome)
+		if area != "torres":
+			var pio_a := mondo.get_node_or_null("Pioggia") as Pioggia
+			if pio_a != null:
+				var atteso_i := AreaAmbiente.intervallo_pioggia(area)
+				if absf(float(pio_a.get("intervallo")) - atteso_i) > 0.1:
+					_fail("%s: intervallo pioggia %.0f s (atteso %.0f s)" % [area, float(pio_a.get("intervallo")), atteso_i])
 		if area == "village":
 			var suon := mondo.find_child("Personaggio_Suonatore", true, false) as QuestNPC
 			if suon == null or suon.quest_offer_id != "gallura_festa_spiaggia":
@@ -640,7 +696,73 @@ func _test_mondi() -> void:
 				else:
 					_fail("Calari: il terreno copre ancora il vano scala del Pozzo (hit y=%.2f)" % float((colpo.get("position", Vector3.ZERO) as Vector3).y))
 			await _test_missione_acqua_calari(mondo)
+		elif area == "torres":
+			# Torres: pioggia ogni 7 minuti, 2 fiumi con shader acqua e suono.
+			var pio_t := mondo.get_node_or_null("Pioggia") as Pioggia
+			if pio_t == null or absf(float(pio_t.get("intervallo")) - 420.0) > 0.1:
+				_fail("Torres: intervallo pioggia diverso da 420 s")
+			var fiumi_ok := true
+			for nome_fi in ["FiumeTorres1", "FiumeTorres2"]:
+				var rad := mondo.get_node_or_null(nome_fi) as Node3D
+				var acq := rad.get_node_or_null("Acqua") as MeshInstance3D if rad != null else null
+				var mat_a := acq.material_override as ShaderMaterial if acq != null else null
+				if acq == null or mat_a == null or mat_a.shader == null or not String(mat_a.shader.resource_path).contains("fiume.gdshader"):
+					fiumi_ok = false
+					_fail("Torres: fiume %s mancante o senza shader acqua" % nome_fi)
+			if mondo.get_node_or_null("SuonoFiumeTorres1") == null or mondo.get_node_or_null("SuonoFiumeTorres2") == null:
+				fiumi_ok = false
+				_fail("Torres: suono dei fiumi mancante")
+			if fiumi_ok:
+				_ok_msg("Torres: 2 fiumi con acqua corrente e suono, pioggia ogni 7 minuti")
+			# I fuochi ai piedi dei sentieri sono i focolari 3D esistenti (nessun
+			# braciere/parallelepipedo grigio aggiuntivo di fianco) e sono
+			# gli obiettivi della missione "I fuochi di Torres".
+			if mondo.find_child("BraciereMissioneFuocoSentieroOvest", true, false) != null or mondo.find_child("BraciereMissioneFuocoSentieroEst", true, false) != null:
+				_fail("Torres: braciere grigio extra ancora presente accanto ai focolari dei sentieri")
+			var f_est := mondo.find_child("FuocoSentieroTorres2", true, false) as FaloNuragico
+			if f_est == null or str(f_est.get("mission_objective")) != "fuoco_sentiero_torres_2" or f_est.get_node_or_null("AccensioneMissione") == null:
+				_fail("Torres: il focolare del Sentiero Est non e' l'obiettivo della missione")
+			else:
+				GameState.percorso_strict = false
+				GameState.new_game("luca")
+				Quests.reset_all()
+				Quests.accept("torres_fuochi")
+				var acc := f_est.get_node_or_null("AccensioneMissione") as FlammableComponent
+				if acc != null:
+					acc.call("ignite")
+				if Quests.get_progress("torres_fuochi", "fuoco_est") == 1 and f_est.is_acceso():
+					f_est.call("accendi", false)
+					if f_est.is_acceso():
+						_ok_msg("Torres: focolare Sentiero Est acceso dalla missione senza braciere extra (resta acceso)")
+					else:
+						_fail("Torres: il focolare della missione si spegne col ciclo giorno/notte")
+				else:
+					_fail("Torres: accendendo il focolare Sentiero Est la missione non avanza")
+				GameState.new_game("luca")
+				Quests.reset_all()
+				GameState.percorso_strict = true
 		elif area == "village":
+			# Il falo' della spiaggia e' il FaloNuragico esistente, senza braciere grigio di fianco.
+			var f_spiaggia := mondo.find_child("FaloMissioneSpiaggia", true, false) as FaloNuragico
+			if f_spiaggia == null or str(f_spiaggia.get("mission_objective")) != "falo_spiaggia_gallura" or f_spiaggia.get_node_or_null("AccensioneMissione") == null:
+				_fail("Gallura: il falo' della spiaggia non e' l'obiettivo della missione")
+			elif f_spiaggia.get_node_or_null("BaseBraciere") != null:
+				_fail("Gallura: base braciere grigia extra vicino al falo' della spiaggia")
+			else:
+				GameState.percorso_strict = false
+				GameState.new_game("luca")
+				Quests.reset_all()
+				Quests.accept("gallura_festa_spiaggia")
+				var acc_sp := f_spiaggia.get_node_or_null("AccensioneMissione") as FlammableComponent
+				if acc_sp != null:
+					acc_sp.call("ignite")
+				if Quests.get_progress("gallura_festa_spiaggia", "falo") == 1 and f_spiaggia.is_acceso():
+					_ok_msg("Gallura: falo' della spiaggia acceso dalla missione senza braciere extra")
+				else:
+					_fail("Gallura: il falo' della spiaggia non completa l'obiettivo")
+				GameState.new_game("luca")
+				Quests.reset_all()
+				GameState.percorso_strict = true
 			# Esempio richiesto: dopo la torcia, la freccia porta al VASO nella capanna.
 			GameState.percorso_strict = false
 			GameState.new_game("luca")

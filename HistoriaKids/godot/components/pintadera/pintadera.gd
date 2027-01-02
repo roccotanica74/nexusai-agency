@@ -35,7 +35,10 @@ func _build_visual() -> void:
 		if modello != null:
 			modello.name = "Modello"
 			modello.scale = Vector3.ONE * 0.19
-			modello.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+			# Il disegno inciso della Pintadera e' sul lato +Z del modello:
+			# ruotando di -90 attorno a X il lato decorato guarda in alto (+Y)
+			# e il giocatore vede il disegno, non il retro piatto.
+			modello.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 			_visual.add_child(modello)
 	# Con centinaia di pintadere per area, oltre una certa distanza non serve
 	# disegnarle: restano comunque raccoglibili avvicinandosi.

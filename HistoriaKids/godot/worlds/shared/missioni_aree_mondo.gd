@@ -376,8 +376,11 @@ static func popola_gallura(mondo: Node3D, extra: Node3D) -> void:
 	var quota := 0.05
 	if spiaggia != null and spiaggia.has_method("_quota_sabbia"):
 		quota = float(spiaggia.call("_quota_sabbia", 49.5, -190.0))
-	var falo_pos := Vector3(51.0, quota + 0.08, -190.0)
-	_crea_braciere(mondo, "FaloMissioneSpiaggia", falo_pos, "falo' della spiaggia", "falo_spiaggia_gallura")
+	# Il falo' della spiaggia e' il focolare 3D gia' presente (FaloMissioneSpiaggia):
+	# diventa l'obiettivo della missione senza un secondo braciere di fianco.
+	var falo_spiaggia := mondo.get_node_or_null("FaloMissioneSpiaggia") as FaloNuragico
+	if falo_spiaggia != null:
+		falo_spiaggia.abilita_missione("falo_spiaggia_gallura")
 	var q_ciotola := quota
 	if spiaggia != null and spiaggia.has_method("_quota_sabbia"):
 		q_ciotola = float(spiaggia.call("_quota_sabbia", 48.0, -188.5))
@@ -456,15 +459,16 @@ static func popola_torres(mondo: Node3D, monte: Node3D) -> void:
 		"Il villaggio ha bisogno di luce. Prendi la Torcia nella capanna, accendi i due fuochi spenti ai piedi dei sentieri, sali fino al fuoco sempre acceso in vetta e torna ad accendere il braciere qui dentro.",
 		"La Torcia e' sul tavolo della capanna. Accendila alla fucina (premi F). Poi accendi i due fuochi ai piedi dei sentieri e sali in vetta al Nuraghe.",
 		"I fuochi di Torres brillano di nuovo! Il villaggio e' al sicuro.")
-	if not ths.is_empty():
-		for i in 2:
-			if i >= ths.size():
-				break
-			var th: Vector2 = ths[i] as Vector2
-			var nome_f := "FuocoSentieroOvest" if i == 0 else "FuocoSentieroEst"
-			var obj_f := "fuoco_sentiero_torres_1" if i == 0 else "fuoco_sentiero_torres_2"
-			var fuel_f := "fuoco del Sentiero Ovest" if i == 0 else "fuoco del Sentiero Est"
-			_crea_braciere(mondo, "BraciereMissione" + nome_f, Vector3(th.x + 0.9, 0.32, th.y + 4.4), fuel_f, obj_f)
+	# I 2 fuochi ai piedi dei sentieri sono i focolari 3D gia' presenti sul
+	# monte (FuocoSentieroTorres1/2): diventano essi stessi l'obiettivo della
+	# missione, senza aggiungere un braciere grigio di fianco.
+	if monte != null:
+		var falo_ovest := monte.get_node_or_null("FuocoSentieroTorres1") as FaloNuragico
+		if falo_ovest != null:
+			falo_ovest.abilita_missione("fuoco_sentiero_torres_1")
+		var falo_est := monte.get_node_or_null("FuocoSentieroTorres2") as FaloNuragico
+		if falo_est != null:
+			falo_est.abilita_missione("fuoco_sentiero_torres_2")
 	var pos_vetta := Vector3(-300.0, 96.0, 35.0)
 	if monte != null:
 		var pv = monte.get("nuraghe_vetta_pos")

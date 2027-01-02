@@ -255,6 +255,7 @@ const MUSIC_FILES := {
 	## Nuovi brani per area, zona e scena.
 	"menu": "music/mus_menu.ogg",
 	"gallura": "music/mus_gallura.ogg",
+	"gallura_villaggio": "music/mus_gallura_villaggio.ogg",
 	"torres": "music/mus_torres.ogg",
 	"torres_villaggio": "music/mus_torres_villaggio.ogg",
 	"arborea": "music/mus_arborea.ogg",

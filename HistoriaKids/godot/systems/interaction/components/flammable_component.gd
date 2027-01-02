@@ -16,6 +16,9 @@ signal estinto
 @export var light_energy: float = 2.8
 @export var light_range: float = 7.0
 @export var light_color: Color = Color(1.0, 0.58, 0.22)
+## true quando il fuoco usa gia' una fiamma propria (es. FaloNuragico):
+## il componente resta solo l'interazione, senza aggiungere un'altra fiamma.
+@export var senza_visuale: bool = false
 
 var _luce: OmniLight3D
 var _particelle: CPUParticles3D
@@ -30,7 +33,8 @@ func _ready() -> void:
 	monitoring = true
 	prompt_text = "Accendi: " + fuel_name
 	_assicura_forma()
-	_costruisci_visivo()
+	if not senza_visuale:
+		_costruisci_visivo()
 	_applica_stato()
 
 

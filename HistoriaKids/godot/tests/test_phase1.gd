@@ -332,6 +332,7 @@ func _ready() -> void:
 			"res://assets/audio/music/mus_notte.ogg",
 			"res://assets/audio/music/mus_menu.ogg",
 			"res://assets/audio/music/mus_gallura.ogg",
+			"res://assets/audio/music/mus_gallura_villaggio.ogg",
 			"res://assets/audio/music/mus_torres.ogg",
 			"res://assets/audio/music/mus_torres_villaggio.ogg",
 			"res://assets/audio/music/mus_arborea.ogg",
@@ -394,7 +395,7 @@ func _ready() -> void:
 			if not ResourceLoader.exists(str(p_audio)):
 				_fails.append("file audio mancante per %s: %s" % [str(suono_id), str(p_audio)])
 	# Audio: musica per area/zona/scena, ambienti e rumori
-	for stato_m in ["menu", "villaggio", "esplorazione", "gallura", "torres", "torres_villaggio", "arborea", "arborea_villaggio", "calari", "calari_villaggio", "spiaggia", "pozzo", "pioggia", "mistero", "notte", "pericolo", "ricompensa", "scoperta"]:
+	for stato_m in ["menu", "villaggio", "esplorazione", "gallura", "gallura_villaggio", "torres", "torres_villaggio", "arborea", "arborea_villaggio", "calari", "calari_villaggio", "spiaggia", "pozzo", "pioggia", "mistero", "notte", "pericolo", "ricompensa", "scoperta"]:
 		var mp := AudioBank.music_path(stato_m)
 		if mp == "" or not ResourceLoader.exists(mp):
 			_fails.append("musica mancante per stato %s: %s" % [stato_m, mp])
@@ -446,7 +447,7 @@ func _ready() -> void:
 	AudioManager.set_notte(false)
 	AudioManager.set_time_of_day(10.0)
 	var stati_attesi := [
-		["gallura", "villaggio", "villaggio", false, ""],
+		["gallura", "villaggio", "gallura_villaggio", false, ""],
 		["gallura", "foresta", "gallura", false, ""],
 		["torres", "villaggio", "torres_villaggio", false, ""],
 		["torres", "montagna", "torres", false, ""],

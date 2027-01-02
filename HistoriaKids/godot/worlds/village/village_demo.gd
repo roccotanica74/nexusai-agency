@@ -635,7 +635,10 @@ func _build_fuochi_extra() -> void:
 		if String(cfg["zona"]) == "spiaggia" and spiaggia != null and spiaggia.has_method("_quota_sabbia"):
 			pos.y = float(spiaggia.call("_quota_sabbia", pos.x, pos.z)) + 0.01
 		var f := FaloNuragico.new() as Node3D
-		f.name = "FuocoExtra_" + str(cfg["zona"]) + "_" + str(f.get_instance_id())
+		if str(cfg["nome"]) == "falo della spiaggia":
+			f.name = "FaloMissioneSpiaggia"
+		else:
+			f.name = "FuocoExtra_" + str(cfg["zona"]) + "_" + str(f.get_instance_id())
 		f.position = pos
 		f.set("zona", str(cfg["zona"]))
 		f.set("sempre_acceso", bool(cfg["sempre_acceso"]))
